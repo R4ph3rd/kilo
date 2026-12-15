@@ -15,8 +15,11 @@
 | K-PLT-002 | backend-builder | sonnet | DONE (5128f27) |
 | K-ANA-001 | analysis-agent | sonnet | DONE (972152b) |
 | K-PLT-003 | build-agent | sonnet | DONE (a1eac51) |
-| K-PLT-004 | frontend-builder | sonnet | IN_PROGRESS |
-| K-PLT-001c | build-agent | haiku | IN_PROGRESS |
+| K-PLT-004 | frontend-builder | sonnet | DONE (bff1bc2) |
+| K-PLT-002b | backend-builder | haiku | DONE (51449a9) |
+| K-PLT-004b | build-agent | haiku | IN_PROGRESS |
+| K-DSY-001b | design-system-agent | sonnet | IN_PROGRESS |
+| K-PLT-001c | build-agent | haiku | DONE (6a94572) |
 
 ## Open escalations
 
@@ -35,3 +38,10 @@
 - Repackaging stores and full ingredient labels
 - Bin QR code vs dropdown
 - Pilot stores
+
+## M1 (started in parallel on worktrees, merged after M0 lands)
+
+| ID | Owner | Model | State |
+| --- | --- | --- | --- |
+| K-RCV-001 | backend-builder | sonnet | IN_PROGRESS |
+| K-ANA-002 | analysis-agent | sonnet | IN_PROGRESS |
