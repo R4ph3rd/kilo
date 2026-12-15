@@ -1,4 +1,6 @@
 import type {
+  Bps,
+  Micros,
   CodeAlias,
   Container,
   ContainerFill,
@@ -15,7 +17,7 @@ import type {
   SupplierProduct,
   User,
 } from '@kilo/core';
-import type { EventPayloads } from '@kilo/core';
+import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
 import { LOW_STOCK_PREFIX, validateEventPayload, type SettingValue } from '@kilo/core';
 import { parisDay } from './dates.js';
 
@@ -38,6 +40,19 @@ export interface ClosureRecord {
   deviceId: string;
   payload: EventPayloads['day.closed'];
 }
+
+export interface PriceRuleRecord {
+  level: PriceRuleLevel;
+  targetId: string | null;
+  targetMarginBps: Bps;
+  floorMarginBps: Bps;
+  stepMicros: Micros | null;
+  at: string;
+  eventId: Id;
+}
+
+export const priceRuleKey = (level: PriceRuleLevel, targetId: string | null): string =>
+  `${level}|${targetId ?? ''}`;
 
 export const dayKey = (deviceId: string, day: string): string => `${deviceId}|${day}`;
 
@@ -128,8 +143,16 @@ export class KiloState {
   readonly snapshots = new Map<Id, PriceSnapshot>();
   /** Snapshots per product, sorted by validity start. */
   readonly snapshotsByProduct = new Map<Id, PriceSnapshot[]>();
-  private readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
-  private readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
+  readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  /** Event time of each proposal. */
+  readonly proposalAt = new Map<Id, string>();
+  /** Proposal ids per product, in event order. */
+  readonly proposalsByProduct = new Map<Id, Id[]>();
+  /** Proposals ignored by the manager (`price.rejected`). */
+  readonly rejections = new Map<Id, { reason: string | null; at: string }>();
+  /** Current margin rules by `level|targetId`; the latest write by (time, event id) wins. */
+  readonly priceRules = new Map<string, PriceRuleRecord>();
   readonly salesById = new Map<Id, SaleRecord>();
   /** `${deviceId}|${day}` -> sales, in event order. */
   readonly salesByDay = new Map<string, SaleRecord[]>();
@@ -415,10 +438,41 @@ export class KiloState {
           this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
         break;
       }
-      case 'price.proposed':
-        this.proposals.set(event.payload.proposalId, event.payload);
-        this.resolveSnapshot(event.payload.proposalId);
+      case 'price.proposed': {
+        const p = event.payload;
+        if (!this.proposals.has(p.proposalId)) {
+          this.proposalAt.set(p.proposalId, event.at);
+          let l = this.proposalsByProduct.get(p.productId);
+          if (!l) this.proposalsByProduct.set(p.productId, (l = []));
+          l.push(p.proposalId);
+        }
+        this.proposals.set(p.proposalId, p);
+        this.resolveSnapshot(p.proposalId);
         break;
+      }
+      case 'price.rejected':
+        if (!this.rejections.has(event.payload.proposalId))
+          this.rejections.set(event.payload.proposalId, {
+            reason: event.payload.reason,
+            at: event.at,
+          });
+        break;
+      case 'price_rule.set': {
+        const p = event.payload;
+        const key = priceRuleKey(p.level, p.targetId ?? null);
+        const cur = this.priceRules.get(key);
+        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
+          this.priceRules.set(key, {
+            level: p.level,
+            targetId: p.targetId ?? null,
+            targetMarginBps: p.targetMarginBps,
+            floorMarginBps: p.floorMarginBps,
+            stepMicros: p.stepMicros ?? null,
+            at: event.at,
+            eventId: event.id,
+          });
+        break;
+      }
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
         this.validations.set(event.payload.proposalId, event.payload);
@@ -583,6 +637,9 @@ export class KiloState {
       users: sorted(this.users),
       settings: sorted(this.settings),
       printJobs: sorted(this.printJobs),
+      priceRules: sorted(this.priceRules),
+      proposals: sorted(this.proposals),
+      rejections: sorted(this.rejections),
       stockByLot: sorted(this.stockByLot),
       stockByProduct: sorted(this.stockByProduct),
       receivedByLot: sorted(this.receivedByLot),

@@ -33,6 +33,8 @@ import type { DraftStore } from '../drafts.js';
 import { businessDayAt, computeDayZ, lastClosedDay, oldestUnclosedDay } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
+import { assertAboveFloor } from './price-commands.js';
+import { referenceCost } from './pricing.js';
 import { dayKey, type KiloState } from './state.js';
 
 export interface PosDeps {
@@ -602,6 +604,9 @@ export function createPosCommands(deps: PosDeps) {
         if (!s.products.has(productId)) throw new KiloError('not_found', `product ${productId}`);
         if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
           bad('priceTtcMicros must be a positive integer');
+        // Same floor as every other save; the cost comes from the last known cost of the product.
+        const knownCost = referenceCost(s, productId) ?? 0;
+        assertAboveFloor(s, productId, knownCost, priceTtcMicros);
         const proposalId = makeId();
         const snapshotId = makeId();
         const at = clock();
@@ -612,7 +617,7 @@ export function createPosCommands(deps: PosDeps) {
             payload: {
               proposalId,
               productId,
-              costMicros: micros(0),
+              costMicros: micros(knownCost),
               priceTtcMicros: micros(priceTtcMicros),
               unitPriceMicros: micros(priceTtcMicros),
               origin: 'manual',

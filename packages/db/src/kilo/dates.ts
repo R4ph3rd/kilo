@@ -31,3 +31,15 @@ export function addDays(day: string, n: number): string {
   const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + n * 86_400_000;
   return new Date(t).toISOString().slice(0, 10);
 }
+
+/** ISO 8601 week of a calendar day (YYYY-MM-DD), as `YYYY-Www` (weeks start on Monday). */
+export function isoWeek(day: string): string {
+  const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+  const d = new Date(t);
+  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+  d.setUTCDate(d.getUTCDate() - dow + 3); // the Thursday of this week
+  const year = d.getUTCFullYear();
+  const jan1 = Date.UTC(year, 0, 1);
+  const week = 1 + Math.floor((d.getTime() - jan1) / 86_400_000 / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
