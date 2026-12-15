@@ -79,4 +79,4 @@ Local run on the reviewed commit: lint, typecheck, format and build clean. Unit 
 - **Retours marker (F7):** deferred to M4.
 - **Z of the current day (R3-F3):** can be closed at any hour (current behaviour kept).
 - **Store name (R3-F4):** always required. The manager must enter the store name (and the receipt's legal mentions) to set up the store; no demo fallback name. Planned in M4.
-- **`kilo_app` role:** explained to the human; answer pending.
+- **`kilo_app` role (server installation):** the server does not refuse to start when its database account could disable the append-only protection. Instead, installation is a guided flow, not a written guide: it explains the two-account setup (owner for migrations, limited `kilo_app` for the running server), pre-checks the database, proposes and pre-fills the recommended two-account choice, and still allows a custom install. Planned in M5 (pilot readiness).

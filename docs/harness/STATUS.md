@@ -34,7 +34,7 @@
 
 ## Open human decisions
 
-- 2026-12-15 DECIDED (human, M3 packet): manual prices free in whole cents; bin label at every refill; prices always up to date everywhere (M4: weighed-label layouts); Retours stock-check marker in M4; Z of the current day at any hour; store name required at store setup, no demo fallback (M4). Pending: `kilo_app` PostgreSQL role setup.
+- 2026-12-15 DECIDED (human, M3 packet): manual prices free in whole cents; bin label at every refill; prices always up to date everywhere (M4: weighed-label layouts); Retours stock-check marker in M4; Z of the current day at any hour; store name required at store setup, no demo fallback (M4). Server install: no startup block; a guided installer (explanations, database pre-checks, recommended two-account setup pre-filled, custom install possible), planned in M5.
 
 - 2026-12-15 DECIDED (human): M0 review round 3 = CHANGES_REQUESTED only on build-android (SDK 37 not found by setup-android@v3). Human chose "diagnose, then fix": K-PLT-014a probe workflow, then K-PLT-014b install via the runner's sdkmanager. M0 merges to main only once Android is green (round 4 review).
 
