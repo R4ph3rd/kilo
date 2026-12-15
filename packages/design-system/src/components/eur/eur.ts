@@ -8,6 +8,8 @@ export const MICROS_PER_EUR = 1_000_000;
 export const MICROS_PER_CENT = 10_000;
 const CENTS_PER_EUR = 100;
 const HALF_CENT = 5_000;
+/** Maximum integer digits accepted by `parseCents` and the Numpad. */
+export const MAX_INPUT_INTEGER_DIGITS = 9;
 const NBSP = ' ';
 
 /** Throws unless `n` is a safe integer: money never crosses the boundary as a float. */
@@ -38,30 +40,17 @@ export function isCentAligned(micros: number): boolean {
   return Number.isSafeInteger(micros) && micros % MICROS_PER_CENT === 0;
 }
 
-const isProd = (): boolean =>
-  (import.meta as unknown as { env?: { PROD?: boolean } }).env?.PROD === true;
-
-/**
- * Dev assertion for components that add amounts together: the sum of displayed
- * lines must equal the displayed total, so callers pass cent-aligned micros.
- */
-export function assertCentAligned(micros: number, what: string): number {
-  assertMicros(micros, what);
-  if (!isProd() && !isCentAligned(micros)) {
-    throw new RangeError(
-      `${what} must be cent-aligned (multiple of 10000 micro-euros), got ${micros}`,
-    );
-  }
-  return micros;
-}
-
 /**
  * Parse a Numpad string (French comma, up to 2 decimals) into whole cents.
- * Digits only, no float parsing. Empty or invalid input gives 0.
+ * Digits only, no float parsing. Empty, invalid or over-long input (more than 9 integer
+ * digits) gives 0.
  */
 export function parseCents(input: string): number {
   const m = /^(\d*)(?:[,.](\d*))?$/.exec(input.trim());
   if (!m) return 0;
+  // Bounded input: at most MAX_INPUT_INTEGER_DIGITS integer digits and 2 decimals, so the
+  // result is always a safe integer. Longer input is invalid and gives 0.
+  if ((m[1] ?? '').length > MAX_INPUT_INTEGER_DIGITS) return 0;
   const euros = Number(m[1] || '0');
   const frac = Number(((m[2] ?? '') + '00').slice(0, 2));
   return euros * CENTS_PER_EUR + frac;

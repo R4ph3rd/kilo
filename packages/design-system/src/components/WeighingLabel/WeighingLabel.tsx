@@ -27,6 +27,9 @@ export function WeighingLabel({
   id,
   'data-testid': testId,
 }: WeighingLabelProps) {
+  if (!/^\d{5}$/.test(itemCode)) {
+    throw new RangeError(`itemCode must be exactly 5 digits, got "${itemCode}"`);
+  }
   const totalCents = microsToCents(total);
   if (totalCents < 0 || totalCents > 99_999) {
     throw new RangeError('total does not fit the 5-digit price field of the EAN-13');

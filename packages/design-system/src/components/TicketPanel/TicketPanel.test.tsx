@@ -72,8 +72,19 @@ describe('TicketPanel', () => {
     expect(screen.getByRole('button', { name: /^Encaisser 3,84\s€$/ })).toBeInTheDocument();
     expect(screen.getByText('Total').nextElementSibling).toHaveTextContent(/^3,84\s€$/);
   });
-  it('rejects a line that is not cent-aligned (dev assertion)', () => {
-    const bad = [{ name: 'A', detail: 'd', total: 1_005_000 }];
-    expect(() => render(<TicketPanel number="9" lines={bad} />)).toThrow(RangeError);
+  it('total equals the sum of displayed lines for unaligned inputs, in production', () => {
+    vi.stubEnv('PROD', true);
+    try {
+      const unaligned = [
+        { name: 'A', detail: 'd', total: 1_005_000 },
+        { name: 'B', detail: 'd', total: 2_675_000 },
+        { name: 'C', detail: 'd', total: 145_000 },
+      ];
+      render(<TicketPanel number="9" lines={unaligned} />);
+      // 1,01 + 2,68 + 0,15 = 3,84
+      expect(screen.getByText('Total').nextElementSibling).toHaveTextContent(/^3,84\s€$/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
