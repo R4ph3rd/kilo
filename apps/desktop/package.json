@@ -10,12 +10,24 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "build:storybook": "node ../../scripts/build-storybook.mjs",
+    "build:web:full": "pnpm run build:web && pnpm run build:storybook",
+    "tauri": "tauri",
+    "cap": "cap"
   },
   "dependencies": {
     "@kilo/core": "workspace:*",
     "@kilo/design-system": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@tauri-apps/cli": "^2.13.1"
   }
 }
