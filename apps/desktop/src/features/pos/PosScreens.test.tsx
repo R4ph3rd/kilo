@@ -131,7 +131,7 @@ describe('Clôture Z', () => {
     await rig.kilo.closeDay(5_000_000, 0, '2026-01-05');
     renderPos(rig, 'closing');
     expect(await screen.findByText(t('pos.z.next', { day: '06/01/2026' }))).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: /Clôturer/ }));
+    expect(screen.queryByRole('button', { name: /Clôturer/ })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByLabelText(t('pos.z.float'))).toBeNull();
   });
