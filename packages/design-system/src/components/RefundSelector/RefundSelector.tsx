@@ -25,6 +25,33 @@ export interface RefundLine {
 
 export type RefundQuantities = Record<string, number>;
 
+/**
+ * Visible copy. `{ticket}`, `{name}` and `{amount}` are replaced by the ticket number, the line
+ * name and the formatted total.
+ */
+export interface RefundSelectorLabels {
+  title: string;
+  total: string;
+  refundLine: string;
+  quantityOf: string;
+  alreadyRefunded: string;
+  selectLines: string;
+  confirm: string;
+}
+
+const DEFAULT_LABELS: RefundSelectorLabels = {
+  title: 'Retour du ticket {ticket}',
+  total: 'À rembourser',
+  refundLine: 'Rembourser {name}',
+  quantityOf: 'Quantité à rembourser : {name}',
+  alreadyRefunded: 'Déjà remboursée',
+  selectLines: 'Sélectionnez des lignes',
+  confirm: 'Rembourser {amount}',
+};
+
+const fill = (t: string, v: Record<string, string>) =>
+  t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m);
+
 export interface RefundSelectorProps extends CommonProps {
   /** Number of the original ticket, shown in the title. */
   ticket: string;
@@ -34,6 +61,14 @@ export interface RefundSelectorProps extends CommonProps {
   defaultValue?: RefundQuantities;
   onChange?: (value: RefundQuantities) => void;
   onConfirm?: (value: RefundQuantities) => void;
+  /**
+   * Refund amount of `qty` units of a line, integer micro-euros (pro-rata, rounded by the caller).
+   * When given, each row and the total use it; the total is the sum over lines. Without it the
+   * amount is the cent-rounded `unitAmount` times `qty`.
+   */
+  amountOf?: (lineId: string, qty: number) => number;
+  /** Partial override of the copy (already translated). */
+  labels?: Partial<RefundSelectorLabels>;
 }
 
 /** Refund of selected lines and quantities of a past ticket. Presentational. */
@@ -44,6 +79,8 @@ export function RefundSelector({
   defaultValue = {},
   onChange,
   onConfirm,
+  amountOf,
+  labels,
   className,
   id,
   'data-testid': testId,
@@ -55,17 +92,20 @@ export function RefundSelector({
     setInner(next);
     onChange?.(next);
   };
-  // Sum of cent-rounded line refunds, like the ticket total.
-  const cents = lines.reduce((s, l) => s + microsToCents(l.unitAmount) * (cur[l.id] ?? 0), 0);
+  const t = { ...DEFAULT_LABELS, ...labels };
+  // Without amountOf: cent-rounded unit amount times quantity, like the ticket total.
+  const amount = (l: RefundLine, qty: number) =>
+    amountOf ? amountOf(l.id, qty) : centsToMicros(microsToCents(l.unitAmount) * qty);
+  const total = lines.reduce((s, l) => s + amount(l, cur[l.id] ?? 0), 0);
   const count = lines.reduce((s, l) => s + ((cur[l.id] ?? 0) > 0 ? 1 : 0), 0);
   return (
     <section
       className={cx('kl-refund', className)}
       id={id}
       data-testid={testId}
-      aria-label={`Retour du ticket ${ticket}`}
+      aria-label={fill(t.title, { ticket })}
     >
-      <h3 className="heading">Retour du ticket {ticket}</h3>
+      <h3 className="heading">{fill(t.title, { ticket })}</h3>
       <ul className="kl-refund__lines">
         {lines.map((l) => {
           const max = Math.max(0, l.sold - (l.refunded ?? 0));
@@ -77,30 +117,30 @@ export function RefundSelector({
                 <small>{l.detail}</small>
               </div>
               {max === 0 ? (
-                <Badge>Déjà remboursée</Badge>
+                <Badge>{t.alreadyRefunded}</Badge>
               ) : l.weighed || max === 1 ? (
                 <Checkbox
-                  label={`Rembourser ${l.name}`}
+                  label={fill(t.refundLine, { name: l.name })}
                   checked={qty > 0}
                   onChange={(e) => set(l.id, e.target.checked ? 1 : 0)}
                 />
               ) : (
                 <QuantityStepper
-                  label={`Quantité à rembourser : ${l.name}`}
+                  label={fill(t.quantityOf, { name: l.name })}
                   value={qty}
                   min={0}
                   max={max}
                   onChange={(n) => set(l.id, n)}
                 />
               )}
-              <output>{eur(centsToMicros(microsToCents(l.unitAmount) * qty))}</output>
+              <output>{eur(amount(l, qty))}</output>
             </li>
           );
         })}
       </ul>
       <div className="kl-refund__total">
-        <span className="heading">À rembourser</span>
-        <output className="display-lg">{eur(centsToMicros(cents))}</output>
+        <span className="heading">{t.total}</span>
+        <output className="display-lg">{eur(total)}</output>
       </div>
       <Button
         variant="primary"
@@ -109,7 +149,7 @@ export function RefundSelector({
         disabled={count === 0}
         onClick={() => onConfirm?.(cur)}
       >
-        {count === 0 ? 'Sélectionnez des lignes' : `Rembourser ${eur(centsToMicros(cents))}`}
+        {count === 0 ? t.selectLines : fill(t.confirm, { amount: eur(total) })}
       </Button>
     </section>
   );
