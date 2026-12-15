@@ -53,5 +53,10 @@
 | K-RCV-002 | backend-builder | sonnet | DONE (948343f) |
 | K-PLT-005 | backend-builder | sonnet | DONE (4c45e63, +a69e9f1) |
 | K-PLT-006 | backend-builder | sonnet | IN_PROGRESS |
-| K-RCV-003 | frontend-builder | sonnet | IN_PROGRESS |
+| K-RCV-003 | frontend-builder | sonnet | IN_PROGRESS (hit usage limit 06:xx UTC, WIP saved on branch kilo/wip-rcv-003, resumed 07:03) |
+| K-PLT-006b | build-agent | haiku | DONE (e66f0b2) |
 | K-RCV-004 | frontend-builder | sonnet | TODO |
+
+## Resume notes
+
+- 2026-12-15 ~06:00 UTC: 5-hour usage limit reached; resumed 07:03 UTC. Restart reminders scheduled every 5 h while work remains.
