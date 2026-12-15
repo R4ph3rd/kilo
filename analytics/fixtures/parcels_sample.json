@@ -1,0 +1,1922 @@
+[
+ {
+  "id": "parcel-0000",
+  "supplier": "S2",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "01037669190740571726081810S22623042",
+  "expected": {
+   "gtin": "03766919074057",
+   "lot": "S22623042",
+   "expiry": "2026-08-18",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0001",
+  "supplier": "S5",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0002",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376698053669010S42711319\u001d172704233103025000",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": "S42711319",
+   "expiry": "2027-04-23",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0003",
+  "supplier": "S2",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "01037614674604511727062410S22717515",
+  "expected": {
+   "gtin": "03761467460451",
+   "lot": "S22717515",
+   "expiry": "2027-06-24",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0004",
+  "supplier": "S2",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "01037614674604511727041510S22710515",
+  "expected": {
+   "gtin": "03761467460451",
+   "lot": "S22710515",
+   "expiry": "2027-04-15",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0005",
+  "supplier": "S3",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3764607010264",
+  "expected": {
+   "gtin": "03764607010264",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0006",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "010376933342611231030250001727072410S62720556",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": "S62720556",
+   "expiry": "2027-07-24",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0007",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376636749306631030059001726031210S32607142",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": "S32607142",
+   "expiry": "2026-03-12",
+   "expiry_kind": "DLC",
+   "net_weight_g": 5900
+  }
+ },
+ {
+  "id": "parcel-0008",
+  "supplier": "S6",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376191139764710S62629064\u001d15261017",
+  "expected": {
+   "gtin": "03761911397647",
+   "lot": "S62629064",
+   "expiry": "2026-10-17",
+   "expiry_kind": "DDM",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0009",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376144191079831030063001726030710S52606643",
+  "expected": {
+   "gtin": "03761441910798",
+   "lot": "S52606643",
+   "expiry": "2026-03-07",
+   "expiry_kind": "DLC",
+   "net_weight_g": 6300
+  }
+ },
+ {
+  "id": "parcel-0010",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376144191079831030106001726030710S52606632",
+  "expected": {
+   "gtin": "03761441910798",
+   "lot": "S52606632",
+   "expiry": "2026-03-07",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10600
+  }
+ },
+ {
+  "id": "parcel-0011",
+  "supplier": "S3",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376378720983331030080501726030510S32606497",
+  "expected": {
+   "gtin": "03763787209833",
+   "lot": "S32606497",
+   "expiry": "2026-03-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": 8050
+  }
+ },
+ {
+  "id": "parcel-0012",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "proprietary",
+  "raw_code": "GDM-LEG-926892",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0013",
+  "supplier": "S1",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037630290917071726120910S12634367",
+  "expected": {
+   "gtin": "03763029091707",
+   "lot": "S12634367",
+   "expiry": "2026-12-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0014",
+  "supplier": "S2",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037643017870971727082110S22723307",
+  "expected": {
+   "gtin": "03764301787097",
+   "lot": "S22723307",
+   "expiry": "2027-08-21",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0015",
+  "supplier": "S1",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376322335738810S12721468\u001d15270802",
+  "expected": {
+   "gtin": "03763223357388",
+   "lot": "S12721468",
+   "expiry": "2027-08-02",
+   "expiry_kind": "DDM",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0016",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3763859260595",
+  "expected": {
+   "gtin": "03763859260595",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0017",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376636749306610S32606921\u001d172603103103008400",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": "S32606921",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 8400
+  }
+ },
+ {
+  "id": "parcel-0018",
+  "supplier": "S5",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3761185397213",
+  "expected": {
+   "gtin": "03761185397213",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0019",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766980536690",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0020",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376266620949031030100001726101710S12629050",
+  "expected": {
+   "gtin": "03762666209490",
+   "lot": "S12629050",
+   "expiry": "2026-10-17",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10000
+  }
+ },
+ {
+  "id": "parcel-0021",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "proprietary",
+  "raw_code": "EFNFRU875499",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0022",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376130315097310S52606994\u001d172603103103006750",
+  "expected": {
+   "gtin": "03761303150973",
+   "lot": "S52606994",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 6750
+  }
+ },
+ {
+  "id": "parcel-0023",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3769333426112",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0024",
+  "supplier": "S1",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0025",
+  "supplier": "S2",
+  "product": "Riz complet sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766499507747",
+  "expected": {
+   "gtin": "03766499507747",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0026",
+  "supplier": "S4",
+  "product": "Farine de blé T65 1 kg",
+  "category": "farines",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037615071702961727031910S42707851",
+  "expected": {
+   "gtin": "03761507170296",
+   "lot": "S42707851",
+   "expiry": "2027-03-19",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0027",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "proprietary",
+  "raw_code": "EFNFRU824837",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0028",
+  "supplier": "S3",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "VP00325999",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0029",
+  "supplier": "S4",
+  "product": "Farine de blé T65 1 kg",
+  "category": "farines",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037615071702961726112710S42633133",
+  "expected": {
+   "gtin": "03761507170296",
+   "lot": "S42633133",
+   "expiry": "2026-11-27",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0030",
+  "supplier": "S4",
+  "product": "Farine de sarrasin sac 10 kg",
+  "category": "farines",
+  "kind": "bulk",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376832169700810S42720001\u001d172707193103025000",
+  "expected": {
+   "gtin": "03768321697008",
+   "lot": "S42720001",
+   "expiry": "2027-07-19",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0031",
+  "supplier": "S3",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3763787209833",
+  "expected": {
+   "gtin": "03763787209833",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0032",
+  "supplier": "S4",
+  "product": "Farine de blé T65 1 kg",
+  "category": "farines",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037615071702961727060910S42716048",
+  "expected": {
+   "gtin": "03761507170296",
+   "lot": "S42716048",
+   "expiry": "2027-06-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0033",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0034",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766980536690",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0035",
+  "supplier": "S3",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0036",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376636749306631030065501726031010S32606907",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": "S32606907",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 6550
+  }
+ },
+ {
+  "id": "parcel-0037",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376138741462610S32606754\u001d172603083103011200",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": "S32606754",
+   "expiry": "2026-03-08",
+   "expiry_kind": "DLC",
+   "net_weight_g": 11200
+  }
+ },
+ {
+  "id": "parcel-0038",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0039",
+  "supplier": "S5",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0171501",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0040",
+  "supplier": "S2",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037643017870971727040110S22709149",
+  "expected": {
+   "gtin": "03764301787097",
+   "lot": "S22709149",
+   "expiry": "2027-04-01",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0041",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766980536690",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0042",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0059308",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0043",
+  "supplier": "S4",
+  "product": "Farine de sarrasin sac 10 kg",
+  "category": "farines",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "010376832169700831030250001727061510S42716636",
+  "expected": {
+   "gtin": "03768321697008",
+   "lot": "S42716636",
+   "expiry": "2027-06-15",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0044",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376130315097331030076501726030910S52606882",
+  "expected": {
+   "gtin": "03761303150973",
+   "lot": "S52606882",
+   "expiry": "2026-03-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": 7650
+  }
+ },
+ {
+  "id": "parcel-0045",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376933342611210S62619701\u001d172607163103025000",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": "S62619701",
+   "expiry": "2026-07-16",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0046",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376138741462631030073001726030810S32606712",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": "S32606712",
+   "expiry": "2026-03-08",
+   "expiry_kind": "DLC",
+   "net_weight_g": 7300
+  }
+ },
+ {
+  "id": "parcel-0047",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0048",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3763859260595",
+  "expected": {
+   "gtin": "03763859260595",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0049",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "proprietary",
+  "raw_code": "EFNFRU963321",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0050",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376130315097310S52606413\u001d172603053103009700",
+  "expected": {
+   "gtin": "03761303150973",
+   "lot": "S52606413",
+   "expiry": "2026-03-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": 9700
+  }
+ },
+ {
+  "id": "parcel-0051",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0052",
+  "supplier": "S2",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376430178709710S22618463\u001d17260703",
+  "expected": {
+   "gtin": "03764301787097",
+   "lot": "S22618463",
+   "expiry": "2026-07-03",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0053",
+  "supplier": "S2",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037614674604511727020310S22703493",
+  "expected": {
+   "gtin": "03761467460451",
+   "lot": "S22703493",
+   "expiry": "2027-02-03",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0054",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3766367493066",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0055",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376138741462610S32607171\u001d172603123103011750",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": "S32607171",
+   "expiry": "2026-03-12",
+   "expiry_kind": "DLC",
+   "net_weight_g": 11750
+  }
+ },
+ {
+  "id": "parcel-0056",
+  "supplier": "S2",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037669190740571726100510S22627827",
+  "expected": {
+   "gtin": "03766919074057",
+   "lot": "S22627827",
+   "expiry": "2026-10-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0057",
+  "supplier": "S1",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037634986015681726122310S12635750",
+  "expected": {
+   "gtin": "03763498601568",
+   "lot": "S12635750",
+   "expiry": "2026-12-23",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0058",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376266620949031030100001727082210S12723436",
+  "expected": {
+   "gtin": "03762666209490",
+   "lot": "S12723436",
+   "expiry": "2027-08-22",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10000
+  }
+ },
+ {
+  "id": "parcel-0059",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "VP00179584",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0060",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3766367493066",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0061",
+  "supplier": "S2",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3764301787097",
+  "expected": {
+   "gtin": "03764301787097",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0062",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0416901",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0063",
+  "supplier": "S2",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3764301787097",
+  "expected": {
+   "gtin": "03764301787097",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0064",
+  "supplier": "S6",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "01037692950485371726070910S62619087",
+  "expected": {
+   "gtin": "03769295048537",
+   "lot": "S62619087",
+   "expiry": "2026-07-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0065",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3761387414626",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0066",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0065237",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0067",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376130315097331030104001726030610S52606545",
+  "expected": {
+   "gtin": "03761303150973",
+   "lot": "S52606545",
+   "expiry": "2026-03-06",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10400
+  }
+ },
+ {
+  "id": "parcel-0068",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376144191079831030106501726030810S52606765",
+  "expected": {
+   "gtin": "03761441910798",
+   "lot": "S52606765",
+   "expiry": "2026-03-08",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10650
+  }
+ },
+ {
+  "id": "parcel-0069",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "010376933342611231030100001726112110S62632528",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": "S62632528",
+   "expiry": "2026-11-21",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10000
+  }
+ },
+ {
+  "id": "parcel-0070",
+  "supplier": "S2",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3766919074057",
+  "expected": {
+   "gtin": "03766919074057",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0071",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766980536690",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0072",
+  "supplier": "S4",
+  "product": "Farine de blé T65 1 kg",
+  "category": "farines",
+  "kind": "packaged",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0073",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3761387414626",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0074",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "proprietary",
+  "raw_code": "MSM/CER/357090",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0075",
+  "supplier": "S6",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3769295048537",
+  "expected": {
+   "gtin": "03769295048537",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0076",
+  "supplier": "S3",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3762321003012",
+  "expected": {
+   "gtin": "03762321003012",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0077",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "]C1010376266620949031030100001727073110S12721257",
+  "expected": {
+   "gtin": "03762666209490",
+   "lot": "S12721257",
+   "expiry": "2027-07-31",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10000
+  }
+ },
+ {
+  "id": "parcel-0078",
+  "supplier": "S2",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3761467460451",
+  "expected": {
+   "gtin": "03761467460451",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0079",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376266620949010S12632721\u001d172611233103025000",
+  "expected": {
+   "gtin": "03762666209490",
+   "lot": "S12632721",
+   "expiry": "2026-11-23",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0080",
+  "supplier": "S5",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0301476",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0081",
+  "supplier": "S4",
+  "product": "Flocons d'avoine sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3766980536690",
+  "expected": {
+   "gtin": "03766980536690",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0082",
+  "supplier": "S3",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0083",
+  "supplier": "S2",
+  "product": "Riz complet sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "010376649950774731030100001726083010S22624266",
+  "expected": {
+   "gtin": "03766499507747",
+   "lot": "S22624266",
+   "expiry": "2026-08-30",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10000
+  }
+ },
+ {
+  "id": "parcel-0084",
+  "supplier": "S6",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3769295048537",
+  "expected": {
+   "gtin": "03769295048537",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0085",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376144191079810S52606825\u001d172603093103010600",
+  "expected": {
+   "gtin": "03761441910798",
+   "lot": "S52606825",
+   "expiry": "2026-03-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": 10600
+  }
+ },
+ {
+  "id": "parcel-0086",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "RGS-0987204",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0087",
+  "supplier": "S1",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376974350869910S12720599\u001d17270724",
+  "expected": {
+   "gtin": "03769743508699",
+   "lot": "S12720599",
+   "expiry": "2027-07-24",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0088",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037638592605951727021110S42704287",
+  "expected": {
+   "gtin": "03763859260595",
+   "lot": "S42704287",
+   "expiry": "2027-02-11",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0089",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "VP00622435",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0090",
+  "supplier": "S1",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "proprietary",
+  "raw_code": "GDM-CER-301168",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0091",
+  "supplier": "S3",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376460701026410S32606829\u001d172603093103006950",
+  "expected": {
+   "gtin": "03764607010264",
+   "lot": "S32606829",
+   "expiry": "2026-03-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": 6950
+  }
+ },
+ {
+  "id": "parcel-0092",
+  "supplier": "S2",
+  "product": "Riz complet sac 25 kg",
+  "category": "cereales",
+  "kind": "bulk",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0093",
+  "supplier": "S5",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376118539721310S52606879\u001d172603093103008200",
+  "expected": {
+   "gtin": "03761185397213",
+   "lot": "S52606879",
+   "expiry": "2026-03-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": 8200
+  }
+ },
+ {
+  "id": "parcel-0094",
+  "supplier": "S5",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376118539721331030085501726031010S52606900",
+  "expected": {
+   "gtin": "03761185397213",
+   "lot": "S52606900",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 8550
+  }
+ },
+ {
+  "id": "parcel-0095",
+  "supplier": "S1",
+  "product": "Lentilles vertes 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3769743508699",
+  "expected": {
+   "gtin": "03769743508699",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0096",
+  "supplier": "S2",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0097",
+  "supplier": "S4",
+  "product": "Farine de blé T65 1 kg",
+  "category": "farines",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037615071702961726071210S42619374",
+  "expected": {
+   "gtin": "03761507170296",
+   "lot": "S42619374",
+   "expiry": "2026-07-12",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0098",
+  "supplier": "S5",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376118539721331030058501726031210S52607132",
+  "expected": {
+   "gtin": "03761185397213",
+   "lot": "S52607132",
+   "expiry": "2026-03-12",
+   "expiry_kind": "DLC",
+   "net_weight_g": 5850
+  }
+ },
+ {
+  "id": "parcel-0099",
+  "supplier": "S3",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376460701026431030059001726031010S32606953",
+  "expected": {
+   "gtin": "03764607010264",
+   "lot": "S32606953",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 5900
+  }
+ },
+ {
+  "id": "parcel-0100",
+  "supplier": "S6",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "]C101037692950485371726101810S62629173",
+  "expected": {
+   "gtin": "03769295048537",
+   "lot": "S62629173",
+   "expiry": "2026-10-18",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0101",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "unreadable",
+  "raw_code": "",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0102",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "VP00550591",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0103",
+  "supplier": "S3",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376636749306631030119001726030510S32606468",
+  "expected": {
+   "gtin": "03766367493066",
+   "lot": "S32606468",
+   "expiry": "2026-03-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": 11900
+  }
+ },
+ {
+  "id": "parcel-0104",
+  "supplier": "S2",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3766919074057",
+  "expected": {
+   "gtin": "03766919074057",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0105",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3763859260595",
+  "expected": {
+   "gtin": "03763859260595",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0106",
+  "supplier": "S3",
+  "product": "Courgettes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "proprietary",
+  "raw_code": "VP00858167",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0107",
+  "supplier": "S3",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376460701026431030077001726031010S32606959",
+  "expected": {
+   "gtin": "03764607010264",
+   "lot": "S32606959",
+   "expiry": "2026-03-10",
+   "expiry_kind": "DLC",
+   "net_weight_g": 7700
+  }
+ },
+ {
+  "id": "parcel-0108",
+  "supplier": "S5",
+  "product": "Pommes Gala cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376734269008131030076501726031110S52607015",
+  "expected": {
+   "gtin": "03767342690081",
+   "lot": "S52607015",
+   "expiry": "2026-03-11",
+   "expiry_kind": "DLC",
+   "net_weight_g": 7650
+  }
+ },
+ {
+  "id": "parcel-0109",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3769333426112",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0110",
+  "supplier": "S5",
+  "product": "Carottes cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376144191079831030072001726030510S52606499",
+  "expected": {
+   "gtin": "03761441910798",
+   "lot": "S52606499",
+   "expiry": "2026-03-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": 7200
+  }
+ },
+ {
+  "id": "parcel-0111",
+  "supplier": "S6",
+  "product": "Noix de cajou vrac 10 kg",
+  "category": "fruits_secs",
+  "kind": "bulk",
+  "code_type": "ean13",
+  "raw_code": "3769333426112",
+  "expected": {
+   "gtin": "03769333426112",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0112",
+  "supplier": "S4",
+  "product": "Flocons d'avoine 500 g",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "gs1_128",
+  "raw_code": "01037638592605951727021910S42705049",
+  "expected": {
+   "gtin": "03763859260595",
+   "lot": "S42705049",
+   "expiry": "2027-02-19",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0113",
+  "supplier": "S1",
+  "product": "Riz basmati 1 kg",
+  "category": "cereales",
+  "kind": "packaged",
+  "code_type": "ean13",
+  "raw_code": "3763223357388",
+  "expected": {
+   "gtin": "03763223357388",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0114",
+  "supplier": "S1",
+  "product": "Pois chiches 500 g",
+  "category": "legumineuses",
+  "kind": "packaged",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376349860156810S12710761\u001d17270417",
+  "expected": {
+   "gtin": "03763498601568",
+   "lot": "S12710761",
+   "expiry": "2027-04-17",
+   "expiry_kind": "DLC",
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0115",
+  "supplier": "S1",
+  "product": "Lentilles corail sac 25 kg",
+  "category": "legumineuses",
+  "kind": "bulk",
+  "code_type": "gs1_128",
+  "raw_code": "010376266620949031030250001727072810S12720966",
+  "expected": {
+   "gtin": "03762666209490",
+   "lot": "S12720966",
+   "expiry": "2027-07-28",
+   "expiry_kind": "DLC",
+   "net_weight_g": 25000
+  }
+ },
+ {
+  "id": "parcel-0116",
+  "supplier": "S5",
+  "product": "Tomates grappe cagette",
+  "category": "legumes",
+  "kind": "produce",
+  "code_type": "ean13",
+  "raw_code": "3765696258919",
+  "expected": {
+   "gtin": "03765696258919",
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0117",
+  "supplier": "S5",
+  "product": "Clémentines Corse cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_128",
+  "raw_code": "010376130315097331030095001726030510S52606464",
+  "expected": {
+   "gtin": "03761303150973",
+   "lot": "S52606464",
+   "expiry": "2026-03-05",
+   "expiry_kind": "DLC",
+   "net_weight_g": 9500
+  }
+ },
+ {
+  "id": "parcel-0118",
+  "supplier": "S2",
+  "product": "Noix de cajou 250 g",
+  "category": "fruits_secs",
+  "kind": "packaged",
+  "code_type": "proprietary",
+  "raw_code": "SUP-FRU-230691",
+  "expected": {
+   "gtin": null,
+   "lot": null,
+   "expiry": null,
+   "expiry_kind": null,
+   "net_weight_g": null
+  }
+ },
+ {
+  "id": "parcel-0119",
+  "supplier": "S3",
+  "product": "Poires Conférence cagette",
+  "category": "fruits",
+  "kind": "produce",
+  "code_type": "gs1_datamatrix",
+  "raw_code": "]d2010376138741462610S32606874\u001d172603093103011550",
+  "expected": {
+   "gtin": "03761387414626",
+   "lot": "S32606874",
+   "expiry": "2026-03-09",
+   "expiry_kind": "DLC",
+   "net_weight_g": 11550
+  }
+ }
+]

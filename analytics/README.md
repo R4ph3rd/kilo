@@ -38,3 +38,34 @@ The module docs are silent on these; each is a choice.
 10. `select_dynamic`: sorted by score desc then id asc, top `n` (default 18, allowed 12..18).
 11. Weights: defaults 0.5/0.3/0.2, overridable per vector (`weights`).
 12. Expired lots (days_to_dlc < 0) stay eligible with clearance 1. Whether expired lots must be blocked from the grid is a product question, not decided here.
+
+## Synthetic data
+
+All of this is synthetic and seeded (default seed 42). The assumptions below are choices, not measurements: do not quote results as real-world evidence. They stand in until real phase 0 parcel samples exist.
+
+```
+uv run python -m kilo_analytics.synthetic fixtures        # regenerate both committed fixtures
+uv run python -m kilo_analytics.synthetic parcels --out fixtures/parcels_sample.json [--seed 42 --n 120]
+uv run python -m kilo_analytics.synthetic store-month --kind bulk --out fixtures/store_month_bulk.json
+uv run python -m kilo_analytics.synthetic store-year --kind bulk|produce --out out/store_year_bulk.jsonl.gz
+```
+
+Same seed gives the same bytes (gzip written with mtime 0). The year files (about 0.9 MB gzipped each) are generated on demand into `out/` (git-ignored) and not committed.
+
+### Parcels (`fixtures/parcels_sample.json`, 120 items, 6 suppliers, 17 product templates)
+
+- Code mix (assumption): 35 % GS1-128 (01+10+17, plus 3103 for bulk and produce), 25 % EAN-13 only, 15 % GS1 DataMatrix (`]d2`, GS after the lot, lot placed before the date so a separator is exercised; about half of the non-produce ones use AI 15 so expiry_kind is DDM), 15 % proprietary supplier codes, 10 % unreadable (empty string). Counts are exact (largest remainder), order shuffled. GS1-128 strings carry a `]C1` prefix half of the time.
+- Valid GS1 check digits everywhere. `expected.gtin` is always 14 digits (EAN-13 left-padded with 0). EAN-13, proprietary and unreadable items expect null lot, expiry and weight.
+- `expected.net_weight_g` comes from 3103 (kg, 3 decimals, so grams). Packaged goods carry no weight AI. AI 17 means DLC, AI 15 means DDM; dry packaged goods with AI 17 are a simplification.
+- `src/kilo_analytics/gs1.py` is an independent parser and encoder (AIs 01, 10, 15, 17, 310n; DD=00 means end of month). Tests decode every GS1 string back to `expected`.
+
+### Store year (`store_year(seed, kind, days=365)`)
+
+- Output: a meta header (columns, product table) then compact event rows, one per JSON line: `delivery, fill, sale, waste, stockout`. Dates are ISO strings, quantities are integers (grams, or units for `unit` products).
+- Store: opens Monday to Saturday (313 days in 2026, starting 2026-01-01), about 150 tickets per open day (weekday factors 0.8, 0.9, 1.0, 1.0, 1.2, 1.5 normalised to a mean of 150, gaussian noise 6 %), 1 + Poisson(2) lines per ticket (about 3, no duplicate product in a ticket). Year sample: bulk 146 987 sale lines, 47 011 tickets; produce 142 157 sale lines, 47 005 tickets.
+- Catalogue: bulk 28 products (legumes, cereals, flours, dried fruit, pasta), greengrocer 22 products (a few sold by the unit). Popularity is Zipf-like (exponent 0.9). Line quantity is lognormal (median 350 g bulk, 800 g produce, sigma 0.5), rounded to 10 g, 50 to 3000 g.
+- Replenishment: order-up-to rule on expected demand. Bulk: deliveries Tue and Fri, reorder below 6 days of cover, order up to 16 days, packs of 10 or 25 kg, DDM 150 to 400 days. Produce: Tue, Thu, Sat, reorder below 2.5 days, up to 4 days, crates, DLC 5 to 12 days (units 4 to 9). 3 % of orders fail (supplier shortfall), which produces stock-outs. Opening stock is delivered on day 1. One lot per delivery line.
+- Bulk bins: one bin per product holding one lot. When the bin is empty, a `fill` takes up to 15 kg (8 kg for 10 kg packs) from the backroom lot with the earliest expiry; `closes_lot` names the previous bin lot. Sales take from the bin lot and split across two rows when a refill happens mid line.
+- Produce: sales are allocated FEFO across lots on hand (earliest expiry first). Expired remainders are written off the day after expiry (`waste`). Missing quantity is a `stockout` row, not a sale.
+- Checks in `tests/test_synthetic.py`: no sale before reception or after expiry, never more than the lot holds, FEFO on fills and sales, stock-outs only when nothing is available, ticket and line volumes within range.
+- Month sample `fixtures/store_month_bulk.json`: the first 30 days (bulk, seed 42) including the opening stock build, about 0.6 MB.
