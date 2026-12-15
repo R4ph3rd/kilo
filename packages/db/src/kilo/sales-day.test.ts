@@ -276,6 +276,8 @@ describe.skipIf(!present)('sales_day.json replay', () => {
       expect(st.stockByLot.get(lot), lot).toBe(qty);
     expect((await store.verify()).ok).toBe(true);
     // a second Z for the same day is rejected
-    await expect(kilo.closeDay(0, 0)).rejects.toMatchObject({ code: 'day_already_closed' });
+    await expect(kilo.closeDay(0, 0, fx.businessDate)).rejects.toMatchObject({
+      code: 'day_already_closed',
+    });
   });
 });

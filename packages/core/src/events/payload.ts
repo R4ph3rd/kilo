@@ -286,6 +286,7 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     lines: arrayOf(saleLine),
     totalMicros: int,
     reason: nullable(anyStr),
+    openedAt: optional(str),
   }),
   'cash.drawer_opened': obj({ reason: oneOf('sale', 'manual') }),
   'day.closed': obj({

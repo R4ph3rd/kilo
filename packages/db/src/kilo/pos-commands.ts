@@ -288,6 +288,12 @@ function lotStocks(state: KiloState, productId: Id, consumed: Map<Id, number>): 
   return out;
 }
 
+function isCalendarDay(d: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+}
+
 export function createPosCommands(deps: PosDeps) {
   const { command, emit, store, makeId, actor, clock, deviceId } = deps;
 
@@ -301,11 +307,37 @@ export function createPosCommands(deps: PosDeps) {
     s: KiloState,
     draft: TicketDraft,
     reason: string | null,
+    openedAt?: string,
   ): Promise<KiloEvent | null> {
     need(s, 'sell');
     if (!draft || !Array.isArray(draft.lines) || draft.lines.length === 0) return null;
+    // One outcome per ticket id: a second abandon writes nothing and returns the first event.
+    if (draft.id !== undefined) {
+      const prior = s.abandonedByTicket.get(draft.id);
+      if (prior) return prior;
+    }
     const now = clock();
-    const pd = priceDraft(s, draft, now, false);
+    // FISCAL: a recovered ticket is priced and dated at the time it was opened, while that day
+    // is still open; otherwise it goes on the current business day at the recovery time.
+    // The event's own write time stays the append time (hash chain order is untouched).
+    let pricedAt = now;
+    let businessDay = businessDayAt(s, deviceId, now);
+    if (openedAt !== undefined && !Number.isNaN(new Date(openedAt).getTime()) && openedAt <= now) {
+      const day = parisDay(openedAt);
+      if (!s.closures.has(dayKey(deviceId, day))) {
+        pricedAt = openedAt;
+        businessDay = day;
+      }
+    }
+    let pd: PricedDraft;
+    try {
+      pd = priceDraft(s, draft, pricedAt, false);
+    } catch (err) {
+      // No snapshot in force at the opening time: fall back to the recovery time and day.
+      if (pricedAt === now) throw err;
+      businessDay = businessDayAt(s, deviceId, now);
+      pd = priceDraft(s, draft, now, false);
+    }
     pd.lines.forEach((l) => (l.id = makeId()));
     const [e] = await emit([
       {
@@ -314,11 +346,12 @@ export function createPosCommands(deps: PosDeps) {
         payload: {
           ticketId: draft.id ?? makeId(),
           deviceId,
-          businessDay: businessDayAt(s, deviceId, now),
+          businessDay,
           cashierId: draft.cashierId ?? actor,
           lines: pd.lines,
           totalMicros: pd.totals.totalMicros,
           reason,
+          ...(openedAt !== undefined ? { openedAt } : {}),
         },
       },
     ]);
@@ -340,6 +373,8 @@ export function createPosCommands(deps: PosDeps) {
         const saleId = draft.id ?? makeId();
         if (s.salesById.has(saleId))
           throw new KiloError('duplicate_ticket', `ticket ${saleId} is already sold`);
+        if (s.abandonedByTicket.has(saleId))
+          throw new KiloError('duplicate_ticket', `ticket ${saleId} is already abandoned`);
         const consumed = new Map<Id, number>();
         const moves: EventDraft[] = [];
         const active: SaleLine[] = [];
@@ -429,11 +464,10 @@ export function createPosCommands(deps: PosDeps) {
         const open = await drafts.loadOpen();
         if (!open) return null;
         const id = open.id;
-        let done = s.salesById.has(id);
-        if (!done)
-          for (const list of s.abandonedByDay.values())
-            if (list.some((a) => a.ticketId === id)) done = true;
-        const e = done ? null : await abandon(s, { ...open.draft, id }, 'interrupted');
+        const done = s.salesById.has(id) || s.abandonedByTicket.has(id);
+        const e = done
+          ? null
+          : await abandon(s, { ...open.draft, id }, 'interrupted', open.openedAt);
         await drafts.clearOpen();
         return e;
       });
@@ -603,11 +637,14 @@ export function createPosCommands(deps: PosDeps) {
         const current = businessDayAt(s, deviceId, now);
         const oldest = oldestUnclosedDay(s, deviceId, now);
         const target = day ?? oldest;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) bad('day must be YYYY-MM-DD');
+        if (!isCalendarDay(target)) bad('day must be a real date, YYYY-MM-DD');
+        // FISCAL: refuse a day after today's Paris calendar date (not after the business day,
+        // which may already be ahead of the calendar once a Z has closed today).
+        const today = parisDay(now);
+        if (target > today)
+          bad(`day ${target} is after today ${today}; the next Z is due on ${target}`);
         if (s.closures.has(dayKey(deviceId, target)))
           throw new KiloError('day_already_closed', `day ${target} already closed`);
-        if (target > current)
-          bad(`day ${target} is later than the current business day ${current}`);
         if (target > oldest)
           throw new KiloError(
             'earlier_day_unclosed',
@@ -619,6 +656,10 @@ export function createPosCommands(deps: PosDeps) {
           (s.salesByDay.get(key)?.length ?? 0) +
           (s.refundsByDay.get(key)?.length ?? 0) +
           (s.abandonedByDay.get(key)?.length ?? 0);
+        // An earlier day with no activity is not a business day to close. The current business
+        // day with no activity stays allowed (empty Z at the end of a day with no sale).
+        if (active === 0 && target < current)
+          throw new KiloError('day_empty', `day ${target} has no activity`);
         // Nothing happened since the Z of today: this would be a second Z for the same day.
         if (day === undefined && active === 0 && last !== undefined && last >= parisDay(now))
           throw new KiloError('day_already_closed', `day ${last} already closed`);
