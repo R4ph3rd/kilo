@@ -82,10 +82,10 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 | K-DSY-008 | design-system-agent | sonnet | DONE | PaymentPanel received amount, ticket line selection, `eurPrecise` |
 | K-PLT-025 | backend-builder | sonnet | DONE | M1 R2-1 (bin lot by fill time), R2-2 (incremental IndexedDB, warm projection) |
 | K-PLT-026 | build-agent | haiku | DONE | M1 R2-5 (pair script documented, desktop dev-depends on server) |
-| K-RCV-008 | frontend-builder | sonnet | IN_PROGRESS | Online-only first run, identity kept in IndexedDB (R2-4), supplier pack confirmation (R2-7) |
-| K-POS-006 | frontend-builder | sonnet | IN_PROGRESS | POS screens use synced settings, item codes, received cash, line actions, business day |
-| K-PLT-027 | build-agent | sonnet | IN_PROGRESS | `pg` dependency, PostgreSQL service in CI, dev script |
-| K-PLT-028 | backend-builder | sonnet | TODO | PostgreSQL repository: events, device registry, pairing; schema migrations |
+| K-RCV-008 | frontend-builder | sonnet | DONE | Online-only first run, identity kept in IndexedDB (R2-4), supplier pack confirmation (R2-7) |
+| K-POS-006 | frontend-builder | sonnet | DONE | POS screens use synced settings, item codes, received cash, line actions, business day |
+| K-PLT-027 | build-agent | sonnet | DONE | `pg` dependency, PostgreSQL service in CI, dev script |
+| K-PLT-028 | backend-builder | sonnet | DONE | PostgreSQL repository: events (append-only triggers), device registry, pairing; schema migrations; R2-3 (trustProxy, device revoke). Open: production needs a `kilo_app` role before first boot (human gate, deployment) |
 | K-PLT-017 | backend-builder | sonnet | SUPERSEDED | Covered by K-PLT-019 (incremental import) and K-PLT-023 (payload guards) |
 
 ## Human decisions (2026-12-15, after the M1 approval)
