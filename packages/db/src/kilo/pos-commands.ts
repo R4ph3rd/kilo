@@ -6,6 +6,7 @@ import {
   extractVat,
   fromBigInt,
   micros,
+  labelPriceGrams,
   paidLineTotals,
   priceLine,
   refundUnits,
@@ -116,6 +117,7 @@ export function priceDraft(
     let input: LineInput;
     let snapshotId: string;
     let productId: string;
+    let labelKg: { grams: number | null } | null = null;
     switch (l.kind) {
       case 'unit': {
         const p = product(l.productId);
@@ -178,8 +180,13 @@ export function priceDraft(
           vatBps: p.vatBps,
           ...disc,
         };
-        snapshotId = state.currentSnapshot(p.id, nowIso)?.id ?? 'label';
+        const snap = state.currentSnapshot(p.id, nowIso);
+        snapshotId = snap?.id ?? 'label';
         productId = p.id;
+        if (p.saleUnit === 'kg') {
+          // Stock estimate from the label amount, not a scale reading (invariant 4).
+          labelKg = { grams: labelPriceGrams(l.amountMicros, snap?.unitPriceMicros ?? null) };
+        }
         break;
       }
       case 'free': {
@@ -207,8 +214,12 @@ export function priceDraft(
     const line: SaleLine = {
       id: '',
       productId,
-      unit: weighed ? 'kg' : 'piece',
-      quantity: (amountOnly ? 1000 : (pl.quantity as number)) as SaleLine['quantity'],
+      unit: weighed || labelKg ? 'kg' : 'piece',
+      quantity: (labelKg
+        ? (labelKg.grams ?? 0)
+        : amountOnly
+          ? 1000
+          : (pl.quantity as number)) as SaleLine['quantity'],
       unitPriceMicros: amountOnly ? pl.grossTotalMicros : (pl.unitPriceMicros as never),
       priceSnapshotId: snapshotId,
       vatBps: pl.vatBps,
@@ -221,6 +232,10 @@ export function priceDraft(
       line.tareGrams = pl.tareGrams as never;
     }
     if (pl.discountMicros > 0) line.discountMicros = pl.discountMicros;
+    if (labelKg) {
+      if (labelKg.grams === null) line.stockFlag = 'no_price_snapshot';
+      else line.quantityDerived = true;
+    }
     if (pl.kind === 'free') line.categoryId = pl.categoryId as string;
     lines.push(line);
   });

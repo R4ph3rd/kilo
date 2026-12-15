@@ -140,6 +140,8 @@ const saleLine = obj({
   tareGrams: optional(nonNegInt),
   discountMicros: optional(int),
   categoryId: optional(anyStr),
+  quantityDerived: optional(bool),
+  stockFlag: optional(oneOf('no_price_snapshot')),
 });
 const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
 const vatLine = obj({ vatBps: nonNegInt, baseHtMicros: int, vatMicros: int, ttcMicros: int });

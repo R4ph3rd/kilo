@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { allocateFefo, drawOrder, type LotStock } from './allocate.js';
 import { computeZ } from './closing.js';
-import { computeTicket } from './ticket.js';
+import { labelPriceGrams } from './label.js';
 import { priceLine } from './line.js';
 import { paidLineTotals, refundUnits } from './paid.js';
 import { computeRefund } from './refund.js';
+import { computeTicket } from './ticket.js';
 
 /** Small deterministic PRNG (mulberry32) for property tests, no extra dependency. */
 function rng(seed: number) {
@@ -303,5 +304,23 @@ describe('F7 guards', () => {
       payments: [{ method: 'cash', amountMicros: 1_000_000 }],
     } as never);
     expect(r).toEqual({ ok: false, error: 'invalid_discount' });
+  });
+});
+
+describe('labelPriceGrams', () => {
+  it.each([
+    [1_200_000, 4_000_000, 300],
+    [1_000_000, 3_000_000, 333],
+    [2_000_000, 3_000_000, 667],
+    [2_000, 4_000_000, 1], // 0.5 g rounds half up
+    [1_999, 4_000_000, 0],
+    [0, 4_000_000, 0],
+  ])('amount %i at %i per kg gives %i g', (a, p, g) => {
+    expect(labelPriceGrams(a, p)).toBe(g);
+  });
+  it('returns null without a usable price', () => {
+    expect(labelPriceGrams(1_000_000, null)).toBeNull();
+    expect(labelPriceGrams(1_000_000, 0)).toBeNull();
+    expect(labelPriceGrams(-1, 4_000_000)).toBeNull();
   });
 });
