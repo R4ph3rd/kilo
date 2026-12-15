@@ -80,6 +80,9 @@ const productFields: Shape = {
   allergens: arrayOf(anyStr),
   defaultOrigin: optional(anyStr),
   dlcKind,
+  itemCode: optional((v) =>
+    typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
+  ),
 };
 const { id: _pid, ...productChangeFields } = productFields;
 void _pid;
@@ -301,9 +304,9 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   'settings.changed': obj({
     key: str,
     value: (v) =>
-      v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v)
+      v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isSafeInteger(v)
         ? undefined
-        : 'string|number|boolean|null',
+        : 'string|integer|boolean|null',
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
 };

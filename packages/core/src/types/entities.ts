@@ -32,6 +32,8 @@ export interface Product {
   allergens: string[];
   defaultOrigin: string | null;
   dlcKind: DlcKind;
+  /** In-store weighed-label item code (1 to 13 digits), unique per store. */
+  itemCode?: string;
 }
 
 export interface SupplierProduct {
