@@ -1,6 +1,6 @@
 # CI and delivery
 
-Workflow: `.github/workflows/ci.yml`. Concurrency is one run per ref; non-main runs are cancelled when superseded.
+Workflow: `.github/workflows/ci.yml`. Concurrency is one run per event type and ref (a dispatch run is never cancelled by a push run); non-main runs are cancelled when superseded.
 
 ## What runs when
 
@@ -13,8 +13,14 @@ Workflow: `.github/workflows/ci.yml`. Concurrency is one run per ref; non-main r
 | `build-android` | ubuntu | same | Capacitor sync, `gradlew assembleDebug` -> artifact `kilo-android` (APK) |
 | `build-ios` | macos | same | Capacitor sync, `xcodebuild` for the simulator, unsigned -> artifact `kilo-ios` (zipped `.app`) |
 
+Android job: `android-actions/setup-android` is given an explicit `packages:` list (`platform-tools`, `platforms;android-37`, `build-tools;37.0.0`) because its default list installs the legacy `tools` package, which fails. Versions follow the Capacitor 9 template (compileSdk and targetSdk 37, AGP 9.4.1, Gradle 9.8.2). The APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 Capacitor 9 needs Node 24 and Java 21, so the two mobile jobs use them; other jobs use Node 22.
 The `android/` and `ios/` projects are generated in CI (`cap add`) and are not committed.
+
+## Environment variables
+
+- `VITE_STORYBOOK_URL` (build time, optional): absolute URL of a hosted Storybook. In the browser the app links to `/storybook/`; in the Tauri and Capacitor shells there is no local Storybook, so the link is shown only when this variable is set. Unset in CI today, so native builds hide the link.
 
 ## Run locally
 
