@@ -64,6 +64,17 @@ Wave 3b: K-PRC-008 and K-DSY-013 in parallel, then K-PRC-009. K-PRC-007 follows 
 
 Deferred (minor, listed for the review): a per-card ignore reason on `PriceReviewCard`; editable label text overrides in `LabelTemplateConfig`; a logo file picker; one browser print dialog per paper size; the "contrôle de stock" marker in Retours (needs `RefundSelector` and `RefundableLine` changes); binding blocked labels when a price is validated on another device; a printer-failure event. Also deferred: `WeighingLabel.itemCode` still required when `ean13` is given. Open for the human: cashiers do not have `label.print`.
 
+
+## Review round 1 fixes (CHANGES_REQUESTED, 3 MAJOR)
+
+| ID | Findings | Owner | Model | Acceptance |
+| --- | --- | --- | --- | --- |
+| K-PRC-011 | F1 (cashier `label.print`, per spec `mvp-spec.md:53`), F3 (exact 3 % on rounded costs), F4 (overflow throws), F6 (whole cents) | backend-builder | sonnet | `pnpm --filter @kilo/db test && pnpm --filter @kilo/core test` with the brief's new tests |
+| K-PRC-012 | F2 (bin refill queues the bin label, per spec `mvp-spec.md:237`) | backend-builder | sonnet | `pnpm --filter @kilo/db test` with `fillContainer` label tests; e2e green |
+| K-PRC-013 | F1 UI, F5 (manual tab shows the minimum), F11 NITs | frontend-builder | sonnet | `pnpm --filter @kilo/desktop test` with cashier and minimum-price tests |
+
+Orchestrator decisions: F1 and F2 follow the spec, which is explicit. F6 default: whole cents required, off-step manual prices allowed (asked in the human packet). F7 (Retours marker) stays deferred to M4 and goes to the human packet. F8 to F10 go to the packet.
+
 ## Waves
 
 1. **Wave 1 (contracts, reference data, components, carried fixes):** K-ANA-004, K-PRC-001, K-PRC-002, K-DSY-012 and K-PLT-034, all in parallel. K-PRC-001 starts on the 60 existing vectors and picks up the new ones when K-ANA-004 lands.
