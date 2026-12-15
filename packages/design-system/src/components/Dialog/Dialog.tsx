@@ -9,6 +9,8 @@ export interface DialogProps extends CommonProps {
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Disables the confirm button (for example while a form is incomplete). Cancel and Escape stay available. */
+  confirmDisabled?: boolean;
   /** Render without the scrim (for documentation or embedding). */
   inline?: boolean;
   onConfirm?: () => void;
@@ -24,6 +26,7 @@ export function Dialog({
   confirmLabel,
   cancelLabel = 'Annuler',
   danger,
+  confirmDisabled,
   onConfirm,
   onCancel,
   inline,
@@ -79,7 +82,12 @@ export function Dialog({
         <Button variant="secondary" size="lg" onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button variant={danger ? 'danger' : 'primary'} size="lg" onClick={onConfirm}>
+        <Button
+          variant={danger ? 'danger' : 'primary'}
+          size="lg"
+          disabled={confirmDisabled}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </Button>
       </div>

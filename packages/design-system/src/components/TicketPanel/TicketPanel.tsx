@@ -8,7 +8,10 @@ import { TicketLine, type TicketLineProps } from '../TicketLine/TicketLine';
 export type TicketPanelLine = Omit<TicketLineProps, 'onRemove'> & { id?: string };
 
 export interface TicketPanelProps extends CommonProps {
+  /** Working number of the ticket, shown in the title. */
   number: string;
+  /** Fiscal ticket number once assigned (already formatted), shown in the header next to the count. */
+  ticketNumber?: string;
   lines?: TicketPanelLine[];
   /** Integer micro-euros, displayed rounded to the cent. */
   discount?: number;
@@ -21,6 +24,7 @@ export interface TicketPanelProps extends CommonProps {
 
 export function TicketPanel({
   number,
+  ticketNumber,
   lines = [],
   discount = 0,
   onPay,
@@ -47,7 +51,10 @@ export function TicketPanel({
     >
       <header>
         <b className="heading">Ticket {number}</b>
-        <span className="caption">{active.length} lignes</span>
+        <span className="caption">
+          {ticketNumber && <span className="kl-ticket__no">N° {ticketNumber} · </span>}
+          {active.length} lignes
+        </span>
       </header>
       <div className="kl-ticket__lines">
         {lines.length ? (
@@ -64,7 +71,7 @@ export function TicketPanel({
         )}
       </div>
       <footer>
-        {discount > 0 && (
+        {discountCents > 0 && (
           <div className="kl-ticket__row">
             <span>Remise</span>
             <span>−{eur(discount)}</span>

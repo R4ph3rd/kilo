@@ -6,6 +6,8 @@ export type Reason = 'top' | 'new' | 'expiring';
 
 export interface ReasonTagProps extends CommonProps {
   reason: Reason;
+  /** Replaces the default words (already translated), for example a specific reason in the dynamic zone. */
+  label?: string;
 }
 
 const REASONS: Record<Reason, [Tone, IconName, string]> = {
@@ -14,11 +16,11 @@ const REASONS: Record<Reason, [Tone, IconName, string]> = {
   expiring: ['citrus', 'clock', 'À écouler'],
 };
 
-export function ReasonTag({ reason, ...common }: ReasonTagProps) {
+export function ReasonTag({ reason, label, ...common }: ReasonTagProps) {
   const [t, i, l] = REASONS[reason];
   return (
     <Badge tone={t} icon={i} {...common}>
-      {l}
+      {label ?? l}
     </Badge>
   );
 }

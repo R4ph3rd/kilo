@@ -1,39 +1,85 @@
 import { cx, type CommonProps } from '../../internal/cx';
-import { Badge } from '../Badge/Badge';
+import { Badge, type Tone } from '../Badge/Badge';
 import { Button } from '../Button/Button';
 import { eur } from '../eur/eur';
-import { Icon } from '../Icon/Icon';
+import { Icon, type IconName } from '../Icon/Icon';
+
+export type ScaleState = 'stable' | 'settling' | 'disconnected';
 
 export interface ScaleReadoutProps extends CommonProps {
   product: string;
-  /** Weight exactly as read from the scale, already formatted (never rounded here). */
-  weight: string;
+  /** Weight in kg exactly as read from the scale, already formatted (never rounded here). */
+  weight?: string;
+  /** Weight in integer grams, displayed as kg with three decimals by exact integer division. Use instead of `weight`. */
+  grams?: number;
+  /** Container weight in kg, exactly as read. */
   tare?: string;
+  /** Container weight in integer grams (see `grams`). */
+  tareGrams?: number;
   /** Integer micro-euros. */
   pricePerKg: number;
-  /** Integer micro-euros. */
-  total: number;
+  /** Integer micro-euros. Hidden unless the weight is stable. */
+  total?: number;
+  /** `stable`, `settling` (weight still moving) or `disconnected` (no reading). Wins over `stable`. */
+  state?: ScaleState;
+  /** Legacy switch: `false` means `settling`. */
   stable?: boolean;
   onAdd?: () => void;
 }
 
+const GRAMS_PER_KG = 1000;
+
+/** Integer grams to a kg string with three decimals, exact (no rounding): 742 gives `0,742`. */
+export function formatGrams(grams: number): string {
+  if (!Number.isSafeInteger(grams) || grams < 0) {
+    throw new TypeError(`grams must be a non-negative integer, got ${String(grams)}`);
+  }
+  const rest = grams % GRAMS_PER_KG;
+  return `${(grams - rest) / GRAMS_PER_KG},${String(rest).padStart(3, '0')}`;
+}
+
+const STATE_VIEW: Record<ScaleState, { tone: Tone; icon: IconName; badge: string; hint?: string }> =
+  {
+    stable: { tone: 'leaf', icon: 'check', badge: 'Poids stable' },
+    settling: {
+      tone: 'amber',
+      icon: 'clock',
+      badge: 'En cours de pesée',
+      hint: 'Attendez que le poids se stabilise.',
+    },
+    disconnected: {
+      tone: 'danger',
+      icon: 'offline',
+      badge: 'Balance déconnectée',
+      hint: 'Aucune pesée reçue : vérifiez le câble et l’alimentation de la balance.',
+    },
+  };
+
 export function ScaleReadout({
   product,
   weight,
+  grams,
   tare,
+  tareGrams,
   pricePerKg,
-  total,
+  total = 0,
+  state,
   stable = true,
   onAdd,
   className,
   id,
   'data-testid': testId,
 }: ScaleReadoutProps) {
+  const st: ScaleState = state ?? (stable ? 'stable' : 'settling');
+  const view = STATE_VIEW[st];
+  const shown = weight ?? (grams === undefined ? '' : formatGrams(grams));
+  const shownTare = tare ?? (tareGrams === undefined ? '0,000' : formatGrams(tareGrams));
   return (
     <section
       className={cx('kl-scale', className)}
       id={id}
       data-testid={testId}
+      data-state={st}
       aria-label="Balance"
     >
       <div className="kl-scale__head">
@@ -41,18 +87,18 @@ export function ScaleReadout({
           <Icon name="scale" />
           {product}
         </span>
-        <Badge tone={stable ? 'leaf' : 'amber'}>
-          {stable ? 'Poids stable' : 'En cours de pesée'}
+        <Badge tone={view.tone} icon={view.icon}>
+          {view.badge}
         </Badge>
       </div>
       <output className="display-xl">
-        {weight}
+        {st === 'disconnected' ? '—' : shown}
         <small> kg</small>
       </output>
       <dl>
         <div>
           <dt>Tare</dt>
-          <dd>{tare ?? '0,000'} kg</dd>
+          <dd>{shownTare} kg</dd>
         </div>
         <div>
           <dt>Prix au kilo</dt>
@@ -60,10 +106,15 @@ export function ScaleReadout({
         </div>
         <div>
           <dt>À payer</dt>
-          <dd>{stable ? eur(total) : '—'}</dd>
+          <dd>{st === 'stable' ? eur(total) : '—'}</dd>
         </div>
       </dl>
-      <Button variant="pay" size="lg" block disabled={!stable} onClick={onAdd}>
+      {view.hint && (
+        <p className="kl-scale__hint" aria-live="polite">
+          {view.hint}
+        </p>
+      )}
+      <Button variant="pay" size="lg" block disabled={st !== 'stable'} onClick={onAdd}>
         Ajouter au ticket
       </Button>
     </section>

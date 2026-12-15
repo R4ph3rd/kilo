@@ -7,6 +7,10 @@ import { ReasonTag, type Reason } from '../ReasonTag/ReasonTag';
 export type ProductCategory = 'bulk' | 'produce' | 'fruit' | 'dry';
 export type StockLevel = 'ok' | 'low' | 'out';
 
+/**
+ * One-tap product tile. `stock="out"` greys the tile and shows Rupture but keeps it tappable:
+ * the app opens a Dialog to confirm the sale (R-G5). `stock="low"` adds a warning badge.
+ */
 export interface ProductTileProps extends CommonProps {
   name: string;
   /** Integer micro-euros. */
@@ -15,6 +19,8 @@ export interface ProductTileProps extends CommonProps {
   category?: ProductCategory;
   image?: string;
   reason?: Reason;
+  /** Words of the reason chip when the default ones are not specific enough (dynamic zone). */
+  reasonLabel?: string;
   stock?: StockLevel;
   pinned?: boolean;
   selected?: boolean;
@@ -28,6 +34,7 @@ export function ProductTile({
   category = 'bulk',
   image,
   reason,
+  reasonLabel,
   stock = 'ok',
   pinned,
   selected,
@@ -49,6 +56,7 @@ export function ProductTile({
       id={id}
       data-testid={testId}
       aria-pressed={selected}
+      data-stock={stock}
       onClick={onAdd}
     >
       <span className="kl-tile__art">
@@ -57,7 +65,7 @@ export function ProductTile({
           {stock === 'out' ? (
             <Badge tone="danger">Rupture</Badge>
           ) : (
-            reason && <ReasonTag reason={reason} />
+            reason && <ReasonTag reason={reason} label={reasonLabel} />
           )}
         </span>
         {stock === 'low' && (

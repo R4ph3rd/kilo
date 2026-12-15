@@ -60,13 +60,24 @@ export type { TicketLineProps } from './components/TicketLine/TicketLine';
 export { TicketPanel } from './components/TicketPanel/TicketPanel';
 export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel/TicketPanel';
 export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
-export type { ScaleReadoutProps } from './components/ScaleReadout/ScaleReadout';
+export { formatGrams } from './components/ScaleReadout/ScaleReadout';
+export type { ScaleReadoutProps, ScaleState } from './components/ScaleReadout/ScaleReadout';
 export { TarePicker } from './components/TarePicker/TarePicker';
 export type { TareContainer, TarePickerProps } from './components/TarePicker/TarePicker';
 export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
 export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
 export { DayClose } from './components/DayClose/DayClose';
-export type { DayCloseProps } from './components/DayClose/DayClose';
+export type { DayCloseProps, DayCloseVatRow } from './components/DayClose/DayClose';
+export { DiscountDialog } from './components/DiscountDialog/DiscountDialog';
+export type { DiscountMode, DiscountDialogProps } from './components/DiscountDialog/DiscountDialog';
+export { HeldTicketList } from './components/HeldTicketList/HeldTicketList';
+export type { HeldTicket, HeldTicketListProps } from './components/HeldTicketList/HeldTicketList';
+export { RefundSelector } from './components/RefundSelector/RefundSelector';
+export type {
+  RefundLine,
+  RefundQuantities,
+  RefundSelectorProps,
+} from './components/RefundSelector/RefundSelector';
 export { ScanField } from './components/ScanField/ScanField';
 export type { ScanState, ScanFieldProps, ScanFieldLabels } from './components/ScanField/ScanField';
 export { ReceptionLine } from './components/ReceptionLine/ReceptionLine';
@@ -124,6 +135,7 @@ export {
   centsToMicros,
   parseCents,
   centsToInput,
+  clampInput,
 } from './components/eur/eur';
 
 export { DEFAULT_NAV } from './components/SideNav/SideNav';

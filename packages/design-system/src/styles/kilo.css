@@ -6,7 +6,7 @@ button:disabled{cursor:not-allowed}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 h2,h3,p,dl,dd,ol{margin:0;padding:0}
 small{font-size:14px;line-height:18px;font-weight:500}
-.heading,.title,.display-lg,.display-xl{margin:0}
+.heading,.title,.display-lg,.display-xl,.kl-card h4{margin:0}
 .kl-icon{flex:none}
 .kl-block{width:100%}
 .kl-row{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center}
@@ -129,6 +129,7 @@ small{font-size:14px;line-height:18px;font-weight:500}
 .kl-line b{font-size:18px;line-height:24px;font-weight:600}
 .kl-line small{color:var(--ink-muted)}
 .kl-line output{font-size:18px;font-weight:700}
+.kl-line .kl-line__discount{color:var(--ink);font-weight:600}
 .kl-line.is-void b,.kl-line.is-void output{text-decoration:line-through;color:var(--ink-muted)}
 .kl-ticket{display:flex;flex-direction:column;width:var(--size-ticket-w);max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
 .kl-ticket header{display:flex;justify-content:space-between;align-items:center;padding:var(--space-4) var(--space-6) var(--space-2)}
@@ -144,6 +145,10 @@ small{font-size:14px;line-height:18px;font-weight:500}
 .kl-scale dl{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-2)}
 .kl-scale dt{font-size:13px;opacity:.8}
 .kl-scale dd{font-size:20px;font-weight:700}
+.kl-scale__hint{margin:0;font-weight:600}
+.kl-scale[data-state=settling]{outline:3px solid var(--ink-inverse);outline-offset:-3px}
+.kl-scale[data-state=disconnected]{outline:3px dashed var(--ink-inverse);outline-offset:-3px}
+.kl-scale[data-state=disconnected] output{opacity:.5}
 .kl-scale .kl-btn:disabled{background:transparent;border-color:currentColor;color:inherit;opacity:.7}
 .kl-tare{display:flex;gap:var(--space-2);flex-wrap:wrap}
 .kl-tare button{display:flex;flex-direction:column;min-width:112px;min-height:var(--size-touch-lg);padding:var(--space-2) var(--space-4);border:2px solid var(--line);border-radius:var(--radius-md);background:var(--surface);text-align:left}
@@ -158,6 +163,15 @@ small{font-size:14px;line-height:18px;font-weight:500}
 .kl-pay__change{padding:var(--space-3) var(--space-4);background:var(--leaf-soft);color:var(--leaf-ink);border-radius:var(--radius-md);font-weight:700}
 .kl-pay__change.is-short{background:var(--amber-soft);color:var(--amber-ink)}
 
+.kl-discount__preview{margin:0;font-weight:700}
+.kl-held,.kl-refund__lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.kl-held__row,.kl-refund__row{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--line);min-height:var(--size-touch-xl)}
+.kl-held__row>div,.kl-refund__row>div{flex:1;display:flex;flex-direction:column;min-width:0}
+.kl-held__row b,.kl-refund__row b{font-size:18px;line-height:24px;font-weight:600}
+.kl-held__row small,.kl-refund__row small{color:var(--ink-muted)}
+.kl-held__row output,.kl-refund__row output{font-size:18px;font-weight:700;min-width:var(--size-touch-xl);text-align:right}
+.kl-refund{display:flex;flex-direction:column;gap:var(--space-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-6)}
+.kl-refund__total{display:flex;justify-content:space-between;align-items:baseline}
 .kl-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)}
 .kl-card>header,.kl-card>footer{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .kl-card>footer{justify-content:flex-start}
