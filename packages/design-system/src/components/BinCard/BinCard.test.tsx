@@ -36,4 +36,18 @@ describe('BinCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remplir' }));
     expect(onRefill).toHaveBeenCalledTimes(1);
   });
+  it('supports the piece unit and label overrides', () => {
+    render(
+      <BinCard
+        {...base}
+        remaining={12}
+        capacity={40}
+        unit="pièce"
+        labels={{ lot: 'Batch', dlc: 'DLC', refill: 'Refill' }}
+      />,
+    );
+    expect(screen.getByText(/12 \/ 40 pièce/)).toBeInTheDocument();
+    expect(screen.getByText(/Batch .* · DLC /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refill' })).toBeInTheDocument();
+  });
 });
