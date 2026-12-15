@@ -20,7 +20,9 @@ import {
   grams,
   micros,
   milliUnits,
+  newId,
 } from '@kilo/core';
+import { t } from '../../i18n';
 import { type CatalogueItem, type Kilo } from '@kilo/db';
 import { type ReceiptDocument, type StoreProfile } from './receipt';
 
@@ -91,7 +93,12 @@ export const emptyDraft = (): TicketDraft => ({ lines: [] });
 export const activeCount = (d: TicketDraft): number =>
   d.lines.length - (d.cancelledLineIndexes?.length ?? 0);
 
-export function addLine(d: TicketDraft, line: DraftLine): TicketDraft {
+/**
+ * The ticket id exists from its first line, synchronously: it is the idempotency key of the
+ * sale and of the recovery event, so it must never be "unknown until a save returns".
+ */
+export function addLine(d0: TicketDraft, line: DraftLine): TicketDraft {
+  const d: TicketDraft = d0.id ? d0 : { ...d0, id: newId() };
   const last = d.lines[d.lines.length - 1];
   const lastIdx = d.lines.length - 1;
   const cancelled = d.cancelledLineIndexes ?? [];
@@ -302,7 +309,7 @@ export function buildTicketDocument(
     ticketNumber: String(sale.ticketNumber ?? ''),
     issuedAt: sale.at,
     header: {
-      name: store.name,
+      name: store.name !== '' ? store.name : t('app.store'),
       addressLines:
         store.address === ''
           ? []
@@ -313,13 +320,24 @@ export function buildTicketDocument(
       ...(store.siret !== '' ? { siret: store.siret } : {}),
       ...(store.vatNumber !== '' ? { vatNumber: store.vatNumber } : {}),
     },
-    lines: sale.lines.map((l) => ({
-      label: names.get(l.productId) ?? l.productId.replace(/^category:/, ''),
-      ...(l.unit === 'kg' ? { grams: grams(l.quantity) } : { milliUnits: milliUnits(l.quantity) }),
-      unitPrice: micros(l.unitPriceMicros),
-      total: l.totalMicros,
-      vatBps: bps(l.vatBps),
-    })),
+    lines: sale.lines.map((l) => {
+      // A price-embedded label on a kg product has no measured weight (the grams are a stock
+      // estimate): print the label amount only, never a weight.
+      const labelOnly = l.kind === 'label_price' && (l.quantityDerived || l.stockFlag);
+      return {
+        label: names.get(l.productId) ?? l.productId.replace(/^category:/, ''),
+        ...(labelOnly
+          ? { milliUnits: milliUnits(1000) }
+          : l.unit === 'kg'
+            ? { grams: grams(l.quantity) }
+            : { milliUnits: milliUnits(l.quantity) }),
+        unitPrice: labelOnly
+          ? micros(l.totalMicros + (l.discountMicros ?? 0))
+          : micros(l.unitPriceMicros),
+        total: l.totalMicros,
+        vatBps: bps(l.vatBps),
+      };
+    }),
     vat: vat.map((v) => ({
       vatBps: v.vatBps,
       base: v.baseHtMicros,

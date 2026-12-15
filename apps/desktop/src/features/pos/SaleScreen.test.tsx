@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POS_PINNED_KEY, POS_WEIGHED_LAYOUT_KEY, decodePinned, encodePinned } from '@kilo/core';
 import { navigate } from '../../app/router';
 import { patternOf } from './model';
@@ -485,6 +485,82 @@ describe('Vente', () => {
     const abandoned = await rig.store.byType('sale.abandoned');
     expect(abandoned).toHaveLength(1);
     expect(abandoned[0]!.payload.reason).toBe('interrupted');
+  });
+
+  it('a slow draft store and two quick adds: 0 sale.abandoned, then one sale under the first id', async () => {
+    const slow = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 25));
+    const save = rig.drafts.saveOpen.bind(rig.drafts);
+    const load = rig.drafts.loadOpen.bind(rig.drafts);
+    vi.spyOn(rig.drafts, 'saveOpen').mockImplementation(async (d) => slow(await save(d)));
+    vi.spyOn(rig.drafts, 'loadOpen').mockImplementation(async () => slow(await load()));
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () =>
+      expect((await load())?.draft.lines[0]).toMatchObject({ quantityMilli: 2000 }),
+    );
+    const id = (await load())!.id;
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    expect(await rig.store.byType('sale.abandoned')).toHaveLength(0);
+    const all = await sales();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.sale.id).toBe(id);
+  });
+
+  it('warns while saving the open ticket fails, and clears the warning on the next success', async () => {
+    const save = rig.drafts.saveOpen.bind(rig.drafts);
+    let fail = true;
+    vi.spyOn(rig.drafts, 'saveOpen').mockImplementation(async (d) => {
+      if (fail) throw new Error('disk full');
+      return save(d);
+    });
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    expect(await screen.findByText(/Ticket en cours non protégé/)).toBeInTheDocument();
+    fail = false;
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(() => expect(screen.queryByText(/Ticket en cours non protégé/)).toBeNull());
+  });
+
+  it('warns a manager that legal mentions are missing, not a cashier', async () => {
+    const { unmount } = renderPos(rig, 'sale');
+    expect(await screen.findByText(/Mentions légales manquantes/)).toBeInTheDocument();
+    unmount();
+    renderPos(rig, 'sale', CASHIER);
+    await screen.findByTestId('catalogue-grid');
+    expect(screen.queryByText(/Mentions légales manquantes/)).toBeNull();
+  });
+
+  it('cancelling a held ticket writes the abandon before removing the draft', async () => {
+    await rig.drafts.hold({
+      lines: [{ kind: 'unit' as const, productId: rig.seed.lentilles, quantityMilli: 1000 }],
+    });
+    const resume = rig.drafts.resume.bind(rig.drafts);
+    const abandonedWhenRemoved: number[] = [];
+    vi.spyOn(rig.drafts, 'resume').mockImplementation(async (id) => {
+      abandonedWhenRemoved.push((await rig.store.byType('sale.abandoned')).length);
+      return resume(id);
+    });
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(await screen.findByRole('button', { name: /En attente \(1\)/ }));
+    await user.click(await screen.findByRole('button', { name: 'Annuler le ticket 1' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: t('pos.held.cancel.title') })).getByRole(
+        'button',
+        { name: t('pos.held.cancel.confirm') },
+      ),
+    );
+    await waitFor(async () => expect(await rig.drafts.list()).toHaveLength(0));
+    expect(abandonedWhenRemoved).toEqual([1]);
+    expect(await rig.store.byType('sale.abandoned')).toHaveLength(1);
   });
 
   it('a completed ticket leaves nothing to recover', async () => {

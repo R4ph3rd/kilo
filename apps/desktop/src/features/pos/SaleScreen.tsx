@@ -51,7 +51,7 @@ import {
   stableOrder,
   type PosData,
 } from './model';
-import { storeProfile } from './receipt';
+import { missingMentions, storeProfile } from './receipt';
 import { PaymentView } from './PaymentView';
 import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
@@ -107,8 +107,8 @@ export function SaleScreen() {
     return next;
   }, []);
   const wasOpen = useRef(false);
-  // Bumped whenever the ticket is replaced, so a late save never stamps its id on the next one.
-  const generation = useRef(0);
+  // Set while saving the open ticket fails: the cashier is told it is not protected.
+  const [saveError, setSaveError] = useState<string | null>(null);
   // Navigating to another section unmounts this screen: on mount, the ticket persisted by the
   // previous mount is resumed (same id, same lines), so it stays open as before. Never blocks
   // the input path: the cashier can already add lines while the slot is being read.
@@ -134,13 +134,14 @@ export function SaleScreen() {
     if (!open) {
       if (wasOpen.current) {
         wasOpen.current = false;
-        void enqueue(() => drafts.clearOpen()).catch(() => undefined);
+        void enqueue(() => drafts.clearOpen()).catch((e: unknown) => setSaveError(errorMessage(e)));
       }
       return;
     }
     wasOpen.current = true;
+    // The ticket has its id from its first line (see `addLine`): a second change never looks
+    // like another ticket while the first save is in flight.
     const snapshot = draft;
-    const gen = generation.current;
     void enqueue(async () => {
       // A new ticket never overwrites another persisted open ticket silently: that one is
       // recorded as abandoned (interrupted) first.
@@ -151,11 +152,9 @@ export function SaleScreen() {
         // An id-less draft would otherwise inherit the id of the ticket in the slot.
         await drafts.clearOpen();
       }
-      const saved = await drafts.saveOpen(snapshot);
-      // Keep the id on the draft: completeSale uses it as the idempotency key.
-      if (!snapshot.id && gen === generation.current)
-        setDraft((d) => (d.id ? d : { ...d, id: saved.id }));
-    }).catch(() => undefined);
+      await drafts.saveOpen(snapshot);
+      setSaveError(null);
+    }).catch((e: unknown) => setSaveError(errorMessage(e)));
   }, [draft, open, drafts, enqueue, recovered, hydrated, kilo]);
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
@@ -281,7 +280,6 @@ export function SaleScreen() {
   };
 
   const resetTicket = () => {
-    generation.current += 1;
     setDraft(emptyDraft());
     setPaying(false);
     setWeighId(null);
@@ -343,7 +341,6 @@ export function SaleScreen() {
   const resume = async (id: string) => {
     const d = await drafts.resume(id);
     if (d) {
-      generation.current += 1;
       setDraft(d);
       setHeldOpen(false);
     }
@@ -360,12 +357,16 @@ export function SaleScreen() {
       fail(e);
     }
   };
+  // The abandon event is written before the held draft is removed: a crash in between keeps the
+  // draft, and the abandon is idempotent per ticket id, so nothing is lost and nothing doubled.
   const dropHeld = async (id: string) => {
-    const d = await drafts.resume(id);
     setCancelHeld(null);
-    if (!d || !kilo) return;
+    if (!kilo) return;
     try {
-      await kilo.abandonTicket(d, 'held_cancelled');
+      const h = (await drafts.list()).find((x) => x.id === id);
+      if (!h) return;
+      await kilo.abandonTicket(h.draft, 'held_cancelled');
+      await drafts.resume(id);
     } catch (e) {
       fail(e);
     }
@@ -425,6 +426,9 @@ export function SaleScreen() {
   const pinned = pinnedIds
     .map((id) => byId.get(id))
     .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
+  const missing = missingMentions(storeProfile(data.settings ?? {}))
+    .map((k) => t(`settings.store.field.${k}`))
+    .join(', ');
   const weighItem = weighId ? byId.get(weighId) : undefined;
 
   const tile = (i: (typeof shown)[number], isPinned: boolean) => (
@@ -527,6 +531,12 @@ export function SaleScreen() {
       {aside ? createPortal(ticket, aside) : ticket}
       {toast && <Toast>{toast}</Toast>}
       {notice && <Banner tone={notice.tone} title={notice.text} />}
+      {saveError && (
+        <Banner tone="warning" title={t('pos.open.unprotected', { reason: saveError })} />
+      )}
+      {isManager && missing.length > 0 && (
+        <Banner tone="warning" title={t('pos.mentions.missing', { list: missing })} />
+      )}
       {paying ? (
         <PaymentView
           total={total}
