@@ -19,3 +19,15 @@ export const WithQr: Story = {
   },
 };
 export const WithoutQr: Story = { args: { ...WithQr.args, binCode: undefined } };
+export const SmallPaperLargeFont: Story = {
+  args: { ...WithQr.args, widthMm: 60, fontScale: 0.8 },
+};
+export const WithLogoAndFewFields: Story = {
+  args: {
+    ...WithQr.args,
+    logoSrc:
+      'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="96" height="28"><rect width="96" height="28" fill="black"/></svg>',
+    logoAlt: 'Logo du magasin',
+    fields: { allergens: false, qr: false },
+  },
+};

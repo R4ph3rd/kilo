@@ -114,4 +114,17 @@ describe('TicketLine', () => {
     render(<TicketLine name="Riz" detail="d" total={1_000_000} />);
     expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument();
   });
+  it('marker: amber badge with icon, hidden on a cancelled line', () => {
+    const base = { name: 'Lentilles', detail: '1 × 2,00 €', total: 2_000_000 };
+    const { rerender } = render(<TicketLine {...base} marker="Contrôle de stock" />);
+    const m = screen.getByText('Contrôle de stock');
+    expect(m).toHaveClass('kl-badge', 'kl-tone-amber');
+    expect(m.querySelector('svg')).not.toBeNull();
+    rerender(<TicketLine {...base} marker="Contrôle de stock" voided />);
+    expect(screen.queryByText('Contrôle de stock')).not.toBeInTheDocument();
+  });
+  it('no marker by default', () => {
+    render(<TicketLine name="A" detail="d" total={1_000_000} />);
+    expect(document.querySelector('.kl-line__marker')).toBeNull();
+  });
 });

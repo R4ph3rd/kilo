@@ -25,4 +25,43 @@ describe('ShelfLabel', () => {
     const { container } = render(<ShelfLabel {...props} unit="pièce" />);
     expect(container.querySelector('output')).toHaveTextContent('6,30 € TTC / pièce');
   });
+  it('paper size, font scale and logo come from props as CSS variables', () => {
+    const { container } = render(
+      <ShelfLabel {...props} widthMm={60} heightMm={40} fontScale={1.25} logoSrc="/logo.svg" />,
+    );
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.style.getPropertyValue('--kl-label-w')).toBe('60mm');
+    expect(el.style.getPropertyValue('--kl-label-h')).toBe('40mm');
+    expect(el.style.getPropertyValue('--kl-label-scale')).toBe('1.25');
+    expect(container.querySelector('img.kl-label__logo')).toHaveAttribute('src', '/logo.svg');
+  });
+  it('default width is set through the variable, not a fixed class size', () => {
+    const { container } = render(<ShelfLabel {...props} />);
+    expect(
+      (container.firstElementChild as HTMLElement).style.getPropertyValue('--kl-label-w'),
+    ).toBe('95mm');
+    expect(container.querySelector('img')).toBeNull();
+  });
+  it('hides fields turned off, keeps name and price', () => {
+    render(
+      <ShelfLabel
+        {...props}
+        binCode="BAC-007"
+        fields={{ origin: false, allergens: false, qr: false }}
+      />,
+    );
+    expect(screen.queryByText(/Origine/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Allergènes/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /QR/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Lentilles vertes')).toBeInTheDocument();
+    expect(screen.getByText(/6,30/)).toBeInTheDocument();
+  });
+  it('labels override the visible text', () => {
+    render(<ShelfLabel {...props} labels={{ origin: 'Origin:', vatSuffix: 'incl. VAT / kg' }} />);
+    expect(screen.getByText('Origin: France')).toBeInTheDocument();
+    expect(screen.getByText('incl. VAT / kg')).toBeInTheDocument();
+  });
+  it('rejects a non-positive width', () => {
+    expect(() => render(<ShelfLabel {...props} widthMm={0} />)).toThrow(RangeError);
+  });
 });

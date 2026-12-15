@@ -18,18 +18,65 @@ describe('PriceReviewCard', () => {
     expect(screen.getByText('3,95 €/kg')).toBeInTheDocument();
     expect(screen.getByText('Réception du 15/12')).toBeInTheDocument();
   });
-  it('fires accept, adjust and ignore', async () => {
+  it('fires accept and ignore', async () => {
     const onAccept = vi.fn();
-    const onAdjust = vi.fn();
     const onIgnore = vi.fn();
-    render(
-      <PriceReviewCard {...props} onAccept={onAccept} onAdjust={onAdjust} onIgnore={onIgnore} />,
-    );
+    render(<PriceReviewCard {...props} onAccept={onAccept} onIgnore={onIgnore} />);
     await userEvent.click(screen.getByRole('button', { name: 'Accepter' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Ajuster' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ignorer' }));
     expect(onAccept).toHaveBeenCalledTimes(1);
-    expect(onAdjust).toHaveBeenCalledTimes(1);
     expect(onIgnore).toHaveBeenCalledTimes(1);
+  });
+  it('adjust opens an amount input prefilled with the proposed price', async () => {
+    const onAdjust = vi.fn();
+    render(<PriceReviewCard {...props} onAdjust={onAdjust} />);
+    expect(screen.queryByLabelText('Nouveau prix')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ajuster' }));
+    const input = screen.getByLabelText('Nouveau prix');
+    expect(input).toHaveValue('3,95');
+    await userEvent.clear(input);
+    await userEvent.type(input, '3,90');
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    expect(onAdjust).toHaveBeenCalledWith(3_900_000);
+  });
+  it('cancel closes the adjust form', async () => {
+    render(<PriceReviewCard {...props} defaultAdjusting />);
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByLabelText('Nouveau prix')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajuster' })).toBeInTheDocument();
+  });
+  it('floor refusal: a price under minPrice is refused, shows the minimum and does not fire', async () => {
+    const onAdjust = vi.fn();
+    render(
+      <PriceReviewCard {...props} minPrice={5_700_000} defaultAdjusting onAdjust={onAdjust} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    expect(screen.getByText('Prix minimal : 5,70 €/kg')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nouveau prix')).toHaveAttribute('aria-invalid', 'true');
+    expect(onAdjust).not.toHaveBeenCalled();
+  });
+  it('a price at or over the floor passes', async () => {
+    const onAdjust = vi.fn();
+    render(
+      <PriceReviewCard
+        {...props}
+        minPrice={3_900_000}
+        defaultAdjusting
+        defaultAdjustValue="3,90"
+        onAdjust={onAdjust}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    expect(onAdjust).toHaveBeenCalledWith(3_900_000);
+  });
+  it('refused: shows the minimum, blocks accept', () => {
+    render(<PriceReviewCard {...props} minPrice={5_700_000} refused />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Prix minimal : 5,70 €/kg');
+    expect(screen.getByRole('button', { name: 'Accepter' })).toBeDisabled();
+  });
+  it('labels override the visible text', () => {
+    render(<PriceReviewCard {...props} labels={{ accept: 'Accept', cost: 'Cost' }} />);
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(screen.getByText('Cost +8 %')).toBeInTheDocument();
   });
 });

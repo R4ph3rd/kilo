@@ -18,3 +18,17 @@ export const Default: Story = {
     newPrice: 3_950_000,
   },
 };
+export const Adjusting: Story = {
+  args: {
+    ...Default.args,
+    minPrice: 3_500_000,
+    defaultAdjusting: true,
+    defaultAdjustValue: '3,90',
+  },
+};
+export const FloorRefusal: Story = {
+  args: { ...Default.args, minPrice: 5_700_000, refused: true },
+};
+export const FloorRefusalInForm: Story = {
+  args: { ...Default.args, minPrice: 5_700_000, refused: true, defaultAdjusting: true },
+};
