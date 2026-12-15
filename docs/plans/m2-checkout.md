@@ -72,3 +72,24 @@ Each decision lists the default that applies if you give none.
 ## Definition of done
 
 All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet written. Merged into the working branch, then `main`.
+
+## Added during the build
+
+| ID | Owner | Model | State | Notes |
+| --- | --- | --- | --- | --- |
+| K-PLT-023 + K-POS-005 | backend-builder, frontend-builder | sonnet | DONE | Merge of the M1 review fixes into M2 (36d40cf) |
+| K-PLT-024 | backend-builder | sonnet | DONE | Settings projection, `Product.itemCode`, business-day queries |
+| K-DSY-008 | design-system-agent | sonnet | DONE | PaymentPanel received amount, ticket line selection, `eurPrecise` |
+| K-PLT-025 | backend-builder | sonnet | DONE | M1 R2-1 (bin lot by fill time), R2-2 (incremental IndexedDB, warm projection) |
+| K-PLT-026 | build-agent | haiku | DONE | M1 R2-5 (pair script documented, desktop dev-depends on server) |
+| K-RCV-008 | frontend-builder | sonnet | IN_PROGRESS | Online-only first run, identity kept in IndexedDB (R2-4), supplier pack confirmation (R2-7) |
+| K-POS-006 | frontend-builder | sonnet | IN_PROGRESS | POS screens use synced settings, item codes, received cash, line actions, business day |
+| K-PLT-027 | build-agent | sonnet | IN_PROGRESS | `pg` dependency, PostgreSQL service in CI, dev script |
+| K-PLT-028 | backend-builder | sonnet | TODO | PostgreSQL repository: events, device registry, pairing; schema migrations |
+| K-PLT-017 | backend-builder | sonnet | SUPERSEDED | Covered by K-PLT-019 (incremental import) and K-PLT-023 (payload guards) |
+
+## Human decisions (2026-12-15, after the M1 approval)
+
+- **Online only for now.** No offline-only store: a register must pair with a server before its first use. Once paired, it sells and receives offline as before (invariant 2). Standalone registers are deferred to a later MVP stage.
+- **PostgreSQL moves forward from M5.** The server gets its PostgreSQL adapter now. This approves the `pg` dependency.
+- **M3 labels.** A label queued with a `pending` price snapshot is blocked in the print queue until the price is validated, then bound to that snapshot (invariant 3).

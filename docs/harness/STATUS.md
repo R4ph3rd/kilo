@@ -1,8 +1,8 @@
 # Status
 
+- M1 Platform and receiving: DONE. Round 2 APPROVE; merged to `main` 2026-12-15 (CI run 49540781496 green, human packet `docs/reviews/m1-receiving-human-packet.md`).
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
-- M1 Platform and receiving: build finishing on `kilo/m1-receiving` (K-RCV-005 in progress), then `/test` and `/review`.
-- M2 Checkout: plan `docs/plans/m2-checkout.md` on `kilo/m2-checkout`; wave 1 ready.
+- M2 Checkout: waves 1-3 done on `kilo/m2-checkout`. In progress: K-RCV-008, K-POS-006, K-PLT-027, then K-PLT-028 (PostgreSQL) and K-POS-004 (acceptance e2e), then review. Task table and decisions: `docs/plans/m2-checkout.md`.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
