@@ -1,0 +1,35 @@
+import { existsSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const sections = [
+  ['Vente', 'Aucune vente en cours'],
+  ['Réception', 'Aucune réception en cours'],
+  ['Stock', 'Aucun stock à afficher'],
+  ['Prix', 'Aucun prix à valider'],
+  ['Étiquettes', 'Aucune étiquette à imprimer'],
+  ['Registre', 'Registre vide'],
+] as const;
+
+test('app loads with title Kilo', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Kilo');
+});
+
+test('each nav item shows its section', async ({ page }) => {
+  await page.goto('/');
+  for (const [nav, heading] of sections) {
+    await page.getByRole('navigation').getByRole('button', { name: nav }).click();
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  }
+  await page.getByRole('navigation').getByRole('button', { name: 'Réglages' }).click();
+  await expect(page.getByRole('button', { name: 'Ouvrir le design system' })).toBeVisible();
+});
+
+test('storybook is served by the full web build', async ({ request }) => {
+  test.skip(
+    !existsSync('dist/storybook'),
+    'dist/storybook absent: run build:web:full to check /storybook/',
+  );
+  const res = await request.get('/storybook/index.html');
+  expect(res.status()).toBe(200);
+});
