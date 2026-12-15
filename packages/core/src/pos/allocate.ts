@@ -23,7 +23,7 @@ export interface AllocationInput {
 
 export interface AllocationResult {
   allocations: LotAllocation[];
-  /** Quantity beyond theoretical stock, added to the last lot in order. */
+  /** Quantity beyond theoretical stock, added to the last lot in FEFO order, or to the lot of the latest fill for a bulk bin. */
   oversoldQuantity: number;
   oversold: boolean;
 }
@@ -75,7 +75,8 @@ export function allocateFefo(input: AllocationInput): Result<AllocationResult, A
   }
   let oversoldFlagLot: string | null = null;
   if (remaining > 0) {
-    const last = order[order.length - 1] as LotStock;
+    // Bulk bin: the lot of the latest fill (first in draw order). Otherwise the last in FEFO order.
+    const last = (input.fromBulkBin ? order[0] : order[order.length - 1]) as LotStock;
     taken.set(last.lotId, (taken.get(last.lotId) ?? 0) + remaining);
     oversoldFlagLot = last.lotId;
   }

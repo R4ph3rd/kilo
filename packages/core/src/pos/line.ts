@@ -39,6 +39,7 @@ export type LineError =
   | 'negative_amount'
   | 'invalid_quantity'
   | 'invalid_vat'
+  | 'invalid_amount'
   | 'tare_exceeds_gross'
   | 'discount_exceeds_total'
   | 'invalid_discount';
@@ -81,6 +82,8 @@ export function discountAmount(
   if (d.amountMicros < 0) return err('negative_amount');
   const a = BigInt(d.amountMicros);
   if (a > base) return err('discount_exceeds_total');
+  // Amount discounts are whole cents, otherwise the recorded discount and the totals diverge.
+  if (d.amountMicros % 10_000 !== 0) return err('invalid_discount');
   return ok(a);
 }
 
@@ -91,7 +94,7 @@ function percentOf(base: bigint, bps: number): bigint {
 
 /** Build a priced line. Weight is never rounded; only the money total is (half up to the cent). */
 export function priceLine(input: LineInput): Result<PricedLine, LineError> {
-  if (!isInt(input.vatBps) || input.vatBps < 0) return err('invalid_vat');
+  if (!isInt(input.vatBps) || input.vatBps < 0 || input.vatBps > 10_000) return err('invalid_vat');
   const vatBps = input.vatBps as Bps;
   let total: bigint;
   const out: Omit<PricedLine, 'grossTotalMicros' | 'discountMicros' | 'totalMicros'> = {
@@ -154,6 +157,8 @@ export function priceLine(input: LineInput): Result<PricedLine, LineError> {
     case 'label_price': {
       if (!isInt(input.amountMicros)) return err('negative_amount');
       if (input.amountMicros < 0) return err('negative_amount');
+      // Whole cents only.
+      if (input.amountMicros % 10_000 !== 0) return err('invalid_amount');
       total = BigInt(input.amountMicros);
       if (input.kind === 'free') out.categoryId = input.categoryId;
       else out.productId = input.productId;
