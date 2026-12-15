@@ -132,3 +132,17 @@ F3 and F4 follow the reviewer's defaults (weight derived from the label price an
 - **Zero-total lines stay valid** (F7): the golden vectors define them (free item, tare equal to gross). Sub-cent amounts and VAT above 100 % are rejected.
 - **Deferred to M3:** a "contrôle de stock" marker on sale lines flagged `no_price_snapshot` needs a `TicketLine` marker slot in the design system; the flag is already recorded in the event.
 - **Deferred:** pre-M2 raw type sizes left in `kilo.css` (found by K-DSY-009), to be cleaned up with the M3 design-system work.
+
+## Review round 2 fixes (docs/reviews/m2-checkout-round-2.md)
+
+| ID | Owner | Model | Closes | State |
+| --- | --- | --- | --- | --- |
+| K-POS-017 | backend-builder | sonnet | R2-F1, R2-F4 (closeDay guards), R2-F2 and R2-F6 backstops in db | TODO |
+| K-POS-018 | frontend-builder | sonnet | R2-F2 (ticket id from creation), R2-F3, R2-F5, R2-F6 UI parts, R2-F7, R2-F1 UI (next Z due), R2-F8 comment | TODO |
+
+Shared contract between the two tasks:
+- `closeDay` throws `KiloError('invalid_input')` for a day after today's Paris calendar date or an impossible date, and `KiloError('day_empty')` for an earlier day with no activity.
+- `completeSale` and `abandonTicket` are idempotent per ticket id: a sale of an id already abandoned or sold throws `duplicate_ticket`; a second abandon of the same id writes nothing and returns the existing event.
+- A recovered lost ticket is dated at `OpenTicket.openedAt` and priced with the snapshots in force then, so it counts in the Z of the day it was opened while that day is open (otherwise on the current business day).
+
+Orchestrator default, for human confirmation in the packet: the reviewer's proposal that a ticket lost on day D counts in D's Z, dated when it was opened, follows the human "late Z" decision (each sale belongs to its own day).

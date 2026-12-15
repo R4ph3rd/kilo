@@ -2,7 +2,7 @@
 
 - M1 Platform and receiving: DONE. Round 2 APPROVE; merged to `main` 2026-12-15 (CI run 49540781496 green, human packet `docs/reviews/m1-receiving-human-packet.md`).
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
-- M2 Checkout: all build tasks merged on `kilo/m2-checkout` (1dfff03), checks green. In review. Task table and decisions: `docs/plans/m2-checkout.md`.
+- M2 Checkout: review round 2 CHANGES_REQUESTED (3 MAJOR on the round 1 fixes); fixes K-POS-017 and K-POS-018 in progress, then round 3 (last).
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
