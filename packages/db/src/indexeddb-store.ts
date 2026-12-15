@@ -88,6 +88,37 @@ export class IndexedDbBackend implements EventBackend {
     return this.db.getAll('events');
   }
 
+  async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    const store = this.db.transaction('events').store;
+    const total = await store.count();
+    const events: KiloEvent[] = [];
+    if (cursor < total) {
+      let c = await store.openCursor();
+      if (c && cursor > 0) c = await c.advance(cursor);
+      while (c) {
+        events.push(c.value);
+        c = await c.continue();
+      }
+    }
+    return { events, cursor: total };
+  }
+
+  byId(id: string): Promise<KiloEvent | undefined> {
+    return this.db.getFromIndex('events', 'id', id);
+  }
+
+  atSeq(deviceId: string, seq: number): Promise<KiloEvent | undefined> {
+    return this.db.getFromIndex('events', 'device_seq', [deviceId, seq]);
+  }
+
+  ofDevice(deviceId: string, afterSeq: number): Promise<KiloEvent[]> {
+    return this.db.getAllFromIndex(
+      'events',
+      'device_seq',
+      IDBKeyRange.bound([deviceId, afterSeq + 1], [deviceId, Number.MAX_SAFE_INTEGER]),
+    );
+  }
+
   getMeta(key: string): Promise<string | undefined> {
     return this.db.get('meta', key);
   }

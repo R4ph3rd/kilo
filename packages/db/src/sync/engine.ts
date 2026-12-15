@@ -155,10 +155,7 @@ export class SyncEngine {
 
   private async unpushed(): Promise<KiloEvent[]> {
     const pushed = await this.readInt(PUSHED_SEQ_KEY);
-    const all = await this.opts.store.all();
-    return all
-      .filter((e) => e.deviceId === this.opts.deviceId && e.seq > pushed)
-      .sort((a, b) => a.seq - b.seq);
+    return this.opts.store.ownAfter(pushed);
   }
 
   private async countPending(): Promise<number> {

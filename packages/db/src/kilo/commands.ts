@@ -194,10 +194,16 @@ export function createKilo(config: KiloConfig) {
   const state = new KiloState();
   let chain: Promise<unknown> = Promise.resolve();
 
+  let cursor = 0;
+
   async function sync(): Promise<KiloState> {
-    // Apply every stored event the projection has not seen: local appends, and remote events
-    // imported at any time (also while a command was running). Apply is idempotent by id.
-    for (const e of await store.all()) if (!state.has(e.id)) state.apply(e);
+    // Apply only the events stored since the last sync: local appends, and remote events
+    // imported at any time (also while a command was running). The store log is insertion
+    // ordered and add-only, so `since(cursor)` misses nothing. Apply is idempotent by id
+    // (events applied by `emit` come back once more here).
+    const next = await store.since(cursor);
+    for (const e of next.events) if (!state.has(e.id)) state.apply(e);
+    cursor = next.cursor;
     return state;
   }
 
