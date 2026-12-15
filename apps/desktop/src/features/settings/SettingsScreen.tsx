@@ -9,21 +9,14 @@ import {
   TextField,
   Toggle,
 } from '@kilo/design-system';
-import {
-  changePin,
-  createUser,
-  isValidPinFormat,
-  listUsers,
-  USER_ROLES,
-  type UserRecord,
-} from '@kilo/db';
+import { changePin, createUser, listUsers, USER_ROLES, type UserRecord } from '@kilo/db';
 import type { UserRole } from '@kilo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useServices, type SyncSettings } from '../../app/services';
 import { storybookUrl } from '../../app/storybook';
 import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
-import { PinPad } from '../auth/PinPad';
+import { PinPad, isNewPinValid } from '../auth/PinPad';
 
 type PinForm = { mode: 'create' } | { mode: 'change'; user: UserRecord } | null;
 
@@ -56,7 +49,7 @@ function Users() {
     if (!store || !form) return;
     if (form.mode === 'create' && name.trim() === '')
       return setError(t('settings.users.nameRequired'));
-    if (!isValidPinFormat(pin)) return setError(t('settings.users.pinFormat'));
+    if (!isNewPinValid(pin)) return setError(t('settings.users.pinFormat'));
     try {
       if (form.mode === 'create') {
         await createUser(store, { name, role, pin, actor });
@@ -67,8 +60,8 @@ function Users() {
       }
       close();
       load();
-    } catch (e) {
-      setError(t('settings.users.fault', { reason: e instanceof Error ? e.message : String(e) }));
+    } catch {
+      setError(t('settings.users.fault'));
     }
   };
 
