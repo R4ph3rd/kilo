@@ -50,6 +50,40 @@ export class IndexedDbBackend implements EventBackend {
     return 'added';
   }
 
+  /** One IndexedDB transaction for the whole batch: it commits entirely or aborts entirely. */
+  async addMany(events: KiloEvent[]): Promise<BackendAddResult> {
+    const tx = this.db.transaction('events', 'readwrite');
+    const store = tx.objectStore('events');
+    const finished = tx.done.then(
+      () => undefined,
+      () => undefined,
+    );
+    const abort = async (result: BackendAddResult): Promise<BackendAddResult> => {
+      tx.abort();
+      await finished;
+      return result;
+    };
+    try {
+      for (const event of events) {
+        if (await store.index('id').get(event.id)) return await abort('duplicate');
+        if (await store.index('device_seq').get([event.deviceId, event.seq])) {
+          return await abort('conflict');
+        }
+        await store.add(event);
+      }
+      await tx.done;
+      return 'added';
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // already finished or aborted
+      }
+      await finished;
+      throw err;
+    }
+  }
+
   all(): Promise<KiloEvent[]> {
     return this.db.getAll('events');
   }

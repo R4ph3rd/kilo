@@ -192,13 +192,12 @@ export function createKilo(config: KiloConfig) {
   const { store, clock, actor } = config;
   const makeId = config.newId ?? newId;
   const state = new KiloState();
-  let cursor = 0;
   let chain: Promise<unknown> = Promise.resolve();
 
   async function sync(): Promise<KiloState> {
-    const { events, cursor: next } = await store.since(cursor);
-    for (const e of events) state.apply(e);
-    cursor = next;
+    // Apply every stored event the projection has not seen: local appends, and remote events
+    // imported at any time (also while a command was running). Apply is idempotent by id.
+    for (const e of await store.all()) if (!state.has(e.id)) state.apply(e);
     return state;
   }
 
@@ -213,7 +212,6 @@ export function createKilo(config: KiloConfig) {
     const out =
       drafts.length === 1 ? [await store.append(drafts[0]!)] : await store.appendMany(drafts);
     for (const e of out) state.apply(e);
-    cursor += out.length;
     return out;
   }
 

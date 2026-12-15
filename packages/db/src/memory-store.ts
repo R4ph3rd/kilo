@@ -26,6 +26,41 @@ export class MemoryBackend implements EventBackend {
     return 'added';
   }
 
+  /**
+   * All or nothing: if any event is refused (or `add` throws), every event of the batch
+   * already stored is rolled back and the first refusal is returned.
+   */
+  async addMany(events: KiloEvent[]): Promise<BackendAddResult> {
+    const before = this.events.length;
+    try {
+      for (const event of events) {
+        const res = await this.add(event);
+        if (res !== 'added') {
+          this.rollback(before);
+          return res;
+        }
+      }
+      return 'added';
+    } catch (err) {
+      this.rollback(before);
+      throw err;
+    }
+  }
+
+  /** Undo the adds made since `length` (failed batch only; never reachable from the app). */
+  private rollback(length: number): void {
+    const removed = this.events.splice(length);
+    for (const e of removed) {
+      this.ids.delete(e.id);
+      this.slots.delete(`${e.deviceId}#${e.seq}`);
+    }
+    this.last.clear();
+    for (const e of this.events) {
+      const prev = this.last.get(e.deviceId);
+      if (!prev || e.seq > prev.seq) this.last.set(e.deviceId, e);
+    }
+  }
+
   private readonly meta = new Map<string, string>();
 
   async getMeta(key: string): Promise<string | undefined> {

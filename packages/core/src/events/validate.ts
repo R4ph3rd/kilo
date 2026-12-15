@@ -1,3 +1,4 @@
+import { validateEventPayload } from './payload.js';
 import { isKiloEventType } from './types.js';
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -22,6 +23,8 @@ export function validateEventShape(value: unknown): string | undefined {
   if (typeof e.payload !== 'object' || e.payload === null || Array.isArray(e.payload)) {
     return 'payload must be an object';
   }
+  const badPayload = validateEventPayload(e.type, e.payload);
+  if (badPayload) return badPayload;
   if (typeof e.prevHash !== 'string' || !HEX64.test(e.prevHash)) return 'prevHash must be 64 hex';
   if (typeof e.hash !== 'string' || !HEX64.test(e.hash)) return 'hash must be 64 hex';
   return undefined;
