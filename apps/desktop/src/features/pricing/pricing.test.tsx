@@ -158,6 +158,20 @@ describe('Prix: queue', () => {
     expect(await rig.kilo.queries.pendingProposals()).toHaveLength(1);
   });
 
+  it('still confirms the last proposal accepted, over the empty state', async () => {
+    await deliver(rig);
+    const user = userEvent.setup();
+    renderPrices(rig);
+    await user.click(await screen.findByRole('button', { name: /Prix à valider/ }));
+    for (const name of ['Lentilles vertes vrac', 'Tomates grappe']) {
+      const card = await screen.findByTestId(`review-${name}`);
+      await user.click(within(card).getByRole('button', { name: t('pricing.queue.accept') }));
+      await screen.findByText(new RegExp(`Prix de « ${name} » validé`));
+    }
+    expect(await screen.findByText(t('empty.prices.title'))).toBeInTheDocument();
+    expect(screen.getByText(/Prix de « Tomates grappe » validé/)).toBeInTheDocument();
+  });
+
   it('adjusts a price, and refuses one under the floor with the minimum', async () => {
     await deliver(rig);
     const user = userEvent.setup();

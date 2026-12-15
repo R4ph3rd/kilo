@@ -283,6 +283,8 @@ describe('Étiquettes: print queue', () => {
       );
       // The screen is back after printing.
       expect(await screen.findByTestId('queue-printed')).toBeInTheDocument();
+      // The confirmation survives the print sheet.
+      expect(await screen.findByText(t('labels.queue.done', { count: 2 }))).toBeVisible();
     } finally {
       vi.unstubAllGlobals();
     }

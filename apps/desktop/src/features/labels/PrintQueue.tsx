@@ -24,12 +24,20 @@ function reasonOf(item: QueueItem): string {
 }
 
 /** The single print queue: blocked labels first, then the ones ready, then the printed ones. */
-export function PrintQueue({ canPrint }: { canPrint: boolean }) {
+export function PrintQueue({
+  canPrint,
+  done,
+  onDone,
+}: {
+  canPrint: boolean;
+  /** Confirmation of the last print, owned by the screen so it survives the print sheet. */
+  done: string | null;
+  onDone: (message: string | null) => void;
+}) {
   const items = useKiloQuery((k) => k.queries.printQueue());
   const { printJobs } = useLabelPrinting();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
   const [history, setHistory] = useState<QueueItem | null>(null);
   if (!items) return null;
   const blocked = items.filter((i) => i.status === 'blocked');
@@ -39,10 +47,10 @@ export function PrintQueue({ canPrint }: { canPrint: boolean }) {
   const run = async (ids: string[]) => {
     setBusy(true);
     setError(null);
-    setDone(null);
+    onDone(null);
     try {
       const batches = await printJobs(ids);
-      setDone(t('labels.queue.done', { count: batches.reduce((n, b) => n + b.copies, 0) }));
+      onDone(t('labels.queue.done', { count: batches.reduce((n, b) => n + b.copies, 0) }));
     } catch (e) {
       setError(labelErrorMessage(e));
     } finally {

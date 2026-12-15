@@ -20,6 +20,8 @@ export function LabelsScreen() {
   const { setPrinting } = usePrint();
   const sheet = useLabelSheet();
   const [tab, setTab] = useState<Tab>('queue');
+  // Lifted here: the queue unmounts while the print sheet shows, its confirmation must not.
+  const [done, setDone] = useState<string | null>(null);
   // While the browser prints, the shell shows this screen alone: only the paper is on the page.
   useEffect(() => {
     setPrinting(sheet !== null);
@@ -35,10 +37,13 @@ export function LabelsScreen() {
       <SegmentedControl
         label={t('labels.tabs')}
         value={tab}
-        onChange={(v) => setTab(v as Tab)}
+        onChange={(v) => {
+          setDone(null);
+          setTab(v as Tab);
+        }}
         options={TABS.map((v) => ({ value: v, label: t(`labels.tab.${v}`) }))}
       />
-      {tab === 'queue' && <PrintQueue canPrint={canPrint} />}
+      {tab === 'queue' && <PrintQueue canPrint={canPrint} done={done} onDone={setDone} />}
       {tab === 'weigh' && <ShelfWeighing canPrint={canPrint} />}
       {tab === 'repack' && <RepackForm canPrint={canPrint} onQueued={() => setTab('queue')} />}
       {tab === 'templates' && <TemplateEditor canSave={canSave} />}

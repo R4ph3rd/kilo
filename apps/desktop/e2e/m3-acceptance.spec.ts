@@ -116,6 +116,7 @@ test('M3 (b): a cost rise proposes a price, the manager accepts, the label print
   const done = page.getByTestId('queue-printed');
   await expect(done.locator('[data-testid^="queue-item-"]').first()).toBeVisible();
   expect(await printed(page)).toBeGreaterThan(before);
+  await expect(page.getByText(/étiquette\(s\) envoyée\(s\)/)).toBeVisible();
 
   // The snapshot of the printed label, as printed.
   await done.getByRole('button', { name: 'Réimprimer' }).first().click();
