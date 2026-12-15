@@ -10,7 +10,7 @@ CLAUDE.md, the plan (K-PLT-039 row, decision 5: default legal mentions proposed 
 
 ## Requirements
 - `storeSetup()` query: `{ complete: boolean, missing: ('storeName'|'address'|'siret'|'vatNumber'|'legalMentions')[] }`. Only a missing store name blocks.
-- `defaultLegalMentions()` returns French defaults the UI pre-fills: receipt footer (« Merci de votre visite »), VAT mention (« TVA acquittée sur les encaissements » only if relevant, otherwise prices TTC mention), returns notice, and the software mention placeholder (« Logiciel de caisse Kilo, version {version} »). Editable; saving them is a settings event.
+- `defaultLegalMentions()` returns French defaults the UI pre-fills: receipt footer (« Merci de votre visite »), VAT mention (« Prix TTC, TVA incluse »; the receipt already details VAT per rate), returns notice, and the software mention placeholder (« Logiciel de caisse Kilo, version {version} »). Editable; saving them is a settings event.
 - Saving an empty or blank store name is refused (`invalid_input`).
 - Remove the demo fallback name from receipts: a receipt is never built without the store name.
 - `openRegister` (or the equivalent first sale step) and sale validation refuse with a new error code `store_not_configured` while the store name is missing. Existing stores with a name are unaffected.
