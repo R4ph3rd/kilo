@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
+import { MAX_INPUT_INTEGER_DIGITS } from '../eur/eur';
 import { Icon } from '../Icon/Icon';
 
 export interface NumpadProps extends CommonProps {
@@ -10,6 +11,8 @@ export interface NumpadProps extends CommonProps {
   label?: string;
   /** Maximum digits after the decimal comma. */
   decimals?: number;
+  /** Maximum digits before the decimal comma (default 9). */
+  maxIntegerDigits?: number;
 }
 
 const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', 'del'] as const;
@@ -21,6 +24,7 @@ export function Numpad({
   unit = '€',
   label = 'Montant',
   decimals = 2,
+  maxIntegerDigits = MAX_INPUT_INTEGER_DIGITS,
   className,
   id,
   'data-testid': testId,
@@ -35,6 +39,7 @@ export function Numpad({
     if (k === 'del') return set(cur.slice(0, -1));
     if (k === ',' && cur.includes(',')) return;
     if (cur.includes(',') && (cur.split(',')[1] ?? '').length >= decimals) return;
+    if (!cur.includes(',') && k !== ',' && cur.length >= maxIntegerDigits) return;
     set(k === ',' && !cur ? '0,' : cur + k);
   };
   return (

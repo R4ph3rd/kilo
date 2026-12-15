@@ -163,12 +163,46 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
       await expectHealthy(s, 0);
     });
 
-    it('F1: rejects a first event that does not link to genesis', async () => {
+    it('F1/F7: rejects a correctly re-hashed first event that does not link to genesis', async () => {
       const s = await make(cfg());
-      const remote = await remoteChain(2);
-      const res = await s.importRemote([remote[1]!, { ...remote[0]!, prevHash: 'a'.repeat(64) }]);
-      expect(res.rejected.length).toBeGreaterThanOrEqual(1);
+      const [e] = await remoteChain(1);
+      const { hash: _h, prevHash: _p, ...rest } = e!;
+      void _h;
+      void _p;
+      const prevHash = 'a'.repeat(64);
+      const hash = await hashEvent(prevHash, rest as UnhashedEvent);
+      const res = await s.importRemote([{ ...rest, prevHash, hash } as KiloEvent]);
+      expect(res.imported).toBe(0);
+      expect(res.rejected).toHaveLength(1);
+      expect(res.rejected[0]?.reason).toMatch(/genesis/);
       await expectHealthy(s, 0);
+    });
+
+    it('F3: own events echoed back are duplicates, altered ones are rejected', async () => {
+      const s = await make(cfg());
+      const own = [await s.append(drawer(1)), await s.append(drawer(2))];
+      expect(await s.importRemote(own)).toEqual({ imported: 0, duplicates: 2, rejected: [] });
+      const forged = { ...own[0]!, actor: 'mallory' } as KiloEvent;
+      const res = await s.importRemote([forged]);
+      expect(res.duplicates).toBe(0);
+      expect(res.rejected).toHaveLength(1);
+      await expectHealthy(s, 2);
+    });
+
+    it('F3: a different event reusing a stored id is rejected, not a duplicate', async () => {
+      const s = await make(cfg());
+      const [e] = await remoteChain(1);
+      await s.importRemote([e!]);
+      const other = new MemoryEventStore({ storeId: 's1', deviceId: 'dev-C' });
+      const o = await other.append(drawer(5));
+      const { hash: _h, ...rest } = { ...o, id: e!.id };
+      void _h;
+      const hash = await hashEvent(rest.prevHash, rest as UnhashedEvent);
+      const res = await s.importRemote([{ ...rest, hash } as KiloEvent]);
+      expect(res.duplicates).toBe(0);
+      expect(res.imported).toBe(0);
+      expect(res.rejected[0]?.reason).toBe('id reused with different content');
+      expect((await s.all()).length).toBe(1);
     });
 
     it('F2: rejects malformed events', async () => {

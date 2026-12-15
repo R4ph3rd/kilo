@@ -1,7 +1,7 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
-import { assertMicros, eur } from '../eur/eur';
+import { assertMicros, centsToMicros, eur, microsToCents } from '../eur/eur';
 
 export interface DayCloseProps extends CommonProps {
   date: string;
@@ -40,7 +40,7 @@ export function DayClose({
         ))}
         <div className="is-total">
           <dt>{sales} tickets</dt>
-          <dd>{eur(lines.reduce((s, l) => s + l[1], 0))}</dd>
+          <dd>{eur(centsToMicros(lines.reduce((s, l) => s + microsToCents(l[1]), 0)))}</dd>
         </div>
       </dl>
       <dl className="kl-kv">
