@@ -1,0 +1,198 @@
+import {
+  computeEventHash,
+  GENESIS_HASH,
+  hashEvent,
+  newId,
+  type EventDraft,
+  type KiloEvent,
+  type KiloEventType,
+  type UnhashedEvent,
+} from '@kilo/core';
+
+export type VerifyResult = { ok: true } | { ok: false; brokenAt: number; reason: string };
+
+export interface ImportResult {
+  imported: number;
+  duplicates: number;
+  rejected: { id: string; reason: string }[];
+}
+
+export interface StoreHead {
+  seq: number;
+  hash: string;
+}
+
+/**
+ * Append-only, hash-chained event log (invariants 1 and 10).
+ * Deliberately exposes no update or delete method.
+ */
+export interface EventStore {
+  append(draft: EventDraft): Promise<KiloEvent>;
+  appendMany(drafts: EventDraft[]): Promise<KiloEvent[]>;
+  all(): Promise<KiloEvent[]>;
+  /** Events stored after `cursor` (an opaque count; start at 0). */
+  since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }>;
+  byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]>;
+  /** Head of this device's own chain. */
+  head(): Promise<StoreHead>;
+  verify(): Promise<VerifyResult>;
+  /** Idempotent by event id. Remote events live in their device's own chain. */
+  importRemote(events: KiloEvent[]): Promise<ImportResult>;
+}
+
+export interface EventStoreConfig {
+  storeId: string;
+  deviceId: string;
+  now?: () => string;
+  newId?: () => string;
+}
+
+export type BackendAddResult = 'added' | 'duplicate' | 'conflict';
+
+/** Storage primitive. Insertion-ordered, add-only. */
+export interface EventBackend {
+  add(event: KiloEvent): Promise<BackendAddResult>;
+  all(): Promise<KiloEvent[]>;
+  lastOf(deviceId: string): Promise<KiloEvent | undefined>;
+}
+
+export class ChainedEventStore implements EventStore {
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly now: () => string;
+  private readonly makeId: () => string;
+
+  constructor(
+    protected readonly backend: EventBackend,
+    protected readonly config: EventStoreConfig,
+  ) {
+    this.now = config.now ?? (() => new Date().toISOString());
+    this.makeId = config.newId ?? newId;
+  }
+
+  /** Serialise all mutations so concurrent callers never fork the chain. */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task, task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  append(draft: EventDraft): Promise<KiloEvent> {
+    return this.enqueue(() => this.appendOne(draft));
+  }
+
+  appendMany(drafts: EventDraft[]): Promise<KiloEvent[]> {
+    return this.enqueue(async () => {
+      const out: KiloEvent[] = [];
+      for (const d of drafts) out.push(await this.appendOne(d));
+      return out;
+    });
+  }
+
+  private async appendOne(draft: EventDraft): Promise<KiloEvent> {
+    const last = await this.backend.lastOf(this.config.deviceId);
+    const prevHash = last?.hash ?? GENESIS_HASH;
+    const unhashed = {
+      id: this.makeId(),
+      storeId: this.config.storeId,
+      deviceId: this.config.deviceId,
+      seq: (last?.seq ?? 0) + 1,
+      at: this.now(),
+      actor: draft.actor,
+      type: draft.type,
+      payload: structuredClone(draft.payload),
+    } as UnhashedEvent;
+    const hash = await hashEvent(prevHash, unhashed);
+    const event = { ...unhashed, prevHash, hash } as KiloEvent;
+    const res = await this.backend.add(event);
+    if (res !== 'added') throw new Error(`Append refused by backend: ${res}`);
+    return event;
+  }
+
+  all(): Promise<KiloEvent[]> {
+    return this.backend.all();
+  }
+
+  async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    const all = await this.backend.all();
+    return { events: all.slice(cursor), cursor: all.length };
+  }
+
+  async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
+    const all = await this.backend.all();
+    return all.filter((e): e is Extract<KiloEvent, { type: T }> => e.type === type);
+  }
+
+  async head(): Promise<StoreHead> {
+    const last = await this.backend.lastOf(this.config.deviceId);
+    return { seq: last?.seq ?? 0, hash: last?.hash ?? GENESIS_HASH };
+  }
+
+  async verify(): Promise<VerifyResult> {
+    return verifyEvents(await this.backend.all(), this.config.deviceId);
+  }
+
+  importRemote(events: KiloEvent[]): Promise<ImportResult> {
+    return this.enqueue(async () => {
+      const result: ImportResult = { imported: 0, duplicates: 0, rejected: [] };
+      for (const event of events) {
+        if (event.storeId !== this.config.storeId) {
+          result.rejected.push({ id: event.id, reason: 'foreign store' });
+          continue;
+        }
+        if ((await computeEventHash(event)) !== event.hash) {
+          result.rejected.push({ id: event.id, reason: 'hash mismatch' });
+          continue;
+        }
+        const res = await this.backend.add(structuredClone(event));
+        if (res === 'added') result.imported++;
+        else if (res === 'duplicate') result.duplicates++;
+        else result.rejected.push({ id: event.id, reason: 'conflicting event at same device and seq' });
+      }
+      return result;
+    });
+  }
+}
+
+/**
+ * Verify every event hash and each device chain independently.
+ * Remote chains may have gaps (events still in transit); the local chain may not.
+ */
+export async function verifyEvents(events: KiloEvent[], localDeviceId: string): Promise<VerifyResult> {
+  const byDevice = new Map<string, { index: number; event: KiloEvent }[]>();
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i]!;
+    if ((await computeEventHash(event)) !== event.hash) {
+      return { ok: false, brokenAt: i, reason: `hash mismatch on event ${event.id}` };
+    }
+    const list = byDevice.get(event.deviceId) ?? [];
+    list.push({ index: i, event });
+    byDevice.set(event.deviceId, list);
+  }
+  for (const [deviceId, list] of byDevice) {
+    const isLocal = deviceId === localDeviceId;
+    list.sort((a, b) => a.event.seq - b.event.seq || a.index - b.index);
+    let prev: { index: number; event: KiloEvent } | undefined;
+    for (const cur of list) {
+      const { event, index } = cur;
+      if (prev && prev.event.seq === event.seq) {
+        return { ok: false, brokenAt: Math.max(index, prev.index), reason: `duplicate seq ${event.seq} on device ${deviceId}` };
+      }
+      if (!prev) {
+        if (event.seq === 1 && event.prevHash !== GENESIS_HASH) {
+          return { ok: false, brokenAt: index, reason: 'first event does not link to genesis' };
+        }
+        if (event.seq !== 1 && isLocal) {
+          return { ok: false, brokenAt: index, reason: `local chain starts at seq ${event.seq}` };
+        }
+      } else if (event.seq === prev.event.seq + 1) {
+        if (event.prevHash !== prev.event.hash) {
+          return { ok: false, brokenAt: index, reason: `prevHash does not match event seq ${prev.event.seq}` };
+        }
+      } else if (isLocal) {
+        return { ok: false, brokenAt: index, reason: `gap in local chain before seq ${event.seq}` };
+      }
+      prev = cur;
+    }
+  }
+  return { ok: true };
+}

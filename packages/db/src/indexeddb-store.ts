@@ -1,0 +1,67 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { KiloEvent } from '@kilo/core';
+import {
+  ChainedEventStore,
+  type BackendAddResult,
+  type EventBackend,
+  type EventStoreConfig,
+} from './event-store.js';
+
+interface KiloDbSchema extends DBSchema {
+  events: {
+    key: number;
+    value: KiloEvent;
+    indexes: { id: string; device_seq: [string, number] };
+  };
+}
+
+export type KiloIdb = IDBPDatabase<KiloDbSchema>;
+
+export function openKiloDb(name = 'kilo-events'): Promise<KiloIdb> {
+  return openDB<KiloDbSchema>(name, 1, {
+    upgrade(db) {
+      const store = db.createObjectStore('events', { autoIncrement: true });
+      store.createIndex('id', 'id', { unique: true });
+      store.createIndex('device_seq', ['deviceId', 'seq'], { unique: true });
+    },
+  });
+}
+
+export class IndexedDbBackend implements EventBackend {
+  constructor(private readonly db: KiloIdb) {}
+
+  async add(event: KiloEvent): Promise<BackendAddResult> {
+    const tx = this.db.transaction('events', 'readwrite');
+    const store = tx.objectStore('events');
+    if (await store.index('id').get(event.id)) {
+      await tx.done;
+      return 'duplicate';
+    }
+    if (await store.index('device_seq').get([event.deviceId, event.seq])) {
+      await tx.done;
+      return 'conflict';
+    }
+    await store.add(event);
+    await tx.done;
+    return 'added';
+  }
+
+  all(): Promise<KiloEvent[]> {
+    return this.db.getAll('events');
+  }
+
+  async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
+    const range = IDBKeyRange.bound([deviceId, 0], [deviceId, Number.MAX_SAFE_INTEGER]);
+    const cursor = await this.db
+      .transaction('events')
+      .store.index('device_seq')
+      .openCursor(range, 'prev');
+    return cursor?.value;
+  }
+}
+
+export class IndexedDbEventStore extends ChainedEventStore {
+  constructor(db: KiloIdb, config: EventStoreConfig) {
+    super(new IndexedDbBackend(db), config);
+  }
+}

@@ -11,5 +11,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "build": "tsc -p tsconfig.json"
   },
-  "devDependencies": {}
+  "dependencies": {
+    "@kilo/core": "workspace:*",
+    "idb": "^8.0.4"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9"
+  }
 }
