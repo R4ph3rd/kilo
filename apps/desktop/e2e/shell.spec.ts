@@ -3,10 +3,12 @@ import { expect, test } from '@playwright/test';
 import { signInAsManager } from './helpers';
 
 const sections = [
-  ['Vente', 'Aucune vente en cours'],
+  ['Vente', 'Aucun produit à vendre'],
+  ['Retours', 'Aucun ticket'],
+  ['Clôture Z', 'Clôture journalière (Z) · '],
   ['Réception', 'Aucune réception en cours'],
   ['Stock', 'Aucun stock à afficher'],
-  ['Prix', 'Aucun prix à valider'],
+  ['Prix', 'Aucun produit'],
   ['Étiquettes', 'Aucune étiquette à imprimer'],
   ['Registre', 'Registre vide'],
 ] as const;

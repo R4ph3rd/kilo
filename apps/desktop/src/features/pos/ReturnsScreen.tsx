@@ -1,0 +1,203 @@
+import type { PaymentMethod } from '@kilo/core';
+import {
+  Banner,
+  Button,
+  DataTable,
+  EmptyState,
+  Inline,
+  Panel,
+  RefundSelector,
+  SearchField,
+  SegmentedControl,
+  Stack,
+  TextField,
+  Toast,
+  Toggle,
+  eur,
+  type RefundQuantities,
+} from '@kilo/design-system';
+import { parisDay, type RefundableLine, type TicketView } from '@kilo/db';
+import { useCallback, useEffect, useState } from 'react';
+import { useKiloQuery, useServices } from '../../app/services';
+import { t } from '../../i18n';
+import { frDate } from '../../lib/format';
+import { useScanner } from '../../lib/useScanner';
+import { errorKey } from './model';
+
+const TOAST_MS = 4000;
+
+/** Refund units of the selector for one sale line. */
+function unitsOf(l: RefundableLine): { whole: boolean; sold: number } {
+  const piece = l.kind === 'unit' && l.soldQuantity % 1000 === 0;
+  return piece ? { whole: false, sold: l.soldQuantity / 1000 } : { whole: true, sold: 1 };
+}
+
+export function ReturnsScreen() {
+  const { kilo, devices, now } = useServices();
+  const [day, setDay] = useState(() => parisDay(now()));
+  const [search, setSearch] = useState('');
+  const [saleId, setSaleId] = useState<string | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [restock, setRestock] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<RefundQuantities>({});
+
+  const tickets = useKiloQuery((k) => k.queries.salesOfDay(day), [day]);
+  const ticket = useKiloQuery(async (k) => (saleId ? k.queries.ticket(saleId) : null), [saleId]);
+  const refundable = useKiloQuery(
+    async (k) => (saleId ? k.queries.refundableLines(saleId) : null),
+    [saleId],
+  );
+  const names = useKiloQuery(async (k) => {
+    const s = await k.state();
+    return Object.fromEntries([...s.products.values()].map((p) => [p.id, p.name]));
+  });
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const onScan = useCallback((raw: string) => {
+    const m = /^KILO-TICKET:(.+)$/.exec(raw);
+    if (m) setSaleId(m[1] as string);
+    else setError(t('pos.returns.err.scan'));
+  }, []);
+  useScanner(onScan);
+
+  if (!kilo) return null;
+  const rows = (tickets ?? []).filter(
+    (v) => search.trim() === '' || String(v.sale.ticketNumber ?? '').startsWith(search.trim()),
+  );
+
+  const confirm = async (value: RefundQuantities) => {
+    if (!ticket || !refundable) return;
+    const lines = refundable
+      .filter((l) => (value[l.saleLineId] ?? 0) > 0)
+      .map((l) => {
+        const u = unitsOf(l);
+        const q = value[l.saleLineId] as number;
+        return {
+          saleLineId: l.saleLineId,
+          quantity: u.whole ? l.remainingQuantity : q * 1000,
+          restock,
+        };
+      });
+    try {
+      const r = await kilo.refund(ticket.sale.id, lines, method);
+      if (method === 'cash') {
+        void kilo.openDrawer('manual').catch(() => undefined);
+        void devices.drawer.open('cash-out').catch(() => undefined);
+      }
+      const total = (r.event.payload as { totalMicros: number }).totalMicros;
+      setNotice(t('pos.returns.done', { total: eur(total) }));
+      setError(null);
+      setSelected({});
+      setSaleId(null);
+    } catch (e) {
+      setError(t(`pos.err.${errorKey(e)}`));
+    }
+  };
+
+  return (
+    <Stack gap={4}>
+      {notice && <Toast>{notice}</Toast>}
+      {error && <Banner tone="danger" title={error} />}
+      {!ticket || !refundable ? (
+        <Panel title={t('pos.returns.find')}>
+          <Stack gap={3}>
+            <Inline align="end" gap={4}>
+              <TextField
+                label={t('pos.returns.day')}
+                type="date"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+              />
+              <SearchField
+                placeholder={t('pos.returns.number')}
+                aria-label={t('pos.returns.number')}
+                inputMode="numeric"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Inline>
+            {rows.length === 0 ? (
+              <EmptyState icon="return" title={t('pos.returns.none.title')}>
+                {t('pos.returns.none.body')}
+              </EmptyState>
+            ) : (
+              <DataTable
+                caption={t('pos.returns.list', { day: frDate(day) })}
+                columns={[
+                  { key: 'n', label: t('pos.returns.col.number'), num: true },
+                  { key: 'total', label: t('pos.returns.col.total'), num: true },
+                  { key: 'lines', label: t('pos.returns.col.lines'), num: true },
+                ]}
+                rows={rows.map((v: TicketView) => ({
+                  n: v.sale.ticketNumber ?? '',
+                  total: eur(v.sale.totalMicros),
+                  lines: v.sale.lines.length,
+                  id: v.sale.id,
+                }))}
+                onRow={(r) => {
+                  setSaleId(String(r.id));
+                  setSelected({});
+                }}
+              />
+            )}
+          </Stack>
+        </Panel>
+      ) : (
+        <Stack gap={4}>
+          <Panel tone="sunken">
+            <Stack gap={3}>
+              <SegmentedControl
+                label={t('pos.returns.method')}
+                value={method}
+                onChange={(v) => setMethod(v as PaymentMethod)}
+                options={(['cash', 'card', 'cheque'] as const).map((m) => ({
+                  value: m,
+                  label: t(`pos.method.${m}`),
+                }))}
+              />
+              <Toggle label={t('pos.returns.restock')} checked={restock} onChange={setRestock} />
+              <Inline>
+                <Button variant="ghost" icon="arrow-left" onClick={() => setSaleId(null)}>
+                  {t('pos.returns.back')}
+                </Button>
+              </Inline>
+            </Stack>
+          </Panel>
+          <RefundSelector
+            ticket={String(ticket.sale.ticketNumber ?? '')}
+            value={selected}
+            onChange={setSelected}
+            lines={refundable.map((l, i) => {
+              const sl = ticket.sale.lines[i]!;
+              const u = unitsOf(l);
+              const unitCents = Math.floor(
+                (2 * (l.paidTotalMicros / 10_000) + u.sold) / (2 * u.sold),
+              );
+              return {
+                id: l.saleLineId,
+                name: names?.[l.productId] ?? l.productId.replace(/^category:/, ''),
+                detail: eur(sl.totalMicros),
+                unitAmount: unitCents * 10_000,
+                sold: u.sold,
+                refunded: u.whole
+                  ? l.refundedQuantity > 0
+                    ? 1
+                    : 0
+                  : Math.floor(l.refundedQuantity / 1000),
+                weighed: u.whole,
+              };
+            })}
+            onConfirm={(v) => void confirm(v)}
+          />
+        </Stack>
+      )}
+    </Stack>
+  );
+}

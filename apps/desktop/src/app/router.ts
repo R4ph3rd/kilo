@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 export const ROUTES = [
   'sale',
+  'returns',
+  'closing',
   'reception',
   'stock',
   'prices',
