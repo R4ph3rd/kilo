@@ -15,9 +15,11 @@
   },
   "dependencies": {
     "@kilo/core": "workspace:*",
-    "fastify": "^5.0.0"
+    "fastify": "^5.0.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@kilo/db": "workspace:*"
+    "@kilo/db": "workspace:*",
+    "@types/pg": "^8.23.1"
   }
 }
