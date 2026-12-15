@@ -10,14 +10,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Stable: Story = {
-  args: { product: 'Lentilles vertes', weight: '0,742', pricePerKg: 6.3, total: 4.67 },
+  args: { product: 'Lentilles vertes', weight: '0,742', pricePerKg: 6_300_000, total: 4_670_000 },
 };
 export const Settling: Story = {
   args: {
     product: 'Lentilles vertes',
     weight: '0,738',
-    pricePerKg: 6.3,
-    total: 4.65,
+    pricePerKg: 6_300_000,
+    total: 4_650_000,
     stable: false,
   },
 };
@@ -26,7 +26,7 @@ export const WithTare: Story = {
     product: 'Lentilles vertes',
     weight: '0,742',
     tare: '0,412',
-    pricePerKg: 6.3,
-    total: 4.67,
+    pricePerKg: 6_300_000,
+    total: 4_670_000,
   },
 };

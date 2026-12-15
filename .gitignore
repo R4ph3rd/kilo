@@ -14,3 +14,7 @@ playwright-report/
 test-results/
 .DS_Store
 .claude/worktrees/
+
+# Capacitor projects are generated in CI
+/apps/desktop/android/
+/apps/desktop/ios/

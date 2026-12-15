@@ -5,8 +5,8 @@ import { WeighingLabel } from './WeighingLabel';
 const props = {
   name: 'Lentilles vertes',
   weight: '0,742',
-  pricePerKg: 6.3,
-  total: 4.67,
+  pricePerKg: 6_300_000,
+  total: 4_670_000,
   dlc: '30/11/2027',
   lot: 'L2411-07',
   itemCode: '00123',
@@ -24,5 +24,14 @@ describe('WeighingLabel', () => {
     // 21 + 00123 + 00467 = 12 digits, plus the computed check digit
     const img = screen.getByRole('img', { name: /Code EAN-13/ });
     expect(img.getAttribute('aria-label')).toMatch(/^Code EAN-13 210012300467\d$/);
+  });
+  it('encodes the same cents it prints on a half-cent amount (1,005 EUR)', () => {
+    render(<WeighingLabel {...props} total={1_005_000} />);
+    expect(screen.getAllByText('1,01 €').length).toBeGreaterThan(0);
+    const img = screen.getByRole('img', { name: /Code EAN-13/ });
+    expect(img.getAttribute('aria-label')).toMatch(/^Code EAN-13 210012300101\d$/);
+  });
+  it('refuses a total that does not fit the 5-digit price field', () => {
+    expect(() => render(<WeighingLabel {...props} total={1_000_000_000} />)).toThrow(RangeError);
   });
 });

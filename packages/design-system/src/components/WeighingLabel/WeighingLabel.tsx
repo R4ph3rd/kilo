@@ -1,11 +1,13 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { Barcode } from '../Barcode/Barcode';
-import { eur } from '../eur/eur';
+import { eur, MICROS_PER_CENT, microsToCents } from '../eur/eur';
 
 export interface WeighingLabelProps extends CommonProps {
   name: string;
   weight: string;
+  /** Integer micro-euros. */
   pricePerKg: number;
+  /** Integer micro-euros; printed and encoded from the same rounded cents. */
   total: number;
   dlc: string;
   lot: string;
@@ -25,7 +27,11 @@ export function WeighingLabel({
   id,
   'data-testid': testId,
 }: WeighingLabelProps) {
-  const cents = String(Math.round(total * 100)).padStart(5, '0');
+  const totalCents = microsToCents(total);
+  if (totalCents < 0 || totalCents > 99_999) {
+    throw new RangeError('total does not fit the 5-digit price field of the EAN-13');
+  }
+  const cents = String(totalCents).padStart(5, '0');
   return (
     <div className={cx('kl-label kl-label--weigh', className)} id={id} data-testid={testId}>
       <b className="kl-label__name">{name}</b>
@@ -40,7 +46,7 @@ export function WeighingLabel({
         </div>
         <div className="is-total">
           <dt>À payer</dt>
-          <dd>{eur(total)}</dd>
+          <dd>{eur(totalCents * MICROS_PER_CENT)}</dd>
         </div>
       </dl>
       <span>

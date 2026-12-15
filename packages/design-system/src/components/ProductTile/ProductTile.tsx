@@ -9,6 +9,7 @@ export type StockLevel = 'ok' | 'low' | 'out';
 
 export interface ProductTileProps extends CommonProps {
   name: string;
+  /** Integer micro-euros. */
   price: number;
   unit?: 'kg' | 'pièce' | (string & {});
   category?: ProductCategory;

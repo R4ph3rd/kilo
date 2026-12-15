@@ -2,6 +2,7 @@ import {
   computeEventHash,
   GENESIS_HASH,
   hashEvent,
+  isKiloEventType,
   newId,
   type EventDraft,
   type KiloEvent,
@@ -134,27 +135,98 @@ export class ChainedEventStore implements EventStore {
   importRemote(events: KiloEvent[]): Promise<ImportResult> {
     return this.enqueue(async () => {
       const result: ImportResult = { imported: 0, duplicates: 0, rejected: [] };
+      const stored = await this.backend.all();
+      const ids = new Set(stored.map((e) => e.id));
+      const slots = new Map(stored.map((e) => [`${e.deviceId}#${e.seq}`, e]));
+      const reject = (event: unknown, reason: string) => {
+        const id = (event as { id?: unknown } | null)?.id;
+        result.rejected.push({ id: typeof id === 'string' ? id : '?', reason });
+      };
       for (const event of events) {
-        if (event.storeId !== this.config.storeId) {
-          result.rejected.push({ id: event.id, reason: 'foreign store' });
+        const malformed = validateEventShape(event);
+        if (malformed) {
+          reject(event, `malformed event: ${malformed}`);
           continue;
         }
-        if ((await computeEventHash(event)) !== event.hash) {
-          result.rejected.push({ id: event.id, reason: 'hash mismatch' });
+        if (event.storeId !== this.config.storeId) {
+          reject(event, 'foreign store');
+          continue;
+        }
+        if (event.deviceId === this.config.deviceId) {
+          reject(event, 'event claims the local device');
+          continue;
+        }
+        let computed: string;
+        try {
+          computed = await computeEventHash(event);
+        } catch {
+          reject(event, 'malformed event: payload is not canonical JSON');
+          continue;
+        }
+        if (computed !== event.hash) {
+          reject(event, 'hash mismatch');
+          continue;
+        }
+        if (ids.has(event.id)) {
+          result.duplicates++;
+          continue;
+        }
+        if (slots.has(`${event.deviceId}#${event.seq}`)) {
+          reject(event, 'conflicting event at same device and seq');
+          continue;
+        }
+        if (event.seq === 1 && event.prevHash !== GENESIS_HASH) {
+          reject(event, 'first event does not link to genesis');
+          continue;
+        }
+        const prev = slots.get(`${event.deviceId}#${event.seq - 1}`);
+        if (prev && prev.hash !== event.prevHash) {
+          reject(event, 'prevHash contradicts stored predecessor');
+          continue;
+        }
+        const next = slots.get(`${event.deviceId}#${event.seq + 1}`);
+        if (next && next.prevHash !== event.hash) {
+          reject(event, 'hash contradicts stored successor');
           continue;
         }
         const res = await this.backend.add(structuredClone(event));
-        if (res === 'added') result.imported++;
-        else if (res === 'duplicate') result.duplicates++;
-        else
-          result.rejected.push({
-            id: event.id,
-            reason: 'conflicting event at same device and seq',
-          });
+        if (res === 'added') {
+          result.imported++;
+          ids.add(event.id);
+          slots.set(`${event.deviceId}#${event.seq}`, event);
+        } else if (res === 'duplicate') result.duplicates++;
+        else reject(event, 'conflicting event at same device and seq');
       }
       return result;
     });
   }
+}
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
+
+/** Structural validation of an untrusted event. Returns the problem, or undefined if fine. */
+export function validateEventShape(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return 'not an object';
+  }
+  const e = value as Record<string, unknown>;
+  for (const key of ['id', 'storeId', 'deviceId', 'actor'] as const) {
+    if (typeof e[key] !== 'string' || e[key] === '') return `${key} must be a non-empty string`;
+  }
+  if (typeof e.seq !== 'number' || !Number.isSafeInteger(e.seq) || e.seq < 1) {
+    return 'seq must be an integer >= 1';
+  }
+  if (typeof e.at !== 'string' || !ISO_AT.test(e.at) || Number.isNaN(Date.parse(e.at))) {
+    return 'at must be an ISO 8601 UTC timestamp';
+  }
+  if (!isKiloEventType(e.type)) return 'unknown type';
+  if (typeof e.payload !== 'object' || e.payload === null || Array.isArray(e.payload)) {
+    return 'payload must be an object';
+  }
+  if (typeof e.prevHash !== 'string' || !HEX64.test(e.prevHash)) return 'prevHash must be 64 hex';
+  if (typeof e.hash !== 'string' || !HEX64.test(e.hash)) return 'hash must be 64 hex';
+  return undefined;
 }
 
 /**

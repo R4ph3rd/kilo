@@ -1,6 +1,12 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { GENESIS_HASH, type EventDraft, type KiloEvent } from '@kilo/core';
+import {
+  GENESIS_HASH,
+  hashEvent,
+  type EventDraft,
+  type KiloEvent,
+  type UnhashedEvent,
+} from '@kilo/core';
 import {
   IndexedDbEventStore,
   MemoryEventStore,
@@ -113,16 +119,113 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
       expect((await s.importRemote([f1])).rejected[0]?.reason).toMatch(/conflicting/);
     });
 
-    it('detects a broken remote link', async () => {
+    async function expectHealthy(s: EventStore, localSeq: number) {
+      expect(await s.verify()).toEqual({ ok: true });
+      const next = await s.append(drawer(99));
+      expect(next.seq).toBe(localSeq + 1);
+      expect(await s.verify()).toEqual({ ok: true });
+    }
+
+    it('F1: rejects events claiming the local device and stays verifiable', async () => {
+      const s = await make(cfg());
+      await s.append(drawer());
+      const other = new MemoryEventStore(cfg());
+      await other.appendMany([drawer(1), drawer(2), drawer(3)]);
+      const res = await s.importRemote((await other.all()).slice(1));
+      expect(res.imported).toBe(0);
+      expect(res.rejected).toHaveLength(2);
+      expect(res.rejected[0]?.reason).toMatch(/local device/);
+      expect((await s.all()).length).toBe(1);
+      await expectHealthy(s, 1);
+    });
+
+    it('F1: rejects a remote event whose prevHash contradicts the stored predecessor', async () => {
       const s = await make(cfg());
       const remote = await remoteChain(3);
       const other = new MemoryEventStore({ storeId: 's1', deviceId: 'dev-B' });
       await other.appendMany([drawer(7), drawer(8), drawer(9)]);
       const alt = await other.all();
-      // seq 1 from chain X, seq 2 from chain Y: each hash valid, link invalid
-      await s.importRemote([remote[0]!, alt[1]!]);
-      const v = await s.verify();
-      expect(v.ok).toBe(false);
+      const res = await s.importRemote([remote[0]!, alt[1]!]);
+      expect(res.imported).toBe(1);
+      expect(res.rejected[0]?.reason).toMatch(/predecessor/);
+      await expectHealthy(s, 0);
+    });
+
+    it('F1: rejects a remote event whose hash contradicts the stored successor', async () => {
+      const s = await make(cfg());
+      const remote = await remoteChain(3);
+      const other = new MemoryEventStore({ storeId: 's1', deviceId: 'dev-B' });
+      await other.appendMany([drawer(7), drawer(8), drawer(9)]);
+      const alt = await other.all();
+      const res = await s.importRemote([remote[1]!, alt[0]!]);
+      expect(res.imported).toBe(1);
+      expect(res.rejected[0]?.reason).toMatch(/successor/);
+      await expectHealthy(s, 0);
+    });
+
+    it('F1: rejects a first event that does not link to genesis', async () => {
+      const s = await make(cfg());
+      const remote = await remoteChain(2);
+      const res = await s.importRemote([remote[1]!, { ...remote[0]!, prevHash: 'a'.repeat(64) }]);
+      expect(res.rejected.length).toBeGreaterThanOrEqual(1);
+      await expectHealthy(s, 0);
+    });
+
+    it('F2: rejects malformed events', async () => {
+      const s = await make(cfg());
+      const [e] = await remoteChain(1);
+      const base = e as unknown as Record<string, unknown>;
+      const bad = [
+        { ...base, seq: 1.5 },
+        { ...base, seq: 0 },
+        { ...base, seq: '1' },
+        { ...base, at: 'yesterday' },
+        { ...base, at: 5 },
+        { ...base, type: 'nope.created' },
+        { ...base, type: '__proto__' },
+        { ...base, payload: 'not-an-object' },
+        { ...base, payload: null },
+        { ...base, payload: [] },
+        { ...base, hash: 'XYZ' },
+        { ...base, prevHash: 'A'.repeat(64) },
+        { ...base, id: 5 },
+        { ...base, deviceId: '' },
+        { ...base, actor: undefined },
+        null,
+        'str',
+      ] as unknown as KiloEvent[];
+      const res = await s.importRemote(bad);
+      expect(res.imported).toBe(0);
+      expect(res.rejected).toHaveLength(bad.length);
+      for (const r of res.rejected) expect(r.reason).toMatch(/malformed/);
+      expect((await s.all()).length).toBe(0);
+      await expectHealthy(s, 0);
+    });
+
+    it('F2: rejects a validly re-hashed event with non-integer seq', async () => {
+      const s = await make(cfg());
+      const [e] = await remoteChain(1);
+      const { hash: _h, prevHash, ...rest } = e!;
+      void _h;
+      const un = { ...rest, seq: 1.5 };
+      const hash = await hashEvent(prevHash, un as UnhashedEvent);
+      const res = await s.importRemote([{ ...un, prevHash, hash } as KiloEvent]);
+      expect(res.imported).toBe(0);
+      expect(res.rejected[0]?.reason).toMatch(/seq/);
+    });
+
+    it('F11: callers cannot mutate stored events', async () => {
+      const s = await make(cfg());
+      const ret = await s.append(drawer());
+      (ret.payload as { reason: string }).reason = 'sale';
+      (await s.all())[0]!.actor = 'mallory';
+      (await s.byType('cash.drawer_opened'))[0]!.actor = 'mallory';
+      (await s.since(0)).events[0]!.actor = 'mallory';
+      const remote = await remoteChain(1);
+      await s.importRemote(remote);
+      remote[0]!.actor = 'mallory';
+      expect(await s.verify()).toEqual({ ok: true });
+      expect((await s.all())[0]!.payload).toEqual({ reason: 'manual' });
     });
   });
 

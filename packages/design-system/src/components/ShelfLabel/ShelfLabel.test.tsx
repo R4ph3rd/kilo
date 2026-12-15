@@ -5,7 +5,7 @@ import { ShelfLabel } from './ShelfLabel';
 const props = {
   name: 'Lentilles vertes',
   origin: 'France',
-  price: 6.3,
+  price: 6_300_000,
   allergens: 'traces de gluten',
 };
 describe('ShelfLabel', () => {

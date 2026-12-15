@@ -1,13 +1,17 @@
 import { newId } from '@kilo/core';
 import { IndexedDbEventStore, openKiloDb, type EventStore } from '@kilo/db';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export interface Services {
   /** Null while the local database opens. Never depends on the network. */
   store: EventStore | null;
+  /** Reason the local database could not open, or null. */
+  error: string | null;
+  /** Tries to open the local database again. */
+  retry: () => void;
 }
 
-const ServicesContext = createContext<Services>({ store: null });
+const ServicesContext = createContext<Services>({ store: null, error: null, retry: () => {} });
 
 const DEVICE_KEY = 'kilo.deviceId';
 const STORE_ID = 'store-local';
@@ -34,6 +38,12 @@ export function ServicesProvider({
   children: ReactNode;
 }) {
   const [store, setStore] = useState<EventStore | null>(injected ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (injected) return;
     let cancelled = false;
@@ -43,13 +53,15 @@ export function ServicesProvider({
           setStore(new IndexedDbEventStore(db, { storeId: STORE_ID, deviceId: deviceId() }));
         }
       })
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error && e.message ? e.message : String(e));
+      });
     return () => {
       cancelled = true;
     };
-  }, [injected]);
+  }, [injected, attempt]);
   return (
-    <ServicesContext.Provider value={{ store: injected ?? store }}>
+    <ServicesContext.Provider value={{ store: injected ?? store, error, retry }}>
       {children}
     </ServicesContext.Provider>
   );

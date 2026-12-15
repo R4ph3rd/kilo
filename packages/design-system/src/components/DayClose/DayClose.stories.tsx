@@ -14,11 +14,11 @@ export const WithGap: Story = {
     date: '15/12/2026',
     sales: 86,
     lines: [
-      ['Espèces', 412.3],
-      ['Carte', 1038.75],
+      ['Espèces', 412_300_000],
+      ['Carte', 1_038_750_000],
     ],
-    expected: 562.3,
-    counted: 560.3,
+    expected: 562_300_000,
+    counted: 560_300_000,
   },
 };
-export const NoGap: Story = { args: { ...WithGap.args, counted: 562.3 } };
+export const NoGap: Story = { args: { ...WithGap.args, counted: 562_300_000 } };

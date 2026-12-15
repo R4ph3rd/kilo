@@ -16,7 +16,7 @@ Icons, formatting and tokens.
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
 | `Icon` | `name: IconName`, `size?: number` (20), `label?: string` | decorative (aria-hidden) or labelled (role img) | 42 Lucide line icons (ISC), stroke `currentColor`. 20px in buttons, 24px in navigation. Pass `label` only when the icon stands alone. Includes `external`, `log-out`, `eye`. `IconName` and `iconNames` are exported. |
-| `eur` | `eur(n: number): string` | n/a | Display formatter: `6,30 €` with non-breaking spaces and French grouping. Money is stored as integer micro-euros; convert before display. Use it for every amount shown. |
+| `eur` | `eur(micros: number): string`. Helpers: `MICROS_PER_EUR`, `MICROS_PER_CENT`, `microsToCents`, `centsToMicros`, `parseCents(numpadString)`, `centsToInput(cents)` | n/a | Display formatter: integer micro-euros in, `6,30 €` out (half rounded away from zero to the cent, integer arithmetic, non-breaking spaces, French grouping). Throws on a non-integer. Use it for every amount shown. Money props are integer micro-euros. |
 
 ## Actions
 
@@ -64,13 +64,13 @@ Icons, formatting and tokens.
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `ProductTile` | `name`, `price: number`, `unit?` (kg), `category?: bulk|produce|fruit|dry`, `image?`, `reason?: top|new|expiring`, `stock?: ok|low|out`, `pinned?`, `selected?`, `onAdd?`, plus `className`, `id`, `data-testid` | normal, low stock, out of stock (Rupture, greyed, still tappable), pinned, selected, dynamic with reason chip | 176px wide one-tap tile. Pinned zone: `pinned`, never reordered by the system. Dynamic zone: always pass `reason`, show 12 to 18 tiles, never an out-of-stock tile. Reorder only when no ticket is open; no animation during a sale. |
-| `TicketLine` | `name`, `detail`, `total: number`, `voided?`, `onRemove?` | active, voided (struck, Annulée badge, no remove) | One ticket line. A voided line stays visible for the anti-fraud trace. |
-| `TicketPanel` | `number`, `lines?: (TicketLineProps & {id?})[]`, `discount?`, `onPay?`, `onHold?`, `onDiscount?`, `onRemove?(index, id?)` | empty (disabled actions), with lines, with discount | Right column of the till (`size-ticket-w`). Totals summed in cents, voided lines excluded. Lines accept an optional `id` used as the React key and handed back by `onRemove`. This covers TicketTotal. |
-| `ScaleReadout` | `product`, `weight: string`, `tare?: string`, `pricePerKg`, `total`, `stable?` (true), `onAdd?` | stable, settling (add disabled, total hidden) | Inverse panel for the certified scale. Pass `weight` and `tare` as the exact strings read: the UI never rounds or recomputes them. This is the WeightReadout of the MVP list. |
+| `ProductTile` | `name`, `price: number` (micro-euros), `unit?` (kg), `category?: bulk|produce|fruit|dry`, `image?`, `reason?: top|new|expiring`, `stock?: ok|low|out`, `pinned?`, `selected?`, `onAdd?`, plus `className`, `id`, `data-testid` | normal, low stock, out of stock (Rupture, greyed, still tappable), pinned, selected, dynamic with reason chip | 176px wide one-tap tile. Pinned zone: `pinned`, never reordered by the system. Dynamic zone: always pass `reason`, show 12 to 18 tiles, never an out-of-stock tile. Reorder only when no ticket is open; no animation during a sale. |
+| `TicketLine` | `name`, `detail`, `total: number` (micro-euros), `voided?`, `onRemove?` | active, voided (struck, Annulée badge, no remove) | One ticket line. A voided line stays visible for the anti-fraud trace. |
+| `TicketPanel` | `number`, `lines?: (TicketLineProps & {id?})[]`, `discount?` (micro-euros), `onPay?`, `onHold?`, `onDiscount?`, `onRemove?(index, id?)` | empty (disabled actions), with lines, with discount | Right column of the till (`size-ticket-w`). Money props are integer micro-euros. Lines and discount must be cent-aligned (multiples of 10 000): the component asserts it in dev, so the total always equals the sum of the displayed lines. Total summed in integer micros, voided lines excluded. Lines accept an optional `id` used as the React key and handed back by `onRemove`. This covers TicketTotal. |
+| `ScaleReadout` | `product`, `weight: string`, `tare?: string`, `pricePerKg`, `total` (both micro-euros), `stable?` (true), `onAdd?` | stable, settling (add disabled, total hidden) | Inverse panel for the certified scale. Pass `weight` and `tare` as the exact strings read: the UI never rounds or recomputes them. This is the WeightReadout of the MVP list. |
 | `TarePicker` | `containers: {id,label,tare}[]`, `value?` (controlled when set), `onChange?(id)` | selected (radio) | Saved containers for bulk sales, plus free tare entry. |
-| `PaymentPanel` | `total`, `defaultMethod?: cash|card`, `defaultReceived?`, `onValidate?(method)` | cash short (validate disabled), cash change, card | Cash: quick amounts, keypad, change due. Card: amount to type on the stand-alone terminal. Validation stays disabled while cash is missing. |
-| `DayClose` | `date`, `sales: number`, `lines: [string, number][]`, `expected`, `counted`, `onClose?` | no gap (success), gap (warning) | Daily Z closing. Once closed, the period is immutable. |
+| `PaymentPanel` | `total` (micro-euros, cent-aligned), `defaultMethod?: cash|card`, `defaultReceived?`, `onValidate?(method)` | cash short (validate disabled), cash change, card | Cash: quick amounts, keypad, change due. Card: amount to type on the stand-alone terminal. Validation stays disabled while cash is missing. The received string from the keypad is parsed to integer cents (French comma, no float). |
+| `DayClose` | `date`, `sales: number` (ticket count), `lines: [string, number][]` (micro-euros), `expected`, `counted` (micro-euros), `onClose?` | no gap (success), gap (warning) | Daily Z closing. Once closed, the period is immutable. |
 
 ## Receiving
 
@@ -93,11 +93,11 @@ Icons, formatting and tokens.
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `PriceBreakdown` | `rows: [string,string][]`, `rounded: number`, `unit?`, `realMargin`, `targetMargin`, `floorPrice?` | accepted, refused below `floorPrice` | Display only: compute with the shared pricing module and pass the results. Below `floorPrice` it refuses and shows the minimum. |
-| `PriceReviewCard` | `product`, `cause`, `costChange`, `oldPrice`, `newPrice`, `unit?`, `onAccept?`, `onAdjust?`, `onIgnore?` | default | Entry of the prix-a-valider queue (cost moved more than 3%). No price applies until the manager accepts. |
-| `ShelfLabel` | `name`, `origin`, `price`, `unit?: kg|pièce`, `allergens`, `binCode?` | with or without QR | Shelf or bin label, always black on white. Price per unit of measure and allergens are mandatory. Print from a frozen price snapshot. LabelPreview of the MVP list. |
-| `WeighingLabel` | `name`, `weight: string`, `pricePerKg`, `total`, `dlc`, `lot`, `itemCode` | default | EAN-13 carrying the price: prefix 21, 5-digit item code, 5-digit price in cents, check digit. Confirm the structure against the pilot shop scanner. |
-| `RepackLabel` | `name`, `weight: string`, `price`, `pricePerKg`, `dlc`, `lot`, `ingredients`, `allergens` | default | Full label for products repacked in store. |
+| `PriceBreakdown` | `rows: [string,string][]`, `rounded: number` (micro-euros), `unit?`, `realMargin`, `targetMargin`, `floorPrice?` (micro-euros) | accepted, refused below `floorPrice` | Display only: compute with the shared pricing module and pass the results. Below `floorPrice` it refuses and shows the minimum. |
+| `PriceReviewCard` | `product`, `cause`, `costChange`, `oldPrice`, `newPrice` (micro-euros), `unit?`, `onAccept?`, `onAdjust?`, `onIgnore?` | default | Entry of the prix-a-valider queue (cost moved more than 3%). No price applies until the manager accepts. |
+| `ShelfLabel` | `name`, `origin`, `price` (micro-euros), `unit?: kg|pièce`, `allergens`, `binCode?` | with or without QR | Shelf or bin label, always black on white. Price per unit of measure and allergens are mandatory. Print from a frozen price snapshot. LabelPreview of the MVP list. |
+| `WeighingLabel` | `name`, `weight: string`, `pricePerKg`, `total` (micro-euros), `dlc`, `lot`, `itemCode` | default | EAN-13 carrying the price: prefix 21, 5-digit item code, 5-digit price in cents, check digit. The printed price and the barcode cents come from the same rounded integer (half-cent 1,005 € gives 1,01 € and `00101`). Throws above 999,99 €. Confirm the structure against the pilot shop scanner. |
+| `RepackLabel` | `name`, `weight: string`, `price`, `pricePerKg` (micro-euros), `dlc`, `lot`, `ingredients`, `allergens` | default | Full label for products repacked in store. |
 | `PrintQueueItem` | `product`, `type`, `reason`, `copies?`, `status?: pending|printed|error`, `onPrint?` | pending (Imprimer), printed (Réimprimer), error (Réessayer) | Row of the single print queue. Printing takes one tap. |
 
 ## App layout primitives

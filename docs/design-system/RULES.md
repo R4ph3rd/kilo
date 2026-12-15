@@ -74,6 +74,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-I1** Every interactive component keeps its accessible name: `IconButton` requires `label`, `Toggle` is `role="switch"`, groups carry `aria-label`.
 - **R-I2** Numbers are tabular and right-aligned in tables (`num` columns). Money in integer micro-euros in storage, converted at the display edge with `eur()`.
 - **R-I3** Weights displayed exactly as read from the scale (R-P5); the `Numpad` never edits one.
+- **R-I4** Every money prop of every component is an integer number of micro-euros (1 € = 1 000 000), never a float. Components format with `eur()` and do sums in integer micros or cents only: no `Math.round`, `parseFloat`, `toFixed` or float multiplication on money (enforced by `src/money-sources.test.ts`). Components that add amounts (`TicketPanel`, `PaymentPanel`) expect cent-aligned inputs and assert it in dev, so the displayed total equals the sum of the displayed lines. A barcode price and the printed price come from the same rounded integer. Weights stay strings.
 
 ## J. Maintaining the system (design-system-agent)
 

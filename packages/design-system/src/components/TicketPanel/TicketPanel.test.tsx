@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { TicketPanel } from './TicketPanel';
 
 const lines = [
-  { id: 'a', name: 'Lentilles vertes', detail: '0,742 kg × 6,30 €/kg', total: 4.67 },
-  { id: 'b', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9.8 },
+  { id: 'a', name: 'Lentilles vertes', detail: '0,742 kg × 6,30 €/kg', total: 4_670_000 },
+  { id: 'b', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9_800_000 },
 ];
 describe('TicketPanel', () => {
   it('sums the lines into the total and the pay button', () => {
@@ -19,8 +19,8 @@ describe('TicketPanel', () => {
     render(
       <TicketPanel
         number="1"
-        discount={1.5}
-        lines={[...lines, { name: 'X', detail: 'd', total: 100, voided: true }]}
+        discount={1_500_000}
+        lines={[...lines, { name: 'X', detail: 'd', total: 100_000_000, voided: true }]}
       />,
     );
     expect(screen.getByRole('button', { name: /^Encaisser 12,97\s€$/ })).toBeInTheDocument();
@@ -60,5 +60,20 @@ describe('TicketPanel', () => {
   it('does not leak the line id to the DOM', () => {
     const { container } = render(<TicketPanel number="1" lines={lines} />);
     expect(container.querySelector('#a')).toBeNull();
+  });
+  it('total equals the sum of the displayed line amounts', () => {
+    const three = [
+      { id: 'x', name: 'A', detail: 'd', total: 1_010_000 },
+      { id: 'y', name: 'B', detail: 'd', total: 2_680_000 },
+      { id: 'z', name: 'C', detail: 'd', total: 150_000 },
+    ];
+    render(<TicketPanel number="9" lines={three} />);
+    // 1,01 + 2,68 + 0,15 = 3,84
+    expect(screen.getByRole('button', { name: /^Encaisser 3,84\s€$/ })).toBeInTheDocument();
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent(/^3,84\s€$/);
+  });
+  it('rejects a line that is not cent-aligned (dev assertion)', () => {
+    const bad = [{ name: 'A', detail: 'd', total: 1_005_000 }];
+    expect(() => render(<TicketPanel number="9" lines={bad} />)).toThrow(RangeError);
   });
 });

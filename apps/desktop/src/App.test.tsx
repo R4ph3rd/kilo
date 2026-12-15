@@ -1,7 +1,14 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryEventStore } from '@kilo/db';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { storybookUrl } from './app/storybook';
+
+const openDb = vi.hoisted(() => ({ fn: undefined as undefined | (() => Promise<unknown>) }));
+vi.mock('@kilo/db', async (orig) => {
+  const actual = await orig<typeof import('@kilo/db')>();
+  return { ...actual, openKiloDb: () => (openDb.fn ? openDb.fn() : actual.openKiloDb()) };
+});
 import { t } from './i18n';
 import { THEME_KEY } from './app/theme';
 
@@ -68,6 +75,60 @@ describe('t()', () => {
     expect(t('does.not.exist')).toBe('does.not.exist');
   });
   it('fills params', () => {
-    expect(t('nav.sale')).toBe('Vente');
+    expect(t('storage.error.body', { reason: 'quota' })).toContain('Raison : quota.');
+  });
+});
+
+describe('storybook link', () => {
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
+    delete (window as unknown as Record<string, unknown>)['Capacitor'];
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('web build opens /storybook/', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: /Réglages/ }));
+    fireEvent.click(screen.getByRole('button', { name: t('settings.storybook') }));
+    expect(open).toHaveBeenCalledWith('/storybook/', '_blank', 'noopener');
+  });
+
+  it('native builds hide the button without a hosted URL', () => {
+    (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {};
+    vi.stubEnv('VITE_STORYBOOK_URL', '');
+    expect(storybookUrl()).toBeNull();
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: /Réglages/ }));
+    expect(screen.queryByRole('button', { name: t('settings.storybook') })).toBeNull();
+  });
+
+  it('native builds open the configured hosted URL', () => {
+    (window as unknown as Record<string, unknown>)['Capacitor'] = {};
+    vi.stubEnv('VITE_STORYBOOK_URL', 'https://ds.example.test/');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: /Réglages/ }));
+    fireEvent.click(screen.getByRole('button', { name: t('settings.storybook') }));
+    expect(open).toHaveBeenCalledWith('https://ds.example.test/', '_blank', 'noopener');
+  });
+});
+
+describe('local storage failure', () => {
+  afterEach(() => {
+    openDb.fn = undefined;
+  });
+
+  it('shows a danger banner with the reason and retries', async () => {
+    window.location.hash = '';
+    openDb.fn = () => Promise.reject(new Error('quota exceeded'));
+    render(<App />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(t('storage.error.title'));
+    expect(alert).toHaveTextContent('quota exceeded');
+    openDb.fn = () => new Promise(() => {});
+    fireEvent.click(screen.getByRole('button', { name: t('storage.error.retry') }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

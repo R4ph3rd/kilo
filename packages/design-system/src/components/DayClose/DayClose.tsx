@@ -1,13 +1,17 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
-import { eur } from '../eur/eur';
+import { assertMicros, eur } from '../eur/eur';
 
 export interface DayCloseProps extends CommonProps {
   date: string;
+  /** Ticket count (a plain integer, not money). */
   sales: number;
+  /** Payment lines, amounts in integer micro-euros. */
   lines: [string, number][];
+  /** Expected cash, integer micro-euros. */
   expected: number;
+  /** Counted cash, integer micro-euros. */
   counted: number;
   onClose?: () => void;
 }
@@ -23,7 +27,7 @@ export function DayClose({
   id,
   'data-testid': testId,
 }: DayCloseProps) {
-  const gap = Math.round((counted - expected) * 100) / 100;
+  const gap = assertMicros(counted) - assertMicros(expected);
   return (
     <section className={cx('kl-card', className)} id={id} data-testid={testId}>
       <h3 className="heading">Clôture journalière (Z) · {date}</h3>

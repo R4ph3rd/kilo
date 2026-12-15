@@ -10,7 +10,7 @@ describe('TicketLine', () => {
       <TicketLine
         name="Lentilles vertes"
         detail="0,742 kg × 6,30 €/kg"
-        total={4.67}
+        total={4_670_000}
         onRemove={onRemove}
       />,
     );
@@ -22,7 +22,7 @@ describe('TicketLine', () => {
   });
   it('voided: struck line, badge, no remove button', () => {
     const { container } = render(
-      <TicketLine name="Œufs x6" detail="1 × 3,20 €" total={3.2} voided />,
+      <TicketLine name="Œufs x6" detail="1 × 3,20 €" total={3_200_000} voided />,
     );
     expect(container.firstChild).toHaveClass('is-void');
     expect(screen.getByText('Annulée')).toBeInTheDocument();

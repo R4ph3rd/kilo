@@ -8,7 +8,9 @@ export interface PriceReviewCardProps extends CommonProps {
   product: string;
   cause: string;
   costChange: string;
+  /** Integer micro-euros. */
   oldPrice: number;
+  /** Integer micro-euros. */
   newPrice: number;
   unit?: string;
   onAccept?: () => void;

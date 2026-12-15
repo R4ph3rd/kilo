@@ -25,6 +25,10 @@ export const fr = {
   'settings.title': 'Réglages',
   'settings.theme.dark': 'Thème sombre',
   'settings.storybook': 'Ouvrir le design system',
+  'storage.error.title': 'Stockage local indisponible',
+  'storage.error.body':
+    'Raison : {reason}. Réessayez ; les ventes ne sont pas enregistrées tant que le stockage est indisponible.',
+  'storage.error.retry': 'Réessayer',
   'sync.label': 'Synchronisation',
 } as const;
 

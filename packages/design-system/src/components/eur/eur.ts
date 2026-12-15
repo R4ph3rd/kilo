@@ -1,8 +1,89 @@
 /**
- * Format an amount as French euros: 1 234,50 EUR style, with non-breaking spaces.
- * Display only; money is stored as integer micro-euros elsewhere.
+ * Money helpers. Every money value in the design system is an integer number of
+ * micro-euros (1 EUR = 1 000 000). Only integer arithmetic is used: no float
+ * rounding, no float multiplication, no locale formatting of a float.
  */
-export const eur = (n: number): string =>
-  Number(n)
-    .toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    .replace(/\u202f/g, '\u00a0') + '\u00a0€';
+
+export const MICROS_PER_EUR = 1_000_000;
+export const MICROS_PER_CENT = 10_000;
+const CENTS_PER_EUR = 100;
+const HALF_CENT = 5_000;
+const NBSP = ' ';
+
+/** Throws unless `n` is a safe integer: money never crosses the boundary as a float. */
+export function assertMicros(n: number, what = 'amount'): number {
+  if (!Number.isSafeInteger(n)) {
+    throw new TypeError(`${what} must be an integer number of micro-euros, got ${String(n)}`);
+  }
+  return n;
+}
+
+/** Micro-euros to whole cents, half rounded away from zero. Integer arithmetic only. */
+export function microsToCents(micros: number): number {
+  assertMicros(micros);
+  const abs = micros < 0 ? -micros : micros;
+  const rest = abs % MICROS_PER_CENT;
+  const cents = (abs - rest) / MICROS_PER_CENT + (rest >= HALF_CENT ? 1 : 0);
+  return micros < 0 ? -cents : cents;
+}
+
+/** Whole cents to micro-euros. */
+export function centsToMicros(cents: number): number {
+  assertMicros(cents, 'cents');
+  return cents * MICROS_PER_CENT;
+}
+
+/** True when the amount is a whole number of cents. */
+export function isCentAligned(micros: number): boolean {
+  return Number.isSafeInteger(micros) && micros % MICROS_PER_CENT === 0;
+}
+
+const isProd = (): boolean =>
+  (import.meta as unknown as { env?: { PROD?: boolean } }).env?.PROD === true;
+
+/**
+ * Dev assertion for components that add amounts together: the sum of displayed
+ * lines must equal the displayed total, so callers pass cent-aligned micros.
+ */
+export function assertCentAligned(micros: number, what: string): number {
+  assertMicros(micros, what);
+  if (!isProd() && !isCentAligned(micros)) {
+    throw new RangeError(
+      `${what} must be cent-aligned (multiple of 10000 micro-euros), got ${micros}`,
+    );
+  }
+  return micros;
+}
+
+/**
+ * Parse a Numpad string (French comma, up to 2 decimals) into whole cents.
+ * Digits only, no float parsing. Empty or invalid input gives 0.
+ */
+export function parseCents(input: string): number {
+  const m = /^(\d*)(?:[,.](\d*))?$/.exec(input.trim());
+  if (!m) return 0;
+  const euros = Number(m[1] || '0');
+  const frac = Number(((m[2] ?? '') + '00').slice(0, 2));
+  return euros * CENTS_PER_EUR + frac;
+}
+
+/** Whole cents to a Numpad string such as `19,27` or `20,00`. */
+export function centsToInput(cents: number): string {
+  assertMicros(cents, 'cents');
+  const abs = cents < 0 ? -cents : cents;
+  const rest = abs % CENTS_PER_EUR;
+  const euros = (abs - rest) / CENTS_PER_EUR;
+  return `${euros},${String(rest).padStart(2, '0')}`;
+}
+
+/**
+ * Format integer micro-euros as French euros: `1 234,50 €`, non-breaking spaces.
+ * Rounded to the cent, half away from zero, with integer arithmetic.
+ */
+export const eur = (micros: number): string => {
+  const cents = microsToCents(micros);
+  const abs = cents < 0 ? -cents : cents;
+  const rest = abs % CENTS_PER_EUR;
+  const euros = String((abs - rest) / CENTS_PER_EUR).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  return `${cents < 0 ? '-' : ''}${euros},${String(rest).padStart(2, '0')}${NBSP}€`;
+};

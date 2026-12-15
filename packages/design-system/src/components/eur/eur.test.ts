@@ -1,21 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { eur } from './eur';
+import {
+  assertCentAligned,
+  centsToInput,
+  centsToMicros,
+  eur,
+  microsToCents,
+  parseCents,
+} from './eur';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 
 describe('eur', () => {
   it('formats with a decimal comma and a non-breaking space before the symbol', () => {
-    expect(eur(6.3)).toBe(`6,30${NBSP}€`);
+    expect(eur(6_300_000)).toBe(`6,30${NBSP}€`);
     expect(eur(0)).toBe(`0,00${NBSP}€`);
   });
   it('groups thousands with a non-breaking space', () => {
-    expect(eur(1451.05)).toBe(`1${NBSP}451,05${NBSP}€`);
+    expect(eur(1_451_050_000)).toBe(`1${NBSP}451,05${NBSP}€`);
+    expect(eur(1_234_567_890_000)).toBe(`1${NBSP}234${NBSP}567,89${NBSP}€`);
   });
-  it('always shows two decimals and rounds', () => {
-    expect(eur(19.274)).toBe(`19,27${NBSP}€`);
-    expect(eur(3)).toBe(`3,00${NBSP}€`);
+  it('always shows two decimals and rounds half up to the cent', () => {
+    expect(eur(19_274_000)).toBe(`19,27${NBSP}€`);
+    expect(eur(3_000_000)).toBe(`3,00${NBSP}€`);
+    expect(eur(1_005_000)).toBe(`1,01${NBSP}€`);
+    expect(eur(1_004_999)).toBe(`1,00${NBSP}€`);
+    expect(eur(145_000)).toBe(`0,15${NBSP}€`);
+  });
+  it('handles negatives symmetrically', () => {
+    expect(eur(-2_000_000)).toBe(`-2,00${NBSP}€`);
+    expect(eur(-1_005_000)).toBe(`-1,01${NBSP}€`);
   });
   it('never contains a regular or narrow space', () => {
-    expect(eur(12345.6)).not.toMatch(/[ \u202f]/);
+    expect(eur(12_345_600_000)).not.toMatch(/[ \u202f]/);
+  });
+  it('rejects floats', () => {
+    expect(() => eur(6.3)).toThrow(TypeError);
+    expect(() => eur(Number.NaN)).toThrow(TypeError);
+  });
+});
+
+describe('money helpers', () => {
+  it('converts micros to cents half up and back', () => {
+    expect(microsToCents(1_005_000)).toBe(101);
+    expect(microsToCents(2_675_000)).toBe(268);
+    expect(centsToMicros(467)).toBe(4_670_000);
+  });
+  it('parses Numpad strings without floats', () => {
+    expect(parseCents('')).toBe(0);
+    expect(parseCents('20')).toBe(2000);
+    expect(parseCents('19,27')).toBe(1927);
+    expect(parseCents('19,2')).toBe(1920);
+    expect(parseCents('0,')).toBe(0);
+    expect(parseCents('abc')).toBe(0);
+  });
+  it('formats cents as Numpad input', () => {
+    expect(centsToInput(1927)).toBe('19,27');
+    expect(centsToInput(2000)).toBe('20,00');
+  });
+  it('asserts cent alignment in dev', () => {
+    expect(() => assertCentAligned(1_005_000, 'x')).toThrow(RangeError);
+    expect(assertCentAligned(1_000_000, 'x')).toBe(1_000_000);
   });
 });

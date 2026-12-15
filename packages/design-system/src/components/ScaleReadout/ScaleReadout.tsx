@@ -9,7 +9,9 @@ export interface ScaleReadoutProps extends CommonProps {
   /** Weight exactly as read from the scale, already formatted (never rounded here). */
   weight: string;
   tare?: string;
+  /** Integer micro-euros. */
   pricePerKg: number;
+  /** Integer micro-euros. */
   total: number;
   stable?: boolean;
   onAdd?: () => void;
