@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import type { KiloEvent } from '@kilo/core';
 import {
   computeDayZ,
@@ -15,6 +15,7 @@ import {
 import { catalogueEvents } from '../../../packages/db/src/kilo/test-util';
 import { buildApp } from './app';
 import { DeviceTokens } from './auth';
+import { describeRepos, newRepo } from './test-support';
 
 /** K-POS-002: a register records four hours of sales with no network, then syncs. */
 class Net implements SyncTransport {
@@ -33,9 +34,10 @@ class Net implements SyncTransport {
   }
 }
 
-describe('4 h offline day of sales', () => {
+describeRepos('4 h offline day of sales', () => {
   it('loses and duplicates nothing; the chain verifies on the server', async () => {
     const app = buildApp({
+      repository: await newRepo(),
       tokens: new DeviceTokens({
         tokA: { storeId: 'S', deviceId: 'A' },
         tokB: { storeId: 'S', deviceId: 'B' },

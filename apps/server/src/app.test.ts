@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { GENESIS_HASH, hashEvent, type KiloEvent, type UnhashedEvent } from '@kilo/core';
 import { buildApp } from './app';
 import { DeviceTokens } from './auth';
-import { MemoryServerEventRepository } from './repository';
+import { describeRepos, newRepo } from './test-support';
 
 const tokens = () =>
   new DeviceTokens({
@@ -45,18 +45,18 @@ const push = (app: ReturnType<typeof buildApp>, t: string, deviceId: string, eve
     payload: { deviceId, events },
   });
 
-describe('GET /health', () => {
+describeRepos('GET /health', () => {
   it('returns ok without auth', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok' });
   });
 });
 
-describe('auth', () => {
+describeRepos('auth', () => {
   it('401 without or with a wrong token', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     for (const headers of [{}, auth('nope'), { authorization: 'Basic tokA' }]) {
       const res = await app.inject({ method: 'GET', url: '/v1/stores/S/events', headers });
       expect(res.statusCode).toBe(401);
@@ -66,7 +66,7 @@ describe('auth', () => {
   });
 
   it('403 for another store, and for pushing as another device', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const other = await app.inject({
       method: 'GET',
       url: '/v1/stores/S/events',
@@ -84,7 +84,7 @@ describe('auth', () => {
   });
 
   it('rejects events whose deviceId is not the authenticated device', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const res = await push(app, 'tokA', 'A', await chain('B', 1));
     expect(res.statusCode).toBe(400);
   });
@@ -98,9 +98,9 @@ describe('auth', () => {
   });
 });
 
-describe('POST events', () => {
+describeRepos('POST events', () => {
   it('accepts, then treats a replay as duplicates', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const events = await chain('A', 5);
     const first = await push(app, 'tokA', 'A', events);
     expect(first.statusCode).toBe(200);
@@ -110,7 +110,7 @@ describe('POST events', () => {
   });
 
   it('accepts a gap that is filled later, in any order', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const events = await chain('A', 6);
     expect((await push(app, 'tokA', 'A', [events[4]!, events[5]!])).json().accepted).toBe(2);
     let report = (
@@ -127,7 +127,7 @@ describe('POST events', () => {
   });
 
   it('409 on a fork, naming the seq, and stores nothing from the batch', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     await push(app, 'tokA', 'A', await chain('A', 3));
     const fork = await chain('A', 2, {
       from: 3,
@@ -147,7 +147,7 @@ describe('POST events', () => {
   });
 
   it('409 when a late event contradicts its stored neighbour', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const good = await chain('A', 3);
     await push(app, 'tokA', 'A', [good[2]!]);
     const alt = await chain('A', 2, { tag: 'alt' });
@@ -158,7 +158,7 @@ describe('POST events', () => {
   });
 
   it('400 on tampered, malformed or foreign events, and on bad bodies', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const [e] = await chain('A', 1);
     const tampered = { ...e!, payload: { key: 'k', value: 999 } };
     expect((await push(app, 'tokA', 'A', [tampered])).statusCode).toBe(400);
@@ -178,7 +178,7 @@ describe('POST events', () => {
   });
 
   it('refuses the same id with different content', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const [e] = await chain('A', 1);
     await push(app, 'tokA', 'A', [e!]);
     const other = (await chain('A', 1, { prev: 'a'.repeat(64) }))[0]!;
@@ -186,7 +186,7 @@ describe('POST events', () => {
   });
 
   it('413 above the 5 MB body limit', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const res = await app.inject({
       method: 'POST',
       url: '/v1/stores/S/events',
@@ -197,15 +197,15 @@ describe('POST events', () => {
   });
 
   it('refuses batches above the event cap', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const res = await push(app, 'tokA', 'A', new Array(1001).fill(0));
     expect(res.statusCode).toBe(400);
   });
 });
 
-describe('GET events', () => {
+describeRepos('GET events', () => {
   it('pages by serverSeq across devices and isolates stores', async () => {
-    const repo = new MemoryServerEventRepository();
+    const repo = await newRepo();
     const app = buildApp({ tokens: tokens(), repository: repo });
     await push(app, 'tokA', 'A', await chain('A', 3));
     await push(app, 'tokB', 'B', await chain('B', 3));
@@ -230,7 +230,7 @@ describe('GET events', () => {
   });
 
   it('400 on invalid cursors', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     for (const q of ['?after=-1', '?after=x', '?limit=0', '?limit=1.5']) {
       const res = await app.inject({
         method: 'GET',
@@ -242,9 +242,9 @@ describe('GET events', () => {
   });
 });
 
-describe('GET verify', () => {
+describeRepos('GET verify', () => {
   it('reports a broken chain stored by a faulty repository', async () => {
-    const repo = new MemoryServerEventRepository();
+    const repo = await newRepo();
     const app = buildApp({ tokens: tokens(), repository: repo });
     const events = await chain('A', 3);
     const tampered = { ...events[1]!, payload: { key: 'k', value: 42 } } as KiloEvent;
