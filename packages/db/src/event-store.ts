@@ -53,6 +53,12 @@ export interface EventStore {
   verify(): Promise<VerifyResult>;
   /** Idempotent by event id. Remote events live in their device's own chain. */
   importRemote(events: KiloEvent[]): Promise<ImportResult>;
+  /**
+   * Optional device-local cache of a projection (never part of the log, never synced). `cursor`
+   * is the `since` cursor the projection had reached. Absent on stores that cannot keep one.
+   */
+  loadProjection?(): Promise<ProjectionSnapshot | undefined>;
+  saveProjection?(snapshot: ProjectionSnapshot): Promise<void>;
   /** Device-local metadata (sync cursors). Never part of the event log and never synced. */
   getMeta(key: string): Promise<string | undefined>;
   saveMeta(key: string, value: string): Promise<void>;
@@ -61,6 +67,12 @@ export interface EventStore {
    * least one event was imported). Listener errors never affect writes. Returns an unsubscribe.
    */
   subscribe(listener: StoreListener): () => void;
+}
+
+export interface ProjectionSnapshot {
+  version: string;
+  cursor: number;
+  data: unknown;
 }
 
 export interface EventStoreConfig {
@@ -91,6 +103,8 @@ export interface EventBackend {
   /** Events of one device with seq > afterSeq, ascending (chains without gaps, i.e. the local one). */
   ofDevice?(deviceId: string, afterSeq: number): Promise<KiloEvent[]>;
   byType?<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]>;
+  loadProjection?(): Promise<ProjectionSnapshot | undefined>;
+  saveProjection?(snapshot: ProjectionSnapshot): Promise<void>;
   /** Optional durable metadata; the store falls back to memory when absent. */
   getMeta?(key: string): Promise<string | undefined>;
   saveMeta?(key: string, value: string): Promise<void>;
@@ -218,6 +232,14 @@ export class ChainedEventStore implements EventStore {
     if (this.backend.byType) return this.backend.byType(type);
     const all = await this.backend.all();
     return all.filter((e): e is Extract<KiloEvent, { type: T }> => e.type === type);
+  }
+
+  loadProjection(): Promise<ProjectionSnapshot | undefined> {
+    return this.backend.loadProjection?.() ?? Promise.resolve(undefined);
+  }
+
+  async saveProjection(snapshot: ProjectionSnapshot): Promise<void> {
+    await this.backend.saveProjection?.(snapshot);
   }
 
   async getMeta(key: string): Promise<string | undefined> {

@@ -1,32 +1,40 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { KiloEvent } from '@kilo/core';
+import type { KiloEvent, KiloEventType } from '@kilo/core';
 import {
   ChainedEventStore,
   type BackendAddResult,
   type EventBackend,
   type EventStoreConfig,
+  type ProjectionSnapshot,
 } from './event-store.js';
 
 interface KiloDbSchema extends DBSchema {
   events: {
     key: number;
     value: KiloEvent;
-    indexes: { id: string; device_seq: [string, number] };
+    indexes: { id: string; device_seq: [string, number]; type: string };
   };
   meta: { key: string; value: string };
+  projection: { key: string; value: ProjectionSnapshot };
 }
 
 export type KiloIdb = IDBPDatabase<KiloDbSchema>;
 
 export function openKiloDb(name = 'kilo-events'): Promise<KiloIdb> {
-  return openDB<KiloDbSchema>(name, 2, {
-    upgrade(db, oldVersion) {
+  return openDB<KiloDbSchema>(name, 3, {
+    upgrade(db, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) {
         const store = db.createObjectStore('events', { autoIncrement: true });
         store.createIndex('id', 'id', { unique: true });
         store.createIndex('device_seq', ['deviceId', 'seq'], { unique: true });
       }
       if (oldVersion < 2) db.createObjectStore('meta');
+      // v3 is additive: an index on type (the browser fills it from the existing events) and a
+      // store for the projection cache. No event is touched.
+      if (oldVersion < 3) {
+        tx.objectStore('events').createIndex('type', 'type');
+        db.createObjectStore('projection');
+      }
     },
   });
 }
@@ -88,19 +96,36 @@ export class IndexedDbBackend implements EventBackend {
     return this.db.getAll('events');
   }
 
+  /**
+   * The cursor is the last auto-increment key read (0 at the start). A key range makes the cost
+   * proportional to the new events, not to the log.
+   */
   async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
     const store = this.db.transaction('events').store;
-    const total = await store.count();
     const events: KiloEvent[] = [];
-    if (cursor < total) {
-      let c = await store.openCursor();
-      if (c && cursor > 0) c = await c.advance(cursor);
-      while (c) {
-        events.push(c.value);
-        c = await c.continue();
-      }
+    let last = cursor;
+    let c = await store.openCursor(IDBKeyRange.lowerBound(cursor, true));
+    while (c) {
+      events.push(c.value);
+      last = c.key;
+      c = await c.continue();
     }
-    return { events, cursor: total };
+    return { events, cursor: last };
+  }
+
+  async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
+    return (await this.db.getAllFromIndex('events', 'type', type)) as Extract<
+      KiloEvent,
+      { type: T }
+    >[];
+  }
+
+  loadProjection(): Promise<ProjectionSnapshot | undefined> {
+    return this.db.get('projection', 'current');
+  }
+
+  async saveProjection(snapshot: ProjectionSnapshot): Promise<void> {
+    await this.db.put('projection', snapshot, 'current');
   }
 
   byId(id: string): Promise<KiloEvent | undefined> {

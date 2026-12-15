@@ -50,6 +50,12 @@ export interface DeliveryState {
   validatedAt: string | null;
 }
 
+interface FillRef {
+  at: string;
+  id: Id;
+  fill: ContainerFill;
+}
+
 export interface ContainerState {
   container: Container;
   currentLotId: Id | null;
@@ -143,10 +149,45 @@ export class KiloState {
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
   readonly invalidEvents: { id: Id; type: string; reason: string }[] = [];
   private readonly seen = new Set<Id>();
+  private readonly fillRefs = new Map<Id, FillRef[]>();
+  private readonly closedByContainer = new Map<Id, Map<Id, string>>();
   private position = 0;
 
   get eventCount(): number {
     return this.position;
+  }
+
+  /**
+   * Version of a persisted projection. Bump when `apply` changes meaning; a change in the set of
+   * state fields invalidates it too (see `projectionVersion`).
+   */
+  static readonly PROJECTION_VERSION = 1;
+
+  /** Own data of the projection, structured-cloneable (Maps and Sets), without the prototype. */
+  toSnapshot(): object {
+    // `seen` (one id per event) is left out: it only guards against re-applying an event, and a
+    // restored projection resumes after its cursor, so events before it are never offered again.
+    const { seen: _seen, ...data } = this;
+    void _seen;
+    return data;
+  }
+
+  /** Rebuild a state from `toSnapshot` data; undefined if the shape does not match this code. */
+  static fromSnapshot(data: unknown): KiloState | undefined {
+    if (typeof data !== 'object' || data === null) return undefined;
+    const fresh = new KiloState();
+    const keys = Object.keys(fresh).filter((k) => k !== 'seen');
+    const d = data as Record<string, unknown>;
+    for (const k of keys) {
+      const want = (fresh as unknown as Record<string, unknown>)[k];
+      const got = d[k];
+      if (typeof got !== typeof want) return undefined;
+      if (want instanceof Map ? !(got instanceof Map) : false) return undefined;
+      if (want instanceof Set ? !(got instanceof Set) : false) return undefined;
+      if (Array.isArray(want) !== Array.isArray(got)) return undefined;
+    }
+    if (Object.keys(d).length !== keys.length) return undefined;
+    return Object.assign(fresh, d);
   }
 
   static rebuild(events: Iterable<KiloEvent>): KiloState {
@@ -178,6 +219,55 @@ export class KiloState {
       this.lotIndex.set(lotId, l);
     }
     return l;
+  }
+
+  /**
+   * The current lot of a bin is the lot of its latest fill by fill time (`filledAt`, then
+   * event id), never by arrival order, so a live projection and a rebuild agree under any
+   * import order (invariant 6). `lotClosedAt` follows the same order.
+   */
+  private placeFill(eventId: Id, fill: ContainerFill): void {
+    const c = this.containers.get(fill.containerId)!;
+    let refs = this.fillRefs.get(fill.containerId);
+    if (!refs) this.fillRefs.set(fill.containerId, (refs = []));
+    const ref: FillRef = { at: fill.filledAt, id: eventId, fill };
+    const before = (a: FillRef, b: FillRef) => a.at < b.at || (a.at === b.at && a.id < b.id);
+    let i = refs.length;
+    while (i > 0 && before(ref, refs[i - 1]!)) i--;
+    refs.splice(i, 0, ref);
+    const closed = this.closedByContainer.get(fill.containerId) ?? new Map<Id, string>();
+    this.closedByContainer.set(fill.containerId, closed);
+    const touched = new Set<Id>();
+    if (i === refs.length - 1) {
+      const prev = refs[i - 1];
+      if (prev && prev.fill.lotId !== fill.lotId) {
+        closed.set(prev.fill.lotId, ref.at);
+        touched.add(prev.fill.lotId);
+      }
+    } else {
+      for (const l of closed.keys()) touched.add(l);
+      closed.clear();
+      for (let k = 1; k < refs.length; k++) {
+        const a = refs[k - 1]!.fill.lotId;
+        if (a !== refs[k]!.fill.lotId) {
+          closed.set(a, refs[k]!.at);
+          touched.add(a);
+        }
+      }
+    }
+    for (const lot of touched) {
+      let latest: string | undefined;
+      for (const m of this.closedByContainer.values()) {
+        const t = m.get(lot);
+        if (t !== undefined && (latest === undefined || t > latest)) latest = t;
+      }
+      if (latest === undefined) this.lotClosedAt.delete(lot);
+      else this.lotClosedAt.set(lot, latest);
+    }
+    const last = refs[refs.length - 1]!;
+    c.currentLotId = last.fill.lotId;
+    c.currentFill = last.fill;
+    c.fillCount = refs.length;
   }
 
   has(id: Id): boolean {
@@ -291,15 +381,7 @@ export class KiloState {
         break;
       case 'container.filled': {
         const fill = event.payload.fill;
-        const c = this.containers.get(fill.containerId);
-        if (c) {
-          if (c.currentLotId && c.currentLotId !== fill.lotId) {
-            this.lotClosedAt.set(c.currentLotId, fill.filledAt);
-          }
-          c.currentLotId = fill.lotId;
-          c.currentFill = fill;
-          c.fillCount++;
-        }
+        if (this.containers.has(fill.containerId)) this.placeFill(event.id, fill);
         if ((this.lastFillByLot.get(fill.lotId) ?? '') < fill.filledAt)
           this.lastFillByLot.set(fill.lotId, fill.filledAt);
         this.entries(fill.lotId).push({ kind: 'fill', pos, at: fill.filledAt, fill });
@@ -504,4 +586,9 @@ export class KiloState {
       salesByProductDay: sorted(this.salesByProductDay),
     };
   }
+}
+
+/** Identifies the projection layout: code version plus the names of the state fields. */
+export function projectionVersion(): string {
+  return `${KiloState.PROJECTION_VERSION}:${Object.keys(new KiloState()).sort().join(',')}`;
 }
