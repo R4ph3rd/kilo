@@ -807,6 +807,9 @@ export function createKilo(config: KiloConfig) {
 
   return {
     ...commands,
+    /** Passthrough to the store: notified after local appends and remote imports. */
+    subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
+      store.subscribe(listener),
     /** Read model queries, always evaluated on the up-to-date state. */
     queries,
     /** Catches up with the store and returns the projection (read only by convention). */
