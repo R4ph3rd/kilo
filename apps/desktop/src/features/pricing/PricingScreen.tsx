@@ -1,5 +1,6 @@
 import { EmptyState, SegmentedControl, Stack } from '@kilo/design-system';
 import { useState } from 'react';
+import { parseSubRoute } from '../../app/router';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { PricesScreen } from '../pos/PricesScreen';
@@ -15,7 +16,9 @@ type Tab = 'calc' | 'queue' | 'rules' | 'history' | 'manual';
 export function PricingScreen() {
   const { kilo } = useServices();
   const data = useKiloQuery(readPricing);
-  const [tab, setTab] = useState<Tab>('calc');
+  const [tab, setTab] = useState<Tab>(() =>
+    parseSubRoute(window.location.hash) === 'review' ? 'queue' : 'calc',
+  );
   if (!kilo || !data) return null;
   const count = data.pending.length;
   const empty = data.products.length === 0;

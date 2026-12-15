@@ -82,7 +82,8 @@ export function Calculator({ data }: { data: PricingData }) {
   const validate = async () => {
     if (!kilo || !value) return;
     try {
-      await kilo.setManualPrice(product.id, value.roundedTtc);
+      // The engine floor-checks against this parcel cost (loss and approach included).
+      await kilo.setManualPrice(product.id, value.roundedTtc, { costMicros: value.cost });
       setError(null);
       setToast(t('pricing.calc.saved', { name: product.name, price: eur(value.roundedTtc) }));
       setParcel('');

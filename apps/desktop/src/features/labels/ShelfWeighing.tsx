@@ -1,13 +1,14 @@
 import {
   Banner,
-  Button,
   EmptyState,
   Panel,
+  ScaleReadout,
   Select,
   Stack,
   eur,
   formatGrams,
 } from '@kilo/design-system';
+import { weighedPriceToPay } from '@kilo/core';
 import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -42,6 +43,12 @@ export function ShelfWeighing({ canPrint }: { canPrint: boolean }) {
   const lot = lots[Math.max(0, options.indexOf(choice))]!;
   const disconnected = devices.scale.status === 'disconnected';
   const stable = !disconnected && reading !== null && reading.stable && reading.grams > 0;
+  const state = disconnected ? 'disconnected' : stable ? 'stable' : 'settling';
+  const priced =
+    stable && lot.pricePerKgMicros !== null
+      ? weighedPriceToPay(reading.grams, lot.pricePerKgMicros, lot.vatBps)
+      : null;
+  const total = priced?.ok ? priced.value : undefined;
 
   const weighAndPrint = async () => {
     const r = latest.current;
@@ -86,10 +93,16 @@ export function ShelfWeighing({ canPrint }: { canPrint: boolean }) {
           value={options[Math.max(0, options.indexOf(choice))]}
           onChange={(e) => setChoice(e.target.value)}
         />
-        <output className="display-xl" data-testid="shelf-weight">
-          {disconnected || !reading ? '—' : formatGrams(reading.grams)}
-          <small> {t('unit.kg')}</small>
-        </output>
+        <ScaleReadout
+          data-testid="shelf-weight"
+          product={lot.productName}
+          grams={reading?.grams ?? 0}
+          pricePerKg={lot.pricePerKgMicros ?? 0}
+          {...(total !== undefined ? { total } : {})}
+          state={state}
+          actionLabel={t('labels.weigh.print')}
+          {...(canPrint && !busy ? { onAdd: () => void weighAndPrint() } : {})}
+        />
         <small className="caption">
           {disconnected
             ? t('labels.weigh.disconnected')
@@ -97,15 +110,6 @@ export function ShelfWeighing({ canPrint }: { canPrint: boolean }) {
               ? t('labels.weigh.stable')
               : t('labels.weigh.settling')}
         </small>
-        <Button
-          variant="primary"
-          size="lg"
-          icon="printer"
-          disabled={!canPrint || !stable || busy}
-          onClick={() => void weighAndPrint()}
-        >
-          {t('labels.weigh.print')}
-        </Button>
       </Stack>
     </Panel>
   );
