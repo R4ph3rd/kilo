@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftLine, TicketDraft } from '@kilo/core';
+import 'fake-indexeddb/auto';
+import { IndexedDbDraftStore, MemoryDraftStore, openDraftDb, type DraftStore } from '../drafts.js';
 import { KiloError } from './errors.js';
 import { catalogueEvents, makePos } from './test-util.js';
 
@@ -595,5 +597,109 @@ describe('closeDay and queries', () => {
     ctl.now = DAY1;
     // stock 100 g, sold 4900 g -> 350 g a day -> low
     expect(await kilo.queries.stockState('tom')).toBe('low');
+  });
+});
+
+describe('recoverOpenTicket (F12)', () => {
+  let n = 0;
+  const backends: [string, () => Promise<[DraftStore, () => Promise<DraftStore>]>][] = [
+    [
+      'memory',
+      async () => {
+        const st = new MemoryDraftStore();
+        return [st, async () => st]; // same object: no real restart possible
+      },
+    ],
+    [
+      'indexeddb',
+      async () => {
+        const name = `open-${n++}`;
+        return [
+          new IndexedDbDraftStore(await openDraftDb(name)),
+          async () => new IndexedDbDraftStore(await openDraftDb(name)),
+        ];
+      },
+    ],
+  ];
+  for (const [name, make] of backends) {
+    describe(name, () => {
+      it('writes one interrupted sale.abandoned after a restart, then nothing', async () => {
+        const { kilo, store } = await setup('cashier');
+        const [before, reopen] = await make();
+        const saved = await before.saveOpen({ lines: [unit(2000)] });
+        const after = await reopen();
+        const e = await kilo.recoverOpenTicket(after);
+        const p = e!.payload as {
+          ticketId: string;
+          reason: string;
+          totalMicros: number;
+          lines: unknown[];
+        };
+        expect([p.ticketId, p.reason, p.totalMicros, p.lines.length]).toEqual([
+          saved.id,
+          'interrupted',
+          5_000_000,
+          1,
+        ]);
+        expect(await after.loadOpen()).toBeNull();
+        expect(await kilo.recoverOpenTicket(after)).toBeNull();
+        expect(await store.byType('sale.abandoned')).toHaveLength(1);
+      });
+      it('a crash between the event and the clear does not write twice', async () => {
+        const { kilo, store } = await setup('cashier');
+        const [d] = await make();
+        await d.saveOpen({ lines: [unit(1000)] });
+        const failing = {
+          loadOpen: () => d.loadOpen(),
+          clearOpen: async () => {
+            throw new Error('crash');
+          },
+        };
+        await expect(kilo.recoverOpenTicket(failing)).rejects.toThrow('crash');
+        expect(await kilo.recoverOpenTicket(d)).toBeNull();
+        expect(await d.loadOpen()).toBeNull();
+        expect(await store.byType('sale.abandoned')).toHaveLength(1);
+      });
+      it('a completed ticket leaves nothing to record', async () => {
+        const { kilo, store } = await setup('cashier');
+        const [d] = await make();
+        const o = await d.saveOpen({ lines: [unit(1000)] });
+        await kilo.completeSale({ ...o.draft, payments: cash(5_000_000) });
+        // crash before the slot was cleared
+        expect(await kilo.recoverOpenTicket(d)).toBeNull();
+        expect(await d.loadOpen()).toBeNull();
+        expect(await store.byType('sale.abandoned')).toHaveLength(0);
+      });
+      it('a held ticket is not open; a resumed one is recorded when lost', async () => {
+        const { kilo, store } = await setup('cashier');
+        const [d] = await make();
+        await d.saveOpen({ lines: [unit(1000)] });
+        const held = await d.hold({ lines: [unit(1000)] });
+        expect(await d.loadOpen()).toBeNull();
+        expect(await kilo.recoverOpenTicket(d)).toBeNull();
+        const back = await d.resume(held.id);
+        await d.saveOpen(back!);
+        const e = await kilo.recoverOpenTicket(d);
+        expect((e!.payload as { ticketId: string }).ticketId).toBe(held.id);
+        expect(await store.byType('sale.abandoned')).toHaveLength(1);
+      });
+      it('keeps openedAt across saves and ignores an empty ticket', async () => {
+        const { kilo, store } = await setup('cashier');
+        const [d] = await make();
+        const a = await d.saveOpen({ lines: [] });
+        const b = await d.saveOpen({ ...a.draft, lines: [unit(1000)] });
+        expect([b.id, b.openedAt]).toEqual([a.id, a.openedAt]);
+        await d.saveOpen({ ...a.draft, lines: [] });
+        expect(await kilo.recoverOpenTicket(d)).toBeNull();
+        expect(await d.loadOpen()).toBeNull();
+        expect(await store.byType('sale.abandoned')).toHaveLength(0);
+      });
+    });
+  }
+  it('refuses to sell the same ticket id twice', async () => {
+    const { kilo } = await setup('cashier');
+    const d = { id: 't1', lines: [unit(1000)], payments: cash(5_000_000) };
+    await kilo.completeSale(d);
+    await expect(kilo.completeSale(d)).rejects.toMatchObject({ code: 'duplicate_ticket' });
   });
 });

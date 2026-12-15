@@ -50,6 +50,6 @@ describe('IndexedDbDraftStore', () => {
   });
   it('is separate from the event log database', async () => {
     const db = await openDraftDb(`drafts-sep-${n++}`);
-    expect([...db.objectStoreNames]).toEqual(['drafts']);
+    expect([...db.objectStoreNames]).toEqual(['current', 'drafts']);
   });
 });

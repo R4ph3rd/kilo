@@ -29,6 +29,7 @@ import {
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
+import type { DraftStore } from '../drafts.js';
 import { businessDayAt, computeDayZ } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
@@ -296,6 +297,34 @@ export function createPosCommands(deps: PosDeps) {
       throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
   }
 
+  async function abandon(
+    s: KiloState,
+    draft: TicketDraft,
+    reason: string | null,
+  ): Promise<KiloEvent | null> {
+    need(s, 'sell');
+    if (!draft || !Array.isArray(draft.lines) || draft.lines.length === 0) return null;
+    const now = clock();
+    const pd = priceDraft(s, draft, now, false);
+    pd.lines.forEach((l) => (l.id = makeId()));
+    const [e] = await emit([
+      {
+        type: 'sale.abandoned',
+        actor,
+        payload: {
+          ticketId: draft.id ?? makeId(),
+          deviceId,
+          businessDay: businessDayAt(s, deviceId, now),
+          cashierId: draft.cashierId ?? actor,
+          lines: pd.lines,
+          totalMicros: pd.totals.totalMicros,
+          reason,
+        },
+      },
+    ]);
+    return e as KiloEvent;
+  }
+
   return {
     /**
      * Prices the draft from frozen snapshots, allocates stock (FEFO, bin: latest fill first)
@@ -307,7 +336,10 @@ export function createPosCommands(deps: PosDeps) {
         const now = clock();
         const pd = priceDraft(s, draft, now);
         if (pd.priced.length === pd.cancelled.size) throw new KiloError('empty_ticket', 'no line');
-        const saleId = makeId();
+        // A draft id is the ticket id: it lets recovery tell a sold ticket from a lost one.
+        const saleId = draft.id ?? makeId();
+        if (s.salesById.has(saleId))
+          throw new KiloError('duplicate_ticket', `ticket ${saleId} is already sold`);
         const consumed = new Map<Id, number>();
         const moves: EventDraft[] = [];
         const active: SaleLine[] = [];
@@ -381,28 +413,30 @@ export function createPosCommands(deps: PosDeps) {
 
     /** FISCAL: a ticket abandoned with lines is recorded. Returns null when it has no line. */
     abandonTicket(draft: TicketDraft, reason: string | null = null): Promise<KiloEvent | null> {
+      return command((s) => abandon(s, draft, reason));
+    },
+
+    /**
+     * FISCAL: records the open ticket left by a previous session (crash, reload) as
+     * `sale.abandoned` with reason `interrupted`, then empties the slot. Idempotent: the
+     * ticket id is the key, so a ticket already abandoned or sold writes nothing, and a
+     * crash between the write and the clear cannot produce a second event.
+     * Returns the event, or null when nothing was written.
+     */
+    recoverOpenTicket(
+      drafts: Pick<DraftStore, 'loadOpen' | 'clearOpen'>,
+    ): Promise<KiloEvent | null> {
       return command(async (s) => {
-        need(s, 'sell');
-        if (!draft || !Array.isArray(draft.lines) || draft.lines.length === 0) return null;
-        const now = clock();
-        const pd = priceDraft(s, draft, now, false);
-        pd.lines.forEach((l) => (l.id = makeId()));
-        const [e] = await emit([
-          {
-            type: 'sale.abandoned',
-            actor,
-            payload: {
-              ticketId: makeId(),
-              deviceId,
-              businessDay: businessDayAt(s, deviceId, now),
-              cashierId: draft.cashierId ?? actor,
-              lines: pd.lines,
-              totalMicros: pd.totals.totalMicros,
-              reason,
-            },
-          },
-        ]);
-        return e as KiloEvent;
+        const open = await drafts.loadOpen();
+        if (!open) return null;
+        const id = open.id;
+        let done = s.salesById.has(id);
+        if (!done)
+          for (const list of s.abandonedByDay.values())
+            if (list.some((a) => a.ticketId === id)) done = true;
+        const e = done ? null : await abandon(s, { ...open.draft, id }, 'interrupted');
+        await drafts.clearOpen();
+        return e;
       });
     },
 
