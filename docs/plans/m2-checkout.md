@@ -99,3 +99,17 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 ## Open question for the human review
 
 - **Fractional pieces.** The fixture sells some items in half pieces (1.5 potiron); the quantity stepper accepts whole pieces only and the spec is silent. Default kept: whole pieces, a half item is sold by weight.
+
+## Review round 1 fixes (docs/reviews/m2-checkout-round-1.md)
+
+| ID | Owner | Model | Closes | State |
+| --- | --- | --- | --- | --- |
+| K-PLT-030 | backend-builder | sonnet | F1 server build | TODO |
+| K-PLT-031 | build-agent | haiku | F1 guard: build in CI | TODO |
+| K-POS-008 | backend-builder | sonnet | F3 price label on kg product | TODO |
+| K-POS-009 | backend-builder | sonnet | F4 bin shortfall lot, F7 engine guards | TODO |
+| K-POS-011 | frontend-builder | sonnet | F5 grid-freeze test, F6, F8, F11 | TODO |
+| K-DSY-009 | design-system-agent | haiku | F9 type tokens | TODO |
+| K-POS-010 | backend-builder, frontend-builder | sonnet | F2 forgotten Z | WAITING human (fiscal question 1) |
+
+F3 and F4 follow the reviewer's defaults (weight derived from the label price and the snapshot in force; shortfall on the lot of the latest fill, per invariant 6); the human is asked to confirm. F10 and F12 are fiscal and wait for the human.
