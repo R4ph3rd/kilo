@@ -307,10 +307,12 @@ describe('validateDelivery', () => {
       'lot.created',
       'stock.moved',
       'supplier_product.price_updated',
+      'price.proposed',
       'label.queued',
       'lot.created',
       'stock.moved',
       'code_alias.created',
+      'price.proposed',
       'label.queued',
       'delivery.validated',
     ]);

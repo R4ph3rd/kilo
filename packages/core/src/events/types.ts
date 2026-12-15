@@ -1,6 +1,6 @@
 import type { Micros } from '../money.js';
 import type { ZTotals } from '../pos/closing.js';
-import type { Grams, MilliUnits } from '../quantity.js';
+import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
   CodeAlias,
   Container,
@@ -30,6 +30,8 @@ export interface PinCredential {
   /** Hex, 32 bytes. */
   hash: string;
 }
+
+export type PriceRuleLevel = 'product' | 'category' | 'store';
 
 export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
 
@@ -72,6 +74,22 @@ export interface EventPayloads {
     priceTtcMicros: Micros;
     unitPriceMicros: Micros;
     origin: string;
+    /** Delivery that triggered the proposal (origin `delivery`). Absent on older events. */
+    deliveryId?: Id | null;
+    /** Proposal this one replaces when the manager adjusted the price. Absent otherwise. */
+    adjustsProposalId?: Id | null;
+  };
+  /**
+   * A margin rule at one level. `targetId` is the product id (level product), the category name
+   * (level category) or null (level store). The latest write per (level, targetId) wins.
+   */
+  'price_rule.set': {
+    level: PriceRuleLevel;
+    targetId: string | null;
+    targetMarginBps: Bps;
+    floorMarginBps: Bps;
+    /** Rounding step, micro-EUR (50 000 or 100 000). Absent: inherit from the next level. */
+    stepMicros?: Micros | null;
   };
   'price.validated': { proposalId: Id; snapshotId: Id; productId: Id; validFrom: IsoDate };
   'price.rejected': { proposalId: Id; reason: string | null };
@@ -142,6 +160,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'container.filled': true,
   'stock.moved': true,
   'price.proposed': true,
+  'price_rule.set': true,
   'price.validated': true,
   'price.rejected': true,
   'sale.completed': true,
