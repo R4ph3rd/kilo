@@ -104,10 +104,44 @@ describe('buildTicketDocument', () => {
   });
   it('still builds with missing mentions', () => {
     const d = buildTicketDocument(sale(), names, storeProfile({}), label);
-    expect(d.header).toEqual({ name: '', addressLines: [] });
+    expect(d.header).toEqual({ name: 'Épicerie du Marché', addressLines: [] });
     expect(d.footer).toBeUndefined();
     expect(missingMentions(storeProfile({}))).toEqual(['name', 'address', 'siret', 'vatNumber']);
     expect(missingMentions(FULL)).toEqual([]);
+  });
+});
+
+describe('price-embedded label on a kg product', () => {
+  it('prints the label amount and no weight', () => {
+    const s = sale({
+      lines: [
+        {
+          id: 'l1',
+          productId: 'p1',
+          unit: 'kg',
+          kind: 'label_price',
+          quantity: 298,
+          quantityDerived: true,
+          unitPriceMicros: 4_000_000,
+          vatBps: 550,
+          totalMicros: 1_190_000,
+        },
+        {
+          id: 'l2',
+          productId: 'p1',
+          unit: 'kg',
+          kind: 'label_price',
+          quantity: 0,
+          stockFlag: 'no_price_snapshot',
+          unitPriceMicros: 0,
+          vatBps: 550,
+          totalMicros: 1_000_000,
+        },
+      ],
+    });
+    const d = buildTicketDocument(s, names, FULL, label);
+    for (const l of d.lines) expect(l.grams).toBeUndefined();
+    expect(d.lines.map((l) => l.unitPrice)).toEqual([1_190_000, 1_000_000]);
   });
 });
 

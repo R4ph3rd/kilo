@@ -4,7 +4,8 @@ import type { TicketDraft } from '@kilo/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { decodeWeighedLayout } from '@kilo/core';
 import { t } from '../../i18n';
-import { createKilo } from '@kilo/db';
+import { createKilo, KiloError } from '@kilo/db';
+import { errorMessage } from '../../lib/errors';
 import { App } from '../../App';
 import { MANAGER } from '../../test/helpers';
 import { CASHIER, makeRig, renderPos, type Rig } from '../../test/pos';
@@ -123,6 +124,23 @@ describe('Clôture Z', () => {
     await waitFor(() =>
       expect(screen.queryByText(t('pos.z.unclosed', { day: '10/03/2026' }))).toBeNull(),
     );
+  });
+
+  it('after the Z of today, says when the next Z is due and offers no close', async () => {
+    await twoLentilles('cash');
+    await rig.kilo.closeDay(5_000_000, 0, '2026-01-05');
+    renderPos(rig, 'closing');
+    expect(await screen.findByText(t('pos.z.next', { day: '06/01/2026' }))).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: /Clôturer/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByLabelText(t('pos.z.float'))).toBeNull();
+  });
+
+  it('maps backend refusals to their own message, the future one only for a future day', () => {
+    const e = (code: string) => new KiloError(code as KiloError['code'], 'x');
+    expect(errorMessage(e('day_empty'))).toBe(t('error.day_empty'));
+    expect(errorMessage(e('open_ticket_conflict'))).toBe(t('error.open_ticket_conflict'));
+    expect(errorMessage(e('day_empty'))).not.toBe(t('pos.z.err.future'));
   });
 
   it('is hidden from the cashier', async () => {

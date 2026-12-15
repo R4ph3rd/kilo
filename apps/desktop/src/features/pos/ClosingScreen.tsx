@@ -1,6 +1,6 @@
 import type { ZTotals } from '@kilo/core';
 import { Banner, DayClose, Dialog, Stack, TextField, Toast } from '@kilo/design-system';
-import { businessDayAt, dayKey, KiloError } from '@kilo/db';
+import { businessDayAt, dayKey, KiloError, parisDay } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -14,6 +14,8 @@ interface ClosingData {
   day: string;
   /** True when the proposed day is earlier than the current business day (a forgotten Z). */
   late: boolean;
+  /** True when the proposed day has not started on the Paris calendar: its Z is not due yet. */
+  future: boolean;
   preview: ZTotals;
   /** Last Z of this device, when its day is already today or later. */
   closed: { day: string; z: ZTotals; counted: number } | null;
@@ -46,6 +48,7 @@ export function ClosingScreen() {
       return {
         day,
         late: day < current,
+        future: day > parisDay(iso),
         preview,
         closed:
           rec && z && last && active === 0
@@ -74,9 +77,13 @@ export function ClosingScreen() {
       setToast(t('pos.z.done', { day: frDate(r.day) }));
     } catch (e) {
       setConfirming(false);
+      // The backend's own message, except for its generic input error: that one means a future
+      // day only when the day really is in the future.
       setError(
         e instanceof KiloError && e.code === 'invalid_input'
-          ? t('pos.z.err.future')
+          ? data.future
+            ? t('pos.z.err.future')
+            : t('pos.z.err.input')
           : errorMessage(e),
       );
     }
@@ -85,6 +92,7 @@ export function ClosingScreen() {
     <Stack gap={4}>
       {toast && <Toast>{toast}</Toast>}
       {error && <Banner tone="danger" title={error} />}
+      {data.future && <Banner tone="info" title={t('pos.z.next', { day: frDate(data.day) })} />}
       {data.late && !data.closed && (
         <Banner tone="warning" title={t('pos.z.unclosed', { day: frDate(data.day) })}>
           {t('pos.z.unclosed.body')}
@@ -92,7 +100,7 @@ export function ClosingScreen() {
       )}
       {data.closed ? (
         <Banner tone="success" title={t('pos.z.closed', { day: frDate(data.closed.day) })} />
-      ) : (
+      ) : data.future ? null : (
         <TextField
           label={t('pos.z.float')}
           suffix="€"
@@ -112,7 +120,7 @@ export function ClosingScreen() {
         }))}
         expected={show.cashExpectedMicros}
         counted={data.closed ? data.closed.counted : counted}
-        {...(data.closed
+        {...(data.closed || data.future
           ? {}
           : {
               onCountedChange: (m: number) => setCounted(m),

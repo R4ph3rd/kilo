@@ -424,6 +424,15 @@ export const fr = {
   'pos.refund.select': 'Sélectionnez des lignes',
   'pos.refund.confirm': 'Rembourser {amount}',
   'pos.open.recovered': 'Un ticket ouvert a été interrompu et enregistré comme abandonné.',
+  'pos.open.unprotected':
+    'Ticket en cours non protégé : {reason} Une coupure maintenant le ferait perdre.',
+  'pos.mentions.missing':
+    'Mentions légales manquantes sur le ticket : {list}. Complétez-les dans Réglages.',
+  'pos.z.err.input': 'Saisie refusée : vérifiez les montants de la clôture.',
+  'pos.z.next': 'Prochain Z : le {day}. Il ne peut pas être clôturé avant ce jour.',
+  'error.open_ticket_conflict':
+    'Un autre ticket est déjà en cours sur cette caisse : terminez-le ou mettez-le en attente.',
+  'error.day_empty': 'Aucune vente ce jour-là : il n’y a rien à clôturer.',
   'pos.z.done': 'Clôture Z du {day} enregistrée.',
   'pos.prices.title': 'Prix de vente (saisie manuelle)',
   'pos.prices.product': 'Produit',
