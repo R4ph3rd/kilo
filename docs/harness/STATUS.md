@@ -11,11 +11,12 @@
 | ID | Owner | Model | State |
 | --- | --- | --- | --- |
 | K-PLT-001 | build-agent | sonnet | DONE (892c7c5) |
-| K-DSY-001 | design-system-agent | sonnet | IN_PROGRESS |
+| K-DSY-001 | design-system-agent | sonnet | DONE (41d0c4f) |
 | K-PLT-002 | backend-builder | sonnet | DONE (5128f27) |
 | K-ANA-001 | analysis-agent | sonnet | DONE (972152b) |
 | K-PLT-003 | build-agent | sonnet | DONE (a1eac51) |
-| K-PLT-004 | frontend-builder | sonnet | TODO |
+| K-PLT-004 | frontend-builder | sonnet | IN_PROGRESS |
+| K-PLT-001c | build-agent | haiku | IN_PROGRESS |
 
 ## Open escalations
 
