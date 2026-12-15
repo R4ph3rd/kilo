@@ -16,7 +16,7 @@ import type {
   User,
 } from '@kilo/core';
 import type { EventPayloads } from '@kilo/core';
-import { validateEventPayload } from '@kilo/core';
+import { LOW_STOCK_PREFIX, validateEventPayload, type SettingValue } from '@kilo/core';
 import { parisDay } from './dates.js';
 
 export type RefundRecord = EventPayloads['sale.refunded'] & {
@@ -131,6 +131,10 @@ export class KiloState {
   readonly refundsBySale = new Map<Id, RefundRecord[]>();
   readonly refundsByDay = new Map<string, RefundRecord[]>();
   readonly abandonedByDay = new Map<string, EventPayloads['sale.abandoned'][]>();
+  /** Current settings (`settings.changed`), last write wins by event order. */
+  readonly settings = new Map<string, SettingValue>();
+  /** Product id by in-store weighed-label item code (first claim wins). */
+  readonly productByItemCode = new Map<string, Id>();
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
   readonly lowStockThreshold = new Map<Id, number>();
   readonly closures = new Map<string, ClosureRecord>();
@@ -208,10 +212,22 @@ export class KiloState {
         break;
       case 'product.created':
         this.products.set(event.payload.product.id, event.payload.product);
+        this.claimItemCode(event.payload.product.id, event.payload.product.itemCode);
         break;
       case 'product.updated': {
         const p = this.products.get(event.payload.productId);
-        if (p) this.products.set(p.id, { ...p, ...event.payload.changes });
+        if (p) {
+          const { itemCode, ...rest } = event.payload.changes;
+          const next: Product = { ...p, ...rest };
+          if (itemCode !== undefined) {
+            if (p.itemCode !== undefined && this.productByItemCode.get(p.itemCode) === p.id)
+              this.productByItemCode.delete(p.itemCode);
+            if (itemCode === null) delete next.itemCode;
+            else next.itemCode = itemCode;
+            this.products.set(p.id, next);
+            this.claimItemCode(p.id, itemCode ?? undefined);
+          } else this.products.set(p.id, next);
+        }
         break;
       }
       case 'supplier_product.created':
@@ -309,8 +325,9 @@ export class KiloState {
       }
       case 'settings.changed': {
         const { key, value } = event.payload;
-        if (key.startsWith('lowStock:') && typeof value === 'number')
-          this.lowStockThreshold.set(key.slice(9), value);
+        this.settings.set(key, value);
+        if (key.startsWith(LOW_STOCK_PREFIX) && typeof value === 'number')
+          this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
         break;
       }
       case 'price.proposed':
@@ -425,6 +442,11 @@ export class KiloState {
     }
   }
 
+  private claimItemCode(productId: Id, code: string | undefined): void {
+    if (code !== undefined && !this.productByItemCode.has(code))
+      this.productByItemCode.set(code, productId);
+  }
+
   private resolveSnapshot(proposalId: Id): void {
     const p = this.proposals.get(proposalId);
     const v = this.validations.get(proposalId);
@@ -472,6 +494,7 @@ export class KiloState {
       lotClosedAt: sorted(this.lotClosedAt),
       containers: sorted(this.containers),
       users: sorted(this.users),
+      settings: sorted(this.settings),
       printJobs: sorted(this.printJobs),
       stockByLot: sorted(this.stockByLot),
       stockByProduct: sorted(this.stockByProduct),

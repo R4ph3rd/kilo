@@ -9,10 +9,11 @@ import {
   type Product,
   type Sale,
   type SaleUnit,
+  type SettingValue,
   type ZTotals,
 } from '@kilo/core';
 import { addDays, daysBetween, parisDay } from './dates.js';
-import { computeDayZ } from './day.js';
+import { businessDayAt, computeDayZ } from './day.js';
 import { dayKey, type KiloState, type RefundRecord, type SaleRecord } from './state.js';
 
 export interface RegisterFilter {
@@ -472,6 +473,28 @@ export function createQueries(
     );
   }
 
+  /** Current settings as a plain key/value map (last write wins by event order). */
+  function settings(): Record<string, SettingValue> {
+    return Object.fromEntries(state.settings);
+  }
+
+  /** Product with this weighed-label item code (exact string match), or null. */
+  function productByItemCode(code: string): Product | null {
+    const id = state.productByItemCode.get(code);
+    return (id !== undefined ? state.products.get(id) : undefined) ?? null;
+  }
+
+  /** Business day of now for a device: the calendar day, or the next one after its Z. */
+  function currentBusinessDay(deviceId: string = ctx.deviceId): string {
+    return businessDayAt(state, deviceId, ctx.now());
+  }
+
+  /** Number the next ticket of the device's current business day will get. */
+  function nextTicketNumber(deviceId: string = ctx.deviceId): number {
+    const day = currentBusinessDay(deviceId);
+    return (state.ticketCounter.get(dayKey(deviceId, day)) ?? 0) + 1;
+  }
+
   return {
     register,
     traceLot,
@@ -487,6 +510,10 @@ export function createQueries(
     priceOf,
     stockState,
     catalogue,
+    settings,
+    productByItemCode,
+    nextTicketNumber,
+    currentBusinessDay,
   };
 }
 

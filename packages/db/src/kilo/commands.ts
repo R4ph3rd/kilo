@@ -1,5 +1,7 @@
 import {
   decodeScan,
+  isItemCode,
+  type SettingValue,
   bps,
   gtinCheckDigitValid,
   internalLotId,
@@ -28,6 +30,7 @@ import {
   type SupplierProduct,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
+import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
 import { createPosCommands } from './pos-commands.js';
 import { createQueries, type KiloQueries } from './queries.js';
@@ -181,6 +184,12 @@ function optInt(v: unknown, name: string): number | null {
   return v;
 }
 
+function itemCodeFree(s: KiloState, code: string, self: Id | null): void {
+  const owner = s.productByItemCode.get(code);
+  if (owner !== undefined && owner !== self)
+    throw new KiloError('item_code_taken', `item code ${code} already used`);
+}
+
 export function createKilo(config: KiloConfig) {
   const { store, clock, actor } = config;
   const makeId = config.newId ?? newId;
@@ -216,6 +225,12 @@ export function createKilo(config: KiloConfig) {
 
   async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
     return exclusive(async () => fn(await sync()));
+  }
+
+  function needSettings(s: KiloState, action: Action): void {
+    const role = config.role ?? s.users.get(actor)?.role ?? null;
+    if (!role || !can(role, action))
+      throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
   }
 
   function openDeliveryOf(s: KiloState, id: Id) {
@@ -289,7 +304,7 @@ export function createKilo(config: KiloConfig) {
 
     /** `allergens` is mandatory; pass an explicit empty list when the product has none. */
     createProduct(input: CreateProductInput): Promise<Product> {
-      return command(async () => {
+      return command(async (s) => {
         if (
           !Array.isArray(input.allergens) ||
           input.allergens.some((a) => typeof a !== 'string' || a.trim() === '')
@@ -302,6 +317,10 @@ export function createKilo(config: KiloConfig) {
           bad('invalid vatBps');
         const dlcKind = input.dlcKind ?? (input.kind === 'packaged' ? 'DLC' : 'none');
         if (!DLC_KINDS.includes(dlcKind)) bad('invalid dlcKind');
+        if (input.itemCode !== undefined) {
+          if (!isItemCode(input.itemCode)) bad('itemCode must be 1 to 13 digits');
+          itemCodeFree(s, input.itemCode, null);
+        }
         const product: Product = {
           id: makeId(),
           name: nonEmpty(input.name, 'name'),
@@ -312,9 +331,52 @@ export function createKilo(config: KiloConfig) {
           allergens: input.allergens.map((a) => a.trim()),
           defaultOrigin: input.defaultOrigin ?? null,
           dlcKind,
+          ...(input.itemCode !== undefined ? { itemCode: input.itemCode } : {}),
         };
         await emit([{ type: 'product.created', actor, payload: { product } }]);
         return product;
+      });
+    },
+
+    /**
+     * Sets (or clears with null) the weighed-label item code of a product, through
+     * `product.updated`. Manager only. A code used by another product is `item_code_taken`.
+     */
+    assignItemCode(productId: Id, itemCode: string | null): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        if (itemCode !== null) {
+          if (!isItemCode(itemCode)) bad('itemCode must be 1 to 13 digits');
+          itemCodeFree(s, itemCode, productId);
+        }
+        if ((p.itemCode ?? null) === itemCode) return p;
+        await emit([
+          { type: 'product.updated', actor, payload: { productId, changes: { itemCode } } },
+        ]);
+        return s.products.get(productId)!;
+      });
+    },
+
+    /**
+     * Appends `settings.changed`. Manager only (`settings`). The value is a string, a safe
+     * integer, a boolean or null; arrays are stored as JSON strings (see `encodePinned`).
+     * A write equal to the current value is skipped.
+     */
+    setSetting(key: string, value: SettingValue): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(key));
+        if (typeof key !== 'string' || key === '' || key.length > 200) bad('invalid setting key');
+        if (!(
+          value === null ||
+          typeof value === 'string' ||
+          typeof value === 'boolean' ||
+          (typeof value === 'number' && Number.isSafeInteger(value))
+        ))
+          bad('setting value must be a string, an integer, a boolean or null');
+        if (s.settings.has(key) && s.settings.get(key) === value) return;
+        await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
       });
     },
 

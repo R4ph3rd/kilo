@@ -37,7 +37,10 @@ export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return'
 export interface EventPayloads {
   'supplier.created': { supplier: Supplier };
   'product.created': { product: Product };
-  'product.updated': { productId: Id; changes: Partial<Omit<Product, 'id'>> };
+  'product.updated': {
+    productId: Id;
+    changes: Partial<Omit<Product, 'id' | 'itemCode'>> & { itemCode?: string | null };
+  };
   'supplier_product.created': { supplierProduct: SupplierProduct };
   'supplier_product.price_updated': {
     supplierProductId: Id;
