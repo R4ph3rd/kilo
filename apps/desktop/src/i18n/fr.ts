@@ -683,6 +683,8 @@ export const fr = {
   'labels.tab.weigh': 'Pesée en rayon',
   'labels.tab.repack': 'Reconditionner',
   'labels.tab.templates': 'Modèles',
+  'labels.unit.piece': 'pièce',
+  'labels.vatSuffix': 'TTC / {unit}',
   'labels.noRight': 'Votre profil ne permet pas d’imprimer des étiquettes.',
   'labels.kind.shelf': 'Étiquette de rayon',
   'labels.kind.weighed': 'Étiquette de pesée',
