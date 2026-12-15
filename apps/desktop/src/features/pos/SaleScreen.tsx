@@ -50,6 +50,7 @@ import {
   stableOrder,
   type PosData,
 } from './model';
+import { storeProfile } from './receipt';
 import { PaymentView } from './PaymentView';
 import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
@@ -252,7 +253,9 @@ export function SaleScreen() {
         void devices.drawer.open('sale').catch(() => undefined);
       }
       if (printReceipt) {
-        const doc = buildTicketDocument(sale, names, t('app.store'), (m) => t(`pos.method.${m}`));
+        const doc = buildTicketDocument(sale, names, storeProfile(data?.settings ?? {}), (m) =>
+          t(`pos.method.${m}`),
+        );
         if (devices.printer) {
           const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
           if (r === 'unavailable') setNotice({ tone: 'warning', text: t('pos.print.unavailable') });
