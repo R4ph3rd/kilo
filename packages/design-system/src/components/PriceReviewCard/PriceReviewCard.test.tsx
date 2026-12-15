@@ -7,8 +7,8 @@ const props = {
   product: 'Tomates cœur de bœuf',
   cause: 'Réception du 15/12',
   costChange: '+8 %',
-  oldPrice: 3.65,
-  newPrice: 3.95,
+  oldPrice: 3_650_000,
+  newPrice: 3_950_000,
 };
 describe('PriceReviewCard', () => {
   it('shows old and proposed prices and the cost change', () => {

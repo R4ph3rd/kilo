@@ -6,6 +6,7 @@ import { IconButton } from '../IconButton/IconButton';
 export interface TicketLineProps extends CommonProps {
   name: string;
   detail: string;
+  /** Integer micro-euros. */
   total: number;
   voided?: boolean;
   onRemove?: () => void;

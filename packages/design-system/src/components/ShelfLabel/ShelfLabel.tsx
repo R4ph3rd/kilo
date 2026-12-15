@@ -5,6 +5,7 @@ import { QrCode } from '../QrCode/QrCode';
 export interface ShelfLabelProps extends CommonProps {
   name: string;
   origin: string;
+  /** Integer micro-euros per unit. */
   price: number;
   unit?: 'kg' | 'pièce';
   allergens: string;

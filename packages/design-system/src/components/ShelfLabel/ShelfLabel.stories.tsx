@@ -13,7 +13,7 @@ export const WithQr: Story = {
   args: {
     name: 'Lentilles vertes',
     origin: 'France',
-    price: 6.3,
+    price: 6_300_000,
     allergens: 'traces de gluten',
     binCode: 'BAC-007',
   },

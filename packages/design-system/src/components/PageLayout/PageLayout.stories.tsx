@@ -26,15 +26,20 @@ export const Till: Story = {
         <TicketPanel
           number="0148"
           lines={[
-            { id: 'l1', name: 'Lentilles vertes', detail: '0,742 kg × 6,30 €/kg', total: 4.67 },
+            {
+              id: 'l1',
+              name: 'Lentilles vertes',
+              detail: '0,742 kg × 6,30 €/kg',
+              total: 4_670_000,
+            },
           ]}
         />
       }
     >
       <Panel title="Zone épinglée" tone="sunken">
         <Inline gap={3}>
-          <ProductTile name="Flocons d’avoine" price={3.1} category="dry" pinned />
-          <ProductTile name="Lentilles vertes" price={6.3} category="bulk" reason="top" />
+          <ProductTile name="Flocons d’avoine" price={3_100_000} category="dry" pinned />
+          <ProductTile name="Lentilles vertes" price={6_300_000} category="bulk" reason="top" />
         </Inline>
       </Panel>
     </PageLayout>
