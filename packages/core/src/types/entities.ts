@@ -1,0 +1,201 @@
+import type { Micros } from '../money.js';
+import type { Bps, Grams, MilliUnits } from '../quantity.js';
+
+/** ULID-like string identifier. */
+export type Id = string;
+/** UTC ISO 8601 timestamp. */
+export type IsoDate = string;
+
+export function newId(): Id {
+  return globalThis.crypto.randomUUID();
+}
+
+export type SaleUnit = 'kg' | 'piece';
+export type DlcKind = 'DLC' | 'DDM' | 'none';
+export type ProductKind = 'packaged' | 'produce' | 'bulk';
+export type UserRole = 'manager' | 'cashier' | 'receiver';
+
+export interface Supplier {
+  id: Id;
+  name: string;
+  siret: string | null;
+  leadTimeDays: number | null;
+}
+
+export interface Product {
+  id: Id;
+  name: string;
+  category: string;
+  kind: ProductKind;
+  saleUnit: SaleUnit;
+  vatBps: Bps;
+  allergens: string[];
+  defaultOrigin: string | null;
+  dlcKind: DlcKind;
+}
+
+export interface SupplierProduct {
+  id: Id;
+  supplierId: Id;
+  productId: Id;
+  supplierCode: string | null;
+  gtin: string | null;
+  /** Packaging, e.g. 10 kg bag or carton of 12. */
+  packSizeGrams: Grams | null;
+  packSizeUnits: MilliUnits | null;
+  purchasePriceHtMicros: Micros;
+}
+
+export type CodeType = 'EAN-13' | 'GS1-128' | 'DataMatrix' | 'QR';
+
+export interface CodeAlias {
+  id: Id;
+  rawCode: string;
+  codeType: CodeType;
+  supplierProductId: Id;
+}
+
+export interface Delivery {
+  id: Id;
+  supplierId: Id;
+  deliveryNoteNumber: string;
+  date: IsoDate;
+  status: 'open' | 'validated';
+}
+
+export interface DeliveryLine {
+  id: Id;
+  deliveryId: Id;
+  supplierProductId: Id;
+  packCount: number;
+  netWeightGrams: Grams | null;
+  netUnits: MilliUnits | null;
+  priceMicros: Micros;
+  lotNumber: string | null;
+  expiry: IsoDate | null;
+  origin: string | null;
+}
+
+export interface Lot {
+  id: Id;
+  productId: Id;
+  supplierProductId: Id;
+  /** Supplier lot number or generated internal lot. */
+  lotNumber: string;
+  internal: boolean;
+  expiry: IsoDate | null;
+  expiryKind: DlcKind;
+  origin: string | null;
+  receivedAt: IsoDate;
+  deliveryId: Id | null;
+}
+
+export interface Container {
+  id: Id;
+  qrCode: string;
+  productId: Id | null;
+}
+
+export interface ContainerFill {
+  id: Id;
+  containerId: Id;
+  lotId: Id;
+  filledAt: IsoDate;
+  quantityGrams: Grams;
+}
+
+export type PriceRuleScope = 'product' | 'category' | 'default';
+
+export interface PriceRule {
+  id: Id;
+  scope: PriceRuleScope;
+  /** Product id or category name; null for the default rule. */
+  scopeRef: string | null;
+  targetMarginBps: Bps;
+  floorMarginBps: Bps;
+  roundingStepMicros: Micros;
+  shrinkageBps: Bps;
+}
+
+export interface PriceSnapshot {
+  id: Id;
+  productId: Id;
+  costMicros: Micros;
+  /** Price incl. VAT per sale unit. */
+  priceTtcMicros: Micros;
+  /** Price per kilo (or per piece for piece products). */
+  unitPriceMicros: Micros;
+  at: IsoDate;
+  origin: string;
+}
+
+export type PaymentMethod = 'cash' | 'card' | 'voucher';
+
+export interface LotAllocation {
+  lotId: Id;
+  quantity: Grams | MilliUnits;
+}
+
+export interface SaleLine {
+  id: Id;
+  productId: Id;
+  unit: SaleUnit;
+  /** Grams for kg products, milli-units for piece products. Scale weight, never altered. */
+  quantity: Grams | MilliUnits;
+  /** Frozen unit price (invariant 3). */
+  unitPriceMicros: Micros;
+  priceSnapshotId: Id;
+  vatBps: Bps;
+  totalMicros: Micros;
+  allocations: LotAllocation[];
+}
+
+export interface Sale {
+  id: Id;
+  at: IsoDate;
+  lines: SaleLine[];
+  totalMicros: Micros;
+  payments: { method: PaymentMethod; amountMicros: Micros }[];
+}
+
+export type PosZone = 'pinned' | 'dynamic' | 'catalog';
+
+export interface PosLayout {
+  id: Id;
+  name: string;
+}
+
+export interface PosTile {
+  id: Id;
+  layoutId: Id;
+  zone: PosZone;
+  productId: Id;
+  position: number;
+  score: number | null;
+  reason: string | null;
+}
+
+export interface LabelTemplate {
+  id: Id;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  body: string;
+}
+
+export type PrintStatus = 'queued' | 'printed' | 'failed';
+
+export interface PrintJob {
+  id: Id;
+  templateId: Id;
+  productId: Id;
+  priceSnapshotId: Id;
+  lotId: Id | null;
+  status: PrintStatus;
+}
+
+export interface User {
+  id: Id;
+  name: string;
+  role: UserRole;
+}

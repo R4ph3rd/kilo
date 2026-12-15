@@ -1,0 +1,31 @@
+export const fr = {
+  'app.name': 'Kilo',
+  'app.store': 'Épicerie du Marché',
+  'app.user': 'Caisse 1',
+  'nav.sale': 'Vente',
+  'nav.reception': 'Réception',
+  'nav.stock': 'Stock',
+  'nav.prices': 'Prix',
+  'nav.labels': 'Étiquettes',
+  'nav.register': 'Registre',
+  'nav.settings': 'Réglages',
+  'empty.sale.title': 'Aucune vente en cours',
+  'empty.sale.body': 'Les produits à encaisser apparaîtront ici dès l’ouverture d’un ticket.',
+  'empty.reception.title': 'Aucune réception en cours',
+  'empty.reception.body': 'Scannez un bon de livraison ou un produit pour démarrer une réception.',
+  'empty.stock.title': 'Aucun stock à afficher',
+  'empty.stock.body': 'Le stock se remplit avec les réceptions et les ventes.',
+  'empty.prices.title': 'Aucun prix à valider',
+  'empty.prices.body': 'Les changements de coût de plus de 3 % attendront votre validation ici.',
+  'empty.labels.title': 'Aucune étiquette à imprimer',
+  'empty.labels.body':
+    'La file d’impression se remplit après un changement de prix ou une réception.',
+  'empty.register.title': 'Registre vide',
+  'empty.register.body': 'Chaque vente, réception et correction sera tracée ici.',
+  'settings.title': 'Réglages',
+  'settings.theme.dark': 'Thème sombre',
+  'settings.storybook': 'Ouvrir le design system',
+  'sync.label': 'Synchronisation',
+} as const;
+
+export type MessageKey = keyof typeof fr;

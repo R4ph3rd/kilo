@@ -1,0 +1,1232 @@
+[
+  {
+    "id": "lentils",
+    "inputs": {
+      "parcel_price_ht": "38.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "3.877551",
+      "computed_ttc": "6.293564",
+      "rounded_ttc": "6.30",
+      "real_margin_rate": "0.350664",
+      "floor_price_ttc": null
+    },
+    "rationale": "Spec golden example: bulk lentils, 10 kg at 38.00, loss 2%, margin 35%, VAT 5.5%, step 0.05"
+  },
+  {
+    "id": "tomatoes",
+    "inputs": {
+      "parcel_price_ht": "14.40",
+      "approach_rate": "0",
+      "net_qty": "6",
+      "loss_rate": "0.08",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.608696",
+      "computed_ttc": "3.931677",
+      "rounded_ttc": "3.95",
+      "real_margin_rate": "0.303247",
+      "floor_price_ttc": null
+    },
+    "rationale": "Spec golden example: produce tomatoes, 6 kg at 14.40, loss 8%, margin 30%, VAT 5.5%, step 0.05"
+  },
+  {
+    "id": "lentils-step-010",
+    "inputs": {
+      "parcel_price_ht": "38.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "3.877551",
+      "computed_ttc": "6.293564",
+      "rounded_ttc": "6.30",
+      "real_margin_rate": "0.350664",
+      "floor_price_ttc": null
+    },
+    "rationale": "Lentils with step 0.10: 6.29 rounds up to 6.30"
+  },
+  {
+    "id": "tomatoes-step-010",
+    "inputs": {
+      "parcel_price_ht": "14.40",
+      "approach_rate": "0",
+      "net_qty": "6",
+      "loss_rate": "0.08",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "2.608696",
+      "computed_ttc": "3.931677",
+      "rounded_ttc": "4.00",
+      "real_margin_rate": "0.311957",
+      "floor_price_ttc": null
+    },
+    "rationale": "Tomatoes with step 0.10: 3.93 rounds up to 4.00"
+  },
+  {
+    "id": "zero-loss-step-005",
+    "inputs": {
+      "parcel_price_ht": "20.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.000000",
+      "computed_ttc": "3.516667",
+      "rounded_ttc": "3.55",
+      "real_margin_rate": "0.405634",
+      "floor_price_ttc": null
+    },
+    "rationale": "Zero shrinkage, step 0.05"
+  },
+  {
+    "id": "zero-loss-step-010",
+    "inputs": {
+      "parcel_price_ht": "20.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "2.000000",
+      "computed_ttc": "3.516667",
+      "rounded_ttc": "3.60",
+      "real_margin_rate": "0.413889",
+      "floor_price_ttc": null
+    },
+    "rationale": "Zero shrinkage, step 0.10"
+  },
+  {
+    "id": "zero-approach",
+    "inputs": {
+      "parcel_price_ht": "55.00",
+      "approach_rate": "0",
+      "net_qty": "25",
+      "loss_rate": "0.05",
+      "target_margin_rate": "0.33",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.315789",
+      "computed_ttc": "3.646504",
+      "rounded_ttc": "3.65",
+      "real_margin_rate": "0.330642",
+      "floor_price_ttc": null
+    },
+    "rationale": "No approach costs, loss 5%"
+  },
+  {
+    "id": "with-approach",
+    "inputs": {
+      "parcel_price_ht": "55.00",
+      "approach_rate": "0.04",
+      "net_qty": "25",
+      "loss_rate": "0.05",
+      "target_margin_rate": "0.33",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.408421",
+      "computed_ttc": "3.792364",
+      "rounded_ttc": "3.80",
+      "real_margin_rate": "0.331346",
+      "floor_price_ttc": null
+    },
+    "rationale": "Approach costs 4% added to parcel"
+  },
+  {
+    "id": "approach-and-zero-loss",
+    "inputs": {
+      "parcel_price_ht": "80.00",
+      "approach_rate": "0.075",
+      "net_qty": "20",
+      "loss_rate": "0",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "4.300000",
+      "computed_ttc": "6.757143",
+      "rounded_ttc": "6.80",
+      "real_margin_rate": "0.304412",
+      "floor_price_ttc": null
+    },
+    "rationale": "Approach 7.5%, zero loss"
+  },
+  {
+    "id": "exact-on-step-vat0",
+    "inputs": {
+      "parcel_price_ht": "10.00",
+      "approach_rate": "0",
+      "net_qty": "1",
+      "loss_rate": "0",
+      "target_margin_rate": "0.50",
+      "vat_rate": "0",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "10.000000",
+      "computed_ttc": "20.000000",
+      "rounded_ttc": "20.00",
+      "real_margin_rate": "0.500000",
+      "floor_price_ttc": null
+    },
+    "rationale": "Computed price lands exactly on a step (20.00): must not be pushed up"
+  },
+  {
+    "id": "exact-on-step-vat20",
+    "inputs": {
+      "parcel_price_ht": "1.00",
+      "approach_rate": "0",
+      "net_qty": "1",
+      "loss_rate": "0",
+      "target_margin_rate": "0.50",
+      "vat_rate": "0.20",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "1.000000",
+      "computed_ttc": "2.400000",
+      "rounded_ttc": "2.40",
+      "real_margin_rate": "0.500000",
+      "floor_price_ttc": null
+    },
+    "rationale": "Computed 2.40 exactly on step 0.10 with VAT 20%: no overshoot"
+  },
+  {
+    "id": "exact-on-step-vat10",
+    "inputs": {
+      "parcel_price_ht": "2.50",
+      "approach_rate": "0",
+      "net_qty": "1",
+      "loss_rate": "0",
+      "target_margin_rate": "0.50",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.500000",
+      "computed_ttc": "5.500000",
+      "rounded_ttc": "5.50",
+      "real_margin_rate": "0.500000",
+      "floor_price_ttc": null
+    },
+    "rationale": "Computed 5.50 exactly (C=2.50, m=0.5, VAT 10%), step 0.05"
+  },
+  {
+    "id": "just-above-step",
+    "inputs": {
+      "parcel_price_ht": "10.01",
+      "approach_rate": "0",
+      "net_qty": "1",
+      "loss_rate": "0",
+      "target_margin_rate": "0.50",
+      "vat_rate": "0",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "10.010000",
+      "computed_ttc": "20.020000",
+      "rounded_ttc": "20.05",
+      "real_margin_rate": "0.500748",
+      "floor_price_ttc": null
+    },
+    "rationale": "Computed just above a step boundary rounds to the next step"
+  },
+  {
+    "id": "vat-55",
+    "inputs": {
+      "parcel_price_ht": "30.00",
+      "approach_rate": "0.02",
+      "net_qty": "12",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.32",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.628866",
+      "computed_ttc": "4.078608",
+      "rounded_ttc": "4.10",
+      "real_margin_rate": "0.323548",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 5.5%"
+  },
+  {
+    "id": "vat-10",
+    "inputs": {
+      "parcel_price_ht": "30.00",
+      "approach_rate": "0.02",
+      "net_qty": "12",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.32",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.628866",
+      "computed_ttc": "4.252577",
+      "rounded_ttc": "4.30",
+      "real_margin_rate": "0.327499",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 10% (same parcel as vat-55)"
+  },
+  {
+    "id": "vat-20",
+    "inputs": {
+      "parcel_price_ht": "30.00",
+      "approach_rate": "0.02",
+      "net_qty": "12",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.32",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.628866",
+      "computed_ttc": "4.639175",
+      "rounded_ttc": "4.65",
+      "real_margin_rate": "0.321583",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 20% (same parcel as vat-55)"
+  },
+  {
+    "id": "vat-change-before",
+    "inputs": {
+      "parcel_price_ht": "42.00",
+      "approach_rate": "0",
+      "net_qty": "8",
+      "loss_rate": "0.04",
+      "target_margin_rate": "0.38",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "5.468750",
+      "computed_ttc": "9.305696",
+      "rounded_ttc": "9.35",
+      "real_margin_rate": "0.382938",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT change on same product, before: 5.5%"
+  },
+  {
+    "id": "vat-change-after",
+    "inputs": {
+      "parcel_price_ht": "42.00",
+      "approach_rate": "0",
+      "net_qty": "8",
+      "loss_rate": "0.04",
+      "target_margin_rate": "0.38",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "5.468750",
+      "computed_ttc": "9.702621",
+      "rounded_ttc": "9.75",
+      "real_margin_rate": "0.383013",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT change on same product, after: 10%; margin must still reach target"
+  },
+  {
+    "id": "vat-change-after-20",
+    "inputs": {
+      "parcel_price_ht": "42.00",
+      "approach_rate": "0",
+      "net_qty": "8",
+      "loss_rate": "0.04",
+      "target_margin_rate": "0.38",
+      "vat_rate": "0.20",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "5.468750",
+      "computed_ttc": "10.584677",
+      "rounded_ttc": "10.60",
+      "real_margin_rate": "0.380896",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT change on same product, after: 20%"
+  },
+  {
+    "id": "floor-accepted-above",
+    "inputs": {
+      "parcel_price_ht": "38.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0.30",
+      "proposed_price_ttc": "6.30"
+    },
+    "expected": {
+      "cost": "3.877551",
+      "computed_ttc": "6.293564",
+      "rounded_ttc": "6.30",
+      "real_margin_rate": "0.350664",
+      "floor_price_ttc": "5.85",
+      "accepted": true
+    },
+    "rationale": "Proposed price above the floor price: accepted"
+  },
+  {
+    "id": "floor-accepted-exact",
+    "inputs": {
+      "parcel_price_ht": "38.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0.30",
+      "proposed_price_ttc": "5.85"
+    },
+    "expected": {
+      "cost": "3.877551",
+      "computed_ttc": "6.293564",
+      "rounded_ttc": "6.30",
+      "real_margin_rate": "0.350664",
+      "floor_price_ttc": "5.85",
+      "accepted": true
+    },
+    "rationale": "Proposed price exactly the floor price: accepted"
+  },
+  {
+    "id": "floor-refused-one-step-below",
+    "inputs": {
+      "parcel_price_ht": "38.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0.30",
+      "proposed_price_ttc": "5.80"
+    },
+    "expected": {
+      "cost": "3.877551",
+      "computed_ttc": "6.293564",
+      "rounded_ttc": "6.30",
+      "real_margin_rate": "0.350664",
+      "floor_price_ttc": "5.85",
+      "accepted": false
+    },
+    "rationale": "Proposed one step below the floor price: refused"
+  },
+  {
+    "id": "floor-refused-far-below",
+    "inputs": {
+      "parcel_price_ht": "14.40",
+      "approach_rate": "0",
+      "net_qty": "6",
+      "loss_rate": "0.08",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0.25",
+      "proposed_price_ttc": "2.50"
+    },
+    "expected": {
+      "cost": "2.608696",
+      "computed_ttc": "3.931677",
+      "rounded_ttc": "3.95",
+      "real_margin_rate": "0.303247",
+      "floor_price_ttc": "3.70",
+      "accepted": false
+    },
+    "rationale": "Proposed far below the floor: refused, minimum price reported"
+  },
+  {
+    "id": "floor-equals-target",
+    "inputs": {
+      "parcel_price_ht": "14.40",
+      "approach_rate": "0",
+      "net_qty": "6",
+      "loss_rate": "0.08",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0.30",
+      "proposed_price_ttc": "3.95"
+    },
+    "expected": {
+      "cost": "2.608696",
+      "computed_ttc": "3.931677",
+      "rounded_ttc": "3.95",
+      "real_margin_rate": "0.303247",
+      "floor_price_ttc": "3.95",
+      "accepted": true
+    },
+    "rationale": "Floor margin equals target: floor price equals rounded price"
+  },
+  {
+    "id": "floor-step-010-refused",
+    "inputs": {
+      "parcel_price_ht": "22.00",
+      "approach_rate": "0.03",
+      "net_qty": "5",
+      "loss_rate": "0.06",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.10",
+      "step": "0.10",
+      "floor_margin_rate": "0.35",
+      "proposed_price_ttc": "8.10"
+    },
+    "expected": {
+      "cost": "4.821277",
+      "computed_ttc": "8.839007",
+      "rounded_ttc": "8.90",
+      "real_margin_rate": "0.404112",
+      "floor_price_ttc": "8.20",
+      "accepted": false
+    },
+    "rationale": "Step 0.10, proposal under floor: refused"
+  },
+  {
+    "id": "floor-step-010-accepted",
+    "inputs": {
+      "parcel_price_ht": "22.00",
+      "approach_rate": "0.03",
+      "net_qty": "5",
+      "loss_rate": "0.06",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.10",
+      "step": "0.10",
+      "floor_margin_rate": "0.35",
+      "proposed_price_ttc": "8.20"
+    },
+    "expected": {
+      "cost": "4.821277",
+      "computed_ttc": "8.839007",
+      "rounded_ttc": "8.90",
+      "real_margin_rate": "0.404112",
+      "floor_price_ttc": "8.20",
+      "accepted": true
+    },
+    "rationale": "Step 0.10, proposal at floor: accepted"
+  },
+  {
+    "id": "floor-no-proposal",
+    "inputs": {
+      "parcel_price_ht": "9.00",
+      "approach_rate": "0",
+      "net_qty": "3",
+      "loss_rate": "0.1",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.20",
+      "step": "0.05",
+      "floor_margin_rate": "0.20"
+    },
+    "expected": {
+      "cost": "3.333333",
+      "computed_ttc": "6.153846",
+      "rounded_ttc": "6.20",
+      "real_margin_rate": "0.354839",
+      "floor_price_ttc": "5.00"
+    },
+    "rationale": "Floor given without a proposal: only floor price output"
+  },
+  {
+    "id": "proposal-no-floor",
+    "inputs": {
+      "parcel_price_ht": "9.00",
+      "approach_rate": "0",
+      "net_qty": "3",
+      "loss_rate": "0.1",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.20",
+      "step": "0.05",
+      "proposed_price_ttc": "0.01"
+    },
+    "expected": {
+      "cost": "3.333333",
+      "computed_ttc": "6.153846",
+      "rounded_ttc": "6.20",
+      "real_margin_rate": "0.354839",
+      "floor_price_ttc": null,
+      "accepted": true
+    },
+    "rationale": "Proposal without a floor: accepted by default"
+  },
+  {
+    "id": "floor-zero",
+    "inputs": {
+      "parcel_price_ht": "10.00",
+      "approach_rate": "0",
+      "net_qty": "4",
+      "loss_rate": "0",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0",
+      "proposed_price_ttc": "2.65"
+    },
+    "expected": {
+      "cost": "2.500000",
+      "computed_ttc": "3.767857",
+      "rounded_ttc": "3.80",
+      "real_margin_rate": "0.305921",
+      "floor_price_ttc": "2.65",
+      "accepted": true
+    },
+    "rationale": "Floor margin 0: floor is cost TTC rounded up; selling at cost accepted"
+  },
+  {
+    "id": "floor-zero-refused",
+    "inputs": {
+      "parcel_price_ht": "10.00",
+      "approach_rate": "0",
+      "net_qty": "4",
+      "loss_rate": "0",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05",
+      "floor_margin_rate": "0",
+      "proposed_price_ttc": "2.60"
+    },
+    "expected": {
+      "cost": "2.500000",
+      "computed_ttc": "3.767857",
+      "rounded_ttc": "3.80",
+      "real_margin_rate": "0.305921",
+      "floor_price_ttc": "2.65",
+      "accepted": false
+    },
+    "rationale": "Floor margin 0: below cost TTC is refused"
+  },
+  {
+    "id": "large-parcel",
+    "inputs": {
+      "parcel_price_ht": "2150.00",
+      "approach_rate": "0.03",
+      "net_qty": "1000",
+      "loss_rate": "0.015",
+      "target_margin_rate": "0.28",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.248223",
+      "computed_ttc": "3.294272",
+      "rounded_ttc": "3.30",
+      "real_margin_rate": "0.281250",
+      "floor_price_ttc": null
+    },
+    "rationale": "Large parcel: 1000 kg at 2150.00"
+  },
+  {
+    "id": "large-parcel-step-010",
+    "inputs": {
+      "parcel_price_ht": "2150.00",
+      "approach_rate": "0.03",
+      "net_qty": "1000",
+      "loss_rate": "0.015",
+      "target_margin_rate": "0.28",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "2.248223",
+      "computed_ttc": "3.294272",
+      "rounded_ttc": "3.30",
+      "real_margin_rate": "0.281250",
+      "floor_price_ttc": null
+    },
+    "rationale": "Large parcel, step 0.10"
+  },
+  {
+    "id": "tiny-parcel",
+    "inputs": {
+      "parcel_price_ht": "12.00",
+      "approach_rate": "0",
+      "net_qty": "0.1",
+      "loss_rate": "0",
+      "target_margin_rate": "0.45",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "120.000000",
+      "computed_ttc": "230.181818",
+      "rounded_ttc": "230.20",
+      "real_margin_rate": "0.450043",
+      "floor_price_ttc": null
+    },
+    "rationale": "Tiny parcel: 0.1 kg of saffron-like product at 12.00"
+  },
+  {
+    "id": "tiny-parcel-loss",
+    "inputs": {
+      "parcel_price_ht": "12.00",
+      "approach_rate": "0",
+      "net_qty": "0.1",
+      "loss_rate": "0.2",
+      "target_margin_rate": "0.45",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "150.000000",
+      "computed_ttc": "287.727273",
+      "rounded_ttc": "287.80",
+      "real_margin_rate": "0.450139",
+      "floor_price_ttc": null
+    },
+    "rationale": "Tiny parcel with 20% loss"
+  },
+  {
+    "id": "cheap-product",
+    "inputs": {
+      "parcel_price_ht": "4.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "0.408163",
+      "computed_ttc": "0.615160",
+      "rounded_ttc": "0.65",
+      "real_margin_rate": "0.337520",
+      "floor_price_ttc": null
+    },
+    "rationale": "Very cheap product (0.40 per kg parcel): rounding dominates margin"
+  },
+  {
+    "id": "cheap-product-step-010",
+    "inputs": {
+      "parcel_price_ht": "4.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "0.408163",
+      "computed_ttc": "0.615160",
+      "rounded_ttc": "0.70",
+      "real_margin_rate": "0.384840",
+      "floor_price_ttc": null
+    },
+    "rationale": "Very cheap product, step 0.10 inflates margin"
+  },
+  {
+    "id": "piece-eggs",
+    "inputs": {
+      "parcel_price_ht": "54.00",
+      "approach_rate": "0",
+      "net_qty": "180",
+      "loss_rate": "0.01",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "0.303030",
+      "computed_ttc": "0.491841",
+      "rounded_ttc": "0.50",
+      "real_margin_rate": "0.360606",
+      "floor_price_ttc": null
+    },
+    "rationale": "Piece product: 180 eggs at 54.00, price per unit, loss 1%"
+  },
+  {
+    "id": "piece-bread",
+    "inputs": {
+      "parcel_price_ht": "48.00",
+      "approach_rate": "0",
+      "net_qty": "40",
+      "loss_rate": "0",
+      "target_margin_rate": "0.55",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "1.200000",
+      "computed_ttc": "2.813333",
+      "rounded_ttc": "2.90",
+      "real_margin_rate": "0.563448",
+      "floor_price_ttc": null
+    },
+    "rationale": "Piece product: 40 loaves at 48.00, VAT 5.5%, step 0.10"
+  },
+  {
+    "id": "piece-soap",
+    "inputs": {
+      "parcel_price_ht": "30.00",
+      "approach_rate": "0.02",
+      "net_qty": "12",
+      "loss_rate": "0.0",
+      "target_margin_rate": "0.50",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.550000",
+      "computed_ttc": "6.120000",
+      "rounded_ttc": "6.15",
+      "real_margin_rate": "0.502439",
+      "floor_price_ttc": null
+    },
+    "rationale": "Piece product: 12 soaps at 30.00, VAT 20%"
+  },
+  {
+    "id": "piece-lettuce",
+    "inputs": {
+      "parcel_price_ht": "18.00",
+      "approach_rate": "0",
+      "net_qty": "24",
+      "loss_rate": "0.12",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "0.852273",
+      "computed_ttc": "1.284497",
+      "rounded_ttc": "1.30",
+      "real_margin_rate": "0.308348",
+      "floor_price_ttc": null
+    },
+    "rationale": "Piece product: 24 lettuces at 18.00, loss 12%"
+  },
+  {
+    "id": "high-loss",
+    "inputs": {
+      "parcel_price_ht": "36.00",
+      "approach_rate": "0",
+      "net_qty": "6",
+      "loss_rate": "0.25",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "8.000000",
+      "computed_ttc": "12.057143",
+      "rounded_ttc": "12.10",
+      "real_margin_rate": "0.302479",
+      "floor_price_ttc": null
+    },
+    "rationale": "High loss 25% (soft fruit)"
+  },
+  {
+    "id": "high-margin",
+    "inputs": {
+      "parcel_price_ht": "25.00",
+      "approach_rate": "0.02",
+      "net_qty": "10",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.60",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.628866",
+      "computed_ttc": "6.933634",
+      "rounded_ttc": "6.95",
+      "real_margin_rate": "0.600942",
+      "floor_price_ttc": null
+    },
+    "rationale": "High target margin 60%"
+  },
+  {
+    "id": "zero-margin",
+    "inputs": {
+      "parcel_price_ht": "25.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0",
+      "target_margin_rate": "0",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "2.500000",
+      "computed_ttc": "2.637500",
+      "rounded_ttc": "2.65",
+      "real_margin_rate": "0.004717",
+      "floor_price_ttc": null
+    },
+    "rationale": "Target margin 0: selling at cost, rounding up gives positive margin"
+  },
+  {
+    "id": "approach-large",
+    "inputs": {
+      "parcel_price_ht": "100.00",
+      "approach_rate": "0.15",
+      "net_qty": "20",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "5.867347",
+      "computed_ttc": "9.523155",
+      "rounded_ttc": "9.55",
+      "real_margin_rate": "0.351827",
+      "floor_price_ttc": null
+    },
+    "rationale": "Approach cost 15% (imported goods)"
+  },
+  {
+    "id": "vat-20-zero-all",
+    "inputs": {
+      "parcel_price_ht": "15.00",
+      "approach_rate": "0",
+      "net_qty": "5",
+      "loss_rate": "0",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "3.000000",
+      "computed_ttc": "6.000000",
+      "rounded_ttc": "6.00",
+      "real_margin_rate": "0.400000",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 20%, zero loss, zero approach"
+  },
+  {
+    "id": "vat-20-step-010",
+    "inputs": {
+      "parcel_price_ht": "15.00",
+      "approach_rate": "0",
+      "net_qty": "7",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.20",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "2.209131",
+      "computed_ttc": "4.418262",
+      "rounded_ttc": "4.50",
+      "real_margin_rate": "0.410898",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 20%, step 0.10"
+  },
+  {
+    "id": "vat-10-step-010",
+    "inputs": {
+      "parcel_price_ht": "63.00",
+      "approach_rate": "0.01",
+      "net_qty": "9",
+      "loss_rate": "0.04",
+      "target_margin_rate": "0.34",
+      "vat_rate": "0.10",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "7.364583",
+      "computed_ttc": "12.274306",
+      "rounded_ttc": "12.30",
+      "real_margin_rate": "0.341379",
+      "floor_price_ttc": null
+    },
+    "rationale": "VAT 10%, step 0.10"
+  },
+  {
+    "id": "margin-hit-rounding-low",
+    "inputs": {
+      "parcel_price_ht": "5.00",
+      "approach_rate": "0",
+      "net_qty": "10",
+      "loss_rate": "0",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "0.500000",
+      "computed_ttc": "0.753571",
+      "rounded_ttc": "0.80",
+      "real_margin_rate": "0.340625",
+      "floor_price_ttc": null
+    },
+    "rationale": "Computed price 1.7... close under a step: small rounding gain"
+  },
+  {
+    "id": "non-terminating-cost",
+    "inputs": {
+      "parcel_price_ht": "10.00",
+      "approach_rate": "0",
+      "net_qty": "7",
+      "loss_rate": "0",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "1.428571",
+      "computed_ttc": "2.318681",
+      "rounded_ttc": "2.35",
+      "real_margin_rate": "0.358663",
+      "floor_price_ttc": null
+    },
+    "rationale": "Cost with non-terminating decimal expansion (parcel / 7 kg)"
+  },
+  {
+    "id": "non-terminating-cost-loss",
+    "inputs": {
+      "parcel_price_ht": "10.00",
+      "approach_rate": "0.01",
+      "net_qty": "7",
+      "loss_rate": "0.03",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "1.487482",
+      "computed_ttc": "2.414297",
+      "rounded_ttc": "2.50",
+      "real_margin_rate": "0.372283",
+      "floor_price_ttc": null
+    },
+    "rationale": "Non-terminating cost with loss 3% and approach 1%"
+  },
+  {
+    "id": "seeded-random-01",
+    "inputs": {
+      "parcel_price_ht": "121.78",
+      "approach_rate": "0",
+      "net_qty": "12",
+      "loss_rate": "0.05",
+      "target_margin_rate": "0.45",
+      "vat_rate": "0.20",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "10.682456",
+      "computed_ttc": "23.307177",
+      "rounded_ttc": "23.40",
+      "real_margin_rate": "0.452182",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 1 (seed 20261215): P=121.78 f=0 Q=12 p=0.05 m=0.45 t=0.20 step=0.10"
+  },
+  {
+    "id": "seeded-random-02",
+    "inputs": {
+      "parcel_price_ht": "179.64",
+      "approach_rate": "0.01",
+      "net_qty": "2.5",
+      "loss_rate": "0",
+      "target_margin_rate": "0.45",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "72.574560",
+      "computed_ttc": "145.149120",
+      "rounded_ttc": "145.15",
+      "real_margin_rate": "0.450003",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 2 (seed 20261215): P=179.64 f=0.01 Q=2.5 p=0 m=0.45 t=0.10 step=0.05"
+  },
+  {
+    "id": "seeded-random-03",
+    "inputs": {
+      "parcel_price_ht": "180.85",
+      "approach_rate": "0.025",
+      "net_qty": "1",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.45",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "189.154337",
+      "computed_ttc": "362.832410",
+      "rounded_ttc": "362.90",
+      "real_margin_rate": "0.450102",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 3 (seed 20261215): P=180.85 f=0.025 Q=1 p=0.02 m=0.45 t=0.055 step=0.10"
+  },
+  {
+    "id": "seeded-random-04",
+    "inputs": {
+      "parcel_price_ht": "162.78",
+      "approach_rate": "0.01",
+      "net_qty": "12",
+      "loss_rate": "0.05",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "14.421737",
+      "computed_ttc": "23.407588",
+      "rounded_ttc": "23.45",
+      "real_margin_rate": "0.351176",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 4 (seed 20261215): P=162.78 f=0.01 Q=12 p=0.05 m=0.35 t=0.055 step=0.05"
+  },
+  {
+    "id": "seeded-random-05",
+    "inputs": {
+      "parcel_price_ht": "193.07",
+      "approach_rate": "0.01",
+      "net_qty": "5",
+      "loss_rate": "0.1",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "43.333489",
+      "computed_ttc": "86.666978",
+      "rounded_ttc": "86.70",
+      "real_margin_rate": "0.400229",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 5 (seed 20261215): P=193.07 f=0.01 Q=5 p=0.1 m=0.40 t=0.20 step=0.05"
+  },
+  {
+    "id": "seeded-random-06",
+    "inputs": {
+      "parcel_price_ht": "193.76",
+      "approach_rate": "0.05",
+      "net_qty": "5",
+      "loss_rate": "0",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "40.689600",
+      "computed_ttc": "81.379200",
+      "rounded_ttc": "81.40",
+      "real_margin_rate": "0.400153",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 6 (seed 20261215): P=193.76 f=0.05 Q=5 p=0 m=0.40 t=0.20 step=0.05"
+  },
+  {
+    "id": "seeded-random-07",
+    "inputs": {
+      "parcel_price_ht": "180.82",
+      "approach_rate": "0.01",
+      "net_qty": "25",
+      "loss_rate": "0.02",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.10",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "7.454212",
+      "computed_ttc": "11.713762",
+      "rounded_ttc": "11.75",
+      "real_margin_rate": "0.302159",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 7 (seed 20261215): P=180.82 f=0.01 Q=25 p=0.02 m=0.30 t=0.10 step=0.05"
+  },
+  {
+    "id": "seeded-random-08",
+    "inputs": {
+      "parcel_price_ht": "147.68",
+      "approach_rate": "0.05",
+      "net_qty": "12",
+      "loss_rate": "0",
+      "target_margin_rate": "0.40",
+      "vat_rate": "0.20",
+      "step": "0.05"
+    },
+    "expected": {
+      "cost": "12.922000",
+      "computed_ttc": "25.844000",
+      "rounded_ttc": "25.85",
+      "real_margin_rate": "0.400139",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 8 (seed 20261215): P=147.68 f=0.05 Q=12 p=0 m=0.40 t=0.20 step=0.05"
+  },
+  {
+    "id": "seeded-random-09",
+    "inputs": {
+      "parcel_price_ht": "54.76",
+      "approach_rate": "0.025",
+      "net_qty": "5",
+      "loss_rate": "0",
+      "target_margin_rate": "0.35",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "11.225800",
+      "computed_ttc": "18.220337",
+      "rounded_ttc": "18.30",
+      "real_margin_rate": "0.352830",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 9 (seed 20261215): P=54.76 f=0.025 Q=5 p=0 m=0.35 t=0.055 step=0.10"
+  },
+  {
+    "id": "seeded-random-10",
+    "inputs": {
+      "parcel_price_ht": "102.67",
+      "approach_rate": "0.05",
+      "net_qty": "1",
+      "loss_rate": "0.1",
+      "target_margin_rate": "0.30",
+      "vat_rate": "0.055",
+      "step": "0.10"
+    },
+    "expected": {
+      "cost": "119.781667",
+      "computed_ttc": "180.528083",
+      "rounded_ttc": "180.60",
+      "real_margin_rate": "0.300279",
+      "floor_price_ttc": null
+    },
+    "rationale": "Seeded random case 10 (seed 20261215): P=102.67 f=0.05 Q=1 p=0.1 m=0.30 t=0.055 step=0.10"
+  }
+]

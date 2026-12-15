@@ -1,0 +1,64 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { TicketPanel } from './TicketPanel';
+
+const lines = [
+  { id: 'a', name: 'Lentilles vertes', detail: '0,742 kg × 6,30 €/kg', total: 4.67 },
+  { id: 'b', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9.8 },
+];
+describe('TicketPanel', () => {
+  it('sums the lines into the total and the pay button', () => {
+    render(<TicketPanel number="0148" lines={lines} />);
+    expect(screen.getByRole('complementary', { name: 'Ticket en cours' })).toBeInTheDocument();
+    expect(screen.getByText('Ticket 0148')).toBeInTheDocument();
+    expect(screen.getByText('2 lignes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Encaisser 14,47\s€$/ })).toBeEnabled();
+  });
+  it('ignores voided lines and subtracts the discount', () => {
+    render(
+      <TicketPanel
+        number="1"
+        discount={1.5}
+        lines={[...lines, { name: 'X', detail: 'd', total: 100, voided: true }]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /^Encaisser 12,97\s€$/ })).toBeInTheDocument();
+    expect(screen.getByText('−1,50 €')).toBeInTheDocument();
+  });
+  it('empty ticket: empty state and disabled actions', () => {
+    render(<TicketPanel number="0150" />);
+    expect(screen.getByText('Ticket vide')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Encaisser/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'En attente' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remise' })).toBeDisabled();
+  });
+  it('fires pay, hold, discount and remove with index and id', async () => {
+    const onPay = vi.fn();
+    const onHold = vi.fn();
+    const onDiscount = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <TicketPanel
+        number="1"
+        lines={lines}
+        onPay={onPay}
+        onHold={onHold}
+        onDiscount={onDiscount}
+        onRemove={onRemove}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Encaisser/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'En attente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remise' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler la ligne Savon d’Alep' }));
+    expect(onPay).toHaveBeenCalledTimes(1);
+    expect(onHold).toHaveBeenCalledTimes(1);
+    expect(onDiscount).toHaveBeenCalledTimes(1);
+    expect(onRemove).toHaveBeenCalledWith(1, 'b');
+  });
+  it('does not leak the line id to the DOM', () => {
+    const { container } = render(<TicketPanel number="1" lines={lines} />);
+    expect(container.querySelector('#a')).toBeNull();
+  });
+});

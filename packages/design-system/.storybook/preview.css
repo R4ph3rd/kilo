@@ -1,0 +1,8 @@
+/* Storybook-only rules. The original hand-off preview harness padded the body; apps must not. */
+body {
+  padding: 16px;
+}
+.sb-show-main.sb-main-fullscreen body,
+.sb-main-fullscreen body {
+  padding: 0;
+}

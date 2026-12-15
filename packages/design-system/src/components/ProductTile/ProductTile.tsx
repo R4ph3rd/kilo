@@ -1,0 +1,81 @@
+import { cx, type CommonProps } from '../../internal/cx';
+import { Badge } from '../Badge/Badge';
+import { eur } from '../eur/eur';
+import { Icon } from '../Icon/Icon';
+import { ReasonTag, type Reason } from '../ReasonTag/ReasonTag';
+
+export type ProductCategory = 'bulk' | 'produce' | 'fruit' | 'dry';
+export type StockLevel = 'ok' | 'low' | 'out';
+
+export interface ProductTileProps extends CommonProps {
+  name: string;
+  price: number;
+  unit?: 'kg' | 'pièce' | (string & {});
+  category?: ProductCategory;
+  image?: string;
+  reason?: Reason;
+  stock?: StockLevel;
+  pinned?: boolean;
+  selected?: boolean;
+  onAdd?: () => void;
+}
+
+export function ProductTile({
+  name,
+  price,
+  unit = 'kg',
+  category = 'bulk',
+  image,
+  reason,
+  stock = 'ok',
+  pinned,
+  selected,
+  onAdd,
+  className,
+  id,
+  'data-testid': testId,
+}: ProductTileProps) {
+  return (
+    <button
+      type="button"
+      className={cx(
+        'kl-tile',
+        'kl-cat-' + category,
+        stock === 'out' && 'is-out',
+        selected && 'is-selected',
+        className,
+      )}
+      id={id}
+      data-testid={testId}
+      aria-pressed={selected}
+      onClick={onAdd}
+    >
+      <span className="kl-tile__art">
+        {image ? <img src={image} alt="" /> : <i aria-hidden="true">{name[0]}</i>}
+        <span className="kl-tile__tags">
+          {stock === 'out' ? (
+            <Badge tone="danger">Rupture</Badge>
+          ) : (
+            reason && <ReasonTag reason={reason} />
+          )}
+        </span>
+        {stock === 'low' && (
+          <span className="kl-tile__low">
+            <Icon name="alert" size={14} />
+            Stock bas
+          </span>
+        )}
+        {pinned && (
+          <span className="kl-tile__pin">
+            <Icon name="pin" size={16} label="Épinglé" />
+          </span>
+        )}
+      </span>
+      <span className="kl-tile__name">{name}</span>
+      <span className="kl-tile__foot">
+        <b>{eur(price)}</b>
+        <small>/{unit}</small>
+      </span>
+    </button>
+  );
+}
