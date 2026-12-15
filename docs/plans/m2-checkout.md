@@ -137,8 +137,11 @@ F3 and F4 follow the reviewer's defaults (weight derived from the label price an
 
 | ID | Owner | Model | Closes | State |
 | --- | --- | --- | --- | --- |
-| K-POS-017 | backend-builder | sonnet | R2-F1, R2-F4 (closeDay guards), R2-F2 and R2-F6 backstops in db | TODO |
-| K-POS-018 | frontend-builder | sonnet | R2-F2 (ticket id from creation), R2-F3, R2-F5, R2-F6 UI parts, R2-F7, R2-F1 UI (next Z due), R2-F8 comment | TODO |
+| K-POS-017 | backend-builder | sonnet | R2-F1, R2-F4 (closeDay guards), R2-F2 and R2-F6 backstops in db | DONE |
+| K-POS-018 | frontend-builder | sonnet | R2-F2 (ticket id from creation), R2-F3, R2-F5, R2-F6 UI parts, R2-F7, R2-F1 UI (next Z due), R2-F8 comment | DONE |
+| K-DSY-011 | design-system-agent | haiku | `DayClose` hides its action without `onClose` (escalated by K-POS-018) | DONE |
+| K-POS-019 | frontend-builder | haiku | Closing test follows K-DSY-011 | DONE |
+| K-PLT-033 | backend-builder | haiku | R2-F8 draft id comments | DONE |
 
 Shared contract between the two tasks:
 - `closeDay` throws `KiloError('invalid_input')` for a day after today's Paris calendar date or an impossible date, and `KiloError('day_empty')` for an earlier day with no activity.
