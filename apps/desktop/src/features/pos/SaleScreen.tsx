@@ -117,11 +117,12 @@ export function SaleScreen() {
   }, []);
 
   const tryAdd = useCallback(
-    (productId: string, run: (d: PosData) => void) => {
+    (productId: string, run: (d: PosData) => void, opts?: { priceOnLabel?: boolean }) => {
       if (!data) return;
       const item = byId.get(productId);
       if (!item) return;
-      if (!item.price) {
+      // A price-embedded label carries the frozen price itself: no catalogue price is needed.
+      if (!item.price && !opts?.priceOnLabel) {
         setNotice({ tone: 'warning', text: t('pos.err.noPrice', { name: item.product.name }) });
         return;
       }
@@ -173,23 +174,27 @@ export function SaleScreen() {
         pick(r.productId);
         return;
       }
-      tryAdd(r.productId, () => {
-        const item = byId.get(r.productId);
-        if (!item) return;
-        setDraft((d) =>
-          addLine(
-            d,
-            r.kind === 'label_price'
-              ? { kind: 'label_price', productId: r.productId, amountMicros: r.amountMicros }
-              : {
-                  kind: 'label_weight',
-                  productId: r.productId,
-                  grams: r.grams,
-                  ...(item.price ? { snapshotId: item.price.id } : {}),
-                },
-          ),
-        );
-      });
+      tryAdd(
+        r.productId,
+        () => {
+          const item = byId.get(r.productId);
+          if (!item) return;
+          setDraft((d) =>
+            addLine(
+              d,
+              r.kind === 'label_price'
+                ? { kind: 'label_price', productId: r.productId, amountMicros: r.amountMicros }
+                : {
+                    kind: 'label_weight',
+                    productId: r.productId,
+                    grams: r.grams,
+                    ...(item.price ? { snapshotId: item.price.id } : {}),
+                  },
+            ),
+          );
+        },
+        { priceOnLabel: r.kind === 'label_price' },
+      );
     },
     [data, kilo, paying, pick, tryAdd, byId],
   );

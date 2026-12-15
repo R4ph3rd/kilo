@@ -230,19 +230,7 @@ export function seedEvents(day: SalesDay): SeedDraft[] {
         },
       },
     });
-    // The fixture gives the label-price products no shelf price (the label carries it), but the
-    // register refuses a scan of a product without one: a nominal price is seeded for them.
-    const snapshots = p.priceSnapshots.length
-      ? p.priceSnapshots
-      : [
-          {
-            id: `snap-${p.id}-nominal`,
-            effectiveFrom: '2026-11-16T23:00:00Z',
-            priceMicros: 10_000_000,
-            origin: 'manual',
-          },
-        ];
-    for (const sn of snapshots) {
+    for (const sn of p.priceSnapshots) {
       out.push({
         type: 'price.proposed',
         actor: 'seed',
