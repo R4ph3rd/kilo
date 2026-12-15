@@ -6,7 +6,7 @@ import json
 import random
 from pathlib import Path
 
-from .pricing import compute_from_inputs
+from .pricing import compute_from_inputs, compute_with_rules, cost_change, with_minimum
 from .scoring import score_products
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
@@ -107,6 +107,133 @@ def pricing_vectors() -> list[dict]:
         s = rnd.choice(steps)
         v.append(_pc(f"seeded-random-{i:02d}", f"Seeded random case {i} (seed {SEED}): P={P} f={f} Q={Q} p={p} m={m} t={t} step={s}",
                      P, f, Q, p, m, t, s))
+    return v + extra_pricing_vectors()
+
+
+def _pm(id_, rationale, P, f, Q, p, m, t, step, floor, proposed):
+    """Price case with a floor and a proposal; expected also carries minimum_price_ttc."""
+    c = _pc(id_, rationale, P, f, Q, p, m, t, step, floor=floor, proposed=proposed)
+    c["expected"] = with_minimum(c["inputs"], c["expected"])
+    return c
+
+
+def _rule(m, fl):
+    return {"target_margin_rate": m, "floor_margin_rate": fl}
+
+
+STORE = _rule("0.30", "0.20")  # plan decision: store default target 30 %, floor 20 %, step 0.05
+
+
+def _rc(id_, rationale, P, f, Q, p, t, step, rules, proposed=None):
+    inp = {"parcel_price_ht": P, "approach_rate": f, "net_qty": Q, "loss_rate": p, "vat_rate": t,
+           "step": step, "rules": rules}
+    if proposed is not None:
+        inp["proposed_price_ttc"] = proposed
+    return {"id": id_, "kind": "rules", "inputs": inp, "expected": compute_with_rules(inp), "rationale": rationale}
+
+
+def _cc(id_, rationale, old, new, threshold=None):
+    inp = {"previous_cost": old, "new_cost": new}
+    if threshold is not None:
+        inp["threshold"] = threshold
+    return {"id": id_, "kind": "cost_change", "inputs": inp,
+            "expected": cost_change(**inp), "rationale": rationale}
+
+
+def extra_pricing_vectors() -> list[dict]:
+    S = STORE
+    v = [
+        # store default 30 % / floor 20 % / step 0.05 (plan decision)
+        _pm("store-default-lentils", "Store default rule (30 % target, 20 % floor) on lentils parcel, proposal at 6.00 (above floor)",
+            "38.00", "0", "10", "0.02", "0.30", "0.055", "0.05", "0.20", "6.00"),
+        _pm("store-default-floor-hit", "Store default floor 20 %: proposal 4.50 on lentils is refused, minimum 5.15 reported",
+            "38.00", "0", "10", "0.02", "0.30", "0.055", "0.05", "0.20", "4.50"),
+        _pm("store-default-floor-exact", "Proposal exactly equal to the minimum price: accepted",
+            "38.00", "0", "10", "0.02", "0.30", "0.055", "0.05", "0.20", "5.15"),
+        _pm("floor-one-cent-below-min", "One cent under the minimum (5.15) is refused; the proposal need not sit on a step",
+            "38.00", "0", "10", "0.02", "0.30", "0.055", "0.05", "0.20", "5.14"),
+        _pm("floor-with-approach-refused", "Approach 6 % raises the minimum price; old-cost proposal now refused",
+            "60.00", "0.06", "20", "0.03", "0.35", "0.10", "0.05", "0.25", "3.40"),
+        _pm("floor-piece-refused", "Piece product floor refusal: eggs sold at 0.20 each against a minimum",
+            "54.00", "0", "180", "0.01", "0.35", "0.055", "0.05", "0.20", "0.30"),
+        _pm("floor-piece-accepted", "Piece product proposal above minimum accepted",
+            "54.00", "0", "180", "0.01", "0.35", "0.055", "0.05", "0.20", "0.45"),
+        _pm("floor-vat20-refused", "VAT 20 % floor refusal, step 0.10",
+            "15.00", "0", "7", "0.03", "0.40", "0.20", "0.10", "0.30", "3.00"),
+        _pm("floor-high-loss-refused", "High loss 25 %: the floor price rises with loss; a low price is refused with the higher minimum",
+            "36.00", "0", "6", "0.25", "0.30", "0.055", "0.05", "0.20", "6.00"),
+        _pm("floor-tiny-price-refused", "Tiny price: floor refusal on a 0.30 per kg commodity",
+            "3.00", "0", "10", "0", "0.30", "0.055", "0.05", "0.20", "0.35"),
+        _pm("floor-large-accepted", "Large parcel proposal slightly above the minimum accepted",
+            "2150.00", "0.03", "1000", "0.015", "0.28", "0.055", "0.05", "0.22", "3.20"),
+        # more coverage
+        _pc("store-default-tomatoes", "Store default 30 % target on tomatoes parcel", "14.40", "0", "6", "0.08", "0.30", "0.055", "0.05"),
+        _pc("approach-2pct-step-010", "Approach 2 %, step 0.10, VAT 5.5 %", "46.00", "0.02", "15", "0.04", "0.30", "0.055", "0.10"),
+        _pc("approach-10pct-vat10", "Approach 10 % (transport and deposit), VAT 10 %", "72.00", "0.10", "12", "0.02", "0.32", "0.10", "0.05"),
+        _pc("approach-zero-loss-step-010", "Approach 3 %, zero loss, step 0.10", "28.00", "0.03", "8", "0", "0.36", "0.055", "0.10"),
+        _pc("piece-yogurt-vat55", "Piece product: 24 jars at 21.60, step 0.05", "21.60", "0", "24", "0", "0.40", "0.055", "0.05"),
+        _pc("piece-candle-vat20-step-010", "Piece product at VAT 20 %, step 0.10", "36.00", "0.02", "12", "0", "0.55", "0.20", "0.10"),
+        _pc("piece-herbs-loss", "Piece product bunches: 30 at 22.50, loss 10 %", "22.50", "0", "30", "0.10", "0.32", "0.055", "0.05"),
+        _pc("vat-10-lentils", "Lentils parcel at VAT 10 %", "38.00", "0", "10", "0.02", "0.30", "0.10", "0.05"),
+        _pc("vat-20-lentils-step-010", "Lentils parcel at VAT 20 %, step 0.10", "38.00", "0", "10", "0.02", "0.30", "0.20", "0.10"),
+        _pc("large-price-per-kg", "Large price: 5 kg parcel at 450.00 (rare spice)", "450.00", "0.02", "5", "0.01", "0.40", "0.055", "0.05"),
+        _pc("large-price-step-010", "Large price, step 0.10, VAT 20 %", "950.00", "0", "2", "0", "0.45", "0.20", "0.10"),
+        _pc("tiny-price-below-step", "Tiny price: computed TTC under 0.05 rounds up to 0.05", "0.20", "0", "10", "0", "0.30", "0.055", "0.05"),
+        _pc("tiny-price-below-step-010", "Tiny price, step 0.10: computed TTC about 0.03 rounds to 0.10", "0.25", "0", "10", "0.02", "0.30", "0.055", "0.10"),
+        _pc("exact-on-step-store-default", "Exact step hit at 30 % margin: C=0.70, m=0.30 gives PV_HT 1.00, VAT 0 gives 1.00",
+            "7.00", "0", "10", "0", "0.30", "0", "0.05"),
+        _pc("exact-on-step-vat55", "Exact: C=1.00, m=0.50, VAT 5.5 % gives 2.11, rounds to 2.15",
+            "1.00", "0", "1", "0", "0.50", "0.055", "0.05"),
+        _pc("step-010-just-over", "Computed 4.002 just over a 0.10 step goes to 4.10", "20.01", "0", "10", "0", "0.50", "0", "0.10"),
+        _pc("step-005-vs-010-gain", "Same parcel at step 0.05, margin gain smaller than at 0.10", "13.30", "0.02", "9", "0.03", "0.33", "0.055", "0.05"),
+        _pc("step-010-vs-005-gain", "Same parcel at step 0.10", "13.30", "0.02", "9", "0.03", "0.33", "0.055", "0.10"),
+        _pc("zero-loss-approach-piece", "Zero shrinkage, approach 5 %, pieces", "96.00", "0.05", "48", "0", "0.42", "0.055", "0.05"),
+        # rule hierarchy
+        _rc("rule-product-wins", "Product rule beats category and store", "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": _rule("0.40", "0.25"), "category": _rule("0.35", "0.22"), "store": S}),
+        _rc("rule-product-wins-only", "Product rule alone beats store default", "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": _rule("0.45", "0.30"), "category": None, "store": S}),
+        _rc("rule-category-wins", "No product rule: category rule applies", "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": None, "category": _rule("0.35", "0.22"), "store": S}),
+        _rc("rule-category-wins-produce", "Category rule on tomatoes (produce 28 %)", "14.40", "0", "6", "0.08", "0.055", "0.05",
+            {"product": None, "category": _rule("0.28", "0.18"), "store": S}),
+        _rc("rule-store-default", "No product or category rule: store default 30 % / 20 %", "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": None, "category": None, "store": S}),
+        _rc("rule-store-default-step-010", "Store default, step 0.10", "14.40", "0", "6", "0.08", "0.055", "0.10",
+            {"product": None, "category": None, "store": S}),
+        _rc("rule-product-floor-refuses", "Product floor 30 % is stricter than store 20 %: proposal 5.50 refused with product minimum",
+            "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": _rule("0.40", "0.30"), "category": None, "store": S}, proposed="5.50"),
+        _rc("rule-store-floor-accepts-same-price", "Same proposal 5.50 under store floor 20 % is accepted",
+            "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": None, "category": None, "store": S}, proposed="5.50"),
+        _rc("rule-category-floor-refuses", "Category floor 28 % refuses 5.30; minimum comes from the category rule",
+            "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": None, "category": _rule("0.35", "0.28"), "store": S}, proposed="5.30"),
+        _rc("rule-product-lower-than-store", "Product rule more lenient than store (target 20 %, floor 10 %): product still wins",
+            "38.00", "0", "10", "0.02", "0.055", "0.05",
+            {"product": _rule("0.20", "0.10"), "category": _rule("0.35", "0.22"), "store": S}, proposed="4.60"),
+        _rc("rule-approach-vat10", "Hierarchy with approach 4 % and VAT 10 %", "55.00", "0.04", "25", "0.05", "0.10", "0.05",
+            {"product": None, "category": _rule("0.33", "0.20"), "store": S}),
+        _rc("rule-piece-product", "Hierarchy with a piece product at VAT 20 %", "30.00", "0.02", "12", "0", "0.20", "0.10",
+            {"product": _rule("0.50", "0.35"), "category": None, "store": S}, proposed="3.00"),
+        # cost-change threshold
+        _cc("cost-change-none", "Unchanged cost: not proposed", "3.877551", "3.877551"),
+        _cc("cost-change-up-under", "Up 2.99 %: just under the threshold, not proposed", "4.000000", "4.119600"),
+        _cc("cost-change-up-exact-3pct", "Up exactly 3 %: not proposed (strictly greater required)", "4.000000", "4.120000"),
+        _cc("cost-change-up-over", "Up 3.01 %: just over, proposed", "4.000000", "4.120400"),
+        _cc("cost-change-down-under", "Down 2.99 %: not proposed", "4.000000", "3.880400"),
+        _cc("cost-change-down-exact-3pct", "Down exactly 3 %: not proposed", "4.000000", "3.880000"),
+        _cc("cost-change-down-over", "Down 3.01 %: proposed (decreases count)", "4.000000", "3.879600"),
+        _cc("cost-change-micro-over", "Hidden over: 3.00000001 % shows 0.030000 at 1e-6 but is strictly over, proposed",
+            "100000.000000", "103000.001000"),
+        _cc("cost-change-big-up", "Up 25 %: proposed", "2.000000", "2.500000"),
+        _cc("cost-change-big-down", "Down 40 %: proposed", "5.000000", "3.000000"),
+        _cc("cost-change-from-lentils", "Lentils cost 3.877551 to 4.000000 (3.16 %): proposed", "3.877551", "4.000000"),
+        _cc("cost-change-from-tomatoes", "Tomatoes cost 2.608696 to 2.680000 (2.73 %): not proposed", "2.608696", "2.680000"),
+        _cc("cost-change-tiny-cost", "Tiny cost 0.020000 to 0.020700 (3.5 %): proposed", "0.020000", "0.020700"),
+        _cc("cost-change-custom-threshold", "Custom threshold 5 % (optional field): 4 % is not proposed", "4.000000", "4.160000", threshold="0.05"),
+    ]
     return v
 
 

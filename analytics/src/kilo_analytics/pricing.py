@@ -15,6 +15,13 @@ Quantisation rules (exact):
   * cost, computed_ttc, real_margin_rate: ROUND_HALF_EVEN to 1e-6, for display/compare only.
   * rounded_ttc, floor_price_ttc: ROUND_CEILING to the step on the exact value,
     expressed with 2 decimals.
+  * minimum_price_ttc (K-ANA-004 cases only) = floor_price_ttc, reported when a proposal is refused.
+  * change_rate (cost_change cases) = |new - old| / old, exact, then ROUND_HALF_EVEN to 1e-6 for
+    display; `propose` is decided on the exact value (strictly greater than the threshold, 3 %).
+
+Case kinds (K-ANA-004): absent `kind` or "price" = flat inputs of compute_price; "rules" = inputs
+carry `rules` {product, category, store} (null allowed except store), effective rule = product, else
+category, else store; "cost_change" = previous_cost, new_cost (+ optional threshold, default 0.03).
 """
 
 from __future__ import annotations
@@ -120,3 +127,46 @@ def compute_from_inputs(inputs: dict) -> dict:
     if "proposed_price_ttc" in inputs:
         out["accepted"] = r.accepted
     return out
+
+
+DEFAULT_THRESHOLD = "0.03"
+
+
+def effective_rule(rules: dict) -> tuple[str, dict]:
+    """Product rule, else category rule, else store default. Returns (level, rule)."""
+    for level in ("product", "category", "store"):
+        r = rules.get(level)
+        if r is not None:
+            return level, r
+    raise ValueError("no store default rule")
+
+
+def compute_with_rules(inputs: dict) -> dict:
+    """Vector adapter for kind 'rules'. The effective rule supplies target and floor margins."""
+    level, rule = effective_rule(inputs["rules"])
+    flat = {k: v for k, v in inputs.items() if k != "rules"}
+    flat["target_margin_rate"] = rule["target_margin_rate"]
+    flat["floor_margin_rate"] = rule["floor_margin_rate"]
+    out = compute_from_inputs(flat)
+    out["rule_level"] = level
+    out["rule_target_margin_rate"] = rule["target_margin_rate"]
+    out["rule_floor_margin_rate"] = rule["floor_margin_rate"]
+    if "proposed_price_ttc" in inputs:
+        out["minimum_price_ttc"] = None if out["accepted"] else out["floor_price_ttc"]
+    return out
+
+
+def with_minimum(inputs: dict, out: dict) -> dict:
+    """Add minimum_price_ttc (floor price when a proposal is refused, else null)."""
+    if "proposed_price_ttc" in inputs:
+        out["minimum_price_ttc"] = None if out["accepted"] else out["floor_price_ttc"]
+    return out
+
+
+def cost_change(previous_cost: str, new_cost: str, threshold: str = DEFAULT_THRESHOLD) -> dict:
+    old, new, th = _frac(previous_cost), _frac(new_cost), _frac(threshold)
+    if old <= 0 or new < 0:
+        raise ValueError("previous cost must be positive")
+    rate = abs(new - old) / old
+    return {"change_rate": str(_q6(rate)), "direction": "up" if new > old else "down" if new < old else "none",
+            "propose": rate > th}

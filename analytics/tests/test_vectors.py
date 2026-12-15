@@ -11,7 +11,7 @@ def test_counts_and_fields():
     sv = vectors.scoring_vectors()
     assert len(pv) >= 50 and len(sv) >= 30
     for c in pv + sv:
-        assert set(c) == {"id", "inputs", "expected", "rationale"} and c["rationale"]
+        assert set(c) - {"kind"} == {"id", "inputs", "expected", "rationale"} and c["rationale"]
     assert len({c["id"] for c in pv}) == len(pv)
     assert len({c["id"] for c in sv}) == len(sv)
 
@@ -43,11 +43,16 @@ def test_regeneration_deterministic(tmp_path, monkeypatch):
 def test_committed_fixtures_match_oracle():
     root = __import__("pathlib").Path(vectors.__file__).resolve().parents[2] / "fixtures"
     for c in json.loads((root / "pricing_vectors.json").read_text()):
-        assert compute_from_inputs(c["inputs"]) == c["expected"]
+        if c.get("kind", "price") != "price":
+            continue  # rules and cost_change kinds are checked in test_pricing.py
+        exp = {k: v for k, v in c["expected"].items() if k != "minimum_price_ttc"}
+        assert compute_from_inputs(c["inputs"]) == exp
     for c in json.loads((root / "scoring_vectors.json").read_text()):
         assert score_products(c["inputs"]) == c["expected"]
 
 
 def test_pricing_margin_never_below_target_in_vectors():
     for c in vectors.pricing_vectors():
+        if c.get("kind", "price") != "price":
+            continue  # kinds covered in test_pricing.py
         assert Decimal(c["expected"]["real_margin_rate"]) >= Decimal(c["inputs"]["target_margin_rate"]) - Decimal("0.0000005")
