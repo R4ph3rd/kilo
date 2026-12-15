@@ -404,6 +404,27 @@ describe('floor at every save', () => {
     await expect(c.kilo.queries.minimumPrice('nope')).rejects.toMatchObject({ code: 'not_found' });
   });
 
+  it('setManualPrice with a parcel cost: snapshot cost, floor and invalid cost', async () => {
+    const c = await setup();
+    // never received: no known cost, a parcel cost gives the floor: 4_000_000 / 0.8 * 1.055 = 5.275 -> 5.30
+    const err = await c.kilo
+      .setManualPrice(c.lentils.id, 5_250_000, { costMicros: 4_000_000 })
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'below_floor', data: { minimumMicros: 5_300_000 } });
+    for (const bad of [0, -1, 1.5, Number.NaN, 2 ** 60])
+      await expect(
+        c.kilo.setManualPrice(c.lentils.id, 6_000_000, { costMicros: bad }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+    const ok = await c.kilo.setManualPrice(c.lentils.id, 5_300_000, { costMicros: 4_000_000 });
+    expect(ok.costMicros).toBe(4_000_000);
+    expect(ok.priceTtcMicros).toBe(5_300_000);
+    const hist = await c.kilo.queries.priceHistory(c.lentils.id);
+    expect(hist.at(-1)).toMatchObject({ costMicros: 4_000_000, origin: 'manual' });
+    expect(hist.at(-1)!.realMarginPpm).not.toBeNull();
+    const costs = await c.kilo.queries.costHistory(c.lentils.id);
+    expect(costs.map((x) => x.costMicros)).toContain(4_000_000);
+  });
+
   it('a stricter product rule raises the floor for accept too', async () => {
     const c = await setup();
     await deliver(c, [{ sp: c.spL.id, price: 38_000_000 }]);

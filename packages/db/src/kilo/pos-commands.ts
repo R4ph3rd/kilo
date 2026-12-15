@@ -599,14 +599,24 @@ export function createPosCommands(deps: PosDeps) {
     },
 
     /** Manager only: a manual price, as `price.proposed` then `price.validated` (origin manual). */
-    setManualPrice(productId: Id, priceTtcMicros: number): Promise<PriceSnapshot> {
+    setManualPrice(
+      productId: Id,
+      priceTtcMicros: number,
+      opts?: { costMicros?: number },
+    ): Promise<PriceSnapshot> {
       return command(async (s) => {
         need(s, 'price.validate');
         if (!s.products.has(productId)) throw new KiloError('not_found', `product ${productId}`);
         if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
           bad('priceTtcMicros must be a positive integer');
-        // Same floor as every other save; the cost comes from the last known cost of the product.
-        const knownCost = referenceCost(s, productId) ?? 0;
+        // Same floor as every other save. The cost is the parcel cost when the caller passes one
+        // (per sale unit, loss and approach included), else the last known cost of the product.
+        if (opts?.costMicros !== undefined) {
+          const c = opts.costMicros;
+          if (typeof c !== 'number' || !Number.isSafeInteger(c) || c <= 0)
+            bad('costMicros must be a positive integer');
+        }
+        const knownCost = opts?.costMicros ?? referenceCost(s, productId) ?? 0;
         assertAboveFloor(s, productId, knownCost, priceTtcMicros);
         const proposalId = makeId();
         const snapshotId = makeId();
