@@ -70,3 +70,13 @@ Local run on the reviewed commit: lint, typecheck, format and build clean. Unit 
   - Delivery into a bin then a fill from that lot queues two identical labels.
   - Per-card ignore reason, label text overrides and a logo file picker are not built.
 - **Housekeeping.** A temporary branch `kilo/m3-r1-integration` is left on GitHub (deleting it from the session was refused); it can be deleted.
+
+## Human answers (2026-12-15)
+
+- **Manual and adjusted prices:** stay free in whole cents; no step constraint.
+- **Refill from the same lot (R2-F1):** keep queuing the bin label at every refill.
+- **Weighed labels (F8):** prices must always be up to date everywhere: the till charges the current price, and a price change must leave no label or screen showing an old price. Planned in M4 (check the price-in-barcode layout against this rule).
+- **Retours marker (F7):** deferred to M4.
+- **Z of the current day (R3-F3):** can be closed at any hour (current behaviour kept).
+- **Store name (R3-F4):** always required. The manager must enter the store name (and the receipt's legal mentions) to set up the store; no demo fallback name. Planned in M4.
+- **`kilo_app` role:** explained to the human; answer pending.
