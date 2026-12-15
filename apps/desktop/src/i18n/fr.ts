@@ -529,6 +529,16 @@ export const fr = {
   'receiving.scanfield.unknownHint': 'Associez-le à un produit ou créez une fiche.',
   'receiving.scanfield.inputLabel': 'Code scanné',
   'receiving.scanfield.placeholder': 'Saisie manuelle',
+  // K-POS-006: synced settings, item codes, received cash, line actions
+  'error.item_code_taken': 'Ce code article est déjà utilisé par un autre produit.',
+  'pos.labels.layoutSaved': 'Type d’étiquette enregistré.',
+  'pos.lowStock.label': 'Seuil de stock bas de « {name} » ({unit})',
+  'pos.lowStock.save': 'Enregistrer le seuil',
+  'pos.lowStock.saved': 'Seuil de stock bas enregistré.',
+  'pos.line.discount': 'Remise ligne',
+  'pos.line.cancel': 'Annuler la ligne',
+  'pos.sale.doneChange': 'Ticket n° {number} validé : {total}. Reçu : {received}, rendu : {change}',
+  'pos.print.received': 'Reçu {method} : {amount}',
 } as const;
 
 export type MessageKey = keyof typeof fr;

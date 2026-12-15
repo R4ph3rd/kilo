@@ -1,4 +1,4 @@
-import { type DiscountSpec, type TicketDraft } from '@kilo/core';
+import { encodePinned, POS_PINNED_KEY, type DiscountSpec, type TicketDraft } from '@kilo/core';
 import {
   Banner,
   Button,
@@ -13,7 +13,6 @@ import {
   QuantityStepper,
   SearchField,
   SegmentedControl,
-  Select,
   Stack,
   TicketPanel,
   Toast,
@@ -24,7 +23,6 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
-import { parisDay } from '@kilo/db';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
@@ -42,6 +40,7 @@ import {
   cancelLine,
   discountPreview,
   emptyDraft,
+  pinnedOf,
   previewDraft,
   readPos,
   resolveScan,
@@ -52,7 +51,6 @@ import {
 } from './model';
 import { PaymentView } from './PaymentView';
 import { ScaleSimulator } from './ScaleSimulator';
-import { usePosSettings } from './settings';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
 
 const TOAST_MS = 4000;
@@ -61,11 +59,10 @@ type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
 type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value: string };
 
 export function SaleScreen() {
-  const { kilo, devices, drafts, session, now } = useServices();
+  const { kilo, devices, drafts, session } = useServices();
   const print = usePrint();
   const aside = useAsideTarget();
   const data = useKiloQuery(readPos);
-  const [settings, updateSettings] = usePosSettings();
   const isManager = session.user?.role === 'manager';
 
   const [draft, setDraft] = useState<TicketDraft>(emptyDraft);
@@ -84,7 +81,7 @@ export function SaleScreen() {
   const [heldOpen, setHeldOpen] = useState(false);
   const [abandonOpen, setAbandonOpen] = useState(false);
   const [cancelHeld, setCancelHeld] = useState<string | null>(null);
-  const [discountPick, setDiscountPick] = useState<null | { scope: string }>(null);
+  const [selectedLine, setSelectedLine] = useState<string | null>(null);
   const [discount, setDiscount] = useState<DiscountStep>(null);
   const [tick, setTick] = useState(0);
   const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, tick]);
@@ -110,10 +107,9 @@ export function SaleScreen() {
     [draft, data],
   );
   const total = preview.totals?.totalMicros ?? 0;
-  const nextNumber = useKiloQuery(
-    async (k) => (await k.queries.salesOfDay(parisDay(now()))).length + 1,
-    [],
-  );
+  // The next ticket number of the current business day (it advances after a Z), not the calendar day.
+  const nextNumber = useKiloQuery((k) => k.queries.nextTicketNumber(), []);
+  const pinnedIds = useMemo(() => (data ? pinnedOf(data) : []), [data]);
 
   const fail = useCallback((e: unknown) => {
     setNotice({ tone: 'danger', text: errorMessage(e) });
@@ -161,9 +157,13 @@ export function SaleScreen() {
   );
 
   const onScan = useCallback(
-    (raw: string) => {
-      if (!data || paying) return;
-      const r = resolveScan(raw, data, settings);
+    async (raw: string) => {
+      if (!data || !kilo || paying) return;
+      const r = await resolveScan(
+        raw,
+        data,
+        async (code) => (await kilo.queries.productByItemCode(code))?.id ?? null,
+      );
       if (r.kind === 'unknown' || r.kind === 'ticket') {
         setNotice({ tone: 'warning', text: t('pos.err.unknownCode') });
         return;
@@ -190,11 +190,10 @@ export function SaleScreen() {
         );
       });
     },
-    [data, paying, settings, pick, tryAdd, byId],
+    [data, kilo, paying, pick, tryAdd, byId],
   );
-  const dialogOpen =
-    !!outOfStock || heldOpen || abandonOpen || !!cancelHeld || !!discountPick || !!discount;
-  useScanner(onScan, !dialogOpen && !paying);
+  const dialogOpen = !!outOfStock || heldOpen || abandonOpen || !!cancelHeld || !!discount;
+  useScanner((raw) => void onScan(raw), !dialogOpen && !paying);
 
   const addWeight = (w: WeighAdd) => {
     const item = weighId ? byId.get(weighId) : undefined;
@@ -216,19 +215,30 @@ export function SaleScreen() {
     setDraft(emptyDraft());
     setPaying(false);
     setWeighId(null);
+    setSelectedLine(null);
   };
 
-  const validate = async (method: PaymentMethod, amount: number) => {
+  // `received` is what the customer handed over: for cash it may exceed the amount due (the
+  // change is recorded on the sale); card and cheque are always the exact amount due.
+  const validate = async (method: PaymentMethod, received: number) => {
     if (!kilo || !data) return;
     setBusy(true);
     try {
+      const due = total - (draft.payments ?? []).reduce((a, p) => a + p.amountMicros, 0);
+      const amount = method === 'cash' ? Math.max(received, due) : due;
       const payments = [...(draft.payments ?? []), { method, amountMicros: amount }];
       const { sale } = await kilo.completeSale({ ...draft, payments });
       const names = new Map(data.items.map((i) => [i.product.id, i.product.name]));
-      const message = t('pos.sale.done', {
-        number: sale.ticketNumber ?? 0,
-        total: eur(sale.totalMicros),
-      });
+      const change = sale.changeMicros ?? 0;
+      const message =
+        change > 0
+          ? t('pos.sale.doneChange', {
+              number: sale.ticketNumber ?? 0,
+              total: eur(sale.totalMicros),
+              received: eur(sale.payments.reduce((a, p) => a + p.amountMicros, 0)),
+              change: eur(change),
+            })
+          : t('pos.sale.done', { number: sale.ticketNumber ?? 0, total: eur(sale.totalMicros) });
       resetTicket();
       setNotice(null);
       if (payments.some((p) => p.method === 'cash')) {
@@ -305,6 +315,17 @@ export function SaleScreen() {
     const r = discountPreview(discountBase(discount.scope), discountSpec(discount));
     discountView = r.ok ? { preview: r.micros } : { error: t(`pos.discount.err.${r.error}`) };
   }
+  const pinTile = async (productId: string) => {
+    if (!kilo) return;
+    const next = pinnedIds.includes(productId)
+      ? pinnedIds.filter((x) => x !== productId)
+      : [...pinnedIds, productId];
+    try {
+      await kilo.setSetting(POS_PINNED_KEY, encodePinned(next));
+    } catch (e) {
+      fail(e);
+    }
+  };
   const applyDiscount = () => {
     if (!discount) return;
     const spec = discountSpec(discount);
@@ -328,7 +349,7 @@ export function SaleScreen() {
       (needle === '' || fold(i.product.name).includes(needle)),
   );
   const unpriced = data.items.length - data.items.filter((i) => i.price).length;
-  const pinned = settings.pinned
+  const pinned = pinnedIds
     .map((id) => byId.get(id))
     .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
   const weighItem = weighId ? byId.get(weighId) : undefined;
@@ -344,17 +365,11 @@ export function SaleScreen() {
       }
       stock={i.stockState}
       pinned={isPinned}
-      selected={pinEdit ? settings.pinned.includes(i.product.id) : weighId === i.product.id}
+      selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
       data-testid={`tile-${i.product.id}`}
       onAdd={() => {
-        if (pinEdit) {
-          const has = settings.pinned.includes(i.product.id);
-          updateSettings({
-            pinned: has
-              ? settings.pinned.filter((x) => x !== i.product.id)
-              : [...settings.pinned, i.product.id],
-          });
-        } else pick(i.product.id);
+        if (pinEdit) void pinTile(i.product.id);
+        else pick(i.product.id);
       }}
     />
   );
@@ -383,6 +398,27 @@ export function SaleScreen() {
       voided: p?.cancelled ?? false,
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
       ...extra,
+      actions: (
+        <>
+          <Button
+            variant="secondary"
+            icon="tag"
+            onClick={() => setDiscount({ scope: i, mode: 'percent', value: '' })}
+          >
+            {t('pos.line.discount')}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="x"
+            onClick={() => {
+              setDraft((d) => cancelLine(d, i));
+              setSelectedLine(null);
+            }}
+          >
+            {t('pos.line.cancel')}
+          </Button>
+        </>
+      ),
     };
   });
 
@@ -391,9 +427,14 @@ export function SaleScreen() {
       number={String(nextNumber ?? 1)}
       lines={panelLines}
       discount={preview.totals?.discountMicros ?? 0}
-      onRemove={(index) => setDraft((d) => cancelLine(d, index))}
+      selectedLineId={selectedLine ?? undefined}
+      onSelectLine={(id) => setSelectedLine((cur) => (cur === id ? null : id))}
+      onRemove={(index) => {
+        setDraft((d) => cancelLine(d, index));
+        setSelectedLine(null);
+      }}
       onHold={() => void hold()}
-      onDiscount={() => setDiscountPick({ scope: 'ticket' })}
+      onDiscount={() => setDiscount({ scope: 'ticket', mode: 'percent', value: '' })}
       onPay={() => {
         if (activeCount(draft) === 0 || !preview.totals) {
           setNotice({ tone: 'warning', text: t('pos.err.empty_ticket') });
@@ -404,15 +445,6 @@ export function SaleScreen() {
       data-testid="ticket-panel"
     />
   );
-
-  const lineOptions = [
-    { value: 'ticket', label: t('pos.discount.scope.ticket') },
-    ...draft.lines.flatMap((_, i) =>
-      preview.lines[i]?.cancelled
-        ? []
-        : [{ value: String(i), label: `${i + 1}. ${preview.lines[i]?.name ?? ''}` }],
-    ),
-  ];
 
   return (
     <Stack gap={4}>
@@ -525,7 +557,7 @@ export function SaleScreen() {
                     </EmptyState>
                   ) : (
                     <Inline data-testid="catalogue-grid">
-                      {catalogue.map((i) => tile(i, settings.pinned.includes(i.product.id)))}
+                      {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
                     </Inline>
                   )}
                 </Stack>
@@ -590,25 +622,6 @@ export function SaleScreen() {
           onConfirm={() => void dropHeld(cancelHeld)}
         >
           {t('pos.held.cancel.body')}
-        </Dialog>
-      )}
-      {discountPick && (
-        <Dialog
-          title={t('pos.discount.scope.title')}
-          confirmLabel={t('pos.discount.scope.next')}
-          onCancel={() => setDiscountPick(null)}
-          onConfirm={() => {
-            const scope = discountPick.scope === 'ticket' ? 'ticket' : Number(discountPick.scope);
-            setDiscountPick(null);
-            setDiscount({ scope, mode: 'percent', value: '' });
-          }}
-        >
-          <Select
-            label={t('pos.discount.scope')}
-            options={lineOptions}
-            value={discountPick.scope}
-            onChange={(e) => setDiscountPick({ scope: e.target.value })}
-          />
         </Dialog>
       )}
       {discount && (

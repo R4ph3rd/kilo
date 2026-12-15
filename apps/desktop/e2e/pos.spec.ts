@@ -49,3 +49,27 @@ test('POS: weighing with the scale simulator needs a stable reading', async ({ p
   await nav(page, 'Vente');
   await expect(page.getByTestId('scale-simulator')).toBeVisible();
 });
+
+test('POS: cash received above the total shows the change and the Z stays net of it', async ({
+  page,
+}) => {
+  await nav(page, 'Prix');
+  await page.getByLabel(/Prix TTC/).fill('2,50');
+  await page.getByRole('button', { name: /Enregistrer 2,50/ }).click();
+  await expect(page.getByText(/enregistré/)).toBeVisible();
+
+  await nav(page, 'Vente');
+  await page
+    .getByTestId(/^tile-/)
+    .first()
+    .click();
+  await page.getByRole('button', { name: /^Encaisser/ }).click();
+  await page.getByRole('button', { name: /^20,00/ }).click();
+  await page.getByRole('button', { name: 'Valider le ticket' }).click();
+  await expect(page.getByText(/rendu : 17,50/)).toBeVisible();
+
+  await nav(page, 'Clôture Z');
+  for (const k of ['2', ',', '5', '0'])
+    await page.getByRole('button', { name: k, exact: true }).click();
+  await expect(page.getByText('Aucun écart de caisse')).toBeVisible();
+});

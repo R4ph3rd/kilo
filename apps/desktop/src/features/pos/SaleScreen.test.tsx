@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { decodePinned } from '@kilo/core';
 import { t } from '../../i18n';
 import { burst, GTIN_A } from '../../test/helpers';
 import { CASHIER, makeRig, renderPos, weigh, type Rig } from '../../test/pos';
@@ -184,16 +185,39 @@ describe('Vente', () => {
     expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
   });
 
+  it('selecting a line shows its actions; a second touch hides them', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    const line = within(screen.getByTestId('ticket-panel')).getByRole('button', {
+      name: /^Lentilles vertes 500 g/,
+    });
+    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
+    await user.click(line);
+    expect(screen.getByRole('button', { name: t('pos.line.discount') })).toBeInTheDocument();
+    await user.click(line);
+    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
+  });
+
+  it('cancels the selected line from its actions and keeps it visible', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(
+      within(screen.getByTestId('ticket-panel')).getByRole('button', {
+        name: /^Lentilles vertes 500 g/,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: t('pos.line.cancel') }));
+    expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('pos.line.cancel') })).toBeNull();
+  });
+
   it('applies a percent discount to the ticket', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    await user.click(screen.getByRole('button', { name: /Remise/ }));
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: t('pos.discount.scope.next'),
-      }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Remise$/ }));
     const dlg = within(screen.getByRole('dialog'));
     await user.click(dlg.getByRole('button', { name: '1' }));
     await user.click(dlg.getByRole('button', { name: '0' }));
@@ -206,16 +230,13 @@ describe('Vente', () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    await user.click(screen.getByRole('button', { name: /Remise/ }));
-    await user.selectOptions(
-      within(screen.getByRole('dialog')).getByLabelText(t('pos.discount.scope')),
-      '0',
-    );
+    // Touch the line, then use its action bar: no scope dialog.
     await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: t('pos.discount.scope.next'),
+      within(screen.getByTestId('ticket-panel')).getByRole('button', {
+        name: /^Lentilles vertes 500 g/,
       }),
     );
+    await user.click(screen.getByRole('button', { name: t('pos.line.discount') }));
     const dlg = within(screen.getByRole('dialog'));
     await user.click(dlg.getByRole('button', { name: 'Montant' }));
     await user.click(dlg.getByRole('button', { name: '1' }));
@@ -304,15 +325,59 @@ describe('Vente', () => {
     await user.click(screen.getByRole('switch', { name: t('pos.pin.edit') }));
     await user.click(await tile(rig.seed.lentilles));
     expect(
-      within(screen.getByTestId('pinned-zone')).getByText('Lentilles vertes 500 g'),
+      await within(screen.getByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
     ).toBeInTheDocument();
-    await waitFor(async () => expect(await rig.store.byType('settings.changed')).toHaveLength(1));
+    await waitFor(async () =>
+      expect(decodePinned((await rig.kilo.queries.settings())['pos.pinned'])).toEqual([
+        rig.seed.lentilles,
+      ]),
+    );
+    expect(localStorage.getItem('kilo.pos.settings')).toBeNull();
     unmount();
     renderPos(rig, 'sale', CASHIER);
     expect(
       await within(await screen.findByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: t('pos.pin.edit') })).toBeNull();
+  });
+
+  it('cash received above the total: records received and change, prints both, Z stays net', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(pay());
+    await user.click(screen.getByRole('switch', { name: t('pos.pay.print') }));
+    await user.click(screen.getByRole('button', { name: /^20,00/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(await screen.findByText(/rendu : 15,00/)).toBeInTheDocument();
+    const [v] = await sales();
+    expect(v!.sale.payments).toEqual([{ method: 'cash', amountMicros: 20_000_000 }]);
+    expect(v!.sale.changeMicros).toBe(15_000_000);
+    const doc = rig.printer.printed[0]!;
+    expect(doc.payments).toEqual([{ method: 'Espèces', amount: 20_000_000 }]);
+    expect(doc.changeGiven).toBe(15_000_000);
+    const z = await rig.kilo.queries.zPreview('2026-01-05');
+    expect(z.byMethod.find((m) => m.method === 'cash')!.netMicros).toBe(5_000_000);
+  });
+
+  it('the next ticket number follows the business day, not the calendar day', async () => {
+    await rig.kilo.completeSale({
+      lines: [{ kind: 'unit', productId: rig.seed.lentilles, quantityMilli: 1000 }],
+      payments: [{ method: 'cash', amountMicros: 2_500_000 }],
+    });
+    const { unmount } = renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await waitFor(() =>
+      expect(within(screen.getByTestId('ticket-panel')).getByText('Ticket 2')).toBeInTheDocument(),
+    );
+    unmount();
+    await rig.kilo.closeDay(2_500_000, 0, '2026-01-05');
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await waitFor(() =>
+      expect(within(screen.getByTestId('ticket-panel')).getByText('Ticket 1')).toBeInTheDocument(),
+    );
   });
 
   it('the grid does not change while a ticket is open (property)', async () => {
