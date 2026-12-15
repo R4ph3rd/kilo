@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: {
     title: 'Zone épinglée',
-    children: <ProductTile name="Flocons d’avoine" price={3.1} category="dry" pinned />,
+    children: <ProductTile name="Flocons d’avoine" price={3_100_000} category="dry" pinned />,
   },
 };
 export const Sunken: Story = { args: { ...Default.args, tone: 'sunken' } };

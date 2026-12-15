@@ -7,14 +7,14 @@ const base = {
   date: '15/12/2026',
   sales: 86,
   lines: [
-    ['Espèces', 412.3],
-    ['Carte', 1038.75],
+    ['Espèces', 412_300_000],
+    ['Carte', 1_038_750_000],
   ] as [string, number][],
-  expected: 562.3,
+  expected: 562_300_000,
 };
 describe('DayClose', () => {
   it('totals the payment lines and shows the ticket count', () => {
-    render(<DayClose {...base} counted={562.3} />);
+    render(<DayClose {...base} counted={562_300_000} />);
     expect(
       screen.getByRole('heading', { name: /Clôture journalière \(Z\) · 15\/12\/2026/ }),
     ).toBeInTheDocument();
@@ -22,16 +22,16 @@ describe('DayClose', () => {
     expect(screen.getByText('1 451,05 €')).toBeInTheDocument();
   });
   it('no gap: success banner', () => {
-    render(<DayClose {...base} counted={562.3} />);
+    render(<DayClose {...base} counted={562_300_000} />);
     expect(screen.getByRole('status')).toHaveTextContent('Aucun écart de caisse');
   });
   it('gap: warning banner with the signed amount', () => {
-    render(<DayClose {...base} counted={560.3} />);
+    render(<DayClose {...base} counted={560_300_000} />);
     expect(screen.getByRole('status')).toHaveTextContent(/Écart de caisse : \S2,00 €/);
   });
   it('closes the day', async () => {
     const onClose = vi.fn();
-    render(<DayClose {...base} counted={562.3} onClose={onClose} />);
+    render(<DayClose {...base} counted={562_300_000} onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Clôturer la journée' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

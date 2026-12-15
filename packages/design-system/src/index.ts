@@ -110,7 +110,15 @@ export type { PanelProps } from './components/Panel/Panel';
 export { PageLayout } from './components/PageLayout/PageLayout';
 export type { PageLayoutProps } from './components/PageLayout/PageLayout';
 
-export { eur } from './components/eur/eur';
+export {
+  eur,
+  MICROS_PER_EUR,
+  MICROS_PER_CENT,
+  microsToCents,
+  centsToMicros,
+  parseCents,
+  centsToInput,
+} from './components/eur/eur';
 
 export { DEFAULT_NAV } from './components/SideNav/SideNav';
 export type { SpaceStep } from './internal/space';

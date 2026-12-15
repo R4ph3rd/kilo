@@ -1,7 +1,7 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { Button } from '../Button/Button';
 import { EmptyState } from '../EmptyState/EmptyState';
-import { eur } from '../eur/eur';
+import { assertCentAligned, eur } from '../eur/eur';
 import { TicketLine, type TicketLineProps } from '../TicketLine/TicketLine';
 
 /** A ticket line. The optional `id` is used as the React key (falls back to the index). */
@@ -10,6 +10,7 @@ export type TicketPanelLine = Omit<TicketLineProps, 'onRemove'> & { id?: string 
 export interface TicketPanelProps extends CommonProps {
   number: string;
   lines?: TicketPanelLine[];
+  /** Integer micro-euros, cent-aligned. */
   discount?: number;
   onPay?: () => void;
   onHold?: () => void;
@@ -31,7 +32,10 @@ export function TicketPanel({
   'data-testid': testId,
 }: TicketPanelProps) {
   const active = lines.filter((l) => !l.voided);
-  const total = active.reduce((s, l) => s + Math.round(l.total * 100), 0) / 100 - discount;
+  // Integer micro-euros. Lines and discount are cent-aligned (asserted in dev), so the
+  // total equals the sum of the displayed line amounts minus the displayed discount.
+  assertCentAligned(discount, 'discount');
+  const total = active.reduce((s, l) => s + assertCentAligned(l.total, 'line total'), 0) - discount;
   return (
     <aside
       className={cx('kl-ticket', className)}

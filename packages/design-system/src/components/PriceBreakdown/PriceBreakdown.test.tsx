@@ -7,7 +7,7 @@ const base = {
     ['Colis', '10 kg · 38,00 € HT'],
     ['Marque cible', '35 %'],
   ] as [string, string][],
-  rounded: 6.3,
+  rounded: 6_300_000,
   realMargin: '35,1 %',
   targetMargin: '35 %',
 };
@@ -19,20 +19,20 @@ describe('PriceBreakdown', () => {
     expect(screen.getByText('6,30 €', { exact: false, selector: 'output' })).toBeInTheDocument();
   });
   it('success banner when no floor is breached', () => {
-    const { container } = render(<PriceBreakdown {...base} floorPrice={5.7} />);
+    const { container } = render(<PriceBreakdown {...base} floorPrice={5_700_000} />);
     const banner = container.querySelector('.kl-banner');
     expect(banner).toHaveClass('kl-tone-leaf');
     expect(banner).toHaveTextContent('Marque réelle 35,1 %');
     expect(banner).toHaveTextContent('Cible 35 %');
   });
   it('refuses a price under the floor', () => {
-    render(<PriceBreakdown {...base} rounded={5.5} floorPrice={5.7} />);
+    render(<PriceBreakdown {...base} rounded={5_500_000} floorPrice={5_700_000} />);
     const a = screen.getByRole('alert');
     expect(a).toHaveTextContent('Prix sous la marge plancher');
     expect(a).toHaveTextContent('Prix minimal : 5,70 €/kg');
   });
   it('a price equal to the floor is accepted', () => {
-    render(<PriceBreakdown {...base} rounded={5.7} floorPrice={5.7} />);
+    render(<PriceBreakdown {...base} rounded={5_700_000} floorPrice={5_700_000} />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
