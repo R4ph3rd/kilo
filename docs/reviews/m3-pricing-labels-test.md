@@ -49,3 +49,7 @@ No criterion is without a test, so no test-gap task was created.
 - (a) is timed on automated steps; the "under 10 seconds" goal has not been timed with a person on a device.
 - `synthetic.test.ts:67` skips without the generated year fixture (ENV; could be generated in CI).
 - Deferred minors listed in the plan ("Added during the build").
+
+## Rerun after review round 1 fixes
+
+Branch at the K-PRC-014 merge (K-PRC-011 to K-PRC-014 merged): typecheck, lint, format, build exit 0; core 422, design-system 362, db 330 + 1 skipped (same ENV skip), server 191, desktop 216; Python 136; e2e 18 passed (no other preview server on port 4173). `cargo check` not rerun (no `src-tauri` change since the first run).
