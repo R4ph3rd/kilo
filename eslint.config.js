@@ -33,10 +33,17 @@ export default tseslint.config(
       '**/playwright-report/**',
       '**/test-results/**',
       '**/src-tauri/**',
+      '.claude/**',
+      '**/.claude/**',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
