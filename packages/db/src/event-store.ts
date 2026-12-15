@@ -3,6 +3,7 @@ import {
   GENESIS_HASH,
   hashEvent,
   newId,
+  validateEventPayload,
   validateEventShape,
   type EventDraft,
   type KiloEvent,
@@ -70,6 +71,8 @@ export type BackendAddResult = 'added' | 'duplicate' | 'conflict';
 /** Storage primitive. Insertion-ordered, add-only. */
 export interface EventBackend {
   add(event: KiloEvent): Promise<BackendAddResult>;
+  /** Atomic: stores every event or none (a refusal or failure leaves the log untouched). */
+  addMany(events: KiloEvent[]): Promise<BackendAddResult>;
   all(): Promise<KiloEvent[]>;
   lastOf(deviceId: string): Promise<KiloEvent | undefined>;
   /** Optional durable metadata; the store falls back to memory when absent. */
@@ -130,31 +133,44 @@ export class ChainedEventStore implements EventStore {
 
   appendMany(drafts: EventDraft[]): Promise<KiloEvent[]> {
     return this.enqueue(async () => {
+      if (drafts.length === 0) return [];
+      // Build the whole chain in memory, then store it in one atomic backend write.
+      const last = await this.backend.lastOf(this.config.deviceId);
+      let prevHash = last?.hash ?? GENESIS_HASH;
+      let seq = last?.seq ?? 0;
       const out: KiloEvent[] = [];
-      try {
-        for (const d of drafts) out.push(await this.appendOne(d));
-      } finally {
-        if (out.length > 0) this.notify({ kind: 'append', count: out.length });
+      for (const d of drafts) {
+        const event = await this.build(d, prevHash, ++seq);
+        out.push(event);
+        prevHash = event.hash;
       }
+      const res = await this.backend.addMany(out);
+      if (res !== 'added') throw new Error(`Append refused by backend: ${res}`);
+      this.notify({ kind: 'append', count: out.length });
       return out;
     });
   }
 
-  private async appendOne(draft: EventDraft): Promise<KiloEvent> {
-    const last = await this.backend.lastOf(this.config.deviceId);
-    const prevHash = last?.hash ?? GENESIS_HASH;
+  private async build(draft: EventDraft, prevHash: string, seq: number): Promise<KiloEvent> {
+    const invalid = validateEventPayload(draft.type, draft.payload);
+    if (invalid) throw new Error(`Invalid event: ${invalid}`);
     const unhashed = {
       id: this.makeId(),
       storeId: this.config.storeId,
       deviceId: this.config.deviceId,
-      seq: (last?.seq ?? 0) + 1,
+      seq,
       at: this.now(),
       actor: draft.actor,
       type: draft.type,
       payload: structuredClone(draft.payload),
     } as UnhashedEvent;
     const hash = await hashEvent(prevHash, unhashed);
-    const event = { ...unhashed, prevHash, hash } as KiloEvent;
+    return { ...unhashed, prevHash, hash } as KiloEvent;
+  }
+
+  private async appendOne(draft: EventDraft): Promise<KiloEvent> {
+    const last = await this.backend.lastOf(this.config.deviceId);
+    const event = await this.build(draft, last?.hash ?? GENESIS_HASH, (last?.seq ?? 0) + 1);
     const res = await this.backend.add(event);
     if (res !== 'added') throw new Error(`Append refused by backend: ${res}`);
     return event;

@@ -13,6 +13,7 @@ import type {
   SupplierProduct,
   User,
 } from '@kilo/core';
+import { validateEventPayload } from '@kilo/core';
 import { parisDay } from './dates.js';
 
 export interface DeliveryState {
@@ -88,6 +89,8 @@ export class KiloState {
   readonly lotIndex = new Map<Id, LotEntry[]>();
   /** Index `${productId}|${day}` -> sale allocations (Europe/Paris day). */
   readonly salesByProductDay = new Map<string, SaleEntry[]>();
+  /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
+  readonly invalidEvents: { id: Id; type: string; reason: string }[] = [];
   private readonly seen = new Set<Id>();
   private position = 0;
 
@@ -126,9 +129,31 @@ export class KiloState {
     return l;
   }
 
+  has(id: Id): boolean {
+    return this.seen.has(id);
+  }
+
+  /** Never throws: an event with an invalid payload is skipped and recorded. */
   apply(event: KiloEvent): void {
     if (this.seen.has(event.id)) return;
     this.seen.add(event.id);
+    const invalid = validateEventPayload(event.type, event.payload);
+    if (invalid) {
+      this.invalidEvents.push({ id: event.id, type: String(event.type), reason: invalid });
+      return;
+    }
+    try {
+      this.applyValid(event);
+    } catch (err) {
+      this.invalidEvents.push({
+        id: event.id,
+        type: String(event.type),
+        reason: err instanceof Error ? err.message : 'apply failed',
+      });
+    }
+  }
+
+  private applyValid(event: KiloEvent): void {
     const pos = this.position++;
     switch (event.type) {
       case 'supplier.created':

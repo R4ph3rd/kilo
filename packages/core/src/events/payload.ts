@@ -1,0 +1,250 @@
+import { isKiloEventType, type KiloEventType } from './types.js';
+
+/**
+ * Per-type payload guards for untrusted events (remote import, server ingest, local append).
+ * Money and quantities must be safe integers (never floats); ids and names must be non-empty
+ * strings. Each guard returns the first problem found, or undefined when the payload is fine.
+ */
+type Check = (v: unknown) => string | undefined;
+type Shape = Record<string, Check>;
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const str: Check = (v) => (typeof v === 'string' && v !== '' ? undefined : 'non-empty string');
+const anyStr: Check = (v) => (typeof v === 'string' ? undefined : 'string');
+const int: Check = (v) => (Number.isSafeInteger(v) ? undefined : 'integer');
+const nonNegInt: Check = (v) =>
+  Number.isSafeInteger(v) && (v as number) >= 0 ? undefined : 'integer >= 0';
+const posInt: Check = (v) =>
+  Number.isSafeInteger(v) && (v as number) > 0 ? undefined : 'integer > 0';
+const bool: Check = (v) => (typeof v === 'boolean' ? undefined : 'boolean');
+const oneOf =
+  (...values: string[]): Check =>
+  (v) =>
+    typeof v === 'string' && values.includes(v) ? undefined : `one of ${values.join('|')}`;
+const nullable =
+  (c: Check): Check =>
+  (v) =>
+    v === null ? undefined : c(v);
+/** Optional: may be absent, undefined or null. */
+const optional =
+  (c: Check): Check =>
+  (v) =>
+    v === undefined || v === null ? undefined : c(v);
+const arrayOf =
+  (c: Check): Check =>
+  (v) => {
+    if (!Array.isArray(v)) return 'array';
+    for (let i = 0; i < v.length; i++) {
+      const p = c(v[i]);
+      if (p) return `[${i}]: ${p}`;
+    }
+    return undefined;
+  };
+const obj =
+  (s: Shape): Check =>
+  (v) => {
+    if (!isObj(v)) return 'object';
+    for (const [key, check] of Object.entries(s)) {
+      const p = check(v[key]);
+      if (p) return `${key}: ${p}`;
+    }
+    return undefined;
+  };
+/** Partial object: only the keys present are checked, none may be unknown. */
+const partial =
+  (s: Shape): Check =>
+  (v) => {
+    if (!isObj(v)) return 'object';
+    for (const [key, val] of Object.entries(v)) {
+      const check = s[key];
+      if (!check) return `${key}: unknown field`;
+      const p = check(val);
+      if (p) return `${key}: ${p}`;
+    }
+    return undefined;
+  };
+
+const dlcKind = oneOf('DLC', 'DDM', 'none');
+const qty = int;
+
+const supplier = obj({ id: str, name: str, siret: optional(anyStr), leadTimeDays: optional(int) });
+const productFields: Shape = {
+  id: str,
+  name: str,
+  category: anyStr,
+  kind: oneOf('packaged', 'produce', 'bulk'),
+  saleUnit: oneOf('kg', 'piece'),
+  vatBps: nonNegInt,
+  allergens: arrayOf(anyStr),
+  defaultOrigin: optional(anyStr),
+  dlcKind,
+};
+const { id: _pid, ...productChangeFields } = productFields;
+void _pid;
+const supplierProduct = obj({
+  id: str,
+  supplierId: str,
+  productId: str,
+  supplierCode: optional(anyStr),
+  gtin: optional(anyStr),
+  packSizeGrams: optional(nonNegInt),
+  packSizeUnits: optional(nonNegInt),
+  purchasePriceHtMicros: nonNegInt,
+});
+const deliveryLine = obj({
+  id: str,
+  deliveryId: str,
+  supplierProductId: str,
+  packCount: posInt,
+  netWeightGrams: optional(nonNegInt),
+  netUnits: optional(nonNegInt),
+  priceMicros: nonNegInt,
+  lotNumber: optional(anyStr),
+  expiry: optional(anyStr),
+  origin: optional(anyStr),
+  replaces: optional(str),
+  expiryKind: optional(dlcKind),
+  scannedCode: optional(anyStr),
+  toBin: optional(bool),
+  binId: optional(str),
+});
+const lot = obj({
+  id: str,
+  productId: str,
+  supplierProductId: str,
+  lotNumber: str,
+  internal: bool,
+  expiry: optional(anyStr),
+  expiryKind: dlcKind,
+  origin: optional(anyStr),
+  receivedAt: str,
+  deliveryId: optional(str),
+});
+const saleLine = obj({
+  id: str,
+  productId: str,
+  unit: oneOf('kg', 'piece'),
+  quantity: qty,
+  unitPriceMicros: nonNegInt,
+  priceSnapshotId: str,
+  vatBps: nonNegInt,
+  totalMicros: int,
+  allocations: arrayOf(obj({ lotId: str, quantity: qty })),
+});
+const sale = obj({
+  id: str,
+  at: str,
+  lines: arrayOf(saleLine),
+  totalMicros: int,
+  payments: arrayOf(obj({ method: oneOf('cash', 'card', 'voucher'), amountMicros: int })),
+});
+const credential = obj({
+  algo: oneOf('PBKDF2-SHA256'),
+  iterations: posInt,
+  salt: str,
+  hash: str,
+});
+const user = obj({ id: str, name: str, role: oneOf('manager', 'cashier', 'receiver') });
+const printJob = obj({
+  id: str,
+  templateId: str,
+  productId: str,
+  priceSnapshotId: str,
+  lotId: optional(str),
+  status: oneOf('queued', 'printed', 'failed'),
+});
+
+const GUARDS: { [T in KiloEventType]: Check } = {
+  'supplier.created': obj({ supplier }),
+  'product.created': obj({ product: obj(productFields) }),
+  'product.updated': obj({ productId: str, changes: partial(productChangeFields) }),
+  'supplier_product.created': obj({ supplierProduct }),
+  'supplier_product.price_updated': obj({
+    supplierProductId: str,
+    purchasePriceHtMicros: nonNegInt,
+    previousMicros: nonNegInt,
+    deliveryId: nullable(str),
+  }),
+  'code_alias.created': obj({
+    alias: obj({
+      id: str,
+      rawCode: str,
+      codeType: oneOf('EAN-13', 'GS1-128', 'DataMatrix', 'QR'),
+      supplierProductId: str,
+    }),
+  }),
+  'delivery.opened': obj({
+    delivery: obj({
+      id: str,
+      supplierId: str,
+      deliveryNoteNumber: anyStr,
+      date: str,
+      status: oneOf('open', 'validated'),
+    }),
+  }),
+  'delivery.line_added': obj({ line: deliveryLine }),
+  'delivery.validated': obj({ deliveryId: str }),
+  'lot.created': obj({ lot }),
+  'container.created': obj({
+    container: obj({
+      id: str,
+      qrCode: str,
+      productId: optional(str),
+      label: optional(anyStr),
+      tareGrams: optional(nonNegInt),
+    }),
+  }),
+  'container.filled': obj({
+    fill: obj({ id: str, containerId: str, lotId: str, filledAt: str, quantityGrams: nonNegInt }),
+  }),
+  'stock.moved': obj({
+    lotId: str,
+    productId: str,
+    quantity: qty,
+    reason: oneOf('reception', 'sale', 'loss', 'inventory', 'return'),
+    refId: nullable(str),
+    note: optional(anyStr),
+  }),
+  'price.proposed': obj({
+    proposalId: str,
+    productId: str,
+    costMicros: nonNegInt,
+    priceTtcMicros: nonNegInt,
+    unitPriceMicros: nonNegInt,
+    origin: anyStr,
+  }),
+  'price.validated': obj({ proposalId: str, snapshotId: str, productId: str, validFrom: str }),
+  'price.rejected': obj({ proposalId: str, reason: nullable(anyStr) }),
+  'sale.completed': obj({ sale }),
+  'sale.refunded': obj({
+    refundId: str,
+    saleId: str,
+    lines: arrayOf(obj({ saleLineId: str, quantity: qty, amountMicros: int })),
+    totalMicros: int,
+  }),
+  'cash.drawer_opened': obj({ reason: oneOf('sale', 'manual') }),
+  'day.closed': obj({ day: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
+  'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
+  'label.queued': obj({ job: printJob }),
+  'label.printed': obj({ jobId: str }),
+  'user.created': obj({ user, credential: optional(credential) }),
+  'user.pin_changed': obj({ userId: str, credential }),
+  'settings.changed': obj({
+    key: str,
+    value: (v) =>
+      v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v)
+        ? undefined
+        : 'string|number|boolean|null',
+  }),
+  'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
+};
+
+/** Validate the payload of an event of the given type. Returns the problem, or undefined. */
+export function validateEventPayload(type: unknown, payload: unknown): string | undefined {
+  if (!isKiloEventType(type)) return 'unknown type';
+  if (!isObj(payload)) return 'payload must be an object';
+  const p = GUARDS[type](payload);
+  return p ? `invalid ${type} payload: ${p}` : undefined;
+}
