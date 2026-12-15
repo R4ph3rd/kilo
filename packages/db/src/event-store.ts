@@ -136,7 +136,7 @@ export class ChainedEventStore implements EventStore {
     return this.enqueue(async () => {
       const result: ImportResult = { imported: 0, duplicates: 0, rejected: [] };
       const stored = await this.backend.all();
-      const ids = new Set(stored.map((e) => e.id));
+      const byId = new Map(stored.map((e) => [e.id, e]));
       const slots = new Map(stored.map((e) => [`${e.deviceId}#${e.seq}`, e]));
       const reject = (event: unknown, reason: string) => {
         const id = (event as { id?: unknown } | null)?.id;
@@ -152,10 +152,6 @@ export class ChainedEventStore implements EventStore {
           reject(event, 'foreign store');
           continue;
         }
-        if (event.deviceId === this.config.deviceId) {
-          reject(event, 'event claims the local device');
-          continue;
-        }
         let computed: string;
         try {
           computed = await computeEventHash(event);
@@ -167,8 +163,14 @@ export class ChainedEventStore implements EventStore {
           reject(event, 'hash mismatch');
           continue;
         }
-        if (ids.has(event.id)) {
-          result.duplicates++;
+        const sameId = byId.get(event.id);
+        if (sameId) {
+          if (sameId.hash === event.hash) result.duplicates++;
+          else reject(event, 'id reused with different content');
+          continue;
+        }
+        if (event.deviceId === this.config.deviceId) {
+          reject(event, 'event claims the local device');
           continue;
         }
         if (slots.has(`${event.deviceId}#${event.seq}`)) {
@@ -192,7 +194,7 @@ export class ChainedEventStore implements EventStore {
         const res = await this.backend.add(structuredClone(event));
         if (res === 'added') {
           result.imported++;
-          ids.add(event.id);
+          byId.set(event.id, event);
           slots.set(`${event.deviceId}#${event.seq}`, event);
         } else if (res === 'duplicate') result.duplicates++;
         else reject(event, 'conflicting event at same device and seq');
