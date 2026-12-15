@@ -1,0 +1,819 @@
+import {
+  decodeScan,
+  bps,
+  gtinCheckDigitValid,
+  internalLotId,
+  lineFromScan,
+  matchScan,
+  micros,
+  newId,
+  validateLine,
+  type CodeAlias,
+  type CodeType,
+  type Container,
+  type DecodedScan,
+  type Delivery,
+  type DeliveryLine,
+  type DlcKind,
+  type EventDraft,
+  type Id,
+  type KiloEvent,
+  type LineIssue,
+  type MatchResult,
+  type Product,
+  type ProductKind,
+  type SaleUnit,
+  type Supplier,
+  type SupplierProduct,
+} from '@kilo/core';
+import type { EventStore } from '../event-store.js';
+import { createQueries, type KiloQueries } from './queries.js';
+import { KiloState } from './state.js';
+
+/** Placeholder until pricing (M2) produces snapshots; labels reference the latest one when any. */
+export const NO_SNAPSHOT = 'pending';
+export const DEFAULT_SHELF_TEMPLATE = 'shelf-default';
+
+export type KiloErrorCode =
+  | 'invalid_input'
+  | 'not_found'
+  | 'delivery_not_open'
+  | 'line_not_found'
+  | 'wrong_supplier'
+  | 'insufficient_stock'
+  | 'no_stock';
+
+export class KiloError extends Error {
+  constructor(
+    readonly code: KiloErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'KiloError';
+  }
+}
+
+export type DeliveryIssueCode = LineIssue['code'] | 'no_lines' | 'bin_unknown' | 'quantity_unknown';
+
+export interface DeliveryIssue {
+  /** null for delivery-level issues. */
+  lineId: Id | null;
+  code: DeliveryIssueCode;
+  field: LineIssue['field'] | 'lines' | null;
+}
+
+export type ValidateDeliveryResult =
+  | { ok: true; events: KiloEvent[]; warnings: DeliveryIssue[] }
+  | { ok: false; errors: DeliveryIssue[]; warnings: DeliveryIssue[] };
+
+export interface KiloConfig {
+  store: EventStore;
+  /** Current time, UTC ISO 8601. Used for domain dates (fills, receptions defaults). */
+  clock: () => string;
+  /** User id recorded on every event. */
+  actor: string;
+  newId?: () => Id;
+}
+
+export interface CreateSupplierInput {
+  name: string;
+  siret?: string | null;
+  leadTimeDays?: number | null;
+}
+export type CreateProductInput = Omit<Product, 'id' | 'defaultOrigin' | 'dlcKind' | 'vatBps'> & {
+  /** Basis points, e.g. 550. */
+  vatBps: number;
+  defaultOrigin?: string | null;
+  dlcKind?: DlcKind;
+};
+export interface CreateSupplierProductInput {
+  supplierId: Id;
+  productId: Id;
+  supplierCode?: string | null;
+  gtin?: string | null;
+  packSizeGrams?: number | null;
+  packSizeUnits?: number | null;
+  purchasePriceHtMicros: number;
+}
+export interface AddCodeAliasInput {
+  rawCode: string;
+  codeType: CodeType;
+  supplierProductId: Id;
+}
+export interface OpenDeliveryInput {
+  supplierId: Id;
+  number: string;
+  /** YYYY-MM-DD. */
+  date: string;
+}
+/**
+ * Quantities are line totals: `netWeightGrams` (kg products) or `netUnits` milli-units (piece
+ * products). When absent, the supplier product pack size times `packCount` is used at validation.
+ * `priceMicros` is the purchase price HT of the supplier product unit (same basis as its price).
+ */
+export interface LineInput {
+  supplierProductId: Id;
+  packCount: number;
+  netWeightGrams?: number | null;
+  netUnits?: number | null;
+  priceMicros: number;
+  lotNumber?: string | null;
+  expiry?: string | null;
+  expiryKind?: DlcKind | null;
+  origin?: string | null;
+  scannedCode?: string | null;
+  toBin?: boolean;
+  binId?: Id | null;
+}
+export interface CreateContainerInput {
+  code: string;
+  label?: string | null;
+  tareGrams?: number | null;
+}
+export interface RecordLossInput {
+  lotId: Id;
+  qty: number;
+  reason: string;
+}
+export interface RecordInventoryInput {
+  productId: Id;
+  lotId?: Id;
+  countedQty: number;
+}
+
+export interface ScanProposal {
+  supplierProductId: Id | null;
+  productId: Id | null;
+  packCount: number;
+  lotNumber: string | null;
+  expiry: string | null;
+  expiryKind: DlcKind | null;
+  netWeightGrams: number | null;
+  priceMicros: number | null;
+  scannedCode: string;
+}
+export interface ScanResult {
+  decoded: DecodedScan;
+  match: MatchResult;
+  /** Null when the scan did not identify a supplier product (create or confirm first). */
+  proposal: ScanProposal | null;
+}
+
+type AsyncOf<T> = {
+  [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => Promise<R> : never;
+};
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_ANY = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;
+const PRODUCT_KINDS: ProductKind[] = ['packaged', 'produce', 'bulk'];
+const SALE_UNITS: SaleUnit[] = ['kg', 'piece'];
+const DLC_KINDS: DlcKind[] = ['DLC', 'DDM', 'none'];
+
+function bad(msg: string): never {
+  throw new KiloError('invalid_input', msg);
+}
+function nonEmpty(v: unknown, name: string): string {
+  if (typeof v !== 'string' || v.trim() === '') bad(`${name} is required`);
+  return v.trim();
+}
+function posInt(v: unknown, name: string): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v <= 0)
+    bad(`${name} must be a positive integer`);
+  return v;
+}
+function optInt(v: unknown, name: string): number | null {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v <= 0)
+    bad(`${name} must be a positive integer`);
+  return v;
+}
+
+export function createKilo(config: KiloConfig) {
+  const { store, clock, actor } = config;
+  const makeId = config.newId ?? newId;
+  const state = new KiloState();
+  let cursor = 0;
+  let chain: Promise<unknown> = Promise.resolve();
+
+  async function sync(): Promise<KiloState> {
+    const { events, cursor: next } = await store.since(cursor);
+    for (const e of events) state.apply(e);
+    cursor = next;
+    return state;
+  }
+
+  /** Commands run one at a time so check-then-append is never interleaved. */
+  function exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const run = chain.then(task, task);
+    chain = run.catch(() => undefined);
+    return run;
+  }
+
+  async function emit(drafts: EventDraft[]): Promise<KiloEvent[]> {
+    const out =
+      drafts.length === 1 ? [await store.append(drafts[0]!)] : await store.appendMany(drafts);
+    for (const e of out) state.apply(e);
+    cursor += out.length;
+    return out;
+  }
+
+  async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
+    return exclusive(async () => fn(await sync()));
+  }
+
+  function openDeliveryOf(s: KiloState, id: Id) {
+    const d = s.deliveries.get(id);
+    if (!d) throw new KiloError('not_found', `delivery ${id}`);
+    if (d.delivery.status !== 'open')
+      throw new KiloError('delivery_not_open', `delivery ${id} is validated`);
+    return d;
+  }
+
+  function checkLineInput(s: KiloState, supplierId: Id, input: LineInput): void {
+    const sp = s.supplierProducts.get(input.supplierProductId);
+    if (!sp) throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
+    if (sp.supplierId !== supplierId)
+      throw new KiloError('wrong_supplier', 'supplier product belongs to another supplier');
+    posInt(input.packCount, 'packCount');
+    optInt(input.netWeightGrams, 'netWeightGrams');
+    optInt(input.netUnits, 'netUnits');
+    if (!Number.isSafeInteger(input.priceMicros) || input.priceMicros < 0)
+      bad('priceMicros must be a non-negative integer');
+    if (input.expiry != null && input.expiry !== '' && !ISO_DAY.test(input.expiry))
+      bad('expiry must be YYYY-MM-DD');
+    if (input.expiryKind != null && !DLC_KINDS.includes(input.expiryKind))
+      bad('invalid expiryKind');
+    if (input.scannedCode != null && input.scannedCode.length > 128) bad('scannedCode too long');
+  }
+
+  function lineFrom(deliveryId: Id, id: Id, input: LineInput, replaces: Id | null): DeliveryLine {
+    const line: DeliveryLine = {
+      id,
+      deliveryId,
+      supplierProductId: input.supplierProductId,
+      packCount: input.packCount,
+      netWeightGrams: (input.netWeightGrams ?? null) as DeliveryLine['netWeightGrams'],
+      netUnits: (input.netUnits ?? null) as DeliveryLine['netUnits'],
+      priceMicros: micros(input.priceMicros),
+      lotNumber: input.lotNumber?.trim() || null,
+      expiry: input.expiry || null,
+      origin: input.origin?.trim() || null,
+      expiryKind: input.expiryKind ?? null,
+      scannedCode: input.scannedCode ?? null,
+      toBin: input.toBin ?? false,
+      binId: input.binId ?? null,
+    };
+    if (replaces) line.replaces = replaces;
+    return line;
+  }
+
+  const commands = {
+    // ---- catalogue ----
+    createSupplier(input: CreateSupplierInput): Promise<Supplier> {
+      return command(async () => {
+        const supplier: Supplier = {
+          id: makeId(),
+          name: nonEmpty(input.name, 'name'),
+          siret: input.siret ?? null,
+          leadTimeDays: input.leadTimeDays ?? null,
+        };
+        if (supplier.siret !== null && !/^\d{14}$/.test(supplier.siret))
+          bad('siret must be 14 digits');
+        if (
+          supplier.leadTimeDays !== null &&
+          !(Number.isInteger(supplier.leadTimeDays) && supplier.leadTimeDays >= 0)
+        ) {
+          bad('leadTimeDays must be a non-negative integer');
+        }
+        await emit([{ type: 'supplier.created', actor, payload: { supplier } }]);
+        return supplier;
+      });
+    },
+
+    /** `allergens` is mandatory; pass an explicit empty list when the product has none. */
+    createProduct(input: CreateProductInput): Promise<Product> {
+      return command(async () => {
+        if (
+          !Array.isArray(input.allergens) ||
+          input.allergens.some((a) => typeof a !== 'string' || a.trim() === '')
+        ) {
+          bad('allergens is required (use an explicit empty list when none)');
+        }
+        if (!PRODUCT_KINDS.includes(input.kind)) bad('invalid kind');
+        if (!SALE_UNITS.includes(input.saleUnit)) bad('invalid saleUnit');
+        if (!Number.isInteger(input.vatBps) || input.vatBps < 0 || input.vatBps > 10_000)
+          bad('invalid vatBps');
+        const dlcKind = input.dlcKind ?? (input.kind === 'packaged' ? 'DLC' : 'none');
+        if (!DLC_KINDS.includes(dlcKind)) bad('invalid dlcKind');
+        const product: Product = {
+          id: makeId(),
+          name: nonEmpty(input.name, 'name'),
+          category: nonEmpty(input.category, 'category'),
+          kind: input.kind,
+          saleUnit: input.saleUnit,
+          vatBps: bps(input.vatBps),
+          allergens: input.allergens.map((a) => a.trim()),
+          defaultOrigin: input.defaultOrigin ?? null,
+          dlcKind,
+        };
+        await emit([{ type: 'product.created', actor, payload: { product } }]);
+        return product;
+      });
+    },
+
+    createSupplierProduct(input: CreateSupplierProductInput): Promise<SupplierProduct> {
+      return command(async (s) => {
+        if (!s.suppliers.has(input.supplierId))
+          throw new KiloError('not_found', `supplier ${input.supplierId}`);
+        if (!s.products.has(input.productId))
+          throw new KiloError('not_found', `product ${input.productId}`);
+        const gtin = input.gtin?.trim() || null;
+        if (gtin !== null && !(/^\d{8,14}$/.test(gtin) && gtinCheckDigitValid(gtin)))
+          bad('invalid gtin');
+        if (!Number.isSafeInteger(input.purchasePriceHtMicros) || input.purchasePriceHtMicros < 0) {
+          bad('purchasePriceHtMicros must be a non-negative integer');
+        }
+        const sp: SupplierProduct = {
+          id: makeId(),
+          supplierId: input.supplierId,
+          productId: input.productId,
+          supplierCode: input.supplierCode?.trim() || null,
+          gtin,
+          packSizeGrams: optInt(
+            input.packSizeGrams,
+            'packSizeGrams',
+          ) as SupplierProduct['packSizeGrams'],
+          packSizeUnits: optInt(
+            input.packSizeUnits,
+            'packSizeUnits',
+          ) as SupplierProduct['packSizeUnits'],
+          purchasePriceHtMicros: micros(input.purchasePriceHtMicros),
+        };
+        await emit([{ type: 'supplier_product.created', actor, payload: { supplierProduct: sp } }]);
+        return sp;
+      });
+    },
+
+    addCodeAlias(input: AddCodeAliasInput): Promise<CodeAlias> {
+      return command(async (s) => {
+        const sp = s.supplierProducts.get(input.supplierProductId);
+        if (!sp) throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
+        const rawCode = nonEmpty(input.rawCode, 'rawCode');
+        if (rawCode.length > 128) bad('rawCode too long');
+        if (!['EAN-13', 'GS1-128', 'DataMatrix', 'QR'].includes(input.codeType))
+          bad('invalid codeType');
+        const alias: CodeAlias = {
+          id: makeId(),
+          rawCode,
+          codeType: input.codeType,
+          supplierProductId: sp.id,
+        };
+        await emit([{ type: 'code_alias.created', actor, payload: { alias } }]);
+        return alias;
+      });
+    },
+
+    // ---- receiving ----
+    openDelivery(input: OpenDeliveryInput): Promise<Delivery> {
+      return command(async (s) => {
+        if (!s.suppliers.has(input.supplierId))
+          throw new KiloError('not_found', `supplier ${input.supplierId}`);
+        if (!ISO_ANY.test(input.date)) bad('date must be ISO 8601');
+        const delivery: Delivery = {
+          id: makeId(),
+          supplierId: input.supplierId,
+          deliveryNoteNumber: nonEmpty(input.number, 'number'),
+          date: input.date,
+          status: 'open',
+        };
+        await emit([{ type: 'delivery.opened', actor, payload: { delivery } }]);
+        return delivery;
+      });
+    },
+
+    /** Decode and match a scanned code against this delivery's supplier; nothing is written. */
+    scan(deliveryId: Id, raw: string): Promise<ScanResult> {
+      return command(async (s) => {
+        const d = openDeliveryOf(s, deliveryId);
+        const supplierId = d.delivery.supplierId;
+        const decoded = decodeScan(raw);
+        const match = matchScan(decoded, {
+          supplierId,
+          aliases: s.aliasContext(),
+          supplierProducts: [...s.supplierProducts.values()],
+          products: [...s.products.values()],
+        });
+        let proposal: ScanProposal | null = null;
+        if (match.step === 'alias') {
+          const sp = s.supplierProducts.get(match.supplierProductId);
+          const prefill = lineFromScan(decoded);
+          proposal = {
+            supplierProductId: match.supplierProductId,
+            productId: sp?.productId ?? null,
+            packCount: 1,
+            lotNumber: prefill.lotNumber ?? null,
+            expiry: prefill.expiry ?? null,
+            expiryKind: prefill.expiryKind ?? null,
+            netWeightGrams: prefill.netWeightGrams ?? null,
+            priceMicros: sp ? sp.purchasePriceHtMicros : null,
+            scannedCode: raw,
+          };
+        }
+        return { decoded, match, proposal };
+      });
+    },
+
+    addLine(deliveryId: Id, input: LineInput): Promise<DeliveryLine> {
+      return command(async (s) => {
+        const d = openDeliveryOf(s, deliveryId);
+        checkLineInput(s, d.delivery.supplierId, input);
+        const line = lineFrom(deliveryId, makeId(), input, null);
+        await emit([{ type: 'delivery.line_added', actor, payload: { line } }]);
+        return line;
+      });
+    },
+
+    /**
+     * Edit a draft line of an open delivery. Never mutates: appends a `delivery.line_added`
+     * whose `replaces` points at the old line.
+     */
+    updateDraftLine(deliveryId: Id, lineId: Id, patch: Partial<LineInput>): Promise<DeliveryLine> {
+      return command(async (s) => {
+        const d = openDeliveryOf(s, deliveryId);
+        const old = s.activeLines(deliveryId).find((l) => l.id === lineId);
+        if (!old) throw new KiloError('line_not_found', `line ${lineId}`);
+        const merged: LineInput = {
+          supplierProductId: old.supplierProductId,
+          packCount: old.packCount,
+          netWeightGrams: old.netWeightGrams,
+          netUnits: old.netUnits,
+          priceMicros: old.priceMicros,
+          lotNumber: old.lotNumber,
+          expiry: old.expiry,
+          expiryKind: old.expiryKind,
+          origin: old.origin,
+          scannedCode: old.scannedCode,
+          toBin: old.toBin,
+          binId: old.binId,
+          ...patch,
+        };
+        checkLineInput(s, d.delivery.supplierId, merged);
+        const line = lineFrom(deliveryId, makeId(), merged, lineId);
+        await emit([{ type: 'delivery.line_added', actor, payload: { line } }]);
+        return line;
+      });
+    },
+
+    /**
+     * Invariant 9 lives here: returns blocking errors and writes nothing, or appends
+     * every effect of the validation in one `appendMany`.
+     */
+    validateDelivery(deliveryId: Id): Promise<ValidateDeliveryResult> {
+      return command(async (s) => {
+        const d = openDeliveryOf(s, deliveryId);
+        const delivery = d.delivery;
+        const supplier = s.suppliers.get(delivery.supplierId);
+        const lines = s.activeLines(deliveryId);
+        const errors: DeliveryIssue[] = [];
+        const warnings: DeliveryIssue[] = [];
+        if (lines.length === 0) errors.push({ lineId: null, code: 'no_lines', field: 'lines' });
+
+        interface Plan {
+          line: DeliveryLine;
+          sp: SupplierProduct;
+          product: Product;
+          needsInternalLot: boolean;
+          quantity: number;
+        }
+        const plans: Plan[] = [];
+        for (const line of lines) {
+          const sp = s.supplierProducts.get(line.supplierProductId);
+          const product = sp ? s.products.get(sp.productId) : undefined;
+          if (!sp || !product) {
+            errors.push({ lineId: line.id, code: 'quantity_unknown', field: null });
+            continue;
+          }
+          const v = validateLine(
+            {
+              packCount: line.packCount,
+              netWeightGrams: line.netWeightGrams,
+              netUnits: line.netUnits,
+              priceMicros: line.priceMicros,
+              lotNumber: line.lotNumber,
+              expiry: line.expiry,
+              expiryKind: line.expiryKind ?? product.dlcKind,
+              toBin: line.toBin,
+              binId: line.binId,
+              receptionDate: delivery.date.slice(0, 10),
+            },
+            { kind: product.kind },
+          );
+          for (const e of v.errors) errors.push({ lineId: line.id, code: e.code, field: e.field });
+          for (const w of v.warnings)
+            warnings.push({ lineId: line.id, code: w.code, field: w.field });
+          if (line.binId && !s.containers.has(line.binId)) {
+            errors.push({ lineId: line.id, code: 'bin_unknown', field: 'binId' });
+          }
+          const quantity =
+            product.saleUnit === 'kg'
+              ? (line.netWeightGrams ??
+                (sp.packSizeGrams ? sp.packSizeGrams * line.packCount : null))
+              : (line.netUnits ?? (sp.packSizeUnits ? sp.packSizeUnits * line.packCount : null));
+          if (quantity === null) {
+            errors.push({
+              lineId: line.id,
+              code: 'quantity_unknown',
+              field: product.saleUnit === 'kg' ? 'netWeightGrams' : 'netUnits',
+            });
+            continue;
+          }
+          plans.push({ line, sp, product, needsInternalLot: v.needsInternalLot, quantity });
+        }
+        if (errors.length > 0) return { ok: false, errors, warnings };
+
+        const drafts: EventDraft[] = [];
+        const knownAliases = new Set<string>();
+        for (const a of s.aliasContext())
+          if (a.supplierId === delivery.supplierId) knownAliases.add(a.code);
+        const pricedNow = new Map<Id, number>();
+
+        for (const { line, sp, product, needsInternalLot, quantity } of plans) {
+          const lotId = makeId();
+          const explicit = (line.lotNumber ?? '').trim();
+          const internal = needsInternalLot || explicit === '';
+          const lotNumber = internal
+            ? internalLotId({
+                date: delivery.date,
+                supplierCode: supplier?.name ?? 'NA',
+                productCode: product.name,
+              })
+            : explicit;
+          drafts.push({
+            type: 'lot.created',
+            actor,
+            payload: {
+              lot: {
+                id: lotId,
+                productId: product.id,
+                supplierProductId: sp.id,
+                lotNumber,
+                internal,
+                expiry: line.expiry,
+                expiryKind: line.expiryKind ?? product.dlcKind,
+                origin:
+                  line.origin ?? s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin,
+                receivedAt: delivery.date,
+                deliveryId,
+              },
+            },
+          });
+          drafts.push({
+            type: 'stock.moved',
+            actor,
+            payload: {
+              lotId,
+              productId: product.id,
+              quantity: quantity as never,
+              reason: 'reception',
+              refId: deliveryId,
+            },
+          });
+          if (line.toBin && line.binId) {
+            drafts.push({
+              type: 'container.filled',
+              actor,
+              payload: {
+                fill: {
+                  id: makeId(),
+                  containerId: line.binId,
+                  lotId,
+                  filledAt: clock(),
+                  quantityGrams: quantity as never,
+                },
+              },
+            });
+          }
+          if (line.scannedCode) {
+            const decoded = decodeScan(line.scannedCode);
+            const aliasCode = decoded.gtin ?? (decoded.kind === 'qr' ? decoded.raw : null);
+            const codeType: CodeType =
+              decoded.kind === 'gs1'
+                ? line.scannedCode.startsWith(']d2')
+                  ? 'DataMatrix'
+                  : 'GS1-128'
+                : decoded.kind === 'qr'
+                  ? 'QR'
+                  : 'EAN-13';
+            const ownGtin = sp.gtin ? sp.gtin.padStart(14, '0') : null;
+            if (aliasCode && !knownAliases.has(aliasCode) && aliasCode !== ownGtin) {
+              knownAliases.add(aliasCode);
+              drafts.push({
+                type: 'code_alias.created',
+                actor,
+                payload: {
+                  alias: { id: makeId(), rawCode: aliasCode, codeType, supplierProductId: sp.id },
+                },
+              });
+            }
+          }
+          const currentPrice = pricedNow.get(sp.id) ?? sp.purchasePriceHtMicros;
+          if (line.priceMicros !== currentPrice) {
+            pricedNow.set(sp.id, line.priceMicros);
+            drafts.push({
+              type: 'supplier_product.price_updated',
+              actor,
+              payload: {
+                supplierProductId: sp.id,
+                purchasePriceHtMicros: line.priceMicros,
+                previousMicros: micros(currentPrice),
+                deliveryId,
+              },
+            });
+          }
+          drafts.push({
+            type: 'label.queued',
+            actor,
+            payload: {
+              job: {
+                id: makeId(),
+                templateId: DEFAULT_SHELF_TEMPLATE,
+                productId: product.id,
+                priceSnapshotId: s.latestSnapshotByProduct.get(product.id) ?? NO_SNAPSHOT,
+                lotId,
+                status: 'queued',
+              },
+            },
+          });
+        }
+        drafts.push({ type: 'delivery.validated', actor, payload: { deliveryId } });
+        const events = await emit(drafts);
+        return { ok: true, events, warnings };
+      });
+    },
+
+    // ---- bins ----
+    createContainer(input: CreateContainerInput): Promise<Container> {
+      return command(async (s) => {
+        const code = nonEmpty(input.code, 'code');
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(code)) bad('code must match [A-Za-z0-9_-]{1,64}');
+        for (const c of s.containers.values()) {
+          if (c.container.qrCode === code) bad(`container code ${code} already exists`);
+        }
+        const container: Container = {
+          id: makeId(),
+          qrCode: code,
+          productId: null,
+          label: input.label?.trim() || null,
+          tareGrams: optInt(input.tareGrams, 'tareGrams') as Container['tareGrams'],
+        };
+        await emit([{ type: 'container.created', actor, payload: { container } }]);
+        return container;
+      });
+    },
+
+    /** A new fill with a different lot closes the previous lot of the bin (state `lotClosedAt`). */
+    fillContainer(input: { containerId: Id; lotId: Id; qty: number }): Promise<KiloEvent> {
+      return command(async (s) => {
+        const c = s.containers.get(input.containerId);
+        if (!c) throw new KiloError('not_found', `container ${input.containerId}`);
+        const lot = s.lots.get(input.lotId);
+        if (!lot) throw new KiloError('not_found', `lot ${input.lotId}`);
+        const qty = posInt(input.qty, 'qty');
+        const [e] = await emit([
+          {
+            type: 'container.filled',
+            actor,
+            payload: {
+              fill: {
+                id: makeId(),
+                containerId: c.container.id,
+                lotId: lot.id,
+                filledAt: clock(),
+                quantityGrams: qty as never,
+              },
+            },
+          },
+        ]);
+        return e!;
+      });
+    },
+
+    // ---- stock ----
+    recordLoss(input: RecordLossInput): Promise<KiloEvent> {
+      return command(async (s) => {
+        const lot = s.lots.get(input.lotId);
+        if (!lot) throw new KiloError('not_found', `lot ${input.lotId}`);
+        const qty = posInt(input.qty, 'qty');
+        const reason = nonEmpty(input.reason, 'reason');
+        if ((s.stockByLot.get(lot.id) ?? 0) < qty)
+          throw new KiloError('insufficient_stock', `lot ${lot.id}`);
+        const [e] = await emit([
+          {
+            type: 'stock.moved',
+            actor,
+            payload: {
+              lotId: lot.id,
+              productId: lot.productId,
+              quantity: -qty as never,
+              reason: 'loss',
+              refId: null,
+              note: reason,
+            },
+          },
+        ]);
+        return e!;
+      });
+    },
+
+    /**
+     * Counted quantity versus book stock; emits the signed difference. With a `lotId` the
+     * lot is adjusted. Without, the product total is: a shortfall is taken from lots in
+     * earliest-expiry order, a surplus goes to the most recently received lot.
+     * Returns no event when the count matches.
+     */
+    recordInventory(input: RecordInventoryInput): Promise<KiloEvent[]> {
+      return command(async (s) => {
+        const product = s.products.get(input.productId);
+        if (!product) throw new KiloError('not_found', `product ${input.productId}`);
+        if (!Number.isSafeInteger(input.countedQty) || input.countedQty < 0)
+          bad('countedQty must be a non-negative integer');
+        const move = (lotId: Id, diff: number): EventDraft => ({
+          type: 'stock.moved',
+          actor,
+          payload: {
+            lotId,
+            productId: product.id,
+            quantity: diff as never,
+            reason: 'inventory',
+            refId: null,
+          },
+        });
+        const drafts: EventDraft[] = [];
+        if (input.lotId) {
+          const lot = s.lots.get(input.lotId);
+          if (!lot || lot.productId !== product.id)
+            throw new KiloError('not_found', `lot ${input.lotId}`);
+          const diff = input.countedQty - (s.stockByLot.get(lot.id) ?? 0);
+          if (diff !== 0) drafts.push(move(lot.id, diff));
+        } else {
+          const lots = [...s.lots.values()].filter((l) => l.productId === product.id);
+          if (lots.length === 0)
+            throw new KiloError('no_stock', `product ${product.id} has no lot`);
+          let diff = input.countedQty - lots.reduce((n, l) => n + (s.stockByLot.get(l.id) ?? 0), 0);
+          if (diff > 0) {
+            const latest = [...lots].sort((a, b) =>
+              a.receivedAt < b.receivedAt ? 1 : a.receivedAt > b.receivedAt ? -1 : 0,
+            )[0]!;
+            drafts.push(move(latest.id, diff));
+          } else if (diff < 0) {
+            const fefo = [...lots].sort((a, b) =>
+              (a.expiry ?? '9999') < (b.expiry ?? '9999')
+                ? -1
+                : (a.expiry ?? '9999') > (b.expiry ?? '9999')
+                  ? 1
+                  : a.receivedAt < b.receivedAt
+                    ? -1
+                    : 1,
+            );
+            for (const l of fefo) {
+              if (diff === 0) break;
+              const have = s.stockByLot.get(l.id) ?? 0;
+              if (have <= 0) continue;
+              const take = Math.min(have, -diff);
+              drafts.push(move(l.id, -take));
+              diff += take;
+            }
+            if (diff < 0) drafts.push(move(fefo[fefo.length - 1]!.id, diff));
+          }
+        }
+        return drafts.length === 0 ? [] : emit(drafts);
+      });
+    },
+  };
+
+  const pure = () => createQueries(state);
+  const queries = new Proxy({} as AsyncOf<KiloQueries>, {
+    get(_t, name: string) {
+      return (...args: unknown[]) =>
+        exclusive(async () => {
+          await sync();
+          const q = pure() as unknown as Record<string, (...a: unknown[]) => unknown>;
+          const fn = q[name];
+          if (typeof fn !== 'function') throw new TypeError(`unknown query ${name}`);
+          return fn(...args);
+        });
+    },
+  });
+
+  return {
+    ...commands,
+    /** Read model queries, always evaluated on the up-to-date state. */
+    queries,
+    /** Catches up with the store and returns the projection (read only by convention). */
+    async state(): Promise<KiloState> {
+      return exclusive(sync);
+    },
+  };
+}
+
+export type Kilo = ReturnType<typeof createKilo>;
