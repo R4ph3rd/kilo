@@ -29,6 +29,7 @@
     "@capacitor/cli": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
+    "@kilo/server": "workspace:*",
     "@tauri-apps/cli": "^2.13.1"
   }
 }

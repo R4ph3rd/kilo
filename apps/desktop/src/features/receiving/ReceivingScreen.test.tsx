@@ -107,14 +107,85 @@ describe('receiving flow', () => {
     await openDelivery(user, 'Bio Plaine', 'BL-5');
 
     burst(gs1(GTIN_A14, '270818', 'B1'));
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByText(t('receiving.other.title'))).toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: t('receiving.other.confirm') }));
+    const form = within(await screen.findByTestId('reference-form'));
+    expect(form.getByText(t('receiving.other.title'))).toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: t('receiving.other.confirm') }));
     const line = within(await editor());
     expect(line.getByText(t('receiving.match.gtin'))).toBeInTheDocument();
     expect(line.getByLabelText(t('receiving.line.lot'))).toHaveValue('B1');
     await confirm(user);
     expect(await screen.findByRole('cell', { name: 'B1' })).toBeInTheDocument();
+  });
+
+  describe('reference for a new supplier (R2-7)', () => {
+    const refs = async (store: ReturnType<typeof makeStore>, supplierName: string) => {
+      const state = await seedKilo(store).state();
+      const supplier = [...state.suppliers.values()].find((x) => x.name === supplierName)!;
+      return [...state.supplierProducts.values()].filter((x) => x.supplierId === supplier.id);
+    };
+
+    it('by GTIN: suggests the other supplier pack and price, creates nothing until confirmed', async () => {
+      const store = makeStore();
+      await seedCatalogue(seedKilo(store));
+      const user = userEvent.setup();
+      renderApp(store, 'reception');
+      await openDelivery(user, 'Bio Plaine', 'BL-R27');
+
+      burst(gs1(GTIN_A14, '270818', 'B1'));
+      const form = within(await screen.findByTestId('reference-form'));
+      expect(form.getByText(t('receiving.other.suggested'))).toBeInTheDocument();
+      expect(form.getByLabelText(t('receiving.product.packSize.piece'))).toHaveValue('12');
+      expect(form.getByLabelText(t('receiving.product.price'))).toHaveValue('12,50');
+      expect(await refs(store, 'Bio Plaine')).toHaveLength(0);
+
+      const size = form.getByLabelText(t('receiving.product.packSize.piece'));
+      const price = form.getByLabelText(t('receiving.product.price'));
+      await user.clear(size);
+      await user.type(size, '6');
+      await user.clear(price);
+      await user.type(price, '7,25');
+      await user.click(form.getByRole('button', { name: t('receiving.other.confirm') }));
+
+      const line = within(await editor());
+      expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('7,25');
+      const [ref] = await refs(store, 'Bio Plaine');
+      expect(ref).toMatchObject({ packSizeUnits: 6_000, purchasePriceHtMicros: 7_250_000 });
+    });
+
+    it('refuses an empty pack size and creates nothing on cancel', async () => {
+      const store = makeStore();
+      await seedCatalogue(seedKilo(store));
+      const user = userEvent.setup();
+      renderApp(store, 'reception');
+      await openDelivery(user, 'Bio Plaine', 'BL-R27b');
+
+      burst(gs1(GTIN_A14, '270818', 'B1'));
+      const form = within(await screen.findByTestId('reference-form'));
+      await user.clear(form.getByLabelText(t('receiving.product.packSize.piece')));
+      await user.click(form.getByRole('button', { name: t('receiving.other.confirm') }));
+      expect(form.getByText(t('receiving.product.err.packSize'))).toBeInTheDocument();
+      await user.click(form.getByRole('button', { name: t('common.cancel') }));
+      expect(await refs(store, 'Bio Plaine')).toHaveLength(0);
+    });
+
+    it('by name: same confirmation, no code recorded on the reference', async () => {
+      const store = makeStore();
+      await seedCatalogue(seedKilo(store));
+      const user = userEvent.setup();
+      renderApp(store, 'reception');
+      await openDelivery(user, 'Bio Plaine', 'BL-R27c');
+
+      await user.click(screen.getByRole('button', { name: t('receiving.search.open') }));
+      await user.type(screen.getByPlaceholderText(t('receiving.search.field')), 'lentilles');
+      await user.click(await screen.findByRole('button', { name: /Lentilles vertes 500 g · / }));
+      const form = within(await screen.findByTestId('reference-form'));
+      expect(form.getByLabelText(t('receiving.product.packSize.piece'))).toHaveValue('12');
+      expect(await refs(store, 'Bio Plaine')).toHaveLength(0);
+      await user.click(form.getByRole('button', { name: t('receiving.other.confirm') }));
+      await editor();
+      const [ref] = await refs(store, 'Bio Plaine');
+      expect(ref).toMatchObject({ gtin: null, packSizeUnits: 12_000 });
+    });
   });
 
   it('two pack sizes for one GTIN ask which one', async () => {
@@ -341,6 +412,8 @@ describe('delivery start', () => {
     line = within(await editor());
     expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('3,4567');
     await confirm(user);
+    // Purchase costs show their sub-cent decimals in the lines table.
+    expect(await screen.findByRole('cell', { name: /^3,4567\s€$/ })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
     await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
     expect(await updates()).toHaveLength(1);

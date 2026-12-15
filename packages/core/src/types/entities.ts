@@ -32,6 +32,8 @@ export interface Product {
   allergens: string[];
   defaultOrigin: string | null;
   dlcKind: DlcKind;
+  /** In-store weighed-label item code (1 to 13 digits), unique per store. */
+  itemCode?: string;
 }
 
 export interface SupplierProduct {
@@ -138,11 +140,33 @@ export interface PriceSnapshot {
   origin: string;
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'voucher';
+export type PaymentMethod = 'cash' | 'card' | 'cheque' | 'voucher';
 
 export interface LotAllocation {
   lotId: Id;
   quantity: Grams | MilliUnits;
+  /** True when part of the quantity exceeded the theoretical stock of the lot. */
+  oversold?: boolean;
+}
+
+/** VAT breakdown for one rate. All amounts in micros, TTC amounts after discounts. */
+export interface VatBreakdownLine {
+  vatBps: Bps;
+  baseHtMicros: Micros;
+  vatMicros: Micros;
+  ttcMicros: Micros;
+}
+
+/** A discount recorded on a sale, at ticket level or on one line. */
+export interface SaleDiscount {
+  scope: 'ticket' | 'line';
+  /** Set when scope is 'line'. */
+  lineId?: Id;
+  type: 'percent' | 'amount';
+  /** Set when type is 'percent'. */
+  bps?: Bps;
+  /** Discount actually applied, micros. */
+  amountMicros: Micros;
 }
 
 export interface SaleLine {
@@ -155,8 +179,25 @@ export interface SaleLine {
   unitPriceMicros: Micros;
   priceSnapshotId: Id;
   vatBps: Bps;
+  /** TTC total after the line discount. */
   totalMicros: Micros;
   allocations: LotAllocation[];
+  /** Sales mode of the line. Optional for events written before M2. */
+  kind?: 'unit' | 'weight' | 'free' | 'label_price' | 'label_weight';
+  /** Weighed lines: gross scale weight as read, and tare (invariant 4: never altered). */
+  grossGrams?: Grams;
+  tareGrams?: Grams;
+  /** Line-level discount applied, micros. */
+  discountMicros?: Micros;
+  /** Free-amount lines: the category sold on (productId is then `category:<id>`). */
+  categoryId?: string;
+  /**
+   * Label-price line on a kg product: `quantity` (grams) is a stock estimate derived from the label
+   * amount and the price per kg, NOT a scale reading (invariant 4).
+   */
+  quantityDerived?: boolean;
+  /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
+  stockFlag?: 'no_price_snapshot';
 }
 
 export interface Sale {
@@ -165,6 +206,18 @@ export interface Sale {
   lines: SaleLine[];
   totalMicros: Micros;
   payments: { method: PaymentMethod; amountMicros: Micros }[];
+  /** Sequential per device and business day. */
+  ticketNumber?: number;
+  deviceId?: string;
+  /** Business day (YYYY-MM-DD, Europe/Paris), advanced after a Z. */
+  businessDay?: string;
+  /** Lines cancelled before payment, kept for the record (FISCAL). */
+  cancelledLines?: SaleLine[];
+  discounts?: SaleDiscount[];
+  vat?: VatBreakdownLine[];
+  /** Change given back, from cash only. */
+  changeMicros?: Micros;
+  cashierId?: Id;
 }
 
 export type PosZone = 'pinned' | 'dynamic' | 'catalog';

@@ -3,6 +3,7 @@ import {
   type BackendAddResult,
   type EventBackend,
   type EventStoreConfig,
+  type ProjectionSnapshot,
 } from './event-store.js';
 import type { KiloEvent, KiloEventType } from '@kilo/core';
 
@@ -62,6 +63,15 @@ export class MemoryBackend implements EventBackend {
   }
 
   private readonly meta = new Map<string, string>();
+  private projection: ProjectionSnapshot | undefined;
+
+  async loadProjection(): Promise<ProjectionSnapshot | undefined> {
+    return this.projection && structuredClone(this.projection);
+  }
+
+  async saveProjection(snapshot: ProjectionSnapshot): Promise<void> {
+    this.projection = structuredClone(snapshot);
+  }
 
   async getMeta(key: string): Promise<string | undefined> {
     return this.meta.get(key);

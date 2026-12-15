@@ -1,0 +1,362 @@
+import {
+  DEFAULT_PRICE_LAYOUT,
+  POS_PINNED_KEY,
+  POS_WEIGHED_LAYOUT_KEY,
+  WEIGHT_LAYOUT,
+  decodePinned,
+  decodeScan,
+  decodeWeighedLayout,
+  discountAmount,
+  computeTicket,
+  priceLine,
+  type DiscountSpec,
+  type DraftLine,
+  type PricedLine,
+  type Sale,
+  type SettingValue,
+  type TicketDraft,
+  type TicketTotals,
+  bps,
+  grams,
+  micros,
+  milliUnits,
+  newId,
+} from '@kilo/core';
+import { t } from '../../i18n';
+import { type CatalogueItem, type Kilo } from '@kilo/db';
+import { type ReceiptDocument, type StoreProfile } from './receipt';
+
+export interface PosContainer {
+  id: string;
+  label: string;
+  tareGrams: number;
+}
+
+export interface PosData {
+  items: CatalogueItem[];
+  /** Unit price per price snapshot id (the snapshot a draft line pinned). */
+  snapshotPrice: Record<string, number>;
+  /** GTIN-14 or raw alias code to product id. */
+  codes: Record<string, string>;
+  containers: PosContainer[];
+  categories: string[];
+  /** Synced till settings (`settings.changed`, last write wins). */
+  settings: Record<string, SettingValue>;
+}
+
+const pad14 = (g: string) => g.padStart(14, '0');
+
+export async function readPos(kilo: Kilo): Promise<PosData> {
+  const [items, s, settings] = await Promise.all([
+    kilo.queries.catalogue(),
+    kilo.state(),
+    kilo.queries.settings(),
+  ]);
+  const snapshotPrice: Record<string, number> = {};
+  for (const [id, snap] of s.snapshots) snapshotPrice[id] = snap.unitPriceMicros;
+  const codes: Record<string, string> = {};
+  for (const sp of s.supplierProducts.values()) if (sp.gtin) codes[pad14(sp.gtin)] = sp.productId;
+  for (const a of s.codeAliases.values()) {
+    const sp = s.supplierProducts.get(a.supplierProductId);
+    if (sp) codes[a.rawCode] = sp.productId;
+  }
+  const containers = [...s.containers.values()]
+    .filter((c) => c.container.tareGrams != null)
+    .map((c) => ({
+      id: c.container.id,
+      label: c.container.label || c.container.qrCode,
+      tareGrams: c.container.tareGrams as number,
+    }));
+  return {
+    items,
+    snapshotPrice,
+    codes,
+    containers,
+    settings,
+    categories: [...new Set(items.map((i) => i.product.category))].sort((a, b) =>
+      a.localeCompare(b, 'fr'),
+    ),
+  };
+}
+
+/** Keeps the order seen when a ticket opened; products that appear later go last. */
+export function stableOrder(frozen: string[] | null, current: string[]): string[] {
+  if (!frozen) return current;
+  const now = new Set(current);
+  const kept = frozen.filter((id) => now.has(id));
+  const known = new Set(kept);
+  return [...kept, ...current.filter((id) => !known.has(id))];
+}
+
+export const emptyDraft = (): TicketDraft => ({ lines: [] });
+
+export const activeCount = (d: TicketDraft): number =>
+  d.lines.length - (d.cancelledLineIndexes?.length ?? 0);
+
+/**
+ * The ticket id exists from its first line, synchronously: it is the idempotency key of the
+ * sale and of the recovery event, so it must never be "unknown until a save returns".
+ */
+export function addLine(d0: TicketDraft, line: DraftLine): TicketDraft {
+  const d: TicketDraft = d0.id ? d0 : { ...d0, id: newId() };
+  const last = d.lines[d.lines.length - 1];
+  const lastIdx = d.lines.length - 1;
+  const cancelled = d.cancelledLineIndexes ?? [];
+  if (
+    line.kind === 'unit' &&
+    last?.kind === 'unit' &&
+    last.productId === line.productId &&
+    last.snapshotId === line.snapshotId &&
+    !last.discount &&
+    !cancelled.includes(lastIdx)
+  ) {
+    const lines = [...d.lines];
+    lines[lastIdx] = { ...last, quantityMilli: last.quantityMilli + line.quantityMilli };
+    return { ...d, lines };
+  }
+  return { ...d, lines: [...d.lines, line] };
+}
+
+export function cancelLine(d: TicketDraft, index: number): TicketDraft {
+  const cur = d.cancelledLineIndexes ?? [];
+  if (cur.includes(index) || index < 0 || index >= d.lines.length) return d;
+  return { ...d, cancelledLineIndexes: [...cur, index] };
+}
+
+export function setLineDiscount(d: TicketDraft, index: number, spec: DiscountSpec): TicketDraft {
+  const lines = [...d.lines];
+  const l = lines[index];
+  if (!l) return d;
+  lines[index] = { ...l, discount: spec };
+  return { ...d, lines };
+}
+
+export const setTicketDiscount = (d: TicketDraft, spec: DiscountSpec): TicketDraft => ({
+  ...d,
+  discount: spec,
+});
+
+export interface PreviewLine {
+  index: number;
+  name: string;
+  cancelled: boolean;
+  priced: PricedLine | null;
+  origin: string | null;
+}
+
+export interface Preview {
+  lines: PreviewLine[];
+  totals: TicketTotals | null;
+}
+
+/** Live pricing of an open ticket with core rules; prices come from the pinned snapshots. */
+export function previewDraft(draft: TicketDraft, data: PosData): Preview {
+  const byId = new Map(data.items.map((i) => [i.product.id, i]));
+  const cancelled = new Set(draft.cancelledLineIndexes ?? []);
+  const lines: PreviewLine[] = [];
+  const priced: PricedLine[] = [];
+  let failed = false;
+  draft.lines.forEach((l, i) => {
+    const disc = l.discount ? { discount: l.discount } : {};
+    let name = '';
+    let origin: string | null = null;
+    let r: ReturnType<typeof priceLine> | null = null;
+    if (l.kind === 'free') {
+      name = l.categoryId;
+      r = priceLine({
+        kind: 'free',
+        categoryId: l.categoryId,
+        amountMicros: l.amountMicros,
+        vatBps: l.vatBps,
+        ...disc,
+      });
+    } else {
+      const item = byId.get(l.productId);
+      if (item) {
+        name = item.product.name;
+        origin = item.product.defaultOrigin;
+        const unit =
+          (l.kind === 'unit' || l.kind === 'weight' || l.kind === 'label_weight') && l.snapshotId
+            ? (data.snapshotPrice[l.snapshotId] ?? item.price?.unitPriceMicros)
+            : item.price?.unitPriceMicros;
+        const vat = item.product.vatBps;
+        if (l.kind === 'label_price') {
+          r = priceLine({
+            kind: 'label_price',
+            productId: l.productId,
+            amountMicros: l.amountMicros,
+            vatBps: vat,
+            ...disc,
+          });
+        } else if (unit !== undefined) {
+          if (l.kind === 'unit')
+            r = priceLine({
+              kind: 'unit',
+              productId: l.productId,
+              quantityMilli: l.quantityMilli,
+              unitPriceMicros: unit,
+              vatBps: vat,
+              ...disc,
+            });
+          else if (l.kind === 'weight') {
+            const tare =
+              l.tareGrams ?? data.containers.find((c) => c.id === l.containerId)?.tareGrams ?? 0;
+            r = priceLine({
+              kind: 'weight',
+              productId: l.productId,
+              grossGrams: l.grossGrams,
+              tareGrams: tare,
+              pricePerKgMicros: unit,
+              vatBps: vat,
+              ...disc,
+            });
+          } else
+            r = priceLine({
+              kind: 'label_weight',
+              productId: l.productId,
+              grams: l.grams,
+              pricePerKgMicros: unit,
+              vatBps: vat,
+              ...disc,
+            });
+        }
+      }
+    }
+    const pl = r && r.ok ? r.value : null;
+    if (!pl) failed = true;
+    lines.push({ index: i, name, cancelled: cancelled.has(i), priced: pl, origin });
+    priced.push(pl as PricedLine);
+  });
+  if (failed) return { lines, totals: null };
+  const t = computeTicket({
+    lines: priced,
+    cancelledLineIndexes: [...cancelled],
+    ...(draft.discount ? { discount: draft.discount } : {}),
+  });
+  return { lines, totals: t.ok ? t.value : null };
+}
+
+/** Discount in micros for a base amount, or the core error code. */
+export function discountPreview(
+  baseMicros: number,
+  spec: DiscountSpec,
+): { ok: true; micros: number } | { ok: false; error: string } {
+  const r = discountAmount(BigInt(baseMicros), spec);
+  return r.ok ? { ok: true, micros: Number(r.value) } : { ok: false, error: r.error };
+}
+
+export type ScanOutcome =
+  | { kind: 'product'; productId: string }
+  | { kind: 'label_price'; productId: string; amountMicros: number }
+  | { kind: 'label_weight'; productId: string; grams: number }
+  | { kind: 'ticket'; saleId: string }
+  | { kind: 'unknown' };
+
+export type LabelLayout = 'price' | 'weight';
+
+/** Pinned product ids, in the order the manager chose them. */
+export const pinnedOf = (data: PosData): string[] => decodePinned(data.settings[POS_PINNED_KEY]);
+
+/** Weighed-label pattern in force: the stored one, else the price layout. */
+export function layoutPattern(data: PosData): string {
+  return decodeWeighedLayout(data.settings[POS_WEIGHED_LAYOUT_KEY]) ?? DEFAULT_PRICE_LAYOUT.pattern;
+}
+
+/** Which value the store's weighed labels embed (a custom pattern counts by its W or P). */
+export const layoutKind = (data: PosData): LabelLayout =>
+  layoutPattern(data).includes('W') ? 'weight' : 'price';
+
+export const patternOf = (kind: LabelLayout): string =>
+  kind === 'weight' ? WEIGHT_LAYOUT.pattern : DEFAULT_PRICE_LAYOUT.pattern;
+
+/** Resolves a scanned code. The item code of a weighed label is looked up through `byItemCode`. */
+export async function resolveScan(
+  raw: string,
+  data: PosData,
+  byItemCode: (code: string) => Promise<string | null>,
+): Promise<ScanOutcome> {
+  const tk = /^KILO-TICKET:(.+)$/.exec(raw);
+  if (tk) return { kind: 'ticket', saleId: tk[1] as string };
+  const alias = data.codes[raw];
+  if (alias) return { kind: 'product', productId: alias };
+  const d = decodeScan(raw, { weighedLayout: { pattern: layoutPattern(data) } });
+  if (d.embedded) {
+    const productId = await byItemCode(d.embedded.itemCode);
+    if (!productId) return { kind: 'unknown' };
+    return d.embedded.type === 'price'
+      ? { kind: 'label_price', productId, amountMicros: d.embedded.value }
+      : { kind: 'label_weight', productId, grams: d.embedded.value };
+  }
+  if (d.gtin) {
+    const productId = data.codes[d.gtin];
+    if (productId) return { kind: 'product', productId };
+  }
+  return { kind: 'unknown' };
+}
+
+/**
+ * Frozen snapshot of a validated sale for printing (invariant 3). The VAT rows are the ones
+ * core computed for the sale (the same figures as the Z); nothing is recomputed here.
+ */
+export function buildTicketDocument(
+  sale: Sale,
+  names: Map<string, string>,
+  store: StoreProfile,
+  methodLabel: (m: string) => string,
+): ReceiptDocument {
+  const vat = sale.vat ?? [];
+  return {
+    ticketNumber: String(sale.ticketNumber ?? ''),
+    issuedAt: sale.at,
+    header: {
+      name: store.name !== '' ? store.name : t('app.store'),
+      addressLines:
+        store.address === ''
+          ? []
+          : store.address
+              .split(/\r?\n|;/)
+              .map((l) => l.trim())
+              .filter((l) => l !== ''),
+      ...(store.siret !== '' ? { siret: store.siret } : {}),
+      ...(store.vatNumber !== '' ? { vatNumber: store.vatNumber } : {}),
+    },
+    lines: sale.lines.map((l) => {
+      // A price-embedded label on a kg product has no measured weight (the grams are a stock
+      // estimate): print the label amount only, never a weight.
+      const labelOnly = l.kind === 'label_price' && (l.quantityDerived || l.stockFlag);
+      return {
+        label: names.get(l.productId) ?? l.productId.replace(/^category:/, ''),
+        ...(labelOnly
+          ? { milliUnits: milliUnits(1000) }
+          : l.unit === 'kg'
+            ? { grams: grams(l.quantity) }
+            : { milliUnits: milliUnits(l.quantity) }),
+        unitPrice: labelOnly
+          ? micros(l.totalMicros + (l.discountMicros ?? 0))
+          : micros(l.unitPriceMicros),
+        total: l.totalMicros,
+        vatBps: bps(l.vatBps),
+      };
+    }),
+    vat: vat.map((v) => ({
+      vatBps: v.vatBps,
+      base: v.baseHtMicros,
+      vat: v.vatMicros,
+      ttc: v.ttcMicros,
+    })),
+    totalExclVat: micros(vat.reduce((a, v) => a + v.baseHtMicros, 0)),
+    totalInclVat: sale.totalMicros,
+    payments: sale.payments.map((p) => ({ method: methodLabel(p.method), amount: p.amountMicros })),
+    changeGiven: sale.changeMicros ?? micros(0),
+    ...(store.footer !== '' ? { footer: store.footer } : {}),
+  };
+}
+
+/** `5,5 %` from basis points, integer arithmetic. */
+export function fmtBps(b: number): string {
+  const whole = Math.floor(b / 100);
+  const frac = String(b % 100)
+    .padStart(2, '0')
+    .replace(/0+$/, '');
+  return `${whole}${frac ? ',' + frac : ''} %`;
+}

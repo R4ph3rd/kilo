@@ -11,4 +11,9 @@ describe('ReasonTag', () => {
     render(<ReasonTag reason={reason} />);
     expect(screen.getByText(text)).toHaveClass(cls);
   });
+  it('label replaces the default words and keeps the tone and icon', () => {
+    render(<ReasonTag reason="expiring" label="DLC dans 2 jours" />);
+    expect(screen.getByText('DLC dans 2 jours')).toHaveClass('kl-tone-citrus');
+    expect(screen.queryByText('À écouler')).not.toBeInTheDocument();
+  });
 });

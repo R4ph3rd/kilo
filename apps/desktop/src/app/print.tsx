@@ -1,16 +1,55 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { ReceiptDocument } from '../features/pos/receipt';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 interface PrintInfo {
   /** True while a screen renders its print view: the shell then drops navigation and header. */
   printing: boolean;
   setPrinting: (on: boolean) => void;
+  /** A ticket waiting for the browser print dialog (the shell shows only this document). */
+  ticket: ReceiptDocument | null;
+  /** Prints a ticket through the browser. `notice` is shown once the till is back. */
+  printTicket: (doc: ReceiptDocument, notice?: string) => void;
+  /** Called by the ticket print view once the dialog has been requested. */
+  ticketPrinted: () => void;
+  /** A message kept across the print view, read once by the screen that comes back. */
+  takeNotice: () => string | null;
 }
 
-const PrintContext = createContext<PrintInfo>({ printing: false, setPrinting: () => {} });
+const PrintContext = createContext<PrintInfo>({
+  printing: false,
+  setPrinting: () => {},
+  ticket: null,
+  printTicket: () => {},
+  ticketPrinted: () => {},
+  takeNotice: () => null,
+});
 
 export function PrintProvider({ children }: { children: ReactNode }) {
   const [printing, setPrinting] = useState(false);
-  const value = useMemo(() => ({ printing, setPrinting }), [printing]);
+  const [ticket, setTicket] = useState<ReceiptDocument | null>(null);
+  const notice = useRef<string | null>(null);
+  const printTicket = useCallback((doc: ReceiptDocument, message?: string) => {
+    notice.current = message ?? null;
+    setTicket(doc);
+  }, []);
+  const ticketPrinted = useCallback(() => setTicket(null), []);
+  const takeNotice = useCallback(() => {
+    const n = notice.current;
+    notice.current = null;
+    return n;
+  }, []);
+  const value = useMemo(
+    () => ({ printing, setPrinting, ticket, printTicket, ticketPrinted, takeNotice }),
+    [printing, ticket, printTicket, ticketPrinted, takeNotice],
+  );
   return <PrintContext.Provider value={value}>{children}</PrintContext.Provider>;
 }
 

@@ -535,7 +535,9 @@ describe('projection', () => {
       ...Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(store))),
     ];
     expect(
-      names.filter((n) => /^(delete|remove|update(?!DraftLine)|destroy|set|put)/i.test(n)),
+      names.filter((n) =>
+        /^(delete|remove|update(?!DraftLine)|destroy|set(?!ManualPrice|Setting)|put)/i.test(n),
+      ),
     ).toEqual([]);
   });
 

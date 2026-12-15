@@ -1,5 +1,7 @@
 import {
   decodeScan,
+  isItemCode,
+  type SettingValue,
   bps,
   gtinCheckDigitValid,
   internalLotId,
@@ -23,36 +25,22 @@ import {
   type Product,
   type ProductKind,
   type SaleUnit,
+  type UserRole,
   type Supplier,
   type SupplierProduct,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
+import { can, settingAction, type Action } from '../users/roles.js';
+import { KiloError } from './errors.js';
+import { createPosCommands } from './pos-commands.js';
 import { createQueries, type KiloQueries } from './queries.js';
-import { KiloState } from './state.js';
+import { KiloState, projectionVersion } from './state.js';
 
 /** Placeholder until pricing (M2) produces snapshots; labels reference the latest one when any. */
 export const NO_SNAPSHOT = 'pending';
 export const DEFAULT_SHELF_TEMPLATE = 'shelf-default';
 
-export type KiloErrorCode =
-  | 'invalid_input'
-  | 'not_found'
-  | 'delivery_not_open'
-  | 'line_not_found'
-  | 'wrong_supplier'
-  | 'insufficient_stock'
-  | 'no_stock'
-  | 'bin_code_taken';
-
-export class KiloError extends Error {
-  constructor(
-    readonly code: KiloErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'KiloError';
-  }
-}
+export { KiloError, type KiloErrorCode } from './errors.js';
 
 export type DeliveryIssueCode = LineIssue['code'] | 'no_lines' | 'bin_unknown' | 'quantity_unknown';
 
@@ -73,6 +61,13 @@ export interface KiloConfig {
   clock: () => string;
   /** User id recorded on every event. */
   actor: string;
+  /**
+   * Role of the actor, for the checks of the POS commands. When absent it is read from the
+   * `user.created` event of `actor`; with neither, POS commands are refused (`forbidden`).
+   */
+  role?: UserRole;
+  /** Chain id of this device. Defaults to `store.deviceId`, then 'local'. */
+  deviceId?: string;
   newId?: () => Id;
 }
 
@@ -189,22 +184,69 @@ function optInt(v: unknown, name: string): number | null {
   return v;
 }
 
+function itemCodeFree(s: KiloState, code: string, self: Id | null): void {
+  const owner = s.productByItemCode.get(code);
+  if (owner !== undefined && owner !== self)
+    throw new KiloError('item_code_taken', `item code ${code} already used`);
+}
+
 export function createKilo(config: KiloConfig) {
   const { store, clock, actor } = config;
   const makeId = config.newId ?? newId;
-  const state = new KiloState();
+  let state = new KiloState();
   let chain: Promise<unknown> = Promise.resolve();
 
   let cursor = 0;
+  /** Events applied since the projection was last persisted. */
+  let unsaved = 0;
+  let warmed: Promise<void> | undefined;
+  /** A warm projection is cached again after this many new events (and after a cold build). */
+  const SNAPSHOT_EVERY = 5_000;
+
+  /** Start from the cached projection when it matches this code, else from an empty state. */
+  function warmStart(): Promise<void> {
+    return (warmed ??= (async () => {
+      try {
+        const snap = await store.loadProjection?.();
+        if (!snap || snap.version !== projectionVersion() || !(snap.cursor >= 0)) return;
+        const restored = KiloState.fromSnapshot(snap.data);
+        if (!restored) return;
+        state = restored;
+        cursor = snap.cursor;
+      } catch {
+        // an unreadable cache is ignored: the log is the source of truth
+      }
+    })());
+  }
+
+  /** Cache the projection with its cursor (a no-op on stores without a cache). Fire and forget. */
+  async function persist(): Promise<void> {
+    if (!store.saveProjection) return;
+    try {
+      // The snapshot is cloned when saveProjection starts, before any other command can run.
+      await store.saveProjection({
+        version: projectionVersion(),
+        cursor,
+        data: state.toSnapshot(),
+      });
+      unsaved = 0;
+    } catch {
+      // the cache is optional
+    }
+  }
 
   async function sync(): Promise<KiloState> {
     // Apply only the events stored since the last sync: local appends, and remote events
     // imported at any time (also while a command was running). The store log is insertion
     // ordered and add-only, so `since(cursor)` misses nothing. Apply is idempotent by id
     // (events applied by `emit` come back once more here).
+    await warmStart();
     const next = await store.since(cursor);
+    const cold = cursor === 0 && next.events.length > 0;
     for (const e of next.events) if (!state.has(e.id)) state.apply(e);
     cursor = next.cursor;
+    unsaved += next.events.length;
+    if (cold || unsaved >= SNAPSHOT_EVERY) void persist();
     return state;
   }
 
@@ -224,6 +266,12 @@ export function createKilo(config: KiloConfig) {
 
   async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
     return exclusive(async () => fn(await sync()));
+  }
+
+  function needSettings(s: KiloState, action: Action): void {
+    const role = config.role ?? s.users.get(actor)?.role ?? null;
+    if (!role || !can(role, action))
+      throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
   }
 
   function openDeliveryOf(s: KiloState, id: Id) {
@@ -297,7 +345,7 @@ export function createKilo(config: KiloConfig) {
 
     /** `allergens` is mandatory; pass an explicit empty list when the product has none. */
     createProduct(input: CreateProductInput): Promise<Product> {
-      return command(async () => {
+      return command(async (s) => {
         if (
           !Array.isArray(input.allergens) ||
           input.allergens.some((a) => typeof a !== 'string' || a.trim() === '')
@@ -310,6 +358,10 @@ export function createKilo(config: KiloConfig) {
           bad('invalid vatBps');
         const dlcKind = input.dlcKind ?? (input.kind === 'packaged' ? 'DLC' : 'none');
         if (!DLC_KINDS.includes(dlcKind)) bad('invalid dlcKind');
+        if (input.itemCode !== undefined) {
+          if (!isItemCode(input.itemCode)) bad('itemCode must be 1 to 13 digits');
+          itemCodeFree(s, input.itemCode, null);
+        }
         const product: Product = {
           id: makeId(),
           name: nonEmpty(input.name, 'name'),
@@ -320,9 +372,52 @@ export function createKilo(config: KiloConfig) {
           allergens: input.allergens.map((a) => a.trim()),
           defaultOrigin: input.defaultOrigin ?? null,
           dlcKind,
+          ...(input.itemCode !== undefined ? { itemCode: input.itemCode } : {}),
         };
         await emit([{ type: 'product.created', actor, payload: { product } }]);
         return product;
+      });
+    },
+
+    /**
+     * Sets (or clears with null) the weighed-label item code of a product, through
+     * `product.updated`. Manager only. A code used by another product is `item_code_taken`.
+     */
+    assignItemCode(productId: Id, itemCode: string | null): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        if (itemCode !== null) {
+          if (!isItemCode(itemCode)) bad('itemCode must be 1 to 13 digits');
+          itemCodeFree(s, itemCode, productId);
+        }
+        if ((p.itemCode ?? null) === itemCode) return p;
+        await emit([
+          { type: 'product.updated', actor, payload: { productId, changes: { itemCode } } },
+        ]);
+        return s.products.get(productId)!;
+      });
+    },
+
+    /**
+     * Appends `settings.changed`. Manager only (`settings`). The value is a string, a safe
+     * integer, a boolean or null; arrays are stored as JSON strings (see `encodePinned`).
+     * A write equal to the current value is skipped.
+     */
+    setSetting(key: string, value: SettingValue): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(key));
+        if (typeof key !== 'string' || key === '' || key.length > 200) bad('invalid setting key');
+        if (!(
+          value === null ||
+          typeof value === 'string' ||
+          typeof value === 'boolean' ||
+          (typeof value === 'number' && Number.isSafeInteger(value))
+        ))
+          bad('setting value must be a string, an integer, a boolean or null');
+        if (s.settings.has(key) && s.settings.get(key) === value) return;
+        await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
       });
     },
 
@@ -798,7 +893,8 @@ export function createKilo(config: KiloConfig) {
     },
   };
 
-  const pure = () => createQueries(state);
+  const pure = () =>
+    createQueries(state, { deviceId: config.deviceId ?? store.deviceId ?? 'local', now: clock });
   const queries = new Proxy({} as AsyncOf<KiloQueries>, {
     get(_t, name: string) {
       return (...args: unknown[]) =>
@@ -812,13 +908,28 @@ export function createKilo(config: KiloConfig) {
     },
   });
 
+  const deviceId = config.deviceId ?? store.deviceId ?? 'local';
+  const pos = createPosCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   return {
     ...commands,
+    ...pos,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),
     /** Read model queries, always evaluated on the up-to-date state. */
     queries,
+    /** Cache the projection now (call before signing out so the next sign-in starts warm). */
+    persistProjection: (): Promise<void> => exclusive(async () => (await sync(), persist())),
     /** Catches up with the store and returns the projection (read only by convention). */
     async state(): Promise<KiloState> {
       return exclusive(sync);

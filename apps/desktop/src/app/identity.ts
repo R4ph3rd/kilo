@@ -1,4 +1,5 @@
 import { newId } from '@kilo/core';
+import type { KiloIdb } from '@kilo/db';
 
 /** Who this device is in the event log. Written on every event; never re-labelled afterwards. */
 export interface DeviceIdentity {
@@ -83,7 +84,11 @@ export function clearSync(): void {
   }
 }
 
-/** A unique identity for a device used offline only: an admin can issue a pairing code for it. */
+/**
+ * A throwaway identity used only to open the local store before pairing. It is never persisted:
+ * since the online-only first run, a new device always takes its identity from the server.
+ * `local-*` identities written by earlier versions are still read by `loadIdentity`.
+ */
 export function generateIdentity(): DeviceIdentity {
   return { storeId: `local-${newId().replace(/-/g, '').slice(0, 8)}`, deviceId: newId() };
 }
@@ -93,3 +98,60 @@ export const normalizePairingCode = (raw: string): string =>
   raw.toUpperCase().replace(/[\s-]/g, '');
 
 export const PAIRING_CODE_LENGTH = 8;
+
+/** Where the paired identity lives next to the events (IndexedDB `meta` store, key `identity`). */
+export interface IdentityStore {
+  load: () => Promise<DeviceIdentity | null>;
+  save: (identity: DeviceIdentity) => Promise<void>;
+}
+
+export const IDENTITY_META_KEY = 'identity';
+
+export function idbIdentityStore(db: KiloIdb): IdentityStore {
+  return {
+    load: async () => {
+      try {
+        const raw = JSON.parse((await db.get('meta', IDENTITY_META_KEY)) ?? 'null') as unknown;
+        const o = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : null;
+        return str(o?.storeId) && str(o?.deviceId)
+          ? { storeId: str(o?.storeId), deviceId: str(o?.deviceId) }
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    save: async (i) => {
+      await db.put(
+        'meta',
+        JSON.stringify({ storeId: i.storeId, deviceId: i.deviceId }),
+        IDENTITY_META_KEY,
+      );
+    },
+  };
+}
+
+/**
+ * Settles which identity this device writes events under.
+ * - localStorage has one: it stays, and is copied next to the events when missing there.
+ * - localStorage lost but the database kept the identity: restore it from the database.
+ * - neither: null. The identity of a stored event is never adopted (it may belong to another
+ *   register, and writing under it would fork that chain): the device must be paired again with
+ *   a code issued for it, and no event is relabelled.
+ */
+export async function reconcileIdentity(
+  local: DeviceIdentity | null,
+  stored: IdentityStore,
+): Promise<DeviceIdentity | null> {
+  const inDb = await stored.load();
+  if (local) {
+    if (!inDb || inDb.storeId !== local.storeId || inDb.deviceId !== local.deviceId) {
+      await stored.save(local).catch(() => undefined);
+    }
+    return local;
+  }
+  if (inDb) {
+    saveIdentity(inDb);
+    return inDb;
+  }
+  return null;
+}

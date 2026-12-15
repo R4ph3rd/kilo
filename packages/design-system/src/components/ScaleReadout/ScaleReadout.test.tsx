@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ScaleReadout } from './ScaleReadout';
+import { formatGrams, ScaleReadout } from './ScaleReadout';
 
 describe('ScaleReadout', () => {
   it('shows the weight untouched, price per kilo and total', () => {
@@ -48,5 +48,92 @@ describe('ScaleReadout', () => {
     expect(screen.getByText('En cours de pesée')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByText('0,412 kg')).toBeInTheDocument();
+  });
+  it('settling state: distinct badge and data-state, add disabled, total hidden', () => {
+    render(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        state="settling"
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Balance' })).toHaveAttribute(
+      'data-state',
+      'settling',
+    );
+    expect(screen.getByText('En cours de pesée')).toBeInTheDocument();
+    expect(screen.getByText('Attendez que le poids se stabilise.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter au ticket' })).toBeDisabled();
+    expect(screen.getByText('1,000', { selector: 'output' })).toBeInTheDocument();
+  });
+  it('disconnected state: own badge, no weight, hint, add disabled and never fires', async () => {
+    const onAdd = vi.fn();
+    render(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        state="disconnected"
+        onAdd={onAdd}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Balance' })).toHaveAttribute(
+      'data-state',
+      'disconnected',
+    );
+    expect(screen.getByText('Balance déconnectée')).toBeInTheDocument();
+    expect(screen.queryByText('En cours de pesée')).not.toBeInTheDocument();
+    expect(screen.getByText(/Aucune pesée reçue/)).toBeInTheDocument();
+    expect(screen.queryByText('1,000')).not.toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Ajouter au ticket' });
+    expect(add).toBeDisabled();
+    await userEvent.click(add);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+  it('stable has no hint and data-state stable; legacy stable=false is settling', () => {
+    const { rerender } = render(
+      <ScaleReadout product="P" weight="1,000" pricePerKg={1_000_000} total={1_000_000} />,
+    );
+    expect(screen.getByRole('region', { name: 'Balance' })).toHaveAttribute('data-state', 'stable');
+    expect(screen.queryByText(/Attendez|Aucune pesée/)).not.toBeInTheDocument();
+    rerender(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        stable={false}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Balance' })).toHaveAttribute(
+      'data-state',
+      'settling',
+    );
+  });
+  it('invariant 4: grams are shown exactly, with no rounding', () => {
+    render(
+      <ScaleReadout
+        product="P"
+        grams={742}
+        tareGrams={412}
+        pricePerKg={6_300_000}
+        total={4_670_000}
+      />,
+    );
+    expect(screen.getByText('0,742', { selector: 'output' })).toBeInTheDocument();
+    expect(screen.getByText('0,412 kg')).toBeInTheDocument();
+  });
+  it('formatGrams is exact for every boundary and rejects non-integers', () => {
+    expect(formatGrams(0)).toBe('0,000');
+    expect(formatGrams(1)).toBe('0,001');
+    expect(formatGrams(999)).toBe('0,999');
+    expect(formatGrams(1000)).toBe('1,000');
+    expect(formatGrams(1215)).toBe('1,215');
+    expect(formatGrams(12_005)).toBe('12,005');
+    expect(() => formatGrams(742.5)).toThrow(TypeError);
+    expect(() => formatGrams(-1)).toThrow(TypeError);
   });
 });

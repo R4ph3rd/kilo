@@ -54,3 +54,122 @@ describe('validateEventPayload', () => {
     ).toBeTruthy();
   });
 });
+
+describe('M2 payloads', () => {
+  const line = {
+    id: 'l1',
+    productId: 'p',
+    unit: 'kg',
+    quantity: 500,
+    unitPriceMicros: 1_000_000,
+    priceSnapshotId: 's',
+    vatBps: 550,
+    totalMicros: 500_000,
+    allocations: [],
+    kind: 'weight',
+    grossGrams: 600,
+    tareGrams: 100,
+    discountMicros: 0,
+  };
+  it('accepts cheque and new optional sale fields', () => {
+    expect(
+      validateEventPayload('sale.completed', {
+        sale: {
+          id: 's',
+          at: 't',
+          lines: [line],
+          totalMicros: 500_000,
+          payments: [{ method: 'cheque', amountMicros: 500_000 }],
+          ticketNumber: 1,
+          deviceId: 'd',
+          businessDay: '2026-01-01',
+          changeMicros: 0,
+        },
+      }),
+    ).toBeUndefined();
+  });
+  it('rejects float money and unknown payment method', () => {
+    expect(
+      validateEventPayload('sale.completed', {
+        sale: { id: 's', at: 't', lines: [], totalMicros: 1.5, payments: [] },
+      }),
+    ).toMatch(/integer/);
+    expect(
+      validateEventPayload('sale.completed', {
+        sale: {
+          id: 's',
+          at: 't',
+          lines: [],
+          totalMicros: 1,
+          payments: [{ method: 'bitcoin', amountMicros: 1 }],
+        },
+      }),
+    ).toMatch(/one of/);
+  });
+  it('validates sale.abandoned, refunded and day.closed extras', () => {
+    expect(
+      validateEventPayload('sale.abandoned', {
+        ticketId: 't',
+        deviceId: 'd',
+        businessDay: 'x',
+        cashierId: null,
+        lines: [line],
+        totalMicros: 1,
+        reason: null,
+      }),
+    ).toBeUndefined();
+    expect(
+      validateEventPayload('sale.abandoned', {
+        ticketId: 't',
+        deviceId: 'd',
+        businessDay: 'x',
+        cashierId: null,
+        lines: [],
+        totalMicros: 1.2,
+        reason: null,
+      }),
+    ).toMatch(/integer/);
+    expect(
+      validateEventPayload('sale.refunded', {
+        refundId: 'r',
+        saleId: 's',
+        lines: [],
+        totalMicros: 1,
+        method: 'cheque',
+        businessDay: 'x',
+        deviceId: 'd',
+        restocked: ['l1'],
+        vat: [{ vatBps: 550, baseHtMicros: 1, vatMicros: 1, ttcMicros: 2 }],
+      }),
+    ).toBeUndefined();
+    expect(
+      validateEventPayload('sale.refunded', {
+        refundId: 'r',
+        saleId: 's',
+        lines: [],
+        totalMicros: 1,
+        method: 'x',
+      }),
+    ).toMatch(/one of/);
+    expect(
+      validateEventPayload('day.closed', {
+        day: 'd',
+        salesCount: 1,
+        totalMicros: 1,
+        headHash: 'h',
+        countedCashMicros: 5,
+        cashGapMicros: -2,
+        deviceId: 'd',
+      }),
+    ).toBeUndefined();
+    expect(
+      validateEventPayload('day.closed', {
+        day: 'd',
+        salesCount: 1,
+        totalMicros: 1,
+        headHash: 'h',
+        cashGapMicros: 0.5,
+      }),
+    ).toMatch(/integer/);
+  });
+});

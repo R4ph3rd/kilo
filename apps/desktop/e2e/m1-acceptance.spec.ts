@@ -2,14 +2,13 @@ import { expect, test } from '@playwright/test';
 import {
   confirmLine,
   createSupplier,
-  mockSyncServer,
   openDelivery,
   packagedEan13,
   parcels,
   receive,
   scan,
   signInAsManager,
-  SYNC_ORIGIN,
+  syncServerOf,
 } from './helpers';
 
 const nav = (page: import('@playwright/test').Page, name: string) =>
@@ -82,15 +81,8 @@ test('M1 (e): a paired device validates offline, then every event reaches the se
   page,
   context,
 }) => {
-  // The code an admin issues for this device id: the mock answers /pair with its own identity.
-  const server = await mockSyncServer(context, async () =>
-    JSON.parse((await page.evaluate(() => localStorage.getItem('kilo.identity')))!),
-  );
-  await nav(page, 'Réglages');
-  await page.getByLabel('Adresse du serveur').fill(SYNC_ORIGIN);
-  await page.getByLabel('Code d’association').fill('ABCD-EFGH');
-  await page.getByRole('button', { name: 'Associer cet appareil' }).click();
-  await expect(page.getByText('Appareil associé au serveur.')).toBeVisible();
+  // First run paired this device with the mock server (signInAsManager).
+  const server = await syncServerOf(context);
   const status = page.locator('header').getByRole('status');
   await expect(status).toContainText('Synchronisé');
   const alreadyOnServer = server.received.length;

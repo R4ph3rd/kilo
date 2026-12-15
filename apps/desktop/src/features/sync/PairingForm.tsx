@@ -36,7 +36,7 @@ export function PairingForm({ onPaired }: { onPaired?: () => void }) {
         type="url"
         inputMode="url"
         autoComplete="off"
-        placeholder="https://"
+        placeholder={t('settings.sync.urlPlaceholder')}
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />

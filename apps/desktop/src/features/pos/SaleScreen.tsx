@@ -1,0 +1,743 @@
+import { encodePinned, POS_PINNED_KEY, type DiscountSpec, type TicketDraft } from '@kilo/core';
+import {
+  Banner,
+  Button,
+  CategoryTabs,
+  Dialog,
+  DiscountDialog,
+  EmptyState,
+  HeldTicketList,
+  Inline,
+  Panel,
+  ProductTile,
+  QuantityStepper,
+  SearchField,
+  SegmentedControl,
+  Stack,
+  TicketPanel,
+  Toast,
+  Toggle,
+  eur,
+  formatGrams,
+  parseCents,
+  type DiscountMode,
+  type PaymentMethod,
+} from '@kilo/design-system';
+import { useRecovered } from '../../app/recovery';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAsideTarget } from '../../app/aside';
+import { usePrint } from '../../app/print';
+import { useKiloQuery, useServices } from '../../app/services';
+import { t } from '../../i18n';
+import { errorMessage } from '../../lib/errors';
+import { fmtQty } from '../../lib/format';
+import { useScanner } from '../../lib/useScanner';
+import { FreeAmountPanel } from './FreeAmountPanel';
+import {
+  activeCount,
+  addLine,
+  buildTicketDocument,
+  cancelLine,
+  discountPreview,
+  emptyDraft,
+  layoutKind,
+  pinnedOf,
+  previewDraft,
+  readPos,
+  resolveScan,
+  setLineDiscount,
+  setTicketDiscount,
+  stableOrder,
+  type PosData,
+} from './model';
+import { missingMentions, storeProfile } from './receipt';
+import { PaymentView } from './PaymentView';
+import { ScaleSimulator } from './ScaleSimulator';
+import { WeighPanel, type WeighAdd } from './WeighPanel';
+
+const TOAST_MS = 4000;
+const ALL = '';
+type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
+type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value: string };
+
+export function SaleScreen() {
+  const { kilo, devices, drafts, session } = useServices();
+  const recovered = useRecovered();
+  const print = usePrint();
+  const aside = useAsideTarget();
+  const data = useKiloQuery(readPos);
+  const isManager = session.user?.role === 'manager';
+
+  const [draft, setDraft] = useState<TicketDraft>(emptyDraft);
+  const [mode, setMode] = useState<'catalogue' | 'free'>('catalogue');
+  const [category, setCategory] = useState(ALL);
+  const [search, setSearch] = useState('');
+  const [qty, setQty] = useState(1);
+  const [weighId, setWeighId] = useState<string | null>(null);
+  const [outOfStock, setOutOfStock] = useState<{ name: string; run: () => void } | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [printReceipt, setPrintReceipt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [toast, setToast] = useState<string | null>(() => print.takeNotice());
+  const [pinEdit, setPinEdit] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [abandonOpen, setAbandonOpen] = useState(false);
+  const [cancelHeld, setCancelHeld] = useState<string | null>(null);
+  const [selectedLine, setSelectedLine] = useState<string | null>(null);
+  const [discount, setDiscount] = useState<DiscountStep>(null);
+  const [tick, setTick] = useState(0);
+  const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, tick]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const open = activeCount(draft) > 0 || draft.lines.length > 0;
+
+  // The open ticket is persisted as it is built (K-POS-014). Writes run in order on a queue and
+  // never sit on the render path, so adding a line is not slowed down by storage.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = useCallback(<T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = queue.current.then(fn, fn);
+    queue.current = next.catch(() => undefined);
+    return next;
+  }, []);
+  const wasOpen = useRef(false);
+  // Set while saving the open ticket fails: the cashier is told it is not protected.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Navigating to another section unmounts this screen: on mount, the ticket persisted by the
+  // previous mount is resumed (same id, same lines), so it stays open as before. Never blocks
+  // the input path: the cashier can already add lines while the slot is being read.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    if (!recovered) return;
+    let live = true;
+    void drafts
+      .loadOpen()
+      .catch(() => null)
+      .then((o) => {
+        if (!live) return;
+        if (o && o.draft.lines.length > 0)
+          setDraft((d) => (d.lines.length === 0 ? { ...o.draft, id: o.id } : d));
+        setHydrated(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [recovered, drafts]);
+  useEffect(() => {
+    if (!recovered || !hydrated) return;
+    if (!open) {
+      if (wasOpen.current) {
+        wasOpen.current = false;
+        void enqueue(() => drafts.clearOpen()).catch((e: unknown) => setSaveError(errorMessage(e)));
+      }
+      return;
+    }
+    wasOpen.current = true;
+    // The ticket has its id from its first line (see `addLine`): a second change never looks
+    // like another ticket while the first save is in flight.
+    const snapshot = draft;
+    void enqueue(async () => {
+      // A new ticket never overwrites another persisted open ticket silently: that one is
+      // recorded as abandoned (interrupted) first.
+      const slot = await drafts.loadOpen();
+      if (slot && slot.id !== snapshot.id) {
+        if (slot.draft.lines.length > 0 && kilo)
+          await kilo.abandonTicket({ ...slot.draft, id: slot.id }, 'interrupted');
+        // An id-less draft would otherwise inherit the id of the ticket in the slot.
+        await drafts.clearOpen();
+      }
+      await drafts.saveOpen(snapshot);
+      setSaveError(null);
+    }).catch((e: unknown) => setSaveError(errorMessage(e)));
+  }, [draft, open, drafts, enqueue, recovered, hydrated, kilo]);
+
+  // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
+  const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
+  const [frozen, setFrozen] = useState<string[] | null>(null);
+  if (open && frozen === null && data) setFrozen(naturalIds);
+  if (!open && frozen !== null) setFrozen(null);
+  const order = stableOrder(open ? frozen : null, naturalIds);
+
+  const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.product.id, i])), [data]);
+  const preview = useMemo(
+    () => (data ? previewDraft(draft, data) : { lines: [], totals: null }),
+    [draft, data],
+  );
+  const total = preview.totals?.totalMicros ?? 0;
+  // The next ticket number of the current business day (it advances after a Z), not the calendar day.
+  const nextNumber = useKiloQuery((k) => k.queries.nextTicketNumber(), []);
+  const pinnedIds = useMemo(() => (data ? pinnedOf(data) : []), [data]);
+
+  const fail = useCallback((e: unknown) => {
+    setNotice({ tone: 'danger', text: errorMessage(e) });
+  }, []);
+
+  const tryAdd = useCallback(
+    (productId: string, run: (d: PosData) => void, opts?: { priceOnLabel?: boolean }) => {
+      if (!data) return;
+      const item = byId.get(productId);
+      if (!item) return;
+      // A price-embedded label carries the frozen price itself: no catalogue price is needed.
+      if (!item.price && !opts?.priceOnLabel) {
+        setNotice({ tone: 'warning', text: t('pos.err.noPrice', { name: item.product.name }) });
+        return;
+      }
+      setNotice(null);
+      if (item.stockState === 'out')
+        setOutOfStock({ name: item.product.name, run: () => run(data) });
+      else run(data);
+    },
+    [data, byId],
+  );
+
+  const pick = useCallback(
+    (productId: string) => {
+      tryAdd(productId, () => {
+        const item = byId.get(productId);
+        if (!item?.price) return;
+        if (item.product.saleUnit === 'kg') {
+          setWeighId(productId);
+          setMode('catalogue');
+        } else {
+          setDraft((d) =>
+            addLine(d, {
+              kind: 'unit',
+              productId,
+              quantityMilli: qty * 1000,
+              snapshotId: item.price!.id,
+            }),
+          );
+          setQty(1);
+        }
+      });
+    },
+    [tryAdd, byId, qty],
+  );
+
+  const onScan = useCallback(
+    async (raw: string) => {
+      if (!data || !kilo || paying) return;
+      const r = await resolveScan(
+        raw,
+        data,
+        async (code) => (await kilo.queries.productByItemCode(code))?.id ?? null,
+      );
+      if (r.kind === 'unknown' || r.kind === 'ticket') {
+        setNotice({ tone: 'warning', text: t('pos.err.unknownCode') });
+        return;
+      }
+      if (r.kind === 'product') {
+        pick(r.productId);
+        return;
+      }
+      tryAdd(
+        r.productId,
+        () => {
+          const item = byId.get(r.productId);
+          if (!item) return;
+          setDraft((d) =>
+            addLine(
+              d,
+              r.kind === 'label_price'
+                ? { kind: 'label_price', productId: r.productId, amountMicros: r.amountMicros }
+                : {
+                    kind: 'label_weight',
+                    productId: r.productId,
+                    grams: r.grams,
+                    ...(item.price ? { snapshotId: item.price.id } : {}),
+                  },
+            ),
+          );
+        },
+        { priceOnLabel: r.kind === 'label_price' },
+      );
+    },
+    [data, kilo, paying, pick, tryAdd, byId],
+  );
+  const dialogOpen = !!outOfStock || heldOpen || abandonOpen || !!cancelHeld || !!discount;
+  useScanner((raw) => void onScan(raw), !dialogOpen && !paying);
+
+  const addWeight = (w: WeighAdd) => {
+    const item = weighId ? byId.get(weighId) : undefined;
+    if (!item?.price) return;
+    setDraft((d) =>
+      addLine(d, {
+        kind: 'weight',
+        productId: item.product.id,
+        grossGrams: w.grossGrams,
+        snapshotId: item.price!.id,
+        ...(w.containerId ? { containerId: w.containerId } : {}),
+        ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
+      }),
+    );
+    setWeighId(null);
+  };
+
+  const resetTicket = () => {
+    setDraft(emptyDraft());
+    setPaying(false);
+    setWeighId(null);
+    setSelectedLine(null);
+  };
+
+  // `received` is what the customer handed over: for cash it may exceed the amount due (the
+  // change is recorded on the sale); card and cheque are always the exact amount due.
+  const validate = async (method: PaymentMethod, received: number) => {
+    if (!kilo || !data) return;
+    setBusy(true);
+    try {
+      const due = total - (draft.payments ?? []).reduce((a, p) => a + p.amountMicros, 0);
+      const amount = method === 'cash' ? Math.max(received, due) : due;
+      const payments = [...(draft.payments ?? []), { method, amountMicros: amount }];
+      const { sale } = await kilo.completeSale({ ...draft, payments });
+      const names = new Map(data.items.map((i) => [i.product.id, i.product.name]));
+      const change = sale.changeMicros ?? 0;
+      const message =
+        change > 0
+          ? t('pos.sale.doneChange', {
+              number: sale.ticketNumber ?? 0,
+              total: eur(sale.totalMicros),
+              received: eur(sale.payments.reduce((a, p) => a + p.amountMicros, 0)),
+              change: eur(change),
+            })
+          : t('pos.sale.done', { number: sale.ticketNumber ?? 0, total: eur(sale.totalMicros) });
+      resetTicket();
+      setNotice(null);
+      if (payments.some((p) => p.method === 'cash')) {
+        void kilo.openDrawer('sale').catch(() => undefined);
+        void devices.drawer.open('sale').catch(() => undefined);
+      }
+      if (printReceipt) {
+        const doc = buildTicketDocument(sale, names, storeProfile(data?.settings ?? {}), (m) =>
+          t(`pos.method.${m}`),
+        );
+        if (devices.printer) {
+          const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
+          if (r === 'unavailable') setNotice({ tone: 'warning', text: t('pos.print.unavailable') });
+          setToast(message);
+        } else {
+          print.printTicket(doc, message);
+          setToast(message);
+        }
+      } else setToast(message);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hold = async () => {
+    await enqueue(() => drafts.hold(draft));
+    resetTicket();
+    setToast(t('pos.hold.done'));
+  };
+  const resume = async (id: string) => {
+    const d = await drafts.resume(id);
+    if (d) {
+      setDraft(d);
+      setHeldOpen(false);
+    }
+  };
+  const abandon = async () => {
+    if (!kilo) return;
+    try {
+      await kilo.abandonTicket(draft, 'abandoned');
+      resetTicket();
+      setAbandonOpen(false);
+      setToast(t('pos.abandon.done'));
+    } catch (e) {
+      setAbandonOpen(false);
+      fail(e);
+    }
+  };
+  // The abandon event is written before the held draft is removed: a crash in between keeps the
+  // draft, and the abandon is idempotent per ticket id, so nothing is lost and nothing doubled.
+  const dropHeld = async (id: string) => {
+    setCancelHeld(null);
+    if (!kilo) return;
+    try {
+      const h = (await drafts.list()).find((x) => x.id === id);
+      if (!h) return;
+      await kilo.abandonTicket(h.draft, 'held_cancelled');
+      await drafts.resume(id);
+    } catch (e) {
+      fail(e);
+    }
+    setTick((n) => n + 1);
+  };
+
+  // ---- discount ----
+  const discountSpec = (step: NonNullable<DiscountStep>): DiscountSpec => {
+    const cents = parseCents(step.value);
+    return step.mode === 'percent'
+      ? { type: 'percent', bps: cents }
+      : { type: 'amount', amountMicros: cents * 10_000 };
+  };
+  const discountBase = (scope: 'ticket' | number): number =>
+    scope === 'ticket'
+      ? (preview.totals?.subtotalMicros ?? 0)
+      : (preview.lines[scope]?.priced?.grossTotalMicros ?? 0);
+  let discountView: { preview?: number; error?: string } = {};
+  if (discount && discount.value !== '') {
+    const r = discountPreview(discountBase(discount.scope), discountSpec(discount));
+    discountView = r.ok ? { preview: r.micros } : { error: t(`pos.discount.err.${r.error}`) };
+  }
+  const pinTile = async (productId: string) => {
+    if (!kilo) return;
+    const next = pinnedIds.includes(productId)
+      ? pinnedIds.filter((x) => x !== productId)
+      : [...pinnedIds, productId];
+    try {
+      await kilo.setSetting(POS_PINNED_KEY, encodePinned(next));
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const applyDiscount = () => {
+    if (!discount) return;
+    const spec = discountSpec(discount);
+    setDraft((d) =>
+      discount.scope === 'ticket'
+        ? setTicketDiscount(d, spec)
+        : setLineDiscount(d, discount.scope, spec),
+    );
+    setDiscount(null);
+  };
+
+  // ---- rendering ----
+  if (!kilo || !data) return null;
+  const shown = order
+    .map((id) => byId.get(id))
+    .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
+  const needle = fold(search.trim());
+  const catalogue = shown.filter(
+    (i) =>
+      (category === ALL || i.product.category === category) &&
+      (needle === '' || fold(i.product.name).includes(needle)),
+  );
+  const unpriced = data.items.length - data.items.filter((i) => i.price).length;
+  const pinned = pinnedIds
+    .map((id) => byId.get(id))
+    .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
+  const missing = missingMentions(storeProfile(data.settings ?? {}))
+    .map((k) => t(`settings.store.field.${k}`))
+    .join(', ');
+  const weighItem = weighId ? byId.get(weighId) : undefined;
+
+  const tile = (i: (typeof shown)[number], isPinned: boolean) => (
+    <ProductTile
+      key={i.product.id}
+      name={i.product.name}
+      price={i.price!.unitPriceMicros}
+      unit={i.product.saleUnit === 'kg' ? 'kg' : t('pos.tile.piece')}
+      category={
+        i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
+      }
+      stock={i.stockState}
+      pinned={isPinned}
+      selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
+      data-testid={`tile-${i.product.id}`}
+      onAdd={() => {
+        if (pinEdit) void pinTile(i.product.id);
+        else pick(i.product.id);
+      }}
+    />
+  );
+
+  const panelLines = draft.lines.map((l, i) => {
+    const p = preview.lines[i];
+    const pl = p?.priced;
+    let detail = '';
+    const extra: { tare?: string; net?: string; origin?: string } = {};
+    if (pl && (l.kind === 'weight' || l.kind === 'label_weight')) {
+      detail = t('pos.line.weightDetail', {
+        net: formatGrams(pl.netGrams ?? 0),
+        price: eur(pl.unitPriceMicros ?? 0),
+      });
+      if (l.kind === 'weight') {
+        extra.tare = formatGrams(pl.tareGrams ?? 0);
+        extra.net = formatGrams(pl.netGrams ?? 0);
+      }
+      if (p?.origin) extra.origin = p.origin;
+    } else if (pl && l.kind === 'unit') {
+      detail = `${fmtQty(l.quantityMilli, 'piece')} × ${eur(pl.unitPriceMicros ?? 0)}`;
+    } else if (l.kind === 'free') detail = t('pos.line.free');
+    else if (l.kind === 'label_price') detail = t('pos.line.labelPrice');
+    return {
+      id: String(i),
+      name: p?.name ?? '',
+      detail,
+      total: pl?.totalMicros ?? 0,
+      voided: p?.cancelled ?? false,
+      ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
+      ...extra,
+      actions: (
+        <>
+          <Button
+            variant="secondary"
+            icon="tag"
+            onClick={() => setDiscount({ scope: i, mode: 'percent', value: '' })}
+          >
+            {t('pos.line.discount')}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="x"
+            onClick={() => {
+              setDraft((d) => cancelLine(d, i));
+              setSelectedLine(null);
+            }}
+          >
+            {t('pos.line.cancel')}
+          </Button>
+        </>
+      ),
+    };
+  });
+
+  const ticket = (
+    <TicketPanel
+      number={String(nextNumber ?? 1)}
+      lines={panelLines}
+      discount={preview.totals?.discountMicros ?? 0}
+      selectedLineId={selectedLine ?? undefined}
+      onSelectLine={(id) => setSelectedLine((cur) => (cur === id ? null : id))}
+      onRemove={(index) => {
+        setDraft((d) => cancelLine(d, index));
+        setSelectedLine(null);
+      }}
+      onHold={() => void hold()}
+      onDiscount={() => setDiscount({ scope: 'ticket', mode: 'percent', value: '' })}
+      onPay={() => {
+        if (activeCount(draft) === 0 || !preview.totals) {
+          setNotice({ tone: 'warning', text: t('pos.err.empty_ticket') });
+          return;
+        }
+        setPaying(true);
+      }}
+      data-testid="ticket-panel"
+    />
+  );
+
+  return (
+    <Stack gap={4}>
+      {aside ? createPortal(ticket, aside) : ticket}
+      {toast && <Toast>{toast}</Toast>}
+      {notice && <Banner tone={notice.tone} title={notice.text} />}
+      {saveError && (
+        <Banner tone="warning" title={t('pos.open.unprotected', { reason: saveError })} />
+      )}
+      {isManager && missing.length > 0 && (
+        <Banner tone="warning" title={t('pos.mentions.missing', { list: missing })} />
+      )}
+      {paying ? (
+        <PaymentView
+          total={total}
+          payments={draft.payments ?? []}
+          print={printReceipt}
+          busy={busy}
+          onPrintChange={setPrintReceipt}
+          onAddPartial={(p) => setDraft((d) => ({ ...d, payments: [...(d.payments ?? []), p] }))}
+          onValidate={(m, a) => void validate(m, a)}
+          onBack={() => {
+            setDraft((d) => {
+              const { payments: _drop, ...rest } = d;
+              void _drop;
+              return rest;
+            });
+            setPaying(false);
+          }}
+        />
+      ) : (
+        <>
+          <Inline justify="between" align="center">
+            <SegmentedControl
+              label={t('pos.mode')}
+              value={mode}
+              onChange={(v) => setMode(v === 'free' ? 'free' : 'catalogue')}
+              options={[
+                { value: 'catalogue', label: t('pos.mode.catalogue'), icon: 'grid' },
+                { value: 'free', label: t('pos.mode.free'), icon: 'edit' },
+              ]}
+            />
+            <Inline>
+              <Button variant="secondary" icon="pause" onClick={() => setHeldOpen(true)}>
+                {t('pos.held.open', { count: held?.length ?? 0 })}
+              </Button>
+              <Button
+                variant="ghost"
+                icon="x"
+                disabled={draft.lines.length === 0}
+                onClick={() => setAbandonOpen(true)}
+              >
+                {t('pos.abandon')}
+              </Button>
+            </Inline>
+          </Inline>
+          {mode === 'free' ? (
+            <FreeAmountPanel
+              categories={data.categories}
+              onAdd={(categoryId, amountMicros, vatBps) => {
+                setDraft((d) => addLine(d, { kind: 'free', categoryId, amountMicros, vatBps }));
+                setMode('catalogue');
+              }}
+            />
+          ) : (
+            <>
+              {weighItem?.price && (
+                <WeighPanel
+                  key={weighItem.product.id}
+                  name={weighItem.product.name}
+                  pricePerKg={weighItem.price.unitPriceMicros}
+                  vatBps={weighItem.product.vatBps}
+                  scale={devices.scale}
+                  containers={data.containers}
+                  onAdd={addWeight}
+                  onClose={() => setWeighId(null)}
+                />
+              )}
+              <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
+                <Stack gap={3}>
+                  {isManager && (
+                    <Toggle label={t('pos.pin.edit')} checked={pinEdit} onChange={setPinEdit} />
+                  )}
+                  {pinned.length === 0 ? (
+                    <small className="caption">{t('pos.pin.empty')}</small>
+                  ) : (
+                    <Inline>{pinned.map((i) => tile(i, true))}</Inline>
+                  )}
+                </Stack>
+              </Panel>
+              <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
+                <small className="caption">{t('pos.zone.dynamic.later')}</small>
+              </Panel>
+              <Panel
+                title={t('pos.zone.catalogue')}
+                data-testid={`catalogue-${layoutKind(data)}-labels`}
+              >
+                <Stack gap={3}>
+                  <CategoryTabs
+                    categories={[t('pos.category.all'), ...data.categories]}
+                    active={category === ALL ? t('pos.category.all') : category}
+                    onSelect={(c) => setCategory(c === t('pos.category.all') ? ALL : c)}
+                  />
+                  <Inline align="end" gap={4}>
+                    <SearchField
+                      placeholder={t('pos.search')}
+                      aria-label={t('pos.search')}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <QuantityStepper label={t('pos.qty')} value={qty} min={1} onChange={setQty} />
+                  </Inline>
+                  {unpriced > 0 && (
+                    <Banner tone="info" title={t('pos.unpriced', { count: unpriced })} />
+                  )}
+                  {catalogue.length === 0 ? (
+                    <EmptyState icon="search" title={t('pos.catalogue.empty.title')}>
+                      {t('pos.catalogue.empty.body')}
+                    </EmptyState>
+                  ) : (
+                    <Inline data-testid="catalogue-grid">
+                      {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
+                    </Inline>
+                  )}
+                </Stack>
+              </Panel>
+            </>
+          )}
+          <ScaleSimulator scale={devices.scale} onChange={() => setTick((n) => n + 1)} />
+        </>
+      )}
+      {outOfStock && (
+        <Dialog
+          title={t('pos.oos.title')}
+          confirmLabel={t('pos.oos.confirm')}
+          onCancel={() => setOutOfStock(null)}
+          onConfirm={() => {
+            const run = outOfStock.run;
+            setOutOfStock(null);
+            run();
+          }}
+        >
+          {t('pos.oos.body', { name: outOfStock.name })}
+        </Dialog>
+      )}
+      {abandonOpen && (
+        <Dialog
+          danger
+          title={t('pos.abandon.title')}
+          confirmLabel={t('pos.abandon.confirm')}
+          onCancel={() => setAbandonOpen(false)}
+          onConfirm={() => void abandon()}
+        >
+          {t('pos.abandon.body')}
+        </Dialog>
+      )}
+      {heldOpen && (
+        <Dialog
+          title={t('pos.held.title')}
+          confirmLabel={t('pos.held.close')}
+          onCancel={() => setHeldOpen(false)}
+          onConfirm={() => setHeldOpen(false)}
+        >
+          <HeldTicketList
+            tickets={(held ?? []).map((h, i) => ({
+              id: h.id,
+              number: String(i + 1),
+              lines: activeCount(h.draft),
+              total: heldTotal(h.draft, data),
+              heldAt: heldTime(h.heldAt),
+            }))}
+            resumeDisabled={draft.lines.length > 0}
+            onResume={(id) => void resume(id)}
+            onCancelTicket={setCancelHeld}
+          />
+        </Dialog>
+      )}
+      {cancelHeld && (
+        <Dialog
+          danger
+          title={t('pos.held.cancel.title')}
+          confirmLabel={t('pos.held.cancel.confirm')}
+          onCancel={() => setCancelHeld(null)}
+          onConfirm={() => void dropHeld(cancelHeld)}
+        >
+          {t('pos.held.cancel.body')}
+        </Dialog>
+      )}
+      {discount && (
+        <DiscountDialog
+          mode={discount.mode}
+          value={discount.value}
+          onModeChange={(m) => setDiscount({ ...discount, mode: m, value: '' })}
+          onValueChange={(v) => setDiscount({ ...discount, value: v })}
+          {...discountView}
+          onConfirm={applyDiscount}
+          onCancel={() => setDiscount(null)}
+        />
+      )}
+    </Stack>
+  );
+}
+
+const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function heldTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Paris',
+  });
+}
+
+function heldTotal(d: TicketDraft, data: PosData): number {
+  return previewDraft(d, data).totals?.totalMicros ?? 0;
+}

@@ -1,0 +1,243 @@
+import pg from 'pg';
+import type { KiloEvent } from '@kilo/core';
+import {
+  KeyedMutex,
+  type PairingCodeRecord,
+  type ServerEventRepository,
+  type StoredEvent,
+  type TokenRecord,
+} from './repository.js';
+
+// pg returns bigint as string; our values stay far below 2^53.
+pg.types.setTypeParser(20, (v) => Number(v));
+
+const lockKey = (kind: string, ...parts: string[]) => `${kind}:${parts.join('\u001f')}`;
+
+/**
+ * PostgreSQL implementation. The `events` table is append-only (trigger plus INSERT/SELECT
+ * grants, see migrations/0001_events.sql); this class only ever issues INSERT and SELECT on it.
+ * Run `runMigrations` first.
+ */
+export class PostgresRepository implements ServerEventRepository {
+  private readonly pool: pg.Pool;
+  /** Holds the clients that carry advisory locks, so lock waiters can never starve `pool`. */
+  private readonly lockPool: pg.Pool;
+
+  constructor(config: pg.PoolConfig) {
+    this.pool = new pg.Pool(config);
+    this.lockPool = new pg.Pool({ ...config, max: 50 });
+    // An idle client dropping must not crash the process.
+    this.pool.on('error', () => undefined);
+    this.lockPool.on('error', () => undefined);
+  }
+
+  /** The pool, for migrations and tests. */
+  get rawPool(): pg.Pool {
+    return this.pool;
+  }
+
+  async close(): Promise<void> {
+    await Promise.all([this.pool.end(), this.lockPool.end()]);
+  }
+
+  async savePairingCode(r: PairingCodeRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO pairing_codes (code_hash, store_id, device_id, label, expires_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (code_hash) DO UPDATE
+         SET store_id = EXCLUDED.store_id, device_id = EXCLUDED.device_id,
+             label = EXCLUDED.label, expires_at = EXCLUDED.expires_at, consumed_at = NULL`,
+      [r.codeHash, r.storeId, r.deviceId, r.label ?? null, r.expiresAt],
+    );
+  }
+
+  async consumePairingCode(codeHash: string, now: number): Promise<PairingCodeRecord | undefined> {
+    // One atomic statement: of two concurrent callers only one gets the row.
+    // Single use: burned even when expired.
+    const { rows } = await this.pool.query<{
+      store_id: string;
+      device_id: string;
+      label: string | null;
+      expires_at: number;
+    }>(
+      `UPDATE pairing_codes SET consumed_at = $2
+       WHERE code_hash = $1 AND consumed_at IS NULL
+       RETURNING store_id, device_id, label, expires_at`,
+      [codeHash, now],
+    );
+    const row = rows[0];
+    if (!row || row.expires_at <= now) return undefined;
+    return {
+      codeHash,
+      storeId: row.store_id,
+      deviceId: row.device_id,
+      ...(row.label === null ? {} : { label: row.label }),
+      expiresAt: row.expires_at,
+    };
+  }
+
+  async saveToken(r: TokenRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO device_tokens (token_hash, store_id, device_id, label, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [r.tokenHash, r.storeId, r.deviceId, r.label ?? null, r.createdAt],
+    );
+  }
+
+  async findToken(tokenHash: string): Promise<TokenRecord | undefined> {
+    const { rows } = await this.pool.query<{
+      store_id: string;
+      device_id: string;
+      label: string | null;
+      created_at: number;
+    }>(
+      `SELECT store_id, device_id, label, created_at FROM device_tokens
+       WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [tokenHash],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    return {
+      tokenHash,
+      storeId: row.store_id,
+      deviceId: row.device_id,
+      ...(row.label === null ? {} : { label: row.label }),
+      createdAt: row.created_at,
+    };
+  }
+
+  async revokeDevice(deviceId: string, now: number, storeId?: string): Promise<number> {
+    const res = await this.pool.query(
+      `UPDATE device_tokens SET revoked_at = $2
+       WHERE device_id = $1 AND revoked_at IS NULL AND ($3::text IS NULL OR store_id = $3)`,
+      [deviceId, now, storeId ?? null],
+    );
+    return res.rowCount ?? 0;
+  }
+
+  async byId(storeId: string, id: string): Promise<KiloEvent | undefined> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      'SELECT event FROM events WHERE store_id = $1 AND event_id = $2',
+      [storeId, id],
+    );
+    return rows[0]?.event;
+  }
+
+  async bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      'SELECT event FROM events WHERE store_id = $1 AND device_id = $2 AND seq = $3',
+      [storeId, deviceId, seq],
+    );
+    return rows[0]?.event;
+  }
+
+  private readonly mutex = new KeyedMutex();
+
+  /**
+   * FIFO in process, then a transaction-scoped advisory lock so other server processes are
+   * excluded too. Lock holders use `lockPool`, so waiting for a lock never starves `pool`.
+   */
+  withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T> {
+    return this.mutex.run(`${storeId}#${deviceId}`, () => this.lockedRun(storeId, deviceId, task));
+  }
+
+  private async lockedRun<T>(
+    storeId: string,
+    deviceId: string,
+    task: () => Promise<T>,
+  ): Promise<T> {
+    const client = await this.lockPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        lockKey('device', storeId, deviceId),
+      ]);
+      const out = await task();
+      await client.query('COMMIT');
+      return out;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async addAll(storeId: string, events: KiloEvent[]): Promise<number[]> {
+    if (events.length === 0) return [];
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Serialise appends per store so serverSeq is gapless and commits in order:
+      // a puller can never read past a seq that is still uncommitted.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        lockKey('store', storeId),
+      ]);
+      const { rows } = await client.query<{ server_seq: number }>(
+        `INSERT INTO events (store_id, server_seq, event_id, device_id, seq, hash, prev_hash, event)
+         SELECT $1,
+                (SELECT COALESCE(MAX(server_seq), 0) FROM events WHERE store_id = $1) + t.n,
+                t.id, t.device_id, t.seq, t.hash, t.prev_hash, t.event::jsonb
+         FROM unnest($2::text[], $3::text[], $4::bigint[], $5::text[], $6::text[], $7::text[])
+              WITH ORDINALITY AS t(id, device_id, seq, hash, prev_hash, event, n)
+         ORDER BY t.n
+         RETURNING server_seq`,
+        [
+          storeId,
+          events.map((e) => e.id),
+          events.map((e) => e.deviceId),
+          events.map((e) => e.seq),
+          events.map((e) => e.hash),
+          events.map((e) => e.prevHash),
+          events.map((e) => JSON.stringify(e)),
+        ],
+      );
+      await client.query('COMMIT');
+      return rows.map((r) => r.server_seq).sort((a, b) => a - b);
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async page(
+    storeId: string,
+    after: number,
+    limit: number,
+  ): Promise<{ items: StoredEvent[]; more: boolean }> {
+    const { rows } = await this.pool.query<{ server_seq: number; event: KiloEvent }>(
+      `SELECT server_seq, event FROM events
+       WHERE store_id = $1 AND server_seq > $2
+       ORDER BY server_seq LIMIT $3`,
+      [storeId, after, limit + 1],
+    );
+    return {
+      items: rows.slice(0, limit).map((r) => ({ serverSeq: r.server_seq, event: r.event })),
+      more: rows.length > limit,
+    };
+  }
+
+  async head(storeId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ head: number }>(
+      'SELECT COALESCE(MAX(server_seq), 0) AS head FROM events WHERE store_id = $1',
+      [storeId],
+    );
+    return rows[0]?.head ?? 0;
+  }
+
+  async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {
+    const { rows } = await this.pool.query<{ device_id: string; event: KiloEvent }>(
+      'SELECT device_id, event FROM events WHERE store_id = $1 ORDER BY device_id, seq',
+      [storeId],
+    );
+    const out = new Map<string, KiloEvent[]>();
+    for (const r of rows) {
+      const list = out.get(r.device_id) ?? [];
+      list.push(r.event);
+      out.set(r.device_id, list);
+    }
+    return out;
+  }
+}

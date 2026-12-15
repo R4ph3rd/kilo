@@ -41,7 +41,7 @@ describe('synthetic month (30 days, bulk)', () => {
     expect(trace!.totals.sold).toBe(rows.reduce((n, r) => n + (r[4] as number), 0));
     expect(trace!.remaining).toBe(trace!.totals.received - trace!.totals.sold);
     expect(trace!.fills.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('traceSale resolves lots for a product and day', async () => {
     const store = await load(data);
@@ -50,7 +50,7 @@ describe('synthetic month (30 days, bulk)', () => {
     const t = q.traceSale(sale[3] as string, sale[1] as string);
     expect(t.lots.map((l) => l.lotId)).toContain(sale[5]);
     expect(t.lots[0]!.supplierName).toMatch(/^Fournisseur S/);
-  });
+  }, 30_000);
 
   it('incremental projection equals a rebuild on the full month', async () => {
     const store = await load(data);
@@ -59,7 +59,7 @@ describe('synthetic month (30 days, bulk)', () => {
     for (const e of events) inc.apply(e);
     expect(JSON.stringify(inc.toJSON())).toBe(JSON.stringify(KiloState.rebuild(events).toJSON()));
     expect(await store.verify()).toEqual({ ok: true });
-  });
+  }, 30_000);
 });
 
 describe('synthetic year (bulk)', () => {

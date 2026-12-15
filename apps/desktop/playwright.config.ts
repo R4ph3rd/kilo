@@ -20,6 +20,8 @@ export default defineConfig({
     // build:web:full keeps dist/storybook so the storybook e2e test runs instead of skipping.
     command: 'pnpm run build:web:full && pnpm run preview',
     url: 'http://localhost:4173',
+    // The simulator and the test hook are compiled in only with VITE_KILO_SIM=1 (never in production).
+    env: { VITE_KILO_SIM: '1' },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 export interface Parcel {
   product: string;
@@ -77,6 +77,14 @@ export async function receive(
   return created;
 }
 
+/**
+ * First paint of a cold app: the database opens and the identity is read before any of the screens
+ * below shows. A loaded machine takes several seconds, so waits on a screen state get a bound
+ * well above the 5 s default. They stay bounded: a real failure still fails, only later.
+ */
+const READY_MS = 30_000;
+const SIGN_IN_TEST_MS = 90_000;
+
 export const MANAGER_NAME = 'Gérante';
 export const MANAGER_PIN = '246802';
 
@@ -84,18 +92,45 @@ export async function pressPin(page: Page, pin: string) {
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
 }
 
-/** Opens the app signed in as the manager: creates the account on first run, signs in after. */
+/** The route-mocked sync server of a browser context, installed on first use. */
+const servers = new WeakMap<object, ReturnType<typeof mockSyncServer>>();
+export function syncServerOf(context: BrowserContext) {
+  let server = servers.get(context);
+  if (!server) {
+    // The code an admin issued for a new register: the mock answers /pair with this identity.
+    server = mockSyncServer(context, async () => ({
+      storeId: 'store-e2e',
+      deviceId: 'register-e2e',
+    }));
+    servers.set(context, server);
+  }
+  return server;
+}
+
+/**
+ * Opens the app signed in as the manager. First run: pairs through the route-mocked server (online,
+ * once), creates the manager account, then signs in. Later runs only sign in.
+ */
 export async function signInAsManager(page: Page) {
+  // Pairing, account creation and the PIN check come before the scenario proper: under load they
+  // alone can use most of the default 30 s of a test, so the test gets room for them.
+  const info = test.info();
+  if (info.timeout > 0 && info.timeout < SIGN_IN_TEST_MS) info.setTimeout(SIGN_IN_TEST_MS);
+  const server = await syncServerOf(page.context());
   const bootstrap = page.getByLabel('Nom du gérant');
   const signOut = page.getByRole('button', { name: 'Se déconnecter' });
   const userList = page.getByTestId('user-list');
-  const offlineOnly = page.getByRole('button', { name: 'Utiliser hors ligne seulement' });
-  await expect(offlineOnly.or(bootstrap).or(userList).or(signOut)).toBeVisible();
-  if (await signOut.isVisible()) return;
-  // First run: this device keeps a generated identity and works offline.
-  if (await offlineOnly.isVisible()) {
-    await offlineOnly.click();
-    await expect(bootstrap).toBeVisible();
+  const pairingCode = page.getByLabel('Code d’association');
+  // The ready state is one of the four screens, never the blank page while the database opens.
+  await expect(pairingCode.or(bootstrap).or(userList).or(signOut)).toBeVisible({
+    timeout: READY_MS,
+  });
+  if (await signOut.isVisible()) return server;
+  if (await pairingCode.isVisible()) {
+    await page.getByLabel('Adresse du serveur').fill(SYNC_ORIGIN);
+    await pairingCode.fill('ABCD-EFGH');
+    await page.getByRole('button', { name: 'Associer cet appareil' }).click();
+    await expect(bootstrap).toBeVisible({ timeout: READY_MS });
   }
   if (await bootstrap.isVisible()) {
     await bootstrap.fill(MANAGER_NAME);
@@ -104,12 +139,13 @@ export async function signInAsManager(page: Page) {
     await page.getByRole('button', { name: 'Continuer' }).click();
     await pressPin(page, MANAGER_PIN);
     await page.getByRole('button', { name: 'Créer le compte' }).click();
-    await expect(userList).toBeVisible();
+    await expect(userList).toBeVisible({ timeout: READY_MS });
   }
   await userList.getByRole('button', { name: new RegExp(MANAGER_NAME) }).click();
   await pressPin(page, MANAGER_PIN);
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(signOut).toBeVisible();
+  await expect(signOut).toBeVisible({ timeout: READY_MS });
+  return server;
 }
 
 /** Creates the supplier used by the receiving scenarios (the app starts empty). */
@@ -131,7 +167,7 @@ interface RecordedEvent {
  * admin-issued code for its own device id would), /push records every event it receives and
  * /pull returns them. Every push attempt is kept so a test can prove each event arrived once.
  */
-export async function mockSyncServer(
+async function mockSyncServer(
   context: import('@playwright/test').BrowserContext,
   identity: () => Promise<{ storeId: string; deviceId: string }>,
 ) {

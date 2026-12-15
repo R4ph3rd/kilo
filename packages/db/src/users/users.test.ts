@@ -293,6 +293,9 @@ describe('role guard', () => {
     manager: {
       receive: true,
       sell: true,
+      refund: true,
+      drawer: true,
+      'day.close': true,
       'price.validate': true,
       'register.export': true,
       settings: true,
@@ -300,6 +303,9 @@ describe('role guard', () => {
     cashier: {
       receive: false,
       sell: true,
+      refund: true,
+      drawer: true,
+      'day.close': false,
       'price.validate': false,
       'register.export': false,
       settings: false,
@@ -307,6 +313,9 @@ describe('role guard', () => {
     receiver: {
       receive: true,
       sell: false,
+      refund: false,
+      drawer: false,
+      'day.close': false,
       'price.validate': false,
       'register.export': false,
       settings: false,

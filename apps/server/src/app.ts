@@ -28,10 +28,35 @@ export interface AppOptions {
   /** Injectable clock (epoch ms), for expiry and lockout tests. */
   now?: () => number;
   pairingTtlMs?: number;
+  /**
+   * Fastify `trustProxy`. Set it when running behind a reverse proxy so `req.ip` (the pairing
+   * lockout key) is the real client and not the proxy. Defaults to `KILO_TRUST_PROXY`, else off.
+   */
+  trustProxy?: boolean | number | string | string[];
+}
+
+/**
+ * Parses `KILO_TRUST_PROXY`: `true`/`false`, a hop count (`1`), or a comma-separated list of
+ * addresses/CIDRs. Unset or empty means off.
+ */
+export function parseTrustProxy(raw: string | undefined): boolean | number | string[] {
+  const v = raw?.trim();
+  if (!v || v === 'false') return false;
+  if (v === 'true') return true;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
 export function buildApp(options: AppOptions = {}) {
-  const app = Fastify({ bodyLimit: BODY_LIMIT_BYTES });
+  const app = Fastify({
+    bodyLimit: BODY_LIMIT_BYTES,
+    // Fastify accepts a hop count at runtime (via proxy-addr) though its typings omit it.
+    trustProxy: (options.trustProxy ?? parseTrustProxy(process.env.KILO_TRUST_PROXY)) as
+      boolean | string | string[],
+  });
   const repo = options.repository ?? new MemoryServerEventRepository();
   const tokens = options.tokens ?? DeviceTokens.fromEnv(process.env.KILO_DEVICE_TOKENS);
 
@@ -39,14 +64,6 @@ export function buildApp(options: AppOptions = {}) {
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
-
-  // Serialise pushes so concurrent batches never interleave their chain checks.
-  let queue: Promise<unknown> = Promise.resolve();
-  const serial = <T>(task: () => Promise<T>): Promise<T> => {
-    const run = queue.then(task, task);
-    queue = run.catch(() => undefined);
-    return run;
-  };
 
   app.get('/health', async () => ({ status: 'ok' }));
 
@@ -78,13 +95,49 @@ export function buildApp(options: AppOptions = {}) {
     return identity;
   }
 
-  app.post<{ Body: unknown }>('/admin/pairing-codes', async (req, reply) => {
+  /** True when the admin bearer token is valid; otherwise replies 503/401 and returns false. */
+  function adminAuthorized(req: FastifyRequest, reply: FastifyReply): boolean {
     const header = req.headers.authorization;
     const match = typeof header === 'string' ? /^Bearer (.+)$/.exec(header) : null;
-    if (!adminToken) return reply.code(503).send({ error: 'admin_disabled' });
-    if (!match || !safeEqual(match[1]!, adminToken)) {
-      return reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'unauthorized' });
+    if (!adminToken) {
+      void reply.code(503).send({ error: 'admin_disabled' });
+      return false;
     }
+    if (!match || !safeEqual(match[1]!, adminToken)) {
+      void reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'unauthorized' });
+      return false;
+    }
+    return true;
+  }
+
+  app.post<{ Params: { deviceId: string }; Body: unknown }>(
+    '/admin/devices/:deviceId/revoke',
+    async (req, reply) => {
+      if (!adminAuthorized(req, reply)) return reply;
+      const ident = /^[A-Za-z0-9._-]{1,64}$/;
+      const body = req.body as { storeId?: unknown } | null | undefined;
+      if (
+        body !== null &&
+        body !== undefined &&
+        (typeof body !== 'object' || Array.isArray(body))
+      ) {
+        return reply.code(400).send({ error: 'invalid_body' });
+      }
+      const storeId = body?.storeId;
+      if (storeId !== undefined && (typeof storeId !== 'string' || !ident.test(storeId))) {
+        return reply.code(400).send({ error: 'invalid_body', reason: 'invalid storeId' });
+      }
+      if (!ident.test(req.params.deviceId)) {
+        return reply.code(400).send({ error: 'invalid_device' });
+      }
+      const revoked = await repo.revokeDevice(req.params.deviceId, now(), storeId);
+      if (revoked === 0) return reply.code(404).send({ error: 'unknown_device' });
+      return { revoked };
+    },
+  );
+
+  app.post<{ Body: unknown }>('/admin/pairing-codes', async (req, reply) => {
+    if (!adminAuthorized(req, reply)) return reply;
     const body = req.body as { storeId?: unknown; deviceId?: unknown; label?: unknown } | null;
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {
       return reply.code(400).send({ error: 'invalid_body' });
@@ -173,7 +226,7 @@ export function buildApp(options: AppOptions = {}) {
           .send({ error: 'batch_too_large', reason: `at most ${MAX_PUSH_EVENTS} events` });
       }
       const events = body.events as unknown[];
-      const result = await serial(() =>
+      const result = await repo.withDeviceLock(identity.storeId, identity.deviceId, () =>
         ingestEvents(repo, identity.storeId, identity.deviceId, events),
       );
       if (!result.ok) {

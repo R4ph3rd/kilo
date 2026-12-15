@@ -35,7 +35,7 @@ describe('PaymentPanel', () => {
     const validate = screen.getByRole('button', { name: 'Valider le ticket' });
     expect(validate).toBeEnabled();
     await userEvent.click(validate);
-    expect(onValidate).toHaveBeenCalledWith('cash');
+    expect(onValidate).toHaveBeenCalledWith('cash', 19_270_000);
   });
   it('typing on the numpad updates the amount received', async () => {
     render(<PaymentPanel total={5_000_000} />);
@@ -47,7 +47,7 @@ describe('PaymentPanel', () => {
     render(<PaymentPanel total={19_270_000} defaultMethod="card" onValidate={onValidate} />);
     expect(screen.getByText('Saisissez 19,27 € sur le TPE')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Paiement accepté' }));
-    expect(onValidate).toHaveBeenCalledWith('card');
+    expect(onValidate).toHaveBeenCalledWith('card', 19_270_000);
   });
   it('switches method with the segmented control', async () => {
     render(<PaymentPanel total={19_270_000} />);
@@ -68,5 +68,67 @@ describe('PaymentPanel', () => {
     render(<PaymentPanel total={19_270_000} />);
     await userEvent.click(screen.getByRole('button', { name: /^20,00\s€$/ }));
     expect(screen.getByText('0,73 €', { selector: 'output' })).toBeInTheDocument();
+  });
+  it('F4: an over-long defaultReceived is bounded like the keypad, display and amount agree', () => {
+    render(<PaymentPanel total={19_275_000} defaultReceived="999999999999" />);
+    expect(screen.getByLabelText('Reçu')).toHaveTextContent('999999999 €');
+    expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeEnabled();
+    expect(screen.getByText('À rendre')).toBeInTheDocument();
+  });
+  it('F4: an invalid defaultReceived shows nothing instead of an unused amount', () => {
+    render(<PaymentPanel total={19_275_000} defaultReceived="abc" />);
+    expect(screen.getByLabelText('Reçu')).toHaveTextContent('0 €');
+    expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeDisabled();
+  });
+  it('cheque: labelled method, banner with the amount, validates with cheque', async () => {
+    const onValidate = vi.fn();
+    render(<PaymentPanel total={19_270_000} defaultMethod="cheque" onValidate={onValidate} />);
+    expect(screen.getByRole('button', { name: 'Chèque' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/^Chèque de 19,27\s€$/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reçu')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Chèque reçu' }));
+    expect(onValidate).toHaveBeenCalledWith('cheque', 19_270_000);
+  });
+  it('card: states that the amount is typed on the stand-alone terminal', () => {
+    render(<PaymentPanel total={19_270_000} defaultMethod="card" />);
+    expect(screen.getByText(/pas relié à la caisse/)).toBeInTheDocument();
+  });
+  it('methods restricts the offered methods', () => {
+    render(<PaymentPanel total={19_270_000} methods={['cash', 'card']} />);
+    expect(screen.getByRole('button', { name: 'Espèces' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Carte' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chèque' })).not.toBeInTheDocument();
+  });
+  it('methods: a defaultMethod outside the list falls back to the first one', () => {
+    render(<PaymentPanel total={19_270_000} methods={['card', 'cheque']} defaultMethod="cash" />);
+    expect(screen.getByRole('button', { name: 'Carte' })).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('a single method hides the selector', () => {
+    render(<PaymentPanel total={19_270_000} methods={['cheque']} />);
+    expect(screen.queryByRole('group', { name: 'Mode de paiement' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chèque reçu' })).toBeEnabled();
+  });
+  it('cash: onValidate receives the amount received, which may exceed the due amount', async () => {
+    const onValidate = vi.fn();
+    render(<PaymentPanel total={19_270_000} defaultReceived="20" onValidate={onValidate} />);
+    // change shown = received minus due
+    expect(screen.getByText('0,73 €', { selector: 'output' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(onValidate).toHaveBeenCalledWith('cash', 20_000_000);
+  });
+  it('cash: exact amount and card pass the amount due', async () => {
+    const onValidate = vi.fn();
+    render(<PaymentPanel total={19_270_000} defaultReceived="19,27" onValidate={onValidate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(onValidate).toHaveBeenLastCalledWith('cash', 19_270_000);
+    await userEvent.click(screen.getByRole('button', { name: 'Carte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Paiement accepté' }));
+    expect(onValidate).toHaveBeenLastCalledWith('card', 19_270_000);
+  });
+  it('keeps one-argument handlers working', async () => {
+    const onValidate = vi.fn((m: string) => m);
+    render(<PaymentPanel total={5_000_000} defaultReceived="5" onValidate={onValidate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(onValidate.mock.calls[0]?.[0]).toBe('cash');
   });
 });

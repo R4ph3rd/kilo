@@ -3,8 +3,7 @@ import {
   Banner,
   Button,
   DataTable,
-  Dialog,
-  eur,
+  eurPrecise,
   Inline,
   Panel,
   ScanField,
@@ -33,6 +32,11 @@ import {
   type LineInit,
   type ReceivingData,
 } from './model';
+import {
+  SupplierReferenceForm,
+  type ReferenceSuggestion,
+  type ReferenceValues,
+} from './SupplierReferenceForm';
 import { ALLERGENS, ProductForm, type ProductDefaults, type ProductValues } from './ProductForm';
 
 type PackOption = Extract<MatchResult, { step: 'choose-pack' }>['options'][number];
@@ -51,10 +55,11 @@ type Pending =
   | { kind: 'choose'; options: PackOption[]; decoded: DecodedScan; raw: string }
   | {
       kind: 'other';
-      gtin: string;
+      /** Null when the product was picked by name: the reference then carries no code. */
+      gtin: string | null;
       productId: string;
       sourceIds: string[];
-      decoded: DecodedScan;
+      decoded: DecodedScan | null;
       raw: string;
     }
   | { kind: 'search'; gtin: string }
@@ -340,19 +345,30 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       });
     });
 
-  const confirmOther = (p: Extract<Pending, { kind: 'other' }>) =>
+  const suggestFor = (p: Extract<Pending, { kind: 'other' }>): ReferenceSuggestion => {
+    const source = data.supplierProducts.get(p.sourceIds[0] ?? '');
+    const unit = data.products.get(p.productId)?.saleUnit;
+    const size = unit === 'kg' ? source?.packSizeGrams : source?.packSizeUnits;
+    return {
+      packSize: size ? String(unit === 'kg' ? size : size / 1000) : '',
+      price: source ? microsToInput(source.purchasePriceHtMicros) : '',
+      fromOther: source !== undefined,
+    };
+  };
+
+  const confirmOther = (p: Extract<Pending, { kind: 'other' }>, v: ReferenceValues) =>
     guard(async () => {
       const s = await kilo.state();
-      const source = s.supplierProducts.get(p.sourceIds[0] ?? '');
       const product = s.products.get(p.productId);
-      if (!source || !product) return;
+      if (!product) return;
+      // The receiver confirmed or edited the suggested pack size and price: they are not copied.
       const sp = await kilo.createSupplierProduct({
         supplierId,
         productId: product.id,
         gtin: p.gtin,
-        packSizeGrams: source.packSizeGrams,
-        packSizeUnits: source.packSizeUnits,
-        purchasePriceHtMicros: source.purchasePriceHtMicros,
+        packSizeGrams: product.saleUnit === 'kg' ? v.packSizeAmount : null,
+        packSizeUnits: product.saleUnit === 'kg' ? null : v.packSizeAmount,
+        purchasePriceHtMicros: v.priceMicros,
       });
       setPending({
         kind: 'line',
@@ -405,18 +421,23 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const pickByName = (hit: NameHit) =>
     guard(async () => {
       const s = await kilo.state();
-      let sp = hit.sp;
+      const sp = hit.sp;
       if (!sp) {
-        // Product known from another supplier: add this supplier's reference, no code involved.
-        const source = [...s.supplierProducts.values()].find((x) => x.productId === hit.product.id);
-        sp = await kilo.createSupplierProduct({
-          supplierId,
-          productId: hit.product.id,
+        // Known from another supplier only: the reference is created after the receiver confirms
+        // its pack size and price (suggested from the other supplier, never copied silently).
+        const sourceIds = [...s.supplierProducts.values()]
+          .filter((x) => x.productId === hit.product.id)
+          .map((x) => x.id);
+        setScan({ state: 'matched', message: hit.product.name });
+        setPending({
+          kind: 'other',
           gtin: null,
-          packSizeGrams: source?.packSizeGrams ?? null,
-          packSizeUnits: source?.packSizeUnits ?? null,
-          purchasePriceHtMicros: source?.purchasePriceHtMicros ?? 0,
+          productId: hit.product.id,
+          sourceIds,
+          decoded: null,
+          raw: '',
         });
+        return;
       }
       setScan({ state: 'matched', message: hit.product.name });
       setPending({
@@ -424,7 +445,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         spId: sp.id,
         product: hit.product.name,
         packaging: packLabel(sp, hit.product),
-        match: hit.sp ? 'edit' : 'gtin',
+        match: 'edit',
         init: initFromScan(
           null,
           hit.product,
@@ -521,7 +542,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       qty: qty === null ? '' : fmtQty(qty, unit),
       lot: l.lotNumber ?? '',
       dlc: l.expiry ? frDate(l.expiry) : '',
-      price: eur(l.priceMicros),
+      price: eurPrecise(l.priceMicros),
       bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
       actions: (
         <Button variant="secondary" icon="edit" onClick={() => setEditing((cur) => [...cur, l.id])}>
@@ -638,17 +659,18 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         </Panel>
       )}
       {pending?.kind === 'other' && (
-        <Dialog
-          title={t('receiving.other.title')}
-          confirmLabel={t('receiving.other.confirm')}
-          onConfirm={() => void confirmOther(pending)}
-          onCancel={() => setPending(null)}
-        >
-          {t('receiving.other.body', {
-            product: data.products.get(pending.productId)?.name ?? '',
-            supplier: info.supplierName,
-          })}
-        </Dialog>
+        <SupplierReferenceForm
+          key={pending.productId}
+          product={data.products.get(pending.productId)?.name ?? ''}
+          supplier={info.supplierName}
+          saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
+          suggestion={suggestFor(pending)}
+          onSubmit={(v) => void confirmOther(pending, v)}
+          onCancel={() => {
+            setPending(null);
+            setScan({ state: 'idle' });
+          }}
+        />
       )}
       {pending?.kind === 'create' && (
         <ProductForm

@@ -1,13 +1,11 @@
 # Status
 
-- Current milestone: M0 Foundations
-- Plan: `docs/plans/m0-foundations.md`
-- Feature branch: `kilo/m0-foundations`
-- Working branch: `claude/vibrant-rubin-wv6b4n`
-- Review round: 3 (in progress). Round 1 CHANGES_REQUESTED → K-PLT-008, K-DSY-002, K-PLT-009, K-PLT-010. Round 2 CHANGES_REQUESTED (Android release job) → K-PLT-011 (build-agent: F1 F2), K-PLT-012 (backend-builder: F3 F7), K-DSY-003 (design-system-agent: F5 F10 F8 wording).
-- Routing notes are kept here, not in reviewer-owned review files (round 2 F9).
+- M1 Platform and receiving: DONE. Round 2 APPROVE; merged to `main` 2026-12-15 (CI run 49540781496 green, human packet `docs/reviews/m1-receiving-human-packet.md`).
+- M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
+- M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
+- Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
-## Tasks
+## M0 tasks
 
 | ID | Owner | Model | State |
 | --- | --- | --- | --- |
@@ -46,18 +44,40 @@
 - Bin QR code vs dropdown
 - Pilot stores
 
-## M1 (started in parallel on worktrees, merged after M0 lands)
+## M1 tasks
 
 | ID | Owner | Model | State |
 | --- | --- | --- | --- |
-| K-RCV-001 | backend-builder | sonnet | DONE (ccf5483) |
-| K-ANA-002 | analysis-agent | sonnet | DONE (2d428d8) |
-| K-RCV-002 | backend-builder | sonnet | DONE (948343f) |
-| K-PLT-005 | backend-builder | sonnet | DONE (4c45e63, +a69e9f1) |
-| K-PLT-006 | backend-builder | sonnet | IN_PROGRESS |
-| K-RCV-003 | frontend-builder | sonnet | IN_PROGRESS (hit usage limit 06:xx UTC, WIP saved on branch kilo/wip-rcv-003, resumed 07:03) |
-| K-PLT-006b | build-agent | haiku | DONE (e66f0b2) |
-| K-RCV-004 | frontend-builder | sonnet | TODO |
+| K-RCV-001 | backend-builder | sonnet | DONE |
+| K-ANA-002 | analysis-agent | sonnet | DONE |
+| K-RCV-002 | backend-builder | sonnet | DONE |
+| K-PLT-005 | backend-builder | sonnet | DONE |
+| K-PLT-006 | backend-builder | sonnet | DONE |
+| K-RCV-003 | frontend-builder | sonnet | DONE |
+| K-DSY-004 | design-system-agent | sonnet | DONE (e9036e1, +4728cbf exports) |
+| K-PLT-013 | backend-builder | sonnet | DONE (5b621de) |
+| K-RCV-004 | frontend-builder | sonnet | DONE (a27b25a; e2e 8/8, 20-line delivery 6.6-8.5 s) |
+| K-DSY-005 | design-system-agent | sonnet | DONE (f179bcf, Numpad mask/integer/keyboard) |
+| K-RCV-005 | frontend-builder | sonnet | IN_PROGRESS (PIN on masked Numpad) |
+
+M0 fix tasks after round 3: K-PLT-014a/b/c (Android probe, runner sdkmanager, `platforms;android-37.0`) DONE.
+
+## M2 tasks
+
+| ID | Owner | Model | Wave | State |
+| --- | --- | --- | --- | --- |
+| K-POS-001 | backend-builder | sonnet | 1 | DONE |
+| K-ANA-003 | analysis-agent | sonnet | 1 | DONE |
+| K-DSY-006 | design-system-agent | sonnet | 1 | DONE |
+| K-PLT-015 | backend-builder | sonnet | 1 | DONE |
+| K-PLT-016 | build-agent | haiku | 1 | DONE |
+| K-POS-002 | backend-builder | sonnet | 2 | DONE |
+| K-PLT-017 | backend-builder | sonnet | 2 | SUPERSEDED |
+| K-POS-003 | frontend-builder | sonnet | 3 | DONE |
+| K-POS-004 | frontend-builder | sonnet | 4 | DONE |
+
+M2 human decisions with defaults are listed in the plan (FISCAL Z content, cancelled lines recorded, ticket numbering, line rounding, discount split, zero-stock allocation, payment methods).
+Question from K-RCV-004: may the receiver role access Étiquettes? Default: manager-only.
 
 ## Resume notes
 

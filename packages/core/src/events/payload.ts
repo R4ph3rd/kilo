@@ -80,6 +80,9 @@ const productFields: Shape = {
   allergens: arrayOf(anyStr),
   defaultOrigin: optional(anyStr),
   dlcKind,
+  itemCode: optional((v) =>
+    typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
+  ),
 };
 const { id: _pid, ...productChangeFields } = productFields;
 void _pid;
@@ -132,14 +135,60 @@ const saleLine = obj({
   vatBps: nonNegInt,
   totalMicros: int,
   allocations: arrayOf(obj({ lotId: str, quantity: qty })),
+  kind: optional(oneOf('unit', 'weight', 'free', 'label_price', 'label_weight')),
+  grossGrams: optional(nonNegInt),
+  tareGrams: optional(nonNegInt),
+  discountMicros: optional(int),
+  categoryId: optional(anyStr),
+  quantityDerived: optional(bool),
+  stockFlag: optional(oneOf('no_price_snapshot')),
+});
+const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
+const vatLine = obj({ vatBps: nonNegInt, baseHtMicros: int, vatMicros: int, ttcMicros: int });
+const discount = obj({
+  scope: oneOf('ticket', 'line'),
+  lineId: optional(str),
+  type: oneOf('percent', 'amount'),
+  bps: optional(nonNegInt),
+  amountMicros: int,
 });
 const sale = obj({
   id: str,
   at: str,
   lines: arrayOf(saleLine),
   totalMicros: int,
-  payments: arrayOf(obj({ method: oneOf('cash', 'card', 'voucher'), amountMicros: int })),
+  payments: arrayOf(obj({ method: paymentMethod, amountMicros: int })),
+  ticketNumber: optional(nonNegInt),
+  deviceId: optional(str),
+  businessDay: optional(str),
+  cancelledLines: optional(arrayOf(saleLine)),
+  discounts: optional(arrayOf(discount)),
+  vat: optional(arrayOf(vatLine)),
+  changeMicros: optional(int),
+  cashierId: optional(str),
 });
+const zTotals: Check = (v) => {
+  if (!isObj(v)) return 'object';
+  for (const k of [
+    'salesCount',
+    'refundsCount',
+    'abandonedCount',
+    'cancelledLinesCount',
+    'salesTotalMicros',
+    'refundsTotalMicros',
+    'netTotalMicros',
+    'openingFloatMicros',
+    'cashExpectedMicros',
+  ]) {
+    if (!Number.isSafeInteger(v[k])) return `${k}: integer`;
+  }
+  const by = arrayOf(
+    obj({ method: paymentMethod, salesMicros: int, refundsMicros: int, netMicros: int }),
+  )(v.byMethod);
+  if (by) return `byMethod: ${by}`;
+  const bv = arrayOf(vatLine)(v.byVat);
+  return bv ? `byVat: ${bv}` : undefined;
+};
 const credential = obj({
   algo: oneOf('PBKDF2-SHA256'),
   iterations: posInt,
@@ -223,9 +272,33 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     saleId: str,
     lines: arrayOf(obj({ saleLineId: str, quantity: qty, amountMicros: int })),
     totalMicros: int,
+    method: optional(paymentMethod),
+    vat: optional(arrayOf(vatLine)),
+    businessDay: optional(str),
+    deviceId: optional(str),
+    restocked: optional(arrayOf(str)),
+  }),
+  'sale.abandoned': obj({
+    ticketId: str,
+    deviceId: str,
+    businessDay: str,
+    cashierId: nullable(str),
+    lines: arrayOf(saleLine),
+    totalMicros: int,
+    reason: nullable(anyStr),
+    openedAt: optional(str),
   }),
   'cash.drawer_opened': obj({ reason: oneOf('sale', 'manual') }),
-  'day.closed': obj({ day: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
+  'day.closed': obj({
+    day: str,
+    salesCount: nonNegInt,
+    totalMicros: int,
+    headHash: str,
+    z: optional(zTotals),
+    countedCashMicros: optional(int),
+    cashGapMicros: optional(int),
+    deviceId: optional(str),
+  }),
   'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
   'label.queued': obj({ job: printJob }),
   'label.printed': obj({ jobId: str }),
@@ -234,9 +307,9 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   'settings.changed': obj({
     key: str,
     value: (v) =>
-      v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v)
+      v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isSafeInteger(v)
         ? undefined
-        : 'string|number|boolean|null',
+        : 'string|integer|boolean|null',
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
 };

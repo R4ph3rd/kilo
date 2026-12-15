@@ -1,4 +1,5 @@
 import type { Micros } from '../money.js';
+import type { ZTotals } from '../pos/closing.js';
 import type { Grams, MilliUnits } from '../quantity.js';
 import type {
   CodeAlias,
@@ -10,8 +11,11 @@ import type {
   IsoDate,
   Lot,
   PrintJob,
+  PaymentMethod,
   Product,
   Sale,
+  SaleLine,
+  VatBreakdownLine,
   Supplier,
   SupplierProduct,
   User,
@@ -33,7 +37,10 @@ export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return'
 export interface EventPayloads {
   'supplier.created': { supplier: Supplier };
   'product.created': { product: Product };
-  'product.updated': { productId: Id; changes: Partial<Omit<Product, 'id'>> };
+  'product.updated': {
+    productId: Id;
+    changes: Partial<Omit<Product, 'id' | 'itemCode'>> & { itemCode?: string | null };
+  };
   'supplier_product.created': { supplierProduct: SupplierProduct };
   'supplier_product.price_updated': {
     supplierProductId: Id;
@@ -74,9 +81,41 @@ export interface EventPayloads {
     saleId: Id;
     lines: { saleLineId: Id; quantity: Grams | MilliUnits; amountMicros: Micros }[];
     totalMicros: Micros;
+    /** How the money went back. Optional for events written before M2. */
+    method?: PaymentMethod;
+    /** VAT included in the refund, per rate. */
+    vat?: VatBreakdownLine[];
+    /** Business day (Europe/Paris, after the last Z) and device of the refund. */
+    businessDay?: string;
+    deviceId?: string;
+    /** Per refunded line: true when the goods went back to stock. */
+    restocked?: Id[];
+  };
+  // FISCAL: abandoned tickets with lines are recorded, never dropped.
+  'sale.abandoned': {
+    ticketId: Id;
+    deviceId: string;
+    businessDay: string;
+    cashierId: Id | null;
+    lines: SaleLine[];
+    totalMicros: Micros;
+    reason: string | null;
+    /** When the lost ticket was opened (recovered tickets only); absent on older events. */
+    openedAt?: string;
   };
   'cash.drawer_opened': { reason: 'sale' | 'manual' };
-  'day.closed': { day: string; salesCount: number; totalMicros: Micros; headHash: string };
+  // FISCAL: Z closing. `z` carries the Z totals (absent on events written before M2).
+  'day.closed': {
+    day: string;
+    salesCount: number;
+    totalMicros: Micros;
+    headHash: string;
+    z?: ZTotals;
+    /** FISCAL: cash counted at closing and the gap (counted minus expected). Absent before M2. */
+    countedCashMicros?: Micros;
+    cashGapMicros?: Micros;
+    deviceId?: string;
+  };
   'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
   'label.queued': { job: PrintJob };
   'label.printed': { jobId: Id };
@@ -107,6 +146,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'price.rejected': true,
   'sale.completed': true,
   'sale.refunded': true,
+  'sale.abandoned': true,
   'cash.drawer_opened': true,
   'day.closed': true,
   'month.closed': true,

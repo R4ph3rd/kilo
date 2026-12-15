@@ -194,7 +194,10 @@ describe('roles', () => {
 
   it('cashier sees only Vente', async () => {
     const nav = await open('Bob', '567890');
-    expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([t('nav.sale')]);
+    expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      t('nav.sale'),
+      t('nav.returns'),
+    ]);
   });
 
   it('receiver sees Réception and Stock and lands on one of them', async () => {

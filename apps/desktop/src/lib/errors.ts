@@ -15,7 +15,15 @@ export class UiError extends Error {
  */
 export function errorMessage(e: unknown): string {
   if (e instanceof UiError) return e.message;
-  if (e instanceof KiloError) return t(`error.${e.code}`);
+  if (e instanceof KiloError) {
+    // Core rule detail (ticket and refund rules) has a more precise sentence when one exists.
+    if (e.detail) {
+      const key = `pos.err.${e.code}.${e.detail}`;
+      const precise = t(key);
+      if (precise !== key) return precise;
+    }
+    return t(`error.${e.code}`);
+  }
   return t('error.unknown');
 }
 

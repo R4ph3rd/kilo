@@ -8,7 +8,7 @@ export interface StoredEvent {
 
 /**
  * Server-side event persistence. Add-only (invariants 1 and 10): no update, no delete.
- * The PostgreSQL adapter arrives in M5; this interface is its contract.
+ * Implementations: `MemoryServerEventRepository` (tests, dev) and `PostgresRepository`.
  */
 export interface PairingCodeRecord {
   /** SHA-256 hex of the normalised code. The code itself is never stored. */
@@ -35,7 +35,10 @@ export interface DeviceRegistry {
   /** Atomically removes and returns the code if it exists and has not expired at `now`. */
   consumePairingCode(codeHash: string, now: number): Promise<PairingCodeRecord | undefined>;
   saveToken(record: TokenRecord): Promise<void>;
+  /** Returns the token unless it has been revoked. */
   findToken(tokenHash: string): Promise<TokenRecord | undefined>;
+  /** Revokes every token of the device (in one store when given). Returns how many were revoked. */
+  revokeDevice(deviceId: string, now: number, storeId?: string): Promise<number>;
 }
 
 export interface ServerEventRepository extends DeviceRegistry {
@@ -51,8 +54,30 @@ export interface ServerEventRepository extends DeviceRegistry {
   ): Promise<{ items: StoredEvent[]; more: boolean }>;
   /** Highest serverSeq of the store (0 when empty). */
   head(storeId: string): Promise<number>;
+  /**
+   * Runs `task` while holding an exclusive lock on the device's chain, so the chain checks of
+   * `ingestEvents` and the following `addAll` are atomic across concurrent pushes (and, for
+   * PostgreSQL, across server processes).
+   */
+  withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T>;
   /** Every event of a store, grouped by device and sorted by seq. */
   byDevice(storeId: string): Promise<Map<string, KiloEvent[]>>;
+}
+
+/** In-process FIFO lock per key. */
+export class KeyedMutex {
+  private readonly tails = new Map<string, Promise<unknown>>();
+
+  async run<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const run = (this.tails.get(key) ?? Promise.resolve()).then(task, task);
+    const tail = run.catch(() => undefined);
+    this.tails.set(key, tail);
+    try {
+      return await run;
+    } finally {
+      if (this.tails.get(key) === tail) this.tails.delete(key);
+    }
+  }
 }
 
 export class MemoryServerEventRepository implements ServerEventRepository {
@@ -61,6 +86,24 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   private readonly slots = new Map<string, KiloEvent>();
   private readonly codes = new Map<string, PairingCodeRecord>();
   private readonly tokenRecords = new Map<string, TokenRecord>();
+  private readonly revoked = new Set<string>();
+  private readonly heads = new Map<string, number>();
+  private readonly mutex = new KeyedMutex();
+
+  withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T> {
+    return this.mutex.run(`${storeId}#${deviceId}`, task);
+  }
+
+  async revokeDevice(deviceId: string, _now: number, storeId?: string): Promise<number> {
+    let n = 0;
+    for (const rec of this.tokenRecords.values()) {
+      if (rec.deviceId !== deviceId || (storeId !== undefined && rec.storeId !== storeId)) continue;
+      if (this.revoked.has(rec.tokenHash)) continue;
+      this.revoked.add(rec.tokenHash);
+      n++;
+    }
+    return n;
+  }
 
   async savePairingCode(record: PairingCodeRecord): Promise<void> {
     this.codes.set(record.codeHash, { ...record });
@@ -80,7 +123,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
 
   async findToken(tokenHash: string): Promise<TokenRecord | undefined> {
     const rec = this.tokenRecords.get(tokenHash);
-    return rec && { ...rec };
+    return rec && !this.revoked.has(tokenHash) ? { ...rec } : undefined;
   }
 
   async byId(storeId: string, id: string): Promise<KiloEvent | undefined> {
@@ -94,17 +137,25 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   }
 
   async addAll(storeId: string, events: KiloEvent[]): Promise<number[]> {
+    const batchIds = new Set<string>();
+    const batchSlots = new Set<string>();
     for (const e of events) {
+      const slot = `${storeId}#${e.deviceId}#${e.seq}`;
       if (
         this.ids.has(`${storeId}#${e.id}`) ||
-        this.slots.has(`${storeId}#${e.deviceId}#${e.seq}`)
+        this.slots.has(slot) ||
+        batchIds.has(e.id) ||
+        batchSlots.has(slot)
       ) {
         throw new Error(`Refusing to overwrite event ${e.id}`);
       }
+      batchIds.add(e.id);
+      batchSlots.add(slot);
     }
     return events.map((event) => {
       const stored = structuredClone(event);
-      const serverSeq = this.log.length + 1;
+      const serverSeq = (this.heads.get(storeId) ?? 0) + 1;
+      this.heads.set(storeId, serverSeq);
       this.log.push({ storeId, serverSeq, event: stored });
       this.ids.set(`${storeId}#${stored.id}`, stored);
       this.slots.set(`${storeId}#${stored.deviceId}#${stored.seq}`, stored);
@@ -119,9 +170,8 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   ): Promise<{ items: StoredEvent[]; more: boolean }> {
     const items: StoredEvent[] = [];
     let more = false;
-    for (let i = Math.max(0, after); i < this.log.length; i++) {
-      const row = this.log[i]!;
-      if (row.storeId !== storeId) continue;
+    for (const row of this.log) {
+      if (row.storeId !== storeId || row.serverSeq <= after) continue;
       if (items.length >= limit) {
         more = true;
         break;
@@ -132,10 +182,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   }
 
   async head(storeId: string): Promise<number> {
-    for (let i = this.log.length - 1; i >= 0; i--) {
-      if (this.log[i]!.storeId === storeId) return this.log[i]!.serverSeq;
-    }
-    return 0;
+    return this.heads.get(storeId) ?? 0;
   }
 
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {

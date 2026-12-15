@@ -87,4 +87,88 @@ describe('TicketPanel', () => {
       vi.unstubAllEnvs();
     }
   });
+  it('F6: hides a discount line that rounds to 0,00 €', () => {
+    const { container } = render(<TicketPanel number="1" lines={lines} discount={4_999} />);
+    expect(container.querySelector('.kl-ticket__row')).toBeNull();
+    expect(screen.queryByText(/−0,00/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Encaisser 14,47\s€$/ })).toBeInTheDocument();
+  });
+  it('shows a discount of exactly half a cent (rounds to 0,01 €)', () => {
+    render(<TicketPanel number="1" lines={lines} discount={5_000} />);
+    expect(screen.getByText('−0,01 €')).toBeInTheDocument();
+  });
+  it('shows the ticket number in the header slot', () => {
+    render(<TicketPanel number="0148" ticketNumber="2026-000123" lines={lines} />);
+    expect(screen.getByText(/N° 2026-000123/)).toBeInTheDocument();
+    expect(screen.getByText('Ticket 0148')).toBeInTheDocument();
+  });
+  it('a cancelled line is shown struck and left out of the total and the count', () => {
+    const { container } = render(
+      <TicketPanel
+        number="1"
+        lines={[
+          ...lines,
+          { name: 'Œufs x6', detail: '1 × 3,20 €', total: 3_200_000, voided: true },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll('.kl-line.is-void')).toHaveLength(1);
+    expect(screen.getByText('2 lignes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Encaisser 14,47\s€$/ })).toBeInTheDocument();
+  });
+  it('renders line discount, tare, net weight and origin on bulk lines', () => {
+    render(
+      <TicketPanel
+        number="1"
+        lines={[
+          {
+            name: 'Lentilles vertes',
+            detail: '0,742 kg × 6,30 €/kg',
+            total: 4_170_000,
+            discount: 500_000,
+            tare: '0,412',
+            net: '0,742',
+            origin: 'France',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/Tare 0,412 kg · Net 0,742 kg · Origine : France/)).toBeInTheDocument();
+    expect(screen.getByText('Remise −0,50 €')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Encaisser 4,17\s€$/ })).toBeInTheDocument();
+  });
+  it('selects a line by id and shows its actions', async () => {
+    const onSelectLine = vi.fn();
+    render(
+      <TicketPanel
+        number="1"
+        selectedLineId="b"
+        onSelectLine={onSelectLine}
+        lines={[
+          { id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 },
+          {
+            id: 'b',
+            name: 'Lentilles',
+            detail: 'd',
+            total: 2_000_000,
+            actions: <span>Remise ligne</span>,
+          },
+          { name: 'Orpheline', detail: 'd', total: 3_000_000 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Lentilles/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('Remise ligne')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Riz/, pressed: false }));
+    expect(onSelectLine).toHaveBeenCalledWith('a');
+    expect(
+      screen.queryByRole('button', { name: /Orpheline/, pressed: false }),
+    ).not.toBeInTheDocument();
+  });
+  it('without onSelectLine lines are not selectable', () => {
+    render(
+      <TicketPanel number="1" lines={[{ id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 }]} />,
+    );
+    expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument();
+  });
 });

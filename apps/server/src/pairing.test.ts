@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import type { EventDraft } from '@kilo/core';
 import {
   HttpTransport,
@@ -12,13 +12,13 @@ import { DeviceTokens } from './auth';
 import { PAIRING_ALPHABET } from './pairing';
 import { parsePairArgs, runPair } from './pair';
 import { sha256Hex } from './pairing';
-import { MemoryServerEventRepository } from './repository';
+import { describeRepos, newRepo } from './test-support';
 
 const ADMIN = 'admin-secret';
 const adminHeaders = { authorization: `Bearer ${ADMIN}` };
 
-function setup(opts: { now?: () => number } = {}) {
-  const repository = new MemoryServerEventRepository();
+async function setup(opts: { now?: () => number } = {}) {
+  const repository = await newRepo();
   let clock = 1_000_000;
   const app = buildApp({
     repository,
@@ -28,7 +28,7 @@ function setup(opts: { now?: () => number } = {}) {
   });
   return { app, repository, advance: (ms: number) => (clock += ms) };
 }
-type Ctx = ReturnType<typeof setup>;
+type Ctx = Awaited<ReturnType<typeof setup>>;
 
 const issue = async (c: Ctx, body: object = { storeId: 'store-1' }) => {
   const res = await c.app.inject({
@@ -55,9 +55,9 @@ const inProcessFetch =
     return { status: res.statusCode, json: async () => res.json() };
   };
 
-describe('admin pairing codes', () => {
+describeRepos('admin pairing codes', () => {
   it('issues an 8 character code from the unambiguous alphabet, expiring in 15 minutes', async () => {
-    const c = setup();
+    const c = await setup();
     const { res, json } = await issue(c);
     expect(res.statusCode).toBe(200);
     expect(json.code).toHaveLength(8);
@@ -67,7 +67,7 @@ describe('admin pairing codes', () => {
   });
 
   it('requires the admin token, and is disabled without one', async () => {
-    const c = setup();
+    const c = await setup();
     const noAuth = await c.app.inject({
       method: 'POST',
       url: '/admin/pairing-codes',
@@ -81,7 +81,7 @@ describe('admin pairing codes', () => {
       payload: { storeId: 's' },
     });
     expect(wrong.statusCode).toBe(401);
-    const off = buildApp({ tokens: new DeviceTokens({}) });
+    const off = buildApp({ tokens: new DeviceTokens({}), repository: await newRepo() });
     const disabled = await off.inject({
       method: 'POST',
       url: '/admin/pairing-codes',
@@ -92,7 +92,7 @@ describe('admin pairing codes', () => {
   });
 
   it('validates the body', async () => {
-    const c = setup();
+    const c = await setup();
     for (const body of [
       {},
       { storeId: '' },
@@ -105,19 +105,19 @@ describe('admin pairing codes', () => {
   });
 
   it('does not store the code or the token in clear', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c);
     const body = (await pair(c, json.code)).json() as { token: string };
-    const repo = c.repository as unknown as Record<string, Map<string, unknown>>;
-    expect(JSON.stringify([...repo.tokenRecords!.values()])).not.toContain(body.token);
-    expect(repo.tokenRecords!.has(sha256Hex(body.token))).toBe(true);
-    expect(repo.codes!.size).toBe(0);
+    expect(await c.repository.findToken(sha256Hex(body.token))).toBeDefined();
+    expect(await c.repository.findToken(body.token)).toBeUndefined();
+    // The code is burned: its hash no longer resolves.
+    expect(await c.repository.consumePairingCode(sha256Hex(json.code), 1_000_001)).toBeUndefined();
   });
 });
 
-describe('POST /pair', () => {
+describeRepos('POST /pair', () => {
   it('returns store, device and a 32 byte base64url token', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c, { storeId: 'store-1', deviceId: 'dev-9', label: 'Caisse 1' });
     const res = await pair(c, json.code);
     expect(res.statusCode).toBe(200);
@@ -128,7 +128,7 @@ describe('POST /pair', () => {
   });
 
   it('generates a device id when none is given, and tolerates lowercase and dashes', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c);
     const typed = `${json.code.slice(0, 4)}-${json.code.slice(4)}`.toLowerCase();
     const body = (await pair(c, typed)).json() as { deviceId: string };
@@ -136,14 +136,14 @@ describe('POST /pair', () => {
   });
 
   it('rejects reuse', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c);
     expect((await pair(c, json.code)).statusCode).toBe(200);
     expect((await pair(c, json.code)).statusCode).toBe(400);
   });
 
   it('rejects an expired code', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c);
     c.advance(15 * 60_000 + 1);
     const res = await pair(c, json.code);
@@ -152,14 +152,14 @@ describe('POST /pair', () => {
   });
 
   it('rejects malformed codes', async () => {
-    const c = setup();
+    const c = await setup();
     for (const code of [undefined, 42, '', 'SHORT', 'ABCD234O']) {
       expect((await pair(c, code)).statusCode).toBe(400);
     }
   });
 
   it('locks an IP out after 5 failures for 15 minutes, per IP', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c);
     for (let i = 0; i < 5; i++) expect((await pair(c, 'AAAAAAAA')).statusCode).toBe(400);
     const locked = await pair(c, json.code);
@@ -178,7 +178,7 @@ const draft = (n: number): EventDraft => ({
   payload: { key: 'k', value: n },
 });
 
-describe('scoped tokens (F12)', () => {
+describeRepos('scoped tokens (F12)', () => {
   async function paired(c: Ctx, storeId: string, deviceId: string) {
     const { json } = await issue(c, { storeId, deviceId });
     return (await pair(c, json.code)).json() as {
@@ -190,7 +190,7 @@ describe('scoped tokens (F12)', () => {
   const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 
   it('refuses unknown tokens and a token on another store', async () => {
-    const c = setup();
+    const c = await setup();
     const a = await paired(c, 'store-1', 'A');
     const get = (store: string, token: string) =>
       c.app.inject({ method: 'GET', url: `/v1/stores/${store}/events`, headers: auth(token) });
@@ -200,7 +200,7 @@ describe('scoped tokens (F12)', () => {
   });
 
   it('pulls only its own store, even when another store has events', async () => {
-    const c = setup();
+    const c = await setup();
     const a = await paired(c, 'store-1', 'A');
     const b = await paired(c, 'store-2', 'B');
     const engineFor = (id: typeof a, t = 1) => {
@@ -229,7 +229,7 @@ describe('scoped tokens (F12)', () => {
   });
 
   it('refuses to push as another device or with foreign events', async () => {
-    const c = setup();
+    const c = await setup();
     const a = await paired(c, 'store-1', 'A');
     const b = await paired(c, 'store-1', 'B');
     const bStore = new MemoryEventStore({ storeId: 'store-1', deviceId: 'B' });
@@ -249,7 +249,7 @@ describe('scoped tokens (F12)', () => {
   });
 
   it('keeps KILO_DEVICE_TOKENS working next to issued tokens', async () => {
-    const repository = new MemoryServerEventRepository();
+    const repository = await newRepo();
     const app = buildApp({
       repository,
       adminToken: ADMIN,
@@ -264,9 +264,9 @@ describe('scoped tokens (F12)', () => {
   });
 });
 
-describe('pairDevice against buildApp', () => {
+describeRepos('pairDevice against buildApp', () => {
   it('returns the identity through an in-process fetch', async () => {
-    const c = setup();
+    const c = await setup();
     const { json } = await issue(c, { storeId: 'store-1' });
     const id = await pairDevice('http://localhost:3000', json.code, inProcessFetch(c.app));
     expect(id.storeId).toBe('store-1');
@@ -277,7 +277,7 @@ describe('pairDevice against buildApp', () => {
   });
 
   it('pairs two devices, then a SyncEngine with the returned identity pushes and pulls', async () => {
-    const c = setup();
+    const c = await setup();
     const fetchFn = inProcessFetch(c.app);
     const ids: Awaited<ReturnType<typeof pairDevice>>[] = [];
     for (const deviceId of ['A', 'B']) {
@@ -314,7 +314,7 @@ describe('pairDevice against buildApp', () => {
   });
 });
 
-describe('pair CLI', () => {
+describeRepos('pair CLI', () => {
   it('parses arguments after a pnpm separator', () => {
     expect(parsePairArgs(['--', '--store', 'store-1'], {})).toMatchObject({
       store: 'store-1',
@@ -324,7 +324,7 @@ describe('pair CLI', () => {
   });
 
   it('asks the admin endpoint for a code', async () => {
-    const c = setup();
+    const c = await setup();
     const out = await runPair({ store: 'store-1', url: 'http://x' }, ADMIN, (async (
       url: string,
       init: { method: string; headers: Record<string, string>; body: string },

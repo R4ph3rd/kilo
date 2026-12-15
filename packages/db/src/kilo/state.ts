@@ -7,14 +7,39 @@ import type {
   Id,
   KiloEvent,
   Lot,
+  PriceSnapshot,
   PrintJob,
   Product,
+  Sale,
   Supplier,
   SupplierProduct,
   User,
 } from '@kilo/core';
-import { validateEventPayload } from '@kilo/core';
+import type { EventPayloads } from '@kilo/core';
+import { LOW_STOCK_PREFIX, validateEventPayload, type SettingValue } from '@kilo/core';
 import { parisDay } from './dates.js';
+
+export type RefundRecord = EventPayloads['sale.refunded'] & {
+  at: string;
+  deviceId: string;
+  businessDay: string;
+};
+
+export interface SaleRecord {
+  sale: Sale;
+  deviceId: string;
+  businessDay: string;
+  /** Position in the event stream, for stable ordering. */
+  pos: number;
+}
+
+export interface ClosureRecord {
+  at: string;
+  deviceId: string;
+  payload: EventPayloads['day.closed'];
+}
+
+export const dayKey = (deviceId: string, day: string): string => `${deviceId}|${day}`;
 
 export interface DeliveryState {
   delivery: Delivery;
@@ -23,6 +48,12 @@ export interface DeliveryState {
   /** Ids of lines replaced by a later line. */
   replaced: Set<Id>;
   validatedAt: string | null;
+}
+
+interface FillRef {
+  at: string;
+  id: Id;
+  fill: ContainerFill;
 }
 
 export interface ContainerState {
@@ -89,13 +120,77 @@ export class KiloState {
   readonly lotIndex = new Map<Id, LotEntry[]>();
   /** Index `${productId}|${day}` -> sale allocations (Europe/Paris day). */
   readonly salesByProductDay = new Map<string, SaleEntry[]>();
+  /** Lots per product, in creation order. */
+  readonly lotsByProduct = new Map<Id, Id[]>();
+  /** Latest container fill time per lot. */
+  readonly lastFillByLot = new Map<Id, string>();
+  /** Price snapshots by id, built from price.proposed + price.validated (either order). */
+  readonly snapshots = new Map<Id, PriceSnapshot>();
+  /** Snapshots per product, sorted by validity start. */
+  readonly snapshotsByProduct = new Map<Id, PriceSnapshot[]>();
+  private readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
+  private readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  readonly salesById = new Map<Id, SaleRecord>();
+  /** `${deviceId}|${day}` -> sales, in event order. */
+  readonly salesByDay = new Map<string, SaleRecord[]>();
+  /** Last ticket number per device (unbroken sequence). */
+  readonly ticketCounter = new Map<string, number>();
+  readonly refundsBySale = new Map<Id, RefundRecord[]>();
+  readonly refundsByDay = new Map<string, RefundRecord[]>();
+  readonly abandonedByDay = new Map<string, EventPayloads['sale.abandoned'][]>();
+  /** First `sale.abandoned` event of each ticket id (a ticket has one outcome). */
+  readonly abandonedByTicket = new Map<Id, KiloEvent>();
+  /** Current settings (`settings.changed`), last write wins by event order. */
+  readonly settings = new Map<string, SettingValue>();
+  /** Product id by in-store weighed-label item code (first claim wins). */
+  readonly productByItemCode = new Map<string, Id>();
+  /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
+  readonly lowStockThreshold = new Map<Id, number>();
+  readonly closures = new Map<string, ClosureRecord>();
+  /** Latest closed business day per device. */
+  readonly lastClosedDay = new Map<string, string>();
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
   readonly invalidEvents: { id: Id; type: string; reason: string }[] = [];
   private readonly seen = new Set<Id>();
+  private readonly fillRefs = new Map<Id, FillRef[]>();
+  private readonly closedByContainer = new Map<Id, Map<Id, string>>();
   private position = 0;
 
   get eventCount(): number {
     return this.position;
+  }
+
+  /**
+   * Version of a persisted projection. Bump when `apply` changes meaning; a change in the set of
+   * state fields invalidates it too (see `projectionVersion`).
+   */
+  static readonly PROJECTION_VERSION = 1;
+
+  /** Own data of the projection, structured-cloneable (Maps and Sets), without the prototype. */
+  toSnapshot(): object {
+    // `seen` (one id per event) is left out: it only guards against re-applying an event, and a
+    // restored projection resumes after its cursor, so events before it are never offered again.
+    const { seen: _seen, ...data } = this;
+    void _seen;
+    return data;
+  }
+
+  /** Rebuild a state from `toSnapshot` data; undefined if the shape does not match this code. */
+  static fromSnapshot(data: unknown): KiloState | undefined {
+    if (typeof data !== 'object' || data === null) return undefined;
+    const fresh = new KiloState();
+    const keys = Object.keys(fresh).filter((k) => k !== 'seen');
+    const d = data as Record<string, unknown>;
+    for (const k of keys) {
+      const want = (fresh as unknown as Record<string, unknown>)[k];
+      const got = d[k];
+      if (typeof got !== typeof want) return undefined;
+      if (want instanceof Map ? !(got instanceof Map) : false) return undefined;
+      if (want instanceof Set ? !(got instanceof Set) : false) return undefined;
+      if (Array.isArray(want) !== Array.isArray(got)) return undefined;
+    }
+    if (Object.keys(d).length !== keys.length) return undefined;
+    return Object.assign(fresh, d);
   }
 
   static rebuild(events: Iterable<KiloEvent>): KiloState {
@@ -127,6 +222,55 @@ export class KiloState {
       this.lotIndex.set(lotId, l);
     }
     return l;
+  }
+
+  /**
+   * The current lot of a bin is the lot of its latest fill by fill time (`filledAt`, then
+   * event id), never by arrival order, so a live projection and a rebuild agree under any
+   * import order (invariant 6). `lotClosedAt` follows the same order.
+   */
+  private placeFill(eventId: Id, fill: ContainerFill): void {
+    const c = this.containers.get(fill.containerId)!;
+    let refs = this.fillRefs.get(fill.containerId);
+    if (!refs) this.fillRefs.set(fill.containerId, (refs = []));
+    const ref: FillRef = { at: fill.filledAt, id: eventId, fill };
+    const before = (a: FillRef, b: FillRef) => a.at < b.at || (a.at === b.at && a.id < b.id);
+    let i = refs.length;
+    while (i > 0 && before(ref, refs[i - 1]!)) i--;
+    refs.splice(i, 0, ref);
+    const closed = this.closedByContainer.get(fill.containerId) ?? new Map<Id, string>();
+    this.closedByContainer.set(fill.containerId, closed);
+    const touched = new Set<Id>();
+    if (i === refs.length - 1) {
+      const prev = refs[i - 1];
+      if (prev && prev.fill.lotId !== fill.lotId) {
+        closed.set(prev.fill.lotId, ref.at);
+        touched.add(prev.fill.lotId);
+      }
+    } else {
+      for (const l of closed.keys()) touched.add(l);
+      closed.clear();
+      for (let k = 1; k < refs.length; k++) {
+        const a = refs[k - 1]!.fill.lotId;
+        if (a !== refs[k]!.fill.lotId) {
+          closed.set(a, refs[k]!.at);
+          touched.add(a);
+        }
+      }
+    }
+    for (const lot of touched) {
+      let latest: string | undefined;
+      for (const m of this.closedByContainer.values()) {
+        const t = m.get(lot);
+        if (t !== undefined && (latest === undefined || t > latest)) latest = t;
+      }
+      if (latest === undefined) this.lotClosedAt.delete(lot);
+      else this.lotClosedAt.set(lot, latest);
+    }
+    const last = refs[refs.length - 1]!;
+    c.currentLotId = last.fill.lotId;
+    c.currentFill = last.fill;
+    c.fillCount = refs.length;
   }
 
   has(id: Id): boolean {
@@ -161,10 +305,22 @@ export class KiloState {
         break;
       case 'product.created':
         this.products.set(event.payload.product.id, event.payload.product);
+        this.claimItemCode(event.payload.product.id, event.payload.product.itemCode);
         break;
       case 'product.updated': {
         const p = this.products.get(event.payload.productId);
-        if (p) this.products.set(p.id, { ...p, ...event.payload.changes });
+        if (p) {
+          const { itemCode, ...rest } = event.payload.changes;
+          const next: Product = { ...p, ...rest };
+          if (itemCode !== undefined) {
+            if (p.itemCode !== undefined && this.productByItemCode.get(p.itemCode) === p.id)
+              this.productByItemCode.delete(p.itemCode);
+            if (itemCode === null) delete next.itemCode;
+            else next.itemCode = itemCode;
+            this.products.set(p.id, next);
+            this.claimItemCode(p.id, itemCode ?? undefined);
+          } else this.products.set(p.id, next);
+        }
         break;
       }
       case 'supplier_product.created':
@@ -210,6 +366,11 @@ export class KiloState {
       case 'lot.created': {
         const lot = event.payload.lot;
         this.lots.set(lot.id, lot);
+        {
+          let l = this.lotsByProduct.get(lot.productId);
+          if (!l) this.lotsByProduct.set(lot.productId, (l = []));
+          l.push(lot.id);
+        }
         if (lot.origin) this.lastOriginByProduct.set(lot.productId, lot.origin);
         break;
       }
@@ -223,15 +384,9 @@ export class KiloState {
         break;
       case 'container.filled': {
         const fill = event.payload.fill;
-        const c = this.containers.get(fill.containerId);
-        if (c) {
-          if (c.currentLotId && c.currentLotId !== fill.lotId) {
-            this.lotClosedAt.set(c.currentLotId, fill.filledAt);
-          }
-          c.currentLotId = fill.lotId;
-          c.currentFill = fill;
-          c.fillCount++;
-        }
+        if (this.containers.has(fill.containerId)) this.placeFill(event.id, fill);
+        if ((this.lastFillByLot.get(fill.lotId) ?? '') < fill.filledAt)
+          this.lastFillByLot.set(fill.lotId, fill.filledAt);
         this.entries(fill.lotId).push({ kind: 'fill', pos, at: fill.filledAt, fill });
         break;
       }
@@ -253,11 +408,71 @@ export class KiloState {
         });
         break;
       }
+      case 'settings.changed': {
+        const { key, value } = event.payload;
+        this.settings.set(key, value);
+        if (key.startsWith(LOW_STOCK_PREFIX) && typeof value === 'number')
+          this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
+        break;
+      }
+      case 'price.proposed':
+        this.proposals.set(event.payload.proposalId, event.payload);
+        this.resolveSnapshot(event.payload.proposalId);
+        break;
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
+        this.validations.set(event.payload.proposalId, event.payload);
+        this.resolveSnapshot(event.payload.proposalId);
         break;
+      case 'sale.abandoned': {
+        const p = event.payload;
+        const key = dayKey(p.deviceId || event.deviceId, p.businessDay);
+        let l = this.abandonedByDay.get(key);
+        if (!l) this.abandonedByDay.set(key, (l = []));
+        l.push(p);
+        if (!this.abandonedByTicket.has(p.ticketId)) this.abandonedByTicket.set(p.ticketId, event);
+        break;
+      }
+      case 'sale.refunded': {
+        const p = event.payload;
+        const rec: RefundRecord = {
+          ...p,
+          at: event.at,
+          deviceId: p.deviceId ?? event.deviceId,
+          businessDay: p.businessDay ?? parisDay(event.at),
+        };
+        let a = this.refundsBySale.get(p.saleId);
+        if (!a) this.refundsBySale.set(p.saleId, (a = []));
+        a.push(rec);
+        const key = dayKey(rec.deviceId, rec.businessDay);
+        let b = this.refundsByDay.get(key);
+        if (!b) this.refundsByDay.set(key, (b = []));
+        b.push(rec);
+        break;
+      }
+      case 'day.closed': {
+        const p = event.payload;
+        const deviceId = p.deviceId ?? event.deviceId;
+        this.closures.set(dayKey(deviceId, p.day), { at: event.at, deviceId, payload: p });
+        const prev = this.lastClosedDay.get(deviceId);
+        if (!prev || prev < p.day) this.lastClosedDay.set(deviceId, p.day);
+        break;
+      }
       case 'sale.completed': {
         const sale = event.payload.sale;
+        {
+          const deviceId = sale.deviceId ?? event.deviceId;
+          const businessDay = sale.businessDay ?? parisDay(sale.at);
+          const rec: SaleRecord = { sale, deviceId, businessDay, pos };
+          this.salesById.set(sale.id, rec);
+          const key = dayKey(deviceId, businessDay);
+          let l = this.salesByDay.get(key);
+          if (!l) this.salesByDay.set(key, (l = []));
+          l.push(rec);
+          // one continuous sequence per device, never reset at the Z
+          if ((this.ticketCounter.get(deviceId) ?? 0) < (sale.ticketNumber ?? 0))
+            this.ticketCounter.set(deviceId, sale.ticketNumber ?? 0);
+        }
         const day = parisDay(sale.at);
         for (const line of sale.lines) {
           const key = `${line.productId}|${day}`;
@@ -314,6 +529,40 @@ export class KiloState {
     }
   }
 
+  private claimItemCode(productId: Id, code: string | undefined): void {
+    if (code !== undefined && !this.productByItemCode.has(code))
+      this.productByItemCode.set(code, productId);
+  }
+
+  private resolveSnapshot(proposalId: Id): void {
+    const p = this.proposals.get(proposalId);
+    const v = this.validations.get(proposalId);
+    if (!p || !v || this.snapshots.has(v.snapshotId)) return;
+    const snap: PriceSnapshot = {
+      id: v.snapshotId,
+      productId: p.productId,
+      costMicros: p.costMicros,
+      priceTtcMicros: p.priceTtcMicros,
+      unitPriceMicros: p.unitPriceMicros,
+      at: v.validFrom,
+      origin: p.origin,
+    };
+    this.snapshots.set(snap.id, snap);
+    let l = this.snapshotsByProduct.get(snap.productId);
+    if (!l) this.snapshotsByProduct.set(snap.productId, (l = []));
+    l.push(snap);
+    l.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+
+  /** Snapshot in force at `at`: latest one starting at or before it (null if all start later). */
+  currentSnapshot(productId: Id, at: string): PriceSnapshot | null {
+    const l = this.snapshotsByProduct.get(productId);
+    if (!l || l.length === 0) return null;
+    let best: PriceSnapshot | null = null;
+    for (const s of l) if (s.at <= at) best = s;
+    return best;
+  }
+
   /** Canonical plain-object form (sorted keys), used to compare projections. */
   toJSON(): unknown {
     const sorted = <V>(m: Map<string, V>): [string, V][] =>
@@ -332,6 +581,7 @@ export class KiloState {
       lotClosedAt: sorted(this.lotClosedAt),
       containers: sorted(this.containers),
       users: sorted(this.users),
+      settings: sorted(this.settings),
       printJobs: sorted(this.printJobs),
       stockByLot: sorted(this.stockByLot),
       stockByProduct: sorted(this.stockByProduct),
@@ -341,4 +591,9 @@ export class KiloState {
       salesByProductDay: sorted(this.salesByProductDay),
     };
   }
+}
+
+/** Identifies the projection layout: code version plus the names of the state fields. */
+export function projectionVersion(): string {
+  return `${KiloState.PROJECTION_VERSION}:${Object.keys(new KiloState()).sort().join(',')}`;
 }

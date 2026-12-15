@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { GENESIS_HASH, hashEvent, KILO_EVENT_TYPES, type UnhashedEvent } from '@kilo/core';
 import { ingestEvents } from './ingest';
-import { MemoryServerEventRepository } from './repository';
+import { describeRepos, newRepo } from './test-support';
 
 async function wellHashed(type: string, payload: unknown) {
   const unhashed = {
@@ -18,16 +18,16 @@ async function wellHashed(type: string, payload: unknown) {
   return { ...unhashed, prevHash: GENESIS_HASH, hash };
 }
 
-describe('ingestEvents payload validation (F3)', () => {
+describeRepos('ingestEvents payload validation (F3)', () => {
   it.each(KILO_EVENT_TYPES.map((t) => [t]))('rejects a malformed %s payload', async (type) => {
-    const repo = new MemoryServerEventRepository();
+    const repo = await newRepo();
     const res = await ingestEvents(repo, 'S', 'A', [await wellHashed(type, {})]);
     expect(res).toMatchObject({ ok: false, status: 400, error: 'invalid_event' });
     expect(await repo.head('S')).toBe(0);
   });
 
   it('rejects a float quantity', async () => {
-    const repo = new MemoryServerEventRepository();
+    const repo = await newRepo();
     const ev = await wellHashed('stock.moved', {
       lotId: 'l',
       productId: 'p',

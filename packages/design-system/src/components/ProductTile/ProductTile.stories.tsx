@@ -33,3 +33,12 @@ export const OutOfStock: Story = {
 export const PerPiece: Story = {
   args: { name: 'Savon d’Alep', price: 4_900_000, unit: 'pièce', category: 'dry' },
 };
+export const DynamicWithReasonLabel: Story = {
+  args: {
+    name: 'Amandes entières',
+    price: 12_400_000,
+    category: 'dry',
+    reason: 'top',
+    reasonLabel: 'Top de la semaine',
+  },
+};

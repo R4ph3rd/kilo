@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
   "scripts": {
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "build": "tsc -p tsconfig.build.json",
@@ -12,9 +15,11 @@
   },
   "dependencies": {
     "@kilo/core": "workspace:*",
-    "fastify": "^5.0.0"
+    "fastify": "^5.0.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@kilo/db": "workspace:*"
+    "@kilo/db": "workspace:*",
+    "@types/pg": "^8.23.1"
   }
 }

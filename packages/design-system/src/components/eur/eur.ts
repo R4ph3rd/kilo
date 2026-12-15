@@ -35,11 +35,6 @@ export function centsToMicros(cents: number): number {
   return cents * MICROS_PER_CENT;
 }
 
-/** True when the amount is a whole number of cents. */
-export function isCentAligned(micros: number): boolean {
-  return Number.isSafeInteger(micros) && micros % MICROS_PER_CENT === 0;
-}
-
 /**
  * Parse a Numpad string (French comma, up to 2 decimals) into whole cents.
  * Digits only, no float parsing. Empty, invalid or over-long input (more than 9 integer
@@ -54,6 +49,20 @@ export function parseCents(input: string): number {
   const euros = Number(m[1] || '0');
   const frac = Number(((m[2] ?? '') + '00').slice(0, 2));
   return euros * CENTS_PER_EUR + frac;
+}
+
+/**
+ * Bound a programmatic Numpad string the way the keypad does: only digits and one decimal
+ * comma (a dot is read as a comma), at most 9 integer digits and 2 decimals. Anything that is
+ * not a number gives an empty string. What this returns is what `parseCents` reads, so a
+ * displayed entry and the amount derived from it never disagree.
+ */
+export function clampInput(input: string): string {
+  const m = /^(\d*)(?:[,.](\d*))?$/.exec(input.trim());
+  if (!m) return '';
+  const int = (m[1] ?? '').slice(0, MAX_INPUT_INTEGER_DIGITS);
+  if (m[2] === undefined) return int;
+  return `${int},${m[2].slice(0, 2)}`;
 }
 
 /** Whole cents to a Numpad string such as `19,27` or `20,00`. */
@@ -75,4 +84,32 @@ export const eur = (micros: number): string => {
   const rest = abs % CENTS_PER_EUR;
   const euros = String((abs - rest) / CENTS_PER_EUR).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   return `${cents < 0 ? '-' : ''}${euros},${String(rest).padStart(2, '0')}${NBSP}€`;
+};
+
+const MICRO_DIGITS = 6;
+const MIN_DECIMALS = 2;
+
+/**
+ * Sub-cent display for unit prices and costs: up to `maxDecimals` decimals (2 to 6, default 4),
+ * trailing zeros trimmed but never fewer than 2. `3 456 700` gives `3,4567 €`, `2 500 000`
+ * gives `2,50 €`. Rounded half away from zero at `maxDecimals`, integer arithmetic only.
+ * For totals and tickets keep using `eur()`.
+ */
+export const eurPrecise = (micros: number, maxDecimals = 4): string => {
+  assertMicros(micros);
+  assertMicros(maxDecimals, 'maxDecimals');
+  const places = Math.min(MICRO_DIGITS, Math.max(MIN_DECIMALS, maxDecimals));
+  const unit = 10 ** (MICRO_DIGITS - places);
+  const abs = micros < 0 ? -micros : micros;
+  const rest = abs % unit;
+  const rounded = abs - rest + (rest * 2 >= unit ? unit : 0);
+  const fracMicros = rounded % MICROS_PER_EUR;
+  const euros = String((rounded - fracMicros) / MICROS_PER_EUR).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    NBSP,
+  );
+  let frac = String(fracMicros).padStart(MICRO_DIGITS, '0').slice(0, places);
+  while (frac.length > MIN_DECIMALS && frac.endsWith('0')) frac = frac.slice(0, -1);
+  const negative = micros < 0 && rounded > 0;
+  return `${negative ? '-' : ''}${euros},${frac}${NBSP}€`;
 };

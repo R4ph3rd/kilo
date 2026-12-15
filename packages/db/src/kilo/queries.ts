@@ -1,6 +1,20 @@
-import type { ContainerFill, DlcKind, Id, Lot, SaleUnit } from '@kilo/core';
-import { daysBetween, parisDay } from './dates.js';
-import type { KiloState } from './state.js';
+import {
+  paidLineTotals,
+  refundUnits,
+  type ContainerFill,
+  type DlcKind,
+  type Id,
+  type Lot,
+  type PriceSnapshot,
+  type Product,
+  type Sale,
+  type SaleUnit,
+  type SettingValue,
+  type ZTotals,
+} from '@kilo/core';
+import { addDays, daysBetween, parisDay } from './dates.js';
+import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
+import { dayKey, type KiloState, type RefundRecord, type SaleRecord } from './state.js';
 
 export interface RegisterFilter {
   productId?: Id;
@@ -91,7 +105,53 @@ function lotContext(state: KiloState, lot: Lot) {
   return { delivery, supplierId, supplierName: supplier?.name ?? '' };
 }
 
-export function createQueries(state: KiloState) {
+export interface QueryContext {
+  /** Chain id of this device (default device of the POS queries). */
+  deviceId: string;
+  /** Current time, UTC ISO 8601. */
+  now: () => string;
+}
+
+export type ProductStockState = 'ok' | 'low' | 'out';
+
+export interface TicketView {
+  sale: Sale;
+  deviceId: string;
+  businessDay: string;
+  refunds: RefundRecord[];
+}
+
+export interface RefundableLine {
+  saleLineId: Id;
+  productId: Id;
+  kind: string | null;
+  /** Sold quantity in refund units (milli-units, net grams, or 1). */
+  soldQuantity: number;
+  refundedQuantity: number;
+  remainingQuantity: number;
+  /** Paid for the line after line and ticket discounts. */
+  paidTotalMicros: number;
+  remainingPaidMicros: number;
+}
+
+export interface CatalogueItem {
+  product: Product;
+  price: PriceSnapshot | null;
+  /** Theoretical stock: grams or milli-units. */
+  stockQuantity: number;
+  stockState: ProductStockState;
+}
+
+const fold = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+export function createQueries(
+  state: KiloState,
+  ctx: QueryContext = { deviceId: 'local', now: () => new Date().toISOString() },
+) {
   function register(filter: RegisterFilter = {}): RegisterRow[] {
     const needle = filter.lotNumber?.toLowerCase();
     const rows: RegisterRow[] = [];
@@ -301,7 +361,161 @@ export function createQueries(state: KiloState) {
     return '﻿' + lines.join('\r\n') + '\r\n';
   }
 
-  return { register, traceLot, traceSale, dlcAlerts, stockByProduct, registerCsv };
+  function viewOf(rec: { sale: Sale; deviceId: string; businessDay: string }): TicketView {
+    return {
+      sale: rec.sale,
+      deviceId: rec.deviceId,
+      businessDay: rec.businessDay,
+      refunds: state.refundsBySale.get(rec.sale.id) ?? [],
+    };
+  }
+
+  /** A completed sale with its refunds, or null. */
+  function ticket(id: Id): TicketView | null {
+    const rec = state.salesById.get(id);
+    return rec ? viewOf(rec) : null;
+  }
+
+  /** Ticket number is sequential per device and business day. */
+  function ticketByNumber(day: string, n: number, deviceId = ctx.deviceId): TicketView | null {
+    const rec = (state.salesByDay.get(dayKey(deviceId, day)) ?? []).find(
+      (r) => r.sale.ticketNumber === n,
+    );
+    return rec ? viewOf(rec) : null;
+  }
+
+  /** Sales of a business day in validation order (all devices, or one). */
+  function salesOfDay(day: string, deviceId?: string): TicketView[] {
+    const out: SaleRecord[] = [];
+    for (const recs of state.salesByDay.values()) {
+      for (const r of recs) {
+        if (r.businessDay === day && (deviceId === undefined || r.deviceId === deviceId))
+          out.push(r);
+      }
+    }
+    out.sort(
+      (a, b) =>
+        cmp(a.sale.at, b.sale.at) ||
+        cmp(a.deviceId, b.deviceId) ||
+        (a.sale.ticketNumber ?? 0) - (b.sale.ticketNumber ?? 0),
+    );
+    return out.map(viewOf);
+  }
+
+  /** Z totals of this device for a business day, without writing anything. */
+  function zPreview(day: string, openingFloatMicros = 0): ZTotals {
+    return computeDayZ(state, ctx.deviceId, day, openingFloatMicros);
+  }
+
+  function refundableLines(saleId: Id): RefundableLine[] | null {
+    const rec = state.salesById.get(saleId);
+    if (!rec) return null;
+    const sale = rec.sale;
+    const paid = paidLineTotals(sale.lines, sale.vat ?? []);
+    const earlier = (state.refundsBySale.get(saleId) ?? []).flatMap((r) => r.lines);
+    return sale.lines.map((l, i) => {
+      const mine = earlier.filter((e) => e.saleLineId === l.id);
+      const qty = mine.reduce((a, e) => a + e.quantity, 0);
+      const amt = mine.reduce((a, e) => a + e.amountMicros, 0);
+      const sold = refundUnits(l);
+      return {
+        saleLineId: l.id,
+        productId: l.productId,
+        kind: l.kind ?? null,
+        soldQuantity: sold,
+        refundedQuantity: qty,
+        remainingQuantity: sold - qty,
+        paidTotalMicros: paid[i] as number,
+        remainingPaidMicros: (paid[i] as number) - amt,
+      };
+    });
+  }
+
+  /** Current price snapshot of a product (frozen at validation), or null. */
+  function priceOf(productId: Id): PriceSnapshot | null {
+    return state.currentSnapshot(productId, ctx.now());
+  }
+
+  /**
+   * `out` at zero or below, `low` under the product threshold (setting `lowStock:<id>`) or under
+   * one day of average sales over the 14 previous days, else `ok`.
+   */
+  function stockState(productId: Id): ProductStockState {
+    const qty = state.stockByProduct.get(productId) ?? 0;
+    if (qty <= 0) return 'out';
+    const threshold = state.lowStockThreshold.get(productId) ?? 0;
+    if (threshold > 0 && qty < threshold) return 'low';
+    const today = parisDay(ctx.now());
+    let sold = 0;
+    for (let d = 1; d <= 14; d++) {
+      for (const e of state.salesByProductDay.get(`${productId}|${addDays(today, -d)}`) ?? [])
+        sold += e.quantity;
+    }
+    return sold > 0 && qty * 14 < sold ? 'low' : 'ok';
+  }
+
+  /** Products of a category (name) matching a search (accent and case insensitive), with price and stock state. */
+  function catalogue(categoryId?: string, search?: string): CatalogueItem[] {
+    const needle = search ? fold(search.trim()) : '';
+    const out: CatalogueItem[] = [];
+    for (const product of state.products.values()) {
+      if (categoryId !== undefined && product.category !== categoryId) continue;
+      if (needle && !fold(product.name).includes(needle)) continue;
+      out.push({
+        product,
+        price: priceOf(product.id),
+        stockQuantity: state.stockByProduct.get(product.id) ?? 0,
+        stockState: stockState(product.id),
+      });
+    }
+    return out.sort(
+      (a, b) => cmp(fold(a.product.name), fold(b.product.name)) || cmp(a.product.id, b.product.id),
+    );
+  }
+
+  /** Current settings as a plain key/value map (last write wins by event order). */
+  function settings(): Record<string, SettingValue> {
+    return Object.fromEntries(state.settings);
+  }
+
+  /** Product with this weighed-label item code (exact string match), or null. */
+  function productByItemCode(code: string): Product | null {
+    const id = state.productByItemCode.get(code);
+    return (id !== undefined ? state.products.get(id) : undefined) ?? null;
+  }
+
+  /** Business day of now for a device: the calendar day, or the next one after its Z. */
+  function currentBusinessDay(deviceId: string = ctx.deviceId): string {
+    return businessDayAt(state, deviceId, ctx.now());
+  }
+
+  /** Next ticket number of the device: one continuous sequence, never reset at the Z. */
+  function nextTicketNumber(deviceId: string = ctx.deviceId): number {
+    return (state.ticketCounter.get(deviceId) ?? 0) + 1;
+  }
+
+  return {
+    register,
+    traceLot,
+    traceSale,
+    dlcAlerts,
+    stockByProduct,
+    registerCsv,
+    ticket,
+    ticketByNumber,
+    salesOfDay,
+    zPreview,
+    refundableLines,
+    priceOf,
+    stockState,
+    catalogue,
+    settings,
+    productByItemCode,
+    nextTicketNumber,
+    currentBusinessDay,
+    oldestUnclosedDay: (deviceId: string = ctx.deviceId) =>
+      oldestUnclosedDay(state, deviceId, ctx.now()),
+  };
 }
 
 export type KiloQueries = ReturnType<typeof createQueries>;

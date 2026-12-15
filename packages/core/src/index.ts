@@ -7,4 +7,6 @@ export * from './events/types.js';
 export * from './events/hash.js';
 export * from './events/validate.js';
 export * from './receiving/index.js';
+export * from './devices/index.js';
+export * from './pos/index.js';
 export * from './events/payload.js';

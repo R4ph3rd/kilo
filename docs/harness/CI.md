@@ -6,12 +6,14 @@ Workflow: `.github/workflows/ci.yml`. Concurrency is one run per event type and 
 
 | Job | Runs on | When | What |
 | --- | --- | --- | --- |
-| `checks` | ubuntu | every push and PR | `pnpm install --frozen-lockfile`, lint, typecheck, test, `uv run pytest` in `analytics/` |
+| `checks` | ubuntu | every push and PR | `pnpm install --frozen-lockfile`, lint, typecheck, test (with a `postgres:17` service container), `uv run pytest` in `analytics/` |
 | `e2e` | ubuntu | after `checks` | Playwright (chromium), builds first, report uploaded on failure |
 | `build-web` | ubuntu | push to `main`, after `checks` and `e2e` | web app plus Storybook at `/storybook/` -> artifact `kilo-web` |
 | `build-windows` | windows | same | Tauri `msi` and `nsis` -> artifact `kilo-windows` |
 | `build-android` | ubuntu | same | Capacitor sync, `gradlew assembleDebug` -> artifact `kilo-android` (APK) |
 | `build-ios` | macos | same | Capacitor sync, `xcodebuild` for the simulator, unsigned -> artifact `kilo-ios` (zipped `.app`) |
+
+The `checks` job runs a `Server build` step (`pnpm --filter @kilo/server build`) right after typecheck, so a broken server build fails CI (regression guard for review F1).
 
 Android job: the SDK is installed with the runner's preinstalled `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager` (licenses accepted with `yes |`), not `android-actions/setup-android`, whose pinned cmdline-tools 16.0 cannot see `platforms;android-37`. Package names are the job-level env `ANDROID_PLATFORM` and `ANDROID_BUILD_TOOLS` (currently `platforms;android-37.0`, the runner's name for API 37, `build-tools;37.0.0`); adjust them from the output of the manual `android-sdk-probe` workflow. Versions follow the Capacitor 9 template (compileSdk and targetSdk 37, AGP 9.4.1, Gradle 9.8.2). The APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -21,6 +23,16 @@ The `android/` and `ios/` projects are generated in CI (`cap add`) and are not c
 ## Environment variables
 
 - `VITE_STORYBOOK_URL` (build time, optional): absolute URL of a hosted Storybook. In the browser the app links to `/storybook/`; in the Tauri and Capacitor shells there is no local Storybook, so the link is shown only when this variable is set. Unset in CI today, so native builds hide the link.
+
+## PostgreSQL for server tests
+
+Server tests that need a database read `KILO_TEST_DATABASE_URL`. Convention: user, password and database are all `kilo_test`.
+
+- CI: the `checks` job runs a `postgres:17` service container (healthcheck `pg_isready`) and sets `KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`.
+- Local (Debian/Ubuntu): `scripts/dev-postgres.sh` installs the `postgresql` package if missing, starts the cluster, creates the `kilo_test` role and database, and prints the export line. It is idempotent. Then `export KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`. Overrides: `KILO_PG_DB`, `KILO_PG_USER`, `KILO_PG_PASSWORD`, `KILO_PG_PORT`. Needs root or sudo. The distro server may be an older major than CI's 17 (Ubuntu 24.04 ships 16), so avoid features newer than 16.
+- Tests must use only this throwaway database and never a production URL.
+- Without `KILO_TEST_DATABASE_URL`, PostgreSQL-backed server tests are skipped with a warning (CI always sets it).
+- Server runtime variables (`KILO_DATABASE_URL`, `KILO_MIGRATION_DATABASE_URL`, `KILO_TRUST_PROXY`) and the `kilo_app` role are documented in `apps/server/README.md`.
 
 ## Run locally
 
@@ -32,6 +44,8 @@ The `android/` and `ios/` projects are generated in CI (`cap add`) and are not c
 - Android: build web, then in `apps/desktop`: `pnpm exec cap add android && pnpm exec cap sync android && cd android && ./gradlew assembleDebug`
 - iOS (macOS): same with `ios`, then `xcodebuild` as in the workflow
 - Icons: `node scripts/make-icon.mjs out.png && pnpm --filter @kilo/desktop tauri icon out.png`
+- Pairing code for a desktop device: `KILO_ADMIN_TOKEN=<admin token> KILO_SERVER_URL=<server url> pnpm --filter @kilo/server pair -- --store <storeId> [--device <deviceId>] [--label <text>]`.
+  The script builds `apps/server` to `dist/` and prints a single-use code with its expiry. It needs `KILO_ADMIN_TOKEN` (required, otherwise it exits with an error) and `KILO_SERVER_URL` (optional, defaults to `http://localhost:3000`; the server must be reachable at that URL). The admin token must never be committed or printed in CI logs.
 
 ## TODO: signing and release
 
