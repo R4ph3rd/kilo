@@ -48,6 +48,20 @@ A manager gets a selling price from a supplier parcel in under 10 seconds. The p
 | K-POS-020 | pos (UI) | frontend-builder | sonnet | K-DSY-012 | `pnpm --filter @kilo/desktop test`:<br>- R3-F5: the closing screen recomputes its state when the Paris date changes while it is open.<br>- Sale lines flagged `no_price_snapshot` show the "contrôle de stock" marker through `TicketLine.marker` in Retours and the ticket review. |
 | K-PRC-007 | pricing and labels (e2e) | frontend-builder | sonnet | K-PRC-005, K-PRC-006, K-POS-020 | `pnpm e2e --trace off`, with `apps/desktop/e2e/m3-acceptance.spec.ts` covering:<br>- (a) price from a parcel through the UI, timed under 10 s of user steps;<br>- (b) a delivery with a cost rise above 3 percent creates a proposal, the manager validates it, its labels are queued, printed, and keep their snapshot after a later price change;<br>- (c) a delivery of a new product queues a blocked label, which becomes printable once its price is validated, bound to that snapshot;<br>- (d) a price under the floor is refused with the minimum price shown. |
 
+## Added during the build
+
+Merged so far: K-ANA-004, K-PLT-034, K-PRC-002, K-PRC-001, K-DSY-012, K-PRC-003, K-POS-020, K-PRC-004, K-PRC-005, K-PRC-006.
+
+| ID | Source | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-PRC-008 | K-PRC-005 escalation: the calculator validates through `setManualPrice`, which uses the last reference cost, not the parcel cost | backend-builder | sonnet | K-PRC-004 | `pnpm --filter @kilo/db test`: optional `costMicros` on `setManualPrice`; the snapshot keeps the parcel cost; the floor is checked against it; the two-argument call is unchanged. |
+| K-DSY-013 | K-PRC-006 escalations | design-system-agent | sonnet | K-DSY-012 | `pnpm --filter @kilo/design-system test`: `WeighingLabel` renders a given `ean13` exactly (no 999,99 EUR limit); `PrintQueueItem` copies read-only or controlled; `ScaleReadout` action label configurable or hidden. |
+| K-PRC-009 | follow-ups of K-PRC-005 and K-PRC-006 | frontend-builder | sonnet | K-PRC-008, K-DSY-013 | `pnpm --filter @kilo/desktop test`: the calculator passes the parcel cost and shows the engine's floor refusal; weighed labels print `document.ean13` unchanged; the queue shows copies read-only; the shelf weighing uses `ScaleReadout`; the blocked-label link opens the "Prix à valider" tab. |
+
+Wave 3b: K-PRC-008 and K-DSY-013 in parallel, then K-PRC-009. K-PRC-007 follows K-PRC-009.
+
+Deferred (minor, listed for the review): a per-card ignore reason on `PriceReviewCard`; editable label text overrides in `LabelTemplateConfig`; a logo file picker; one browser print dialog per paper size; the "contrôle de stock" marker in Retours (needs `RefundSelector` and `RefundableLine` changes); binding blocked labels when a price is validated on another device; a printer-failure event. Open for the human: cashiers do not have `label.print`.
+
 ## Waves
 
 1. **Wave 1 (contracts, reference data, components, carried fixes):** K-ANA-004, K-PRC-001, K-PRC-002, K-DSY-012 and K-PLT-034, all in parallel. K-PRC-001 starts on the 60 existing vectors and picks up the new ones when K-ANA-004 lands.
