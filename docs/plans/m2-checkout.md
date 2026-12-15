@@ -110,6 +110,15 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 | K-POS-009 | backend-builder | sonnet | F4 bin shortfall lot, F7 engine guards | TODO |
 | K-POS-011 | frontend-builder | sonnet | F5 grid-freeze test, F6, F8, F11 | TODO |
 | K-DSY-009 | design-system-agent | haiku | F9 type tokens | TODO |
-| K-POS-010 | backend-builder, frontend-builder | sonnet | F2 forgotten Z | WAITING human (fiscal question 1) |
+| K-POS-010 | backend-builder, frontend-builder | sonnet | F2 late Z, plus unbroken ticket numbering per register | TODO |
+| K-POS-012 | frontend-builder | sonnet | F10 receipt content | TODO |
+| K-POS-014 | backend-builder, frontend-builder | sonnet | F12 lost open tickets recorded | TODO |
 
-F3 and F4 follow the reviewer's defaults (weight derived from the label price and the snapshot in force; shortfall on the lot of the latest fill, per invariant 6); the human is asked to confirm. F10 and F12 are fiscal and wait for the human.
+F3 and F4 follow the reviewer's defaults (weight derived from the label price and the snapshot in force; shortfall on the lot of the latest fill, per invariant 6); the human is asked to confirm. 
+
+## Human decisions (2026-12-15, M2 review round 1)
+
+- **Forgotten Z: late Z allowed.** The closing screen proposes the oldest unclosed day; that day's sales stay in its Z, the next day's sales stay on their own day; future days are refused. Only the Z closes a business day.
+- **Receipt content now.** The printed ticket shows date and time (Europe/Paris), VAT per rate and the store's legal mentions from settings.
+- **Ticket numbering: unbroken per register.** One continuous sequence per device, never reset at the Z.
+- **Lost open tickets are recorded.** The open ticket is persisted as it is built; at the next start it is written as `sale.abandoned`.
