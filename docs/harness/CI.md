@@ -13,6 +13,8 @@ Workflow: `.github/workflows/ci.yml`. Concurrency is one run per event type and 
 | `build-android` | ubuntu | same | Capacitor sync, `gradlew assembleDebug` -> artifact `kilo-android` (APK) |
 | `build-ios` | macos | same | Capacitor sync, `xcodebuild` for the simulator, unsigned -> artifact `kilo-ios` (zipped `.app`) |
 
+The `checks` job runs a `Server build` step (`pnpm --filter @kilo/server build`) right after typecheck, so a broken server build fails CI (regression guard for review F1).
+
 Android job: the SDK is installed with the runner's preinstalled `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager` (licenses accepted with `yes |`), not `android-actions/setup-android`, whose pinned cmdline-tools 16.0 cannot see `platforms;android-37`. Package names are the job-level env `ANDROID_PLATFORM` and `ANDROID_BUILD_TOOLS` (currently `platforms;android-37.0`, the runner's name for API 37, `build-tools;37.0.0`); adjust them from the output of the manual `android-sdk-probe` workflow. Versions follow the Capacitor 9 template (compileSdk and targetSdk 37, AGP 9.4.1, Gradle 9.8.2). The APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 Capacitor 9 needs Node 24 and Java 21, so the two mobile jobs use them; other jobs use Node 22.

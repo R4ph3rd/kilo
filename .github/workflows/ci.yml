@@ -42,6 +42,8 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Server build
+        run: pnpm --filter @kilo/server build
       - run: pnpm test
       - uses: astral-sh/setup-uv@v6
       - name: Analytics tests
