@@ -140,7 +140,7 @@ function Users() {
                 </b>
               )}
               <small className="caption">{t('auth.pin.hint')}</small>
-              <PinPad value={pin} onChange={setPin} />
+              <PinPad value={pin} onChange={setPin} onSubmit={() => void submit()} />
               <Inline justify="end">
                 <Button variant="ghost" onClick={close}>
                   {t('common.cancel')}

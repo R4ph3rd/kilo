@@ -88,7 +88,12 @@ export function SignInScreen({
             ) : (
               <small className="caption">{user ? user.name : t('auth.signin.pickUser')}</small>
             )}
-            <PinPad value={pin} onChange={setPin} />
+            <PinPad
+              key={selected ?? ''}
+              value={pin}
+              onChange={setPin}
+              onSubmit={() => void submit()}
+            />
             <Inline justify="end">
               <Button
                 variant="primary"
