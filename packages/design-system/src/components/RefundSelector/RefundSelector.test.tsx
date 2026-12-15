@@ -84,4 +84,66 @@ describe('RefundSelector', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Rembourser 4,90\s€$/ }));
     expect(onConfirm).toHaveBeenCalledWith({ l2: 1 });
   });
+  describe('amountOf', () => {
+    const one: RefundLine[] = [
+      { id: 'p', name: 'Savon', detail: 'd', unitAmount: 3_333_333, sold: 3 },
+    ];
+    const proRata = (_id: string, qty: number) =>
+      Math.round((10_000_000 * qty) / 3 / 10_000) * 10_000;
+    it('2 of 3 pieces paid 10,00 EUR show 6,67 EUR on the row, total and action', () => {
+      render(<RefundSelector ticket="1" lines={one} amountOf={proRata} defaultValue={{ p: 2 }} />);
+      expect(screen.getByRole('listitem').lastElementChild).toHaveTextContent(/^6,67\s€$/);
+      expect(screen.getByText('À rembourser').nextElementSibling).toHaveTextContent(/^6,67\s€$/);
+      expect(screen.getByRole('button', { name: /^Rembourser 6,67\s€$/ })).toBeEnabled();
+    });
+    it('3 of 3 show 10,00 EUR', () => {
+      render(<RefundSelector ticket="1" lines={one} amountOf={proRata} defaultValue={{ p: 3 }} />);
+      expect(screen.getByText('À rembourser').nextElementSibling).toHaveTextContent(/^10,00\s€$/);
+    });
+    it('total sums amountOf over selected lines', () => {
+      const amountOf = vi.fn(
+        (id: string, qty: number) => (id === 'a' ? 1_500_000 : 2_250_000) * qty,
+      );
+      render(
+        <RefundSelector
+          ticket="1"
+          lines={[
+            { id: 'a', name: 'A', detail: 'd', unitAmount: 1, sold: 1 },
+            { id: 'b', name: 'B', detail: 'd', unitAmount: 1, sold: 2 },
+          ]}
+          amountOf={amountOf}
+          defaultValue={{ a: 1, b: 2 }}
+        />,
+      );
+      expect(screen.getByText('À rembourser').nextElementSibling).toHaveTextContent(/^6,00\s€$/);
+      expect(amountOf).toHaveBeenCalledWith('b', 2);
+    });
+  });
+  it('labels override the visible and accessible copy, defaults kept for the rest', () => {
+    render(
+      <RefundSelector
+        ticket="0148"
+        lines={lines}
+        defaultValue={{ l2: 1 }}
+        labels={{
+          title: 'Refund of ticket {ticket}',
+          total: 'To refund',
+          refundLine: 'Refund {name}',
+          quantityOf: 'Quantity: {name}',
+          alreadyRefunded: 'Already refunded',
+          confirm: 'Refund {amount}',
+        }}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Refund of ticket 0148' })).toBeInTheDocument();
+    expect(screen.getByText('To refund')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Refund Lentilles vertes' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Quantity: Savon d’Alep' })).toBeInTheDocument();
+    expect(screen.getByText('Already refunded')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Refund 4,90\s€$/ })).toBeInTheDocument();
+  });
+  it('selectLines label applies when nothing is selected', () => {
+    render(<RefundSelector ticket="1" lines={lines} labels={{ selectLines: 'Pick lines' }} />);
+    expect(screen.getByRole('button', { name: 'Pick lines' })).toBeDisabled();
+  });
 });
