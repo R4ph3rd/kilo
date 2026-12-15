@@ -541,3 +541,65 @@ describe('event guards', () => {
     ).toBeDefined();
   });
 });
+
+describe('bin refill queues the shelf label (review F2)', () => {
+  async function lotWithOrigin(c: Ctx, id: string, productId: string, origin: string) {
+    await c.store.appendMany([
+      {
+        type: 'lot.created' as const,
+        actor: 'seed',
+        payload: {
+          lot: {
+            id,
+            productId,
+            supplierProductId: 'sp',
+            lotNumber: id,
+            internal: false,
+            expiry: '2026-04-01',
+            expiryKind: 'DDM',
+            origin,
+            receivedAt: '2026-03-10T08:00:00Z',
+            deliveryId: null,
+          },
+        },
+      } as never,
+    ]);
+  }
+
+  it('queues one ready shelf label with the new lot, its origin and the bin QR', async () => {
+    const c = await setup();
+    await lotWithOrigin(c, 'tom2', 'tom', 'Italie');
+    const bin = await c.kilo.createContainer({ code: 'BIN9' });
+    await c.kilo.fillContainer({ containerId: bin.id, lotId: 'tom2', qty: 1000 });
+    const jobs = await queue(c);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      kind: 'shelf',
+      lotId: 'tom2',
+      copies: 1,
+      status: 'ready',
+      priceSnapshotId: 'snap-tom',
+    });
+    const [b] = await c.kilo.printLabels([jobs[0]!.id]);
+    expect(b!.document).toMatchObject({ origin: 'Italie', binQr: 'kilo:bin:BIN9' });
+  });
+
+  it('blocks the label of an unpriced product and binds it on validation', async () => {
+    const c = await setup();
+    const bin = await c.kilo.createContainer({ code: 'BIN1' });
+    await c.kilo.fillContainer({ containerId: bin.id, lotId: 'new1', qty: 1000 });
+    const [job] = await queue(c, 'blocked');
+    expect(job).toMatchObject({ lotId: 'new1', priceSnapshotId: NO_SNAPSHOT });
+    await c.kilo.setManualPrice('new', 6_500_000);
+    expect(await queue(c, 'blocked')).toHaveLength(0);
+    expect((await queue(c, 'ready')).some((j) => j.id === job!.id)).toBe(true);
+  });
+
+  it('adds nothing for a second fill of the same lot before printing', async () => {
+    const c = await setup();
+    const bin = await c.kilo.createContainer({ code: 'BIN2' });
+    await c.kilo.fillContainer({ containerId: bin.id, lotId: 'tom1', qty: 1000 });
+    await c.kilo.fillContainer({ containerId: bin.id, lotId: 'tom1', qty: 500 });
+    expect(await queue(c)).toHaveLength(1);
+  });
+});

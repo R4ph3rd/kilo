@@ -107,6 +107,44 @@ export function labelDraftsForPrice(
   return drafts;
 }
 
+/**
+ * Draft of the shelf label queued by a bin refill: one per product and lot, none when an unprinted
+ * shelf job of the same product and lot already exists. Blocked ("prix à valider") when the
+ * product has no validated price yet.
+ */
+export function labelDraftForRefill(
+  s: KiloState,
+  productId: Id,
+  lotId: Id,
+  actor: string,
+  makeId: () => Id,
+): EventDraft | null {
+  for (const job of s.printJobs.values())
+    if (
+      job.productId === productId &&
+      job.lotId === lotId &&
+      jobKind(job) === 'shelf' &&
+      jobStatus(s, job) !== 'printed'
+    )
+      return null;
+  return {
+    type: 'label.queued',
+    actor,
+    payload: {
+      job: {
+        id: makeId(),
+        templateId: DEFAULT_TEMPLATES.shelf.id,
+        productId,
+        priceSnapshotId: s.latestSnapshotByProduct.get(productId) ?? NO_SNAPSHOT,
+        lotId,
+        status: 'queued',
+        kind: 'shelf',
+        copies: 1,
+      },
+    },
+  };
+}
+
 /** Bin code shown as QR on the shelf label of a product: the bin that holds the product. */
 function binCodeFor(s: KiloState, productId: Id, lotId: Id | null): string | null {
   let first: string | null = null;

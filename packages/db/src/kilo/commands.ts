@@ -34,7 +34,7 @@ import {
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
-import { NO_SNAPSHOT } from './label-queue.js';
+import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
 import { createLabelCommands } from './label-commands.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
@@ -887,6 +887,7 @@ export function createKilo(config: KiloConfig) {
         const lot = s.lots.get(input.lotId);
         if (!lot) throw new KiloError('not_found', `lot ${input.lotId}`);
         const qty = posInt(input.qty, 'qty');
+        const refill = labelDraftForRefill(s, lot.productId, lot.id, actor, makeId);
         const [e] = await emit([
           {
             type: 'container.filled',
@@ -901,6 +902,7 @@ export function createKilo(config: KiloConfig) {
               },
             },
           },
+          ...(refill ? [refill] : []),
         ]);
         return e!;
       });
