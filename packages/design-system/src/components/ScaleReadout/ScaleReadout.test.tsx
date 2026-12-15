@@ -41,6 +41,7 @@ describe('ScaleReadout', () => {
         pricePerKg={1_000_000}
         total={1_000_000}
         stable={false}
+        onAdd={() => {}}
         tare="0,412"
       />,
     );
@@ -57,6 +58,7 @@ describe('ScaleReadout', () => {
         pricePerKg={1_000_000}
         total={1_000_000}
         state="settling"
+        onAdd={() => {}}
       />,
     );
     expect(screen.getByRole('region', { name: 'Balance' })).toHaveAttribute(
@@ -135,5 +137,37 @@ describe('ScaleReadout', () => {
     expect(formatGrams(12_005)).toBe('12,005');
     expect(() => formatGrams(742.5)).toThrow(TypeError);
     expect(() => formatGrams(-1)).toThrow(TypeError);
+  });
+});
+
+describe('ScaleReadout action', () => {
+  it('uses a custom action label', () => {
+    render(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        onAdd={() => {}}
+        actionLabel="Imprimer l’étiquette"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Imprimer l’étiquette' })).toBeEnabled();
+  });
+  it('defaults to Ajouter au ticket', () => {
+    render(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        onAdd={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Ajouter au ticket' })).toBeInTheDocument();
+  });
+  it('hides the button without onAdd', () => {
+    render(<ScaleReadout product="P" weight="1,000" pricePerKg={1_000_000} total={1_000_000} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

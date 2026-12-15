@@ -48,3 +48,23 @@ describe('PrintQueueItem', () => {
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
   });
 });
+
+describe('PrintQueueItem copies', () => {
+  it('controlled: shows copies and reports changes', async () => {
+    const onCopiesChange = vi.fn();
+    render(<PrintQueueItem {...props} copies={3} onCopiesChange={onCopiesChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Augmenter' }));
+    expect(onCopiesChange).toHaveBeenCalledWith(4);
+    expect(screen.getByText('3')).toBeInTheDocument();
+  });
+  it('uncontrolled stepper still counts locally', async () => {
+    render(<PrintQueueItem {...props} copies={2} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Augmenter' }));
+    expect(screen.getByText('3')).toBeInTheDocument();
+  });
+  it('read only: count without stepper', () => {
+    render(<PrintQueueItem {...props} copies={5} copiesReadOnly />);
+    expect(screen.getByTestId('print-copies')).toHaveTextContent('Exemplaires : 5');
+    expect(screen.queryByRole('button', { name: 'Augmenter' })).toBeNull();
+  });
+});

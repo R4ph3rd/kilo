@@ -70,3 +70,31 @@ describe('WeighingLabel', () => {
     expect(container.querySelector('img')).toHaveAttribute('alt', 'Logo');
   });
 });
+
+describe('WeighingLabel ean13 prop', () => {
+  const base = {
+    name: 'Safran',
+    weight: '0,100',
+    pricePerKg: 12_345_000_000,
+    total: 1_234_500_000,
+    dlc: '30/11/2027',
+    lot: 'L1',
+    itemCode: '00123',
+  };
+  it('prints the given 6-digit-price code as is, above 999,99 EUR', () => {
+    render(<WeighingLabel {...base} ean13="2001231234507" />);
+    expect(screen.getByRole('img', { name: 'Code EAN-13 2001231234507' })).toBeInTheDocument();
+    expect(screen.getByText('1 234,50 €')).toBeInTheDocument();
+  });
+  it('prints a 6-digit-price code for a small total too', () => {
+    render(<WeighingLabel {...base} total={46_700_0} ean13="2001230046705" />);
+    expect(screen.getByRole('img', { name: 'Code EAN-13 2001230046705' })).toBeInTheDocument();
+  });
+  it('rejects a wrong check digit or a malformed code', () => {
+    expect(() => render(<WeighingLabel {...base} ean13="2001231234508" />)).toThrow(RangeError);
+    expect(() => render(<WeighingLabel {...base} ean13="12345" />)).toThrow(RangeError);
+  });
+  it('still throws above 999,99 EUR without ean13', () => {
+    expect(() => render(<WeighingLabel {...base} />)).toThrow(RangeError);
+  });
+});

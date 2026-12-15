@@ -1,6 +1,6 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { LabelLogo, labelStyle, type LabelTemplateProps } from '../../internal/label';
-import { Barcode } from '../Barcode/Barcode';
+import { Barcode, ean13 } from '../Barcode/Barcode';
 import { eur, MICROS_PER_CENT, microsToCents } from '../eur/eur';
 
 export interface WeighingLabelFields {
@@ -30,6 +30,12 @@ export interface WeighingLabelProps extends CommonProps, LabelTemplateProps {
   lot: string;
   /** 5-digit item code embedded in the EAN-13 (prefix 21 + item code + total in cents). */
   itemCode: string;
+  /**
+   * Exact 13-digit code to print (valid check digit), as built by core `encodeEmbeddedEan13`.
+   * When given, it is rendered as is: no code is built, `itemCode` is not checked and no upper
+   * price limit applies. Throws a RangeError on a malformed code or a wrong check digit.
+   */
+  ean13?: string;
   /** Visible fields. Everything shows by default. Name and total always print. */
   fields?: WeighingLabelFields;
   /** Visible text overrides (French defaults). */
@@ -44,6 +50,7 @@ export function WeighingLabel({
   dlc,
   lot,
   itemCode,
+  ean13: givenEan13,
   fields,
   labels,
   widthMm,
@@ -55,14 +62,22 @@ export function WeighingLabel({
   id,
   'data-testid': testId,
 }: WeighingLabelProps) {
-  if (!/^\d{5}$/.test(itemCode)) {
-    throw new RangeError(`itemCode must be exactly 5 digits, got "${itemCode}"`);
-  }
   const totalCents = microsToCents(total);
-  if (totalCents < 0 || totalCents > 99_999) {
-    throw new RangeError('total does not fit the 5-digit price field of the EAN-13');
+  let code: string;
+  if (givenEan13 !== undefined) {
+    if (!/^\d{13}$/.test(givenEan13) || ean13(givenEan13.slice(0, 12)).text !== givenEan13) {
+      throw new RangeError(`ean13 must be 13 digits with a valid check digit, got "${givenEan13}"`);
+    }
+    code = givenEan13;
+  } else {
+    if (!/^\d{5}$/.test(itemCode)) {
+      throw new RangeError(`itemCode must be exactly 5 digits, got "${itemCode}"`);
+    }
+    if (totalCents < 0 || totalCents > 99_999) {
+      throw new RangeError('total does not fit the 5-digit price field of the EAN-13');
+    }
+    code = '21' + itemCode + String(totalCents).padStart(5, '0');
   }
-  const cents = String(totalCents).padStart(5, '0');
   const show = { weight: true, pricePerKg: true, dlc: true, lot: true, barcode: true, ...fields };
   const trace = [
     show.dlc && `${labels?.dlc ?? 'DLC / DDM'} ${dlc}`,
@@ -96,7 +111,7 @@ export function WeighingLabel({
         </div>
       </dl>
       {trace.length > 0 && <span>{trace.join(' · ')}</span>}
-      {show.barcode && <Barcode digits={'21' + itemCode + cents} />}
+      {show.barcode && <Barcode digits={code} />}
     </div>
   );
 }

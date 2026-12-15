@@ -10,7 +10,12 @@ export interface PrintQueueItemProps extends CommonProps {
   product: string;
   type: string;
   reason: string;
+  /** Number of copies. With `onCopiesChange` it is controlled; alone it is the initial value. */
   copies?: number;
+  /** Called with the new count when the stepper changes. */
+  onCopiesChange?: (copies: number) => void;
+  /** Shows the count as text, without stepper (for example once the job is printed). */
+  copiesReadOnly?: boolean;
   status?: PrintStatus;
   /**
    * Blocked: the label cannot print yet (for example « Prix à valider »). Shows this reason with
@@ -44,6 +49,8 @@ export function PrintQueueItem({
   type,
   reason,
   copies = 1,
+  onCopiesChange,
+  copiesReadOnly = false,
   status = 'pending',
   blocked,
   onPrint,
@@ -76,7 +83,18 @@ export function PrintQueueItem({
       <Badge tone={isBlocked ? 'amber' : tone} icon={isBlocked ? 'lock' : undefined}>
         {isBlocked ? (labels?.blocked ?? 'Bloquée') : (labels?.[status] ?? text)}
       </Badge>
-      <QuantityStepper defaultValue={copies} min={1} label={labels?.copies ?? 'Exemplaires'} />
+      {copiesReadOnly ? (
+        <span className="kl-print__copies" data-testid="print-copies">
+          {labels?.copies ?? 'Exemplaires'} : <b>{copies}</b>
+        </span>
+      ) : (
+        <QuantityStepper
+          {...(onCopiesChange ? { value: copies } : { defaultValue: copies })}
+          onChange={onCopiesChange}
+          min={1}
+          label={labels?.copies ?? 'Exemplaires'}
+        />
+      )}
       {!isBlocked && (
         <Button variant={status === 'pending' ? 'primary' : 'secondary'} onClick={onPrint}>
           {status === 'pending'
