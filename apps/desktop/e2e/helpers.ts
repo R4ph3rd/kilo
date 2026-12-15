@@ -37,7 +37,8 @@ export async function openDelivery(page: Page, number: string) {
   await page.getByLabel('Fournisseur', { exact: true }).selectOption('Terres du Sud');
   await page.getByLabel('N° du bon de livraison').fill(number);
   await page.getByRole('button', { name: 'Ouvrir la réception' }).click();
-  await expect(page.getByLabel('Code scanné')).toBeVisible();
+  // Scans typed from here on must land in the field: wait for the focus, not just the field.
+  await expect(page.getByLabel('Code scanné')).toBeFocused();
 }
 
 export async function confirmLine(page: Page, packaged: boolean, skipLot = false) {
@@ -77,7 +78,7 @@ export async function receive(
 }
 
 export const MANAGER_NAME = 'Gérante';
-export const MANAGER_PIN = '2468';
+export const MANAGER_PIN = '246802';
 
 export async function pressPin(page: Page, pin: string) {
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();

@@ -12,7 +12,7 @@ import {
 import {
   changePin,
   createUser,
-  isValidPinFormat,
+  isValidNewPinFormat,
   listUsers,
   USER_ROLES,
   type UserRecord,
@@ -57,7 +57,7 @@ function Users() {
     if (!store || !form) return;
     if (form.mode === 'create' && name.trim() === '')
       return setError(t('settings.users.nameRequired'));
-    if (!isValidPinFormat(pin)) return setError(t('settings.users.pinFormat'));
+    if (!isValidNewPinFormat(pin)) return setError(t('settings.users.pinFormat'));
     try {
       if (form.mode === 'create') {
         await createUser(store, { name, role, pin, actor });
@@ -68,8 +68,8 @@ function Users() {
       }
       close();
       load();
-    } catch (e) {
-      setError(t('settings.users.fault', { reason: e instanceof Error ? e.message : String(e) }));
+    } catch {
+      setError(t('settings.users.fault'));
     }
   };
 

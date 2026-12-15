@@ -7,7 +7,7 @@ import type {
   SupplierProduct,
 } from '@kilo/core';
 import type { Kilo } from '@kilo/db';
-import { fmtQty, frDate, microsToInput } from '../../lib/format';
+import { fmtQty, frDate, microsToInput, unitLabel } from '../../lib/format';
 
 export interface ContainerInfo {
   id: string;
@@ -70,7 +70,7 @@ export function uniqueLabels(names: string[]): string[] {
 export function packLabel(sp: SupplierProduct, product: Product): string {
   if (product.saleUnit === 'kg' && sp.packSizeGrams) return fmtQty(sp.packSizeGrams, 'kg');
   if (product.saleUnit === 'piece' && sp.packSizeUnits) return fmtQty(sp.packSizeUnits, 'piece');
-  return product.saleUnit === 'kg' ? 'kg' : 'pièce';
+  return unitLabel(product.saleUnit === 'kg' ? 'kg' : 'piece', true);
 }
 
 export interface LineValues {
@@ -80,12 +80,19 @@ export interface LineValues {
   dlc: string;
   kind: 'DLC' | 'DDM';
   origin: string;
-  /** Euro text such as 12,50. */
+  /** Euro text such as 12,50 or 3,4567. */
   price: string;
+}
+
+/** Values handed to the app on confirm: the price already parsed to exact micro-euros. */
+export interface LineConfirm extends LineValues {
+  priceMicros: number;
 }
 
 export interface LineInit extends LineValues {
   prefilled: ('lot' | 'dlc')[];
+  /** Price before editing, to keep it untouched when the text is unchanged. */
+  priceMicros: number;
   /** Net weight read from the code (grams) for a single pack. */
   weightGrams: number | null;
 }
@@ -103,6 +110,7 @@ export function initFromLine(line: DeliveryLine, product: Product): LineInit {
     kind: kindOf(line.expiryKind, product.dlcKind),
     origin: line.origin ?? '',
     price: microsToInput(line.priceMicros),
+    priceMicros: line.priceMicros,
     prefilled: [],
     weightGrams: null,
   };

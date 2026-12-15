@@ -15,10 +15,11 @@ import {
   type DataTableRow,
 } from '@kilo/design-system';
 import type { DlcAlert, Kilo, ProductStock } from '@kilo/db';
-import { daysBetween } from '@kilo/db';
+import { daysBetween, KiloError } from '@kilo/db';
 import { useState } from 'react';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
+import { errorMessage } from '../../lib/errors';
 import { fmtQty, frDate, parseMilli, todayParis } from '../../lib/format';
 
 const ALERT_DAYS = 3;
@@ -177,6 +178,17 @@ export function StockScreen() {
                   filledAt={b.filledAt}
                   remaining={b.remainingGrams / 1000}
                   capacity={b.capacityGrams / 1000}
+                  unit="kg"
+                  labels={{
+                    lot: t('stock.bincard.lot'),
+                    dlc: t('stock.bincard.dlc'),
+                    filledAt: t('stock.bincard.filledAt'),
+                    lowStock: t('stock.bincard.lowStock'),
+                    remaining: t('stock.bincard.remaining'),
+                    refill: t('stock.bincard.refill'),
+                    unitKg: t('unit.kg'),
+                    unitPiece: t('unit.piece.one'),
+                  }}
                   onRefill={() => setRefill(b)}
                 />
               ) : (
@@ -215,7 +227,7 @@ function NewBin({ kilo }: { kilo: Kilo }) {
       setCode('');
       setLabel('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     }
   };
   return (
@@ -270,11 +282,9 @@ function LossDialog({
       onClose();
     } catch (e) {
       setError(
-        e instanceof Error && 'code' in e && e.code === 'insufficient_stock'
+        e instanceof KiloError && e.code === 'insufficient_stock'
           ? t('stock.loss.err.insufficient')
-          : e instanceof Error
-            ? e.message
-            : String(e),
+          : errorMessage(e),
       );
     }
   };
@@ -334,7 +344,7 @@ function RefillDialog({
       await kilo.fillContainer({ containerId: bin.id, lotId: chosen.lotId, qty: grams });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     }
   };
   return (

@@ -1,5 +1,5 @@
 import { Banner, Button, Inline, Panel, Stack, TextField } from '@kilo/design-system';
-import { ensureBootstrapManager, isValidPinFormat, type EventStore } from '@kilo/db';
+import { ensureBootstrapManager, isValidNewPinFormat, type EventStore } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
@@ -26,7 +26,7 @@ export function BootstrapScreen({
       setError(undefined);
       setStep('pin');
     } else if (step === 'pin') {
-      if (!isValidPinFormat(pin)) return setError(t('auth.bootstrap.pinFormat'));
+      if (!isValidNewPinFormat(pin)) return setError(t('auth.bootstrap.pinFormat'));
       setError(undefined);
       setStep('confirm');
     }
@@ -40,8 +40,8 @@ export function BootstrapScreen({
     try {
       const user = await ensureBootstrapManager(store, { name: name.trim(), pin });
       onCreated(user);
-    } catch (e) {
-      setError(t('auth.bootstrap.fault', { reason: e instanceof Error ? e.message : String(e) }));
+    } catch {
+      setError(t('auth.bootstrap.fault'));
       setBusy(false);
     }
   };

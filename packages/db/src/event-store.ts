@@ -38,9 +38,13 @@ export interface StoreHead {
  * Deliberately exposes no update or delete method.
  */
 export interface EventStore {
+  /** Id of this device's chain (absent on minimal test doubles). */
+  readonly deviceId?: string;
   append(draft: EventDraft): Promise<KiloEvent>;
   appendMany(drafts: EventDraft[]): Promise<KiloEvent[]>;
   all(): Promise<KiloEvent[]>;
+  /** Own events with seq > afterSeq, ascending, read through an index (no log scan). */
+  ownAfter(afterSeq: number): Promise<KiloEvent[]>;
   /** Events stored after `cursor` (an opaque count; start at 0). */
   since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }>;
   byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]>;
@@ -75,6 +79,18 @@ export interface EventBackend {
   addMany(events: KiloEvent[]): Promise<BackendAddResult>;
   all(): Promise<KiloEvent[]>;
   lastOf(deviceId: string): Promise<KiloEvent | undefined>;
+  /**
+   * Optional: events after the first `cursor` ones (insertion order), without copying the
+   * whole log. `cursor` is the count returned by the previous call (start at 0); the returned
+   * events and cursor are consistent with each other.
+   */
+  since?(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }>;
+  /** Optional indexed lookups; the store falls back to `all()` when absent. */
+  byId?(id: string): Promise<KiloEvent | undefined>;
+  atSeq?(deviceId: string, seq: number): Promise<KiloEvent | undefined>;
+  /** Events of one device with seq > afterSeq, ascending (chains without gaps, i.e. the local one). */
+  ofDevice?(deviceId: string, afterSeq: number): Promise<KiloEvent[]>;
+  byType?<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]>;
   /** Optional durable metadata; the store falls back to memory when absent. */
   getMeta?(key: string): Promise<string | undefined>;
   saveMeta?(key: string, value: string): Promise<void>;
@@ -92,6 +108,10 @@ export class ChainedEventStore implements EventStore {
   ) {
     this.now = config.now ?? (() => new Date().toISOString());
     this.makeId = config.newId ?? newId;
+  }
+
+  get deviceId(): string {
+    return this.config.deviceId;
   }
 
   private readonly listeners = new Set<StoreListener>();
@@ -180,12 +200,22 @@ export class ChainedEventStore implements EventStore {
     return this.backend.all();
   }
 
+  async ownAfter(afterSeq: number): Promise<KiloEvent[]> {
+    if (this.backend.ofDevice) return this.backend.ofDevice(this.config.deviceId, afterSeq);
+    const all = await this.backend.all();
+    return all
+      .filter((e) => e.deviceId === this.config.deviceId && e.seq > afterSeq)
+      .sort((a, b) => a.seq - b.seq);
+  }
+
   async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    if (this.backend.since) return this.backend.since(cursor);
     const all = await this.backend.all();
     return { events: all.slice(cursor), cursor: all.length };
   }
 
   async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
+    if (this.backend.byType) return this.backend.byType(type);
     const all = await this.backend.all();
     return all.filter((e): e is Extract<KiloEvent, { type: T }> => e.type === type);
   }
@@ -211,9 +241,15 @@ export class ChainedEventStore implements EventStore {
   importRemote(events: KiloEvent[]): Promise<ImportResult> {
     return this.enqueue(async () => {
       const result: ImportResult = { imported: 0, duplicates: 0, rejected: [] };
-      const stored = await this.backend.all();
-      const byId = new Map(stored.map((e) => [e.id, e]));
-      const slots = new Map(stored.map((e) => [`${e.deviceId}#${e.seq}`, e]));
+      // Indexed lookups (id, device+seq): the cost depends on the batch, not on the log size.
+      let all: KiloEvent[] | undefined;
+      const fallback = async (): Promise<KiloEvent[]> => (all ??= await this.backend.all());
+      const byId = async (id: string): Promise<KiloEvent | undefined> =>
+        this.backend.byId ? this.backend.byId(id) : (await fallback()).find((e) => e.id === id);
+      const atSeq = async (deviceId: string, seq: number): Promise<KiloEvent | undefined> =>
+        this.backend.atSeq
+          ? this.backend.atSeq(deviceId, seq)
+          : (await fallback()).find((e) => e.deviceId === deviceId && e.seq === seq);
       const reject = (event: unknown, reason: string) => {
         const id = (event as { id?: unknown } | null)?.id;
         result.rejected.push({ id: typeof id === 'string' ? id : '?', reason });
@@ -239,7 +275,7 @@ export class ChainedEventStore implements EventStore {
           reject(event, 'hash mismatch');
           continue;
         }
-        const sameId = byId.get(event.id);
+        const sameId = await byId(event.id);
         if (sameId) {
           if (sameId.hash === event.hash) result.duplicates++;
           else reject(event, 'id reused with different content');
@@ -249,7 +285,7 @@ export class ChainedEventStore implements EventStore {
           reject(event, 'event claims the local device');
           continue;
         }
-        if (slots.has(`${event.deviceId}#${event.seq}`)) {
+        if (await atSeq(event.deviceId, event.seq)) {
           reject(event, 'conflicting event at same device and seq');
           continue;
         }
@@ -257,21 +293,20 @@ export class ChainedEventStore implements EventStore {
           reject(event, 'first event does not link to genesis');
           continue;
         }
-        const prev = slots.get(`${event.deviceId}#${event.seq - 1}`);
+        const prev = await atSeq(event.deviceId, event.seq - 1);
         if (prev && prev.hash !== event.prevHash) {
           reject(event, 'prevHash contradicts stored predecessor');
           continue;
         }
-        const next = slots.get(`${event.deviceId}#${event.seq + 1}`);
+        const next = await atSeq(event.deviceId, event.seq + 1);
         if (next && next.prevHash !== event.hash) {
           reject(event, 'hash contradicts stored successor');
           continue;
         }
-        const res = await this.backend.add(structuredClone(event));
+        all = undefined; // the fallback snapshot is stale once something was added
+        const res = await this.backend.add(event); // backends copy on write
         if (res === 'added') {
           result.imported++;
-          byId.set(event.id, event);
-          slots.set(`${event.deviceId}#${event.seq}`, event);
         } else if (res === 'duplicate') result.duplicates++;
         else reject(event, 'conflicting event at same device and seq');
       }

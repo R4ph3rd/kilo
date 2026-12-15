@@ -4,22 +4,22 @@ import {
   type EventBackend,
   type EventStoreConfig,
 } from './event-store.js';
-import type { KiloEvent } from '@kilo/core';
+import type { KiloEvent, KiloEventType } from '@kilo/core';
 
 export class MemoryBackend implements EventBackend {
   /** Exposed for tamper tests only. */
   readonly events: KiloEvent[] = [];
-  private readonly ids = new Set<string>();
-  private readonly slots = new Set<string>();
+  private readonly ids = new Map<string, KiloEvent>();
+  private readonly slots = new Map<string, KiloEvent>();
   private readonly last = new Map<string, KiloEvent>();
 
   async add(event: KiloEvent): Promise<BackendAddResult> {
     if (this.ids.has(event.id)) return 'duplicate';
     const slot = `${event.deviceId}#${event.seq}`;
     if (this.slots.has(slot)) return 'conflict';
-    this.ids.add(event.id);
-    this.slots.add(slot);
     const stored = structuredClone(event);
+    this.ids.set(stored.id, stored);
+    this.slots.set(slot, stored);
     this.events.push(stored);
     const prev = this.last.get(stored.deviceId);
     if (!prev || stored.seq > prev.seq) this.last.set(stored.deviceId, stored);
@@ -73,6 +73,37 @@ export class MemoryBackend implements EventBackend {
 
   async all(): Promise<KiloEvent[]> {
     return structuredClone(this.events);
+  }
+
+  async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    return { events: structuredClone(this.events.slice(cursor)), cursor: this.events.length };
+  }
+
+  async byId(id: string): Promise<KiloEvent | undefined> {
+    const e = this.ids.get(id);
+    return e && structuredClone(e);
+  }
+
+  async atSeq(deviceId: string, seq: number): Promise<KiloEvent | undefined> {
+    const e = this.slots.get(`${deviceId}#${seq}`);
+    return e && structuredClone(e);
+  }
+
+  async ofDevice(deviceId: string, afterSeq: number): Promise<KiloEvent[]> {
+    const lastSeq = this.last.get(deviceId)?.seq ?? 0;
+    const out: KiloEvent[] = [];
+    for (let seq = afterSeq + 1; seq <= lastSeq; seq++) {
+      const e = this.slots.get(`${deviceId}#${seq}`);
+      if (e) out.push(structuredClone(e));
+    }
+    return out;
+  }
+
+  async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
+    return structuredClone(this.events.filter((e) => e.type === type)) as Extract<
+      KiloEvent,
+      { type: T }
+    >[];
   }
 
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {

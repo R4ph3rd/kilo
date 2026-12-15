@@ -79,7 +79,7 @@ describe('t()', () => {
     expect(t('does.not.exist')).toBe('does.not.exist');
   });
   it('fills params', () => {
-    expect(t('storage.error.body', { reason: 'quota' })).toContain('Raison : quota.');
+    expect(t('auth.pin.maskedCount', { count: 3 })).toBe('3 caractère(s) saisi(s)');
   });
 });
 
@@ -130,7 +130,7 @@ describe('local storage failure', () => {
     render(<App />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(t('storage.error.title'));
-    expect(alert).toHaveTextContent('quota exceeded');
+    expect(alert).toHaveTextContent(t('storage.error.body'));
     openDb.fn = () => new Promise(() => {});
     fireEvent.click(screen.getByRole('button', { name: t('storage.error.retry') }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
