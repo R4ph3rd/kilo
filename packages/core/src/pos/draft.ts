@@ -44,7 +44,10 @@ export interface DraftPayment {
 
 /** An open ticket. Held drafts are this shape, stored outside the event log. */
 export interface TicketDraft {
-  /** Free id, kept by the draft store; not the sale id. */
+  /**
+   * Ticket id, set when the first line is added. It is the sale id and the idempotency key of
+   * `completeSale`, `abandonTicket` and `recoverOpenTicket`.
+   */
   id?: string;
   lines: DraftLine[];
   /** Indexes into `lines` cancelled before payment (recorded, FISCAL). */
