@@ -12,5 +12,8 @@
   "dependencies": {
     "@kilo/core": "workspace:*",
     "fastify": "^5.0.0"
+  },
+  "devDependencies": {
+    "@kilo/db": "workspace:*"
   }
 }
