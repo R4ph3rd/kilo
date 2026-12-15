@@ -1,4 +1,4 @@
-import { DEFAULT_TEMPLATES, grams, SimulatedLabelPrinter, type User } from '@kilo/core';
+import { DEFAULT_TEMPLATES, grams, micros, SimulatedLabelPrinter, type User } from '@kilo/core';
 import { KiloError, SimulatedScale, type Kilo } from '@kilo/db';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,6 +9,8 @@ import { t } from '../../i18n';
 import { CLOCK, MANAGER, makeStore } from '../../test/helpers';
 import { managerKilo, seedPos, type PosSeed } from '../../test/pos';
 import { BrowserLabelPrinter } from './browserPrinter';
+import { LabelView } from './LabelView';
+import { sampleDocument } from './sample';
 
 const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'receiver' };
 
@@ -163,7 +165,24 @@ describe('Étiquettes: print queue', () => {
     expect(stillBlocked.length).toBeGreaterThan(0);
     expect(stillBlocked.every((i) => i.productName === 'Quinoa blanc')).toBe(true);
     await user.click(within(blocked).getByRole('button', { name: t('labels.blocked.link') }));
-    expect(window.location.hash).toBe('#/prices');
+    expect(window.location.hash).toBe('#/prices/review');
+    // The Prix screen opens on the "Prix à valider" tab.
+    expect(
+      await screen.findByRole('button', { name: t('pricing.tab.queueCount', { count: 1 }) }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the copies of a job read-only, with no way to change them', async () => {
+    const job = await rig.kilo.queueRepackLabels({
+      lotId: rig.tomatoLot,
+      count: 3,
+      netGrams: 250,
+      ingredients: 'Tomates',
+    });
+    renderLabels(rig);
+    const row = await screen.findByTestId(`queue-item-${job.id}`);
+    expect(within(row).getByTestId('print-copies')).toHaveTextContent(String(job.copies));
+    expect(within(row).queryByRole('button', { name: /exemplaire/i })).toBeNull();
   });
 
   it('opens the printed snapshot and reprints it unchanged after a price change', async () => {
@@ -387,6 +406,23 @@ describe('Étiquettes: weighing at the shelf and repack', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the price to pay on the scale and enables the action only on a stable weight', async () => {
+    const user = userEvent.setup();
+    renderLabels(rig);
+    await openTab(user, 'weigh');
+    await user.selectOptions(
+      await screen.findByLabelText(t('labels.weigh.lot')),
+      t('labels.lot.option', { product: 'Tomates grappe', lot: 'T1', qty: '10 kg' }),
+    );
+    expect(screen.getByRole('button', { name: t('labels.weigh.print') })).toBeDisabled();
+    act(() => {
+      rig.scale.setWeight(grams(1000));
+      rig.scale.settle();
+    });
+    expect(screen.getByRole('button', { name: t('labels.weigh.print') })).toBeEnabled();
+    expect(screen.getByTestId('shelf-weight')).toHaveTextContent('1,000');
+  });
+
   it('does not print while the weight is moving', async () => {
     const user = userEvent.setup();
     renderLabels(rig);
@@ -429,5 +465,19 @@ describe('Étiquettes: weighing at the shelf and repack', () => {
     await waitFor(() =>
       expect(rig.printer.printed.filter((p) => p.document.kind === 'repack')).toHaveLength(5),
     );
+  });
+});
+
+describe('LabelView: weighed label', () => {
+  it('prints the barcode of the document unchanged, above 999,99 EUR', () => {
+    const template = DEFAULT_TEMPLATES.weighed;
+    const doc = {
+      ...sampleDocument('weighed'),
+      priceToPayMicros: micros(1_234_500_000),
+      ean13: '2001231234507',
+    };
+    render(<LabelView template={template} document={doc} />);
+    expect(screen.getByRole('img', { name: 'Code EAN-13 2001231234507' })).toBeInTheDocument();
+    expect(screen.queryByText(t('labels.preview.unavailable'))).toBeNull();
   });
 });

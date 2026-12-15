@@ -94,7 +94,7 @@ export function PrintQueue({ canPrint }: { canPrint: boolean }) {
               <Button
                 variant="secondary"
                 iconEnd="chevron-right"
-                onClick={() => navigate('prices')}
+                onClick={() => navigate('prices', 'review')}
               >
                 {t('labels.blocked.link')}
               </Button>
@@ -143,6 +143,7 @@ function QueueRow({
       type={t(`labels.kind.${item.kind}`)}
       reason={reasonOf(item)}
       copies={item.copies}
+      copiesReadOnly
       status={item.status === 'printed' ? 'printed' : 'pending'}
       {...(item.status === 'blocked' ? { blocked: t('labels.blocked.reason') } : {})}
       {...(canPrint ? { onPrint } : {})}
