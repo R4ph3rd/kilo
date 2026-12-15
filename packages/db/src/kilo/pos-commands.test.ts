@@ -121,7 +121,7 @@ describe('completeSale', () => {
     expect(st.stockByLot.get('pk2')).toBe(9000);
   });
 
-  it('numbers tickets per device and day, and freezes prices (invariant 3)', async () => {
+  it('numbers tickets per device (unbroken), and freezes prices (invariant 3)', async () => {
     const { kilo, ctl } = await setup();
     const a = await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
     await kilo.setManualPrice('pk', 3_000_000);
@@ -135,7 +135,7 @@ describe('completeSale', () => {
     expect(
       (await kilo.completeSale({ lines: [unit(1000)], payments: cash(3_000_000) })).sale
         .ticketNumber,
-    ).toBe(1);
+    ).toBe(3); // one continuous sequence per register, never reset at the Z or the day
   });
 
   it('uses the pinned snapshot when the line names one', async () => {
@@ -517,9 +517,9 @@ describe('closeDay and queries', () => {
     await expect(kilo.closeDay(0, 0, '2026-03-10')).rejects.toMatchObject({
       code: 'day_already_closed',
     });
-    // sales after the Z go to the next business day, numbering restarts
+    // sales after the Z go to the next business day, numbering continues
     const next = await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
-    expect([next.sale.businessDay, next.sale.ticketNumber]).toEqual(['2026-03-11', 1]);
+    expect([next.sale.businessDay, next.sale.ticketNumber]).toEqual(['2026-03-11', 3]);
     const r2 = await kilo.closeDay(2_500_000, 0);
     expect(r2.day).toBe('2026-03-11');
     expect(r2.cashGapMicros).toBe(0);

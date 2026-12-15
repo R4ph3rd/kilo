@@ -133,6 +133,7 @@ export class KiloState {
   readonly salesById = new Map<Id, SaleRecord>();
   /** `${deviceId}|${day}` -> sales, in event order. */
   readonly salesByDay = new Map<string, SaleRecord[]>();
+  /** Last ticket number per device (unbroken sequence). */
   readonly ticketCounter = new Map<string, number>();
   readonly refundsBySale = new Map<Id, RefundRecord[]>();
   readonly refundsByDay = new Map<string, RefundRecord[]>();
@@ -465,8 +466,9 @@ export class KiloState {
           let l = this.salesByDay.get(key);
           if (!l) this.salesByDay.set(key, (l = []));
           l.push(rec);
-          if ((this.ticketCounter.get(key) ?? 0) < (sale.ticketNumber ?? 0))
-            this.ticketCounter.set(key, sale.ticketNumber ?? 0);
+          // one continuous sequence per device, never reset at the Z
+          if ((this.ticketCounter.get(deviceId) ?? 0) < (sale.ticketNumber ?? 0))
+            this.ticketCounter.set(deviceId, sale.ticketNumber ?? 0);
         }
         const day = parisDay(sale.at);
         for (const line of sale.lines) {
@@ -549,13 +551,13 @@ export class KiloState {
     l.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
 
-  /** Snapshot in force at `at`: latest one starting at or before it (else the earliest one). */
+  /** Snapshot in force at `at`: latest one starting at or before it (null if all start later). */
   currentSnapshot(productId: Id, at: string): PriceSnapshot | null {
     const l = this.snapshotsByProduct.get(productId);
     if (!l || l.length === 0) return null;
     let best: PriceSnapshot | null = null;
     for (const s of l) if (s.at <= at) best = s;
-    return best ?? l[0] ?? null;
+    return best;
   }
 
   /** Canonical plain-object form (sorted keys), used to compare projections. */

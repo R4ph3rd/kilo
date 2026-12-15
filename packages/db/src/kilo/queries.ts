@@ -13,7 +13,7 @@ import {
   type ZTotals,
 } from '@kilo/core';
 import { addDays, daysBetween, parisDay } from './dates.js';
-import { businessDayAt, computeDayZ } from './day.js';
+import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
 import { dayKey, type KiloState, type RefundRecord, type SaleRecord } from './state.js';
 
 export interface RegisterFilter {
@@ -489,10 +489,9 @@ export function createQueries(
     return businessDayAt(state, deviceId, ctx.now());
   }
 
-  /** Number the next ticket of the device's current business day will get. */
+  /** Next ticket number of the device: one continuous sequence, never reset at the Z. */
   function nextTicketNumber(deviceId: string = ctx.deviceId): number {
-    const day = currentBusinessDay(deviceId);
-    return (state.ticketCounter.get(dayKey(deviceId, day)) ?? 0) + 1;
+    return (state.ticketCounter.get(deviceId) ?? 0) + 1;
   }
 
   return {
@@ -514,6 +513,8 @@ export function createQueries(
     productByItemCode,
     nextTicketNumber,
     currentBusinessDay,
+    oldestUnclosedDay: (deviceId: string = ctx.deviceId) =>
+      oldestUnclosedDay(state, deviceId, ctx.now()),
   };
 }
 
