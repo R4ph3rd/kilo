@@ -44,7 +44,7 @@ jobs:
       - name: Install Playwright browser
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
+      # The Playwright webServer builds the full web bundle (incl. storybook) itself.
       - run: pnpm e2e --trace off
       - uses: actions/upload-artifact@v4
         if: failure()

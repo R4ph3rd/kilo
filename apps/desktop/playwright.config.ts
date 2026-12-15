@@ -17,7 +17,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm run build:web && pnpm run preview',
+    // build:web:full keeps dist/storybook so the storybook e2e test runs instead of skipping.
+    command: 'pnpm run build:web:full && pnpm run preview',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
