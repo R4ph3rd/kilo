@@ -8,8 +8,9 @@ import {
   type SyncFetch,
 } from '@kilo/db';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../../../../server/src/app';
+import { buildApp } from '@kilo/server';
 import { App } from '../../App';
+import type { IdentityStore } from '../../app/identity';
 import { t } from '../../i18n';
 import { CLOCK, makeStore, MANAGER, seedKilo } from '../../test/helpers';
 
@@ -151,20 +152,14 @@ describe('pairing in Réglages', () => {
 });
 
 describe('first run', () => {
-  it('offers to pair or to stay offline, and offline keeps a generated identity', async () => {
+  it('asks to pair first: no offline-only choice, no identity created', async () => {
     render(<App store={makeStore()} requireIdentityChoice />);
-    fireEvent.click(
-      await screen.findByRole('button', { name: t('auth.firstRun.offline') }, waitUi),
-    );
     expect(
-      await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi),
+      await screen.findByLabelText(t('settings.sync.pair.code'), undefined, waitUi),
     ).toBeInTheDocument();
-    const own = JSON.parse(localStorage.getItem('kilo.identity')!) as {
-      storeId: string;
-      deviceId: string;
-    };
-    expect(own.storeId).toMatch(/^local-/);
-    expect(own.deviceId).not.toBe('');
+    expect(screen.queryByText(/hors ligne seulement/i)).toBeNull();
+    expect(screen.queryByLabelText(t('auth.bootstrap.name'))).toBeNull();
+    expect(localStorage.getItem('kilo.identity')).toBeNull();
   });
 
   it('pairs before the manager bootstrap', async () => {
@@ -175,7 +170,7 @@ describe('first run', () => {
         fetch={fakeFetch(() => ({ status: 200, json: GRANT }))}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: t('auth.firstRun.pair') }, waitUi));
+    await screen.findByLabelText(t('settings.sync.url'), undefined, waitUi);
     fill(URL_OK, 'ABCDEFGH');
     expect(
       await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi),
@@ -184,6 +179,85 @@ describe('first run', () => {
       storeId: 'store-1',
       deviceId: 'register-1',
     });
+  });
+});
+
+function memoryIdentityStore(initial: { storeId: string; deviceId: string } | null) {
+  const box = { value: initial };
+  const store: IdentityStore & { box: typeof box } = {
+    box,
+    load: async () => box.value,
+    save: async (i) => {
+      box.value = i;
+    },
+  };
+  return store;
+}
+
+describe('identity kept next to the events', () => {
+  it('restores the identity from the database when localStorage was lost', async () => {
+    const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'register-1' });
+    await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
+    const idStore = memoryIdentityStore({ storeId: 'store-1', deviceId: 'register-1' });
+    render(<App store={store} requireIdentityChoice identityStore={idStore} />);
+    expect(
+      await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kilo.identity')!)).toEqual({
+      storeId: 'store-1',
+      deviceId: 'register-1',
+    });
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+
+  it('never adopts the identity of a stored event: it asks to pair again, relabels nothing', async () => {
+    // The first event belongs to another register of the store (pulled from the server).
+    const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'register-2' });
+    await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
+    const before = await store.all();
+    const idStore = memoryIdentityStore(null);
+    render(<App store={store} requireIdentityChoice identityStore={idStore} />);
+    expect(
+      await screen.findByLabelText(t('settings.sync.pair.code'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.identity')).toBeNull();
+    expect(idStore.box.value).toBeNull();
+    expect(await store.all()).toEqual(before);
+  });
+
+  it('writes the paired identity into the database when pairing', async () => {
+    const idStore = memoryIdentityStore(null);
+    render(
+      <App
+        store={makeStore()}
+        requireIdentityChoice
+        identityStore={idStore}
+        fetch={fakeFetch(() => ({ status: 200, json: GRANT }))}
+      />,
+    );
+    await screen.findByLabelText(t('settings.sync.url'), undefined, waitUi);
+    fill(URL_OK, 'ABCDEFGH');
+    await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi);
+    expect(idStore.box.value).toEqual({ storeId: 'store-1', deviceId: 'register-1' });
+  });
+
+  it('copies an identity held only by localStorage into the database', async () => {
+    localStorage.setItem(
+      'kilo.identity',
+      JSON.stringify({ storeId: 'local-abcd1234', deviceId: 'dev-old' }),
+    );
+    const idStore = memoryIdentityStore(null);
+    render(
+      <App
+        store={new MemoryEventStore({ storeId: 'local-abcd1234', deviceId: 'dev-old' })}
+        requireIdentityChoice
+        identityStore={idStore}
+      />,
+    );
+    await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi);
+    await waitFor(() =>
+      expect(idStore.box.value).toEqual({ storeId: 'local-abcd1234', deviceId: 'dev-old' }),
+    );
   });
 });
 

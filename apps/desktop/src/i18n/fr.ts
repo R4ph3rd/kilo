@@ -156,6 +156,9 @@ export const fr = {
   'receiving.other.body':
     '« {product} » existe déjà dans le catalogue. Créer la référence de {supplier} pour ce code ?',
   'receiving.other.confirm': 'Créer la référence',
+  'receiving.other.suggested': 'Valeurs suggérées par un autre fournisseur',
+  'receiving.other.suggestedBody':
+    'Le conditionnement et le prix viennent de la référence d’un autre fournisseur. Vérifiez-les avec le bon de livraison et corrigez-les si besoin.',
   'receiving.off.searching': 'Recherche Open Food Facts…',
   'receiving.off.found': 'Fiche trouvée sur Open Food Facts',
   'receiving.off.foundBody': 'Vérifiez le nom, les allergènes et l’origine avant de créer.',
@@ -450,7 +453,7 @@ export const fr = {
   'settings.sync.pair.error.insecure':
     'Adresse non sécurisée : utilisez https (http n’est admis que pour localhost).',
   'settings.sync.pair.error.badUrl': 'Adresse du serveur invalide.',
-  'settings.sync.pair.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin',
+  'settings.sync.pair.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
   'settings.sync.pair.error.foreignBody':
     'Rien n’a été modifié ni supprimé. Demandez à l’administrateur un code émis pour l’identifiant d’appareil affiché ici.',
   'settings.sync.paired': 'Cet appareil est associé au serveur.',
@@ -459,17 +462,14 @@ export const fr = {
   'settings.sync.deviceIdShown': 'Identifiant de l’appareil',
   'settings.sync.deviceIdHint':
     'L’administrateur peut émettre un code d’association pour cet identifiant d’appareil et ce magasin.',
+  'settings.sync.urlPlaceholder': 'https://serveur.exemple.fr',
   'settings.sync.unpair': 'Dissocier',
   'settings.sync.unpaired': 'Appareil dissocié. Les données locales sont conservées.',
   'settings.sync.tokenScope':
     'Le jeton de cet appareil est conservé localement ; il permet d’envoyer et de lire les événements de ce magasin uniquement.',
   'auth.firstRun.title': 'Premier démarrage',
-  'auth.firstRun.intro': 'Cet appareil peut être associé à un serveur ou rester hors ligne.',
-  'auth.firstRun.pair': 'Associer à un serveur',
-  'auth.firstRun.offline': 'Utiliser hors ligne seulement',
-  'auth.firstRun.offlineHint':
-    'Vous pourrez associer cet appareil plus tard avec un code émis pour son identifiant.',
-  'auth.firstRun.back': 'Retour',
+  'auth.firstRun.intro':
+    'Associez cet appareil à votre serveur avec un code d’association. Il faut une connexion cette seule fois : ensuite, la vente et la réception fonctionnent aussi hors ligne.',
   'unit.kg': 'kg',
   'stock.bincard.lot': 'Lot',
   'stock.bincard.dlc': 'DDM',

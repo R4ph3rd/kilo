@@ -126,13 +126,14 @@ describe('local storage failure', () => {
     openDb.fn = undefined;
   });
 
-  it('shows a danger banner with the reason and retries', async () => {
+  it('shows a danger banner without the raw browser reason and retries', async () => {
     window.location.hash = '';
     openDb.fn = () => Promise.reject(new Error('quota exceeded'));
     render(<App />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(t('storage.error.title'));
     expect(alert).toHaveTextContent(t('storage.error.body'));
+    expect(alert).not.toHaveTextContent('quota exceeded');
     openDb.fn = () => new Promise(() => {});
     fireEvent.click(screen.getByRole('button', { name: t('storage.error.retry') }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
