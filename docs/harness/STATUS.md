@@ -10,7 +10,12 @@
 
 | ID | Owner | Model | State |
 | --- | --- | --- | --- |
-| K-PLT-001 | build-agent | sonnet | TODO |
+| K-PLT-001 | build-agent | sonnet | DONE (892c7c5) |
+| K-DSY-001 | design-system-agent | sonnet | IN_PROGRESS |
+| K-PLT-002 | backend-builder | sonnet | IN_PROGRESS |
+| K-ANA-001 | analysis-agent | sonnet | IN_PROGRESS |
+| K-PLT-003 | build-agent | sonnet | IN_PROGRESS |
+| K-PLT-004 | frontend-builder | sonnet | TODO |
 
 ## Open escalations
 
