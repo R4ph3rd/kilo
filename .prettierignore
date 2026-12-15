@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+docs/
+dist/
+analytics/
+.claude/
+CLAUDE.md
+*.md
