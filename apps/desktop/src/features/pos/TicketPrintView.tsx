@@ -32,7 +32,9 @@ export function TicketPrintView() {
       <b className="heading">{t('pos.print.total', { total: eur(ticket.totalInclVat) })}</b>
       {ticket.payments.map((p) => (
         <small className="caption" key={p.method}>
-          {p.method} : {eur(p.amount)}
+          {ticket.changeGiven > 0
+            ? t('pos.print.received', { method: p.method, amount: eur(p.amount) })
+            : `${p.method} : ${eur(p.amount)}`}
         </small>
       ))}
       {ticket.changeGiven > 0 && (

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TicketDraft } from '@kilo/core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { decodeWeighedLayout } from '@kilo/core';
 import { t } from '../../i18n';
 import { CASHIER, makeRig, renderPos, type Rig } from '../../test/pos';
 
@@ -78,6 +79,71 @@ describe('Clôture Z', () => {
   it('is hidden from the cashier', async () => {
     renderPos(rig, 'closing', CASHIER);
     expect(await screen.findByText(t('auth.denied.title'))).toBeInTheDocument();
+  });
+});
+
+describe('Retours, jour ouvré', () => {
+  it('defaults to the current business day, which advances after a Z', async () => {
+    await twoLentilles('cash');
+    const { unmount } = renderPos(rig, 'returns', CASHIER);
+    expect(await screen.findByLabelText(t('pos.returns.day'))).toHaveValue('2026-01-05');
+    unmount();
+    await rig.kilo.closeDay(5_000_000, 0, '2026-01-05');
+    renderPos(rig, 'returns', CASHIER);
+    await waitFor(() =>
+      expect(screen.getByLabelText(t('pos.returns.day'))).toHaveValue('2026-01-06'),
+    );
+  });
+});
+
+describe('Prix, réglages synchronisés', () => {
+  it('stores the label layout as a synced setting', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pos.labels.layout.weight') }));
+    await waitFor(async () =>
+      expect(decodeWeighedLayout((await rig.kilo.queries.settings())['pos.weighedLayout'])).toBe(
+        '2IIIIIWWWWWWC',
+      ),
+    );
+    expect(localStorage.getItem('kilo.pos.settings')).toBeNull();
+  });
+
+  it('stores the item code on the product and resolves it by code', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'prices');
+    await user.selectOptions(
+      await screen.findByLabelText(t('pos.prices.product')),
+      rig.seed.tomates,
+    );
+    await user.type(await screen.findByLabelText(/Code article/), '12345');
+    await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
+    await screen.findByText(t('pos.labels.saved'));
+    expect((await rig.kilo.queries.productByItemCode('12345'))!.id).toBe(rig.seed.tomates);
+  });
+
+  it('refuses an item code already used, in French', async () => {
+    await rig.kilo.assignItemCode(rig.seed.tomates, '12345');
+    const user = userEvent.setup();
+    renderPos(rig, 'prices');
+    await user.type(await screen.findByLabelText(/Code article/), '12345');
+    await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
+    expect(await screen.findByText(t('error.item_code_taken'))).toBeInTheDocument();
+    expect(t('error.item_code_taken')).toMatch(/déjà utilisé/);
+  });
+
+  it('stores a low-stock threshold that drives the stock state', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'prices');
+    await user.selectOptions(
+      await screen.findByLabelText(t('pos.prices.product')),
+      rig.seed.tomates,
+    );
+    await user.type(await screen.findByLabelText(/Seuil de stock bas/), '20');
+    await user.click(screen.getByRole('button', { name: t('pos.lowStock.save') }));
+    await screen.findByText(t('pos.lowStock.saved'));
+    expect((await rig.kilo.queries.settings())[`lowStock:${rig.seed.tomates}`]).toBe(20_000);
+    expect(await rig.kilo.queries.stockState(rig.seed.tomates)).toBe('low');
   });
 });
 

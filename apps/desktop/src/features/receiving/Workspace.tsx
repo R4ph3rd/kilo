@@ -4,7 +4,7 @@ import {
   Button,
   DataTable,
   Dialog,
-  eur,
+  eurPrecise,
   Inline,
   Panel,
   ScanField,
@@ -521,7 +521,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       qty: qty === null ? '' : fmtQty(qty, unit),
       lot: l.lotNumber ?? '',
       dlc: l.expiry ? frDate(l.expiry) : '',
-      price: eur(l.priceMicros),
+      price: eurPrecise(l.priceMicros),
       bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
       actions: (
         <Button variant="secondary" icon="edit" onClick={() => setEditing((cur) => [...cur, l.id])}>

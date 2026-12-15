@@ -1,7 +1,11 @@
 import {
   DEFAULT_PRICE_LAYOUT,
+  POS_PINNED_KEY,
+  POS_WEIGHED_LAYOUT_KEY,
   WEIGHT_LAYOUT,
+  decodePinned,
   decodeScan,
+  decodeWeighedLayout,
   discountAmount,
   computeTicket,
   priceLine,
@@ -9,6 +13,7 @@ import {
   type DraftLine,
   type PricedLine,
   type Sale,
+  type SettingValue,
   type TicketDocument,
   type TicketDraft,
   type TicketTotals,
@@ -33,12 +38,18 @@ export interface PosData {
   codes: Record<string, string>;
   containers: PosContainer[];
   categories: string[];
+  /** Synced till settings (`settings.changed`, last write wins). */
+  settings: Record<string, SettingValue>;
 }
 
 const pad14 = (g: string) => g.padStart(14, '0');
 
 export async function readPos(kilo: Kilo): Promise<PosData> {
-  const [items, s] = await Promise.all([kilo.queries.catalogue(), kilo.state()]);
+  const [items, s, settings] = await Promise.all([
+    kilo.queries.catalogue(),
+    kilo.state(),
+    kilo.queries.settings(),
+  ]);
   const snapshotPrice: Record<string, number> = {};
   for (const [id, snap] of s.snapshots) snapshotPrice[id] = snap.unitPriceMicros;
   const codes: Record<string, string> = {};
@@ -59,6 +70,7 @@ export async function readPos(kilo: Kilo): Promise<PosData> {
     snapshotPrice,
     codes,
     containers,
+    settings,
     categories: [...new Set(items.map((i) => i.product.category))].sort((a, b) =>
       a.localeCompare(b, 'fr'),
     ),
@@ -233,26 +245,36 @@ export type ScanOutcome =
   | { kind: 'ticket'; saleId: string }
   | { kind: 'unknown' };
 
-export interface PosSettings {
-  pinned: string[];
-  /** Weighed-label item code to product id. */
-  itemCodes: Record<string, string>;
-  /** Which value the store's weighed labels embed. */
-  layout: 'price' | 'weight';
+export type LabelLayout = 'price' | 'weight';
+
+/** Pinned product ids, in the order the manager chose them. */
+export const pinnedOf = (data: PosData): string[] => decodePinned(data.settings[POS_PINNED_KEY]);
+
+/** Weighed-label pattern in force: the stored one, else the price layout. */
+export function layoutPattern(data: PosData): string {
+  return decodeWeighedLayout(data.settings[POS_WEIGHED_LAYOUT_KEY]) ?? DEFAULT_PRICE_LAYOUT.pattern;
 }
 
-export const DEFAULT_SETTINGS: PosSettings = { pinned: [], itemCodes: {}, layout: 'price' };
+/** Which value the store's weighed labels embed (a custom pattern counts by its W or P). */
+export const layoutKind = (data: PosData): LabelLayout =>
+  layoutPattern(data).includes('W') ? 'weight' : 'price';
 
-export function resolveScan(raw: string, data: PosData, settings: PosSettings): ScanOutcome {
+export const patternOf = (kind: LabelLayout): string =>
+  kind === 'weight' ? WEIGHT_LAYOUT.pattern : DEFAULT_PRICE_LAYOUT.pattern;
+
+/** Resolves a scanned code. The item code of a weighed label is looked up through `byItemCode`. */
+export async function resolveScan(
+  raw: string,
+  data: PosData,
+  byItemCode: (code: string) => Promise<string | null>,
+): Promise<ScanOutcome> {
   const tk = /^KILO-TICKET:(.+)$/.exec(raw);
   if (tk) return { kind: 'ticket', saleId: tk[1] as string };
   const alias = data.codes[raw];
   if (alias) return { kind: 'product', productId: alias };
-  const d = decodeScan(raw, {
-    weighedLayout: settings.layout === 'weight' ? WEIGHT_LAYOUT : DEFAULT_PRICE_LAYOUT,
-  });
+  const d = decodeScan(raw, { weighedLayout: { pattern: layoutPattern(data) } });
   if (d.embedded) {
-    const productId = settings.itemCodes[d.embedded.itemCode];
+    const productId = await byItemCode(d.embedded.itemCode);
     if (!productId) return { kind: 'unknown' };
     return d.embedded.type === 'price'
       ? { kind: 'label_price', productId, amountMicros: d.embedded.value }

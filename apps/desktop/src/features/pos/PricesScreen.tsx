@@ -12,13 +12,13 @@ import {
   Toast,
   eur,
 } from '@kilo/design-system';
+import { LOW_STOCK_PREFIX, POS_WEIGHED_LAYOUT_KEY, decodeLowStock, lowStockKey } from '@kilo/core';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
-import { inputToMicros, parseMilli } from '../../lib/format';
-import { readPos } from './model';
-import { usePosSettings } from './settings';
+import { fmtQty, inputToMicros, parseMilli, parseWhole, unitLabel } from '../../lib/format';
+import { layoutKind, patternOf, readPos, type LabelLayout } from './model';
 
 const TOAST_MS = 4000;
 
@@ -26,10 +26,10 @@ const TOAST_MS = 4000;
 export function PricesScreen() {
   const { kilo } = useServices();
   const data = useKiloQuery(readPos);
-  const [settings, update] = usePosSettings();
   const [product, setProduct] = useState('');
   const [price, setPrice] = useState('');
   const [code, setCode] = useState('');
+  const [low, setLow] = useState('');
   const [cCode, setCCode] = useState('');
   const [cLabel, setCLabel] = useState('');
   const [cTare, setCTare] = useState('');
@@ -59,8 +59,13 @@ export function PricesScreen() {
     }
   };
   const tare = parseMilli(cTare);
-  const myCode =
-    Object.entries(settings.itemCodes).find(([, id]) => id === selected.product.id)?.[0] ?? '';
+  const myCode = selected.product.itemCode ?? '';
+  const isKg = selected.product.saleUnit === 'kg';
+  // Thresholds are grams (kg products) or milli-units (pieces), as the stock projection reads them.
+  const lowNow = decodeLowStock(data.settings[`${LOW_STOCK_PREFIX}${selected.product.id}`]);
+  const lowParsed = isKg ? parseMilli(low) : parseWhole(low);
+  const lowValue = lowParsed === null ? null : isKg ? lowParsed : lowParsed * 1000;
+  const layout = layoutKind(data);
   return (
     <Stack gap={4}>
       {toast && <Toast>{toast}</Toast>}
@@ -75,6 +80,7 @@ export function PricesScreen() {
               setProduct(e.target.value);
               setPrice('');
               setCode('');
+              setLow('');
             }}
           />
           <Inline align="end" gap={4}>
@@ -122,8 +128,13 @@ export function PricesScreen() {
         <Stack gap={3}>
           <SegmentedControl
             label={t('pos.labels.layout')}
-            value={settings.layout}
-            onChange={(v) => update({ layout: v === 'weight' ? 'weight' : 'price' })}
+            value={layout}
+            onChange={(v) =>
+              void run(
+                () => kilo.setSetting(POS_WEIGHED_LAYOUT_KEY, patternOf(v as LabelLayout)),
+                t('pos.labels.layoutSaved'),
+              )
+            }
             options={[
               { value: 'price', label: t('pos.labels.layout.price') },
               { value: 'weight', label: t('pos.labels.layout.weight') },
@@ -140,16 +151,38 @@ export function PricesScreen() {
             <Button
               variant="secondary"
               disabled={!/^\d{5}$/.test(code || myCode)}
-              onClick={() => {
-                const next = Object.fromEntries(
-                  Object.entries(settings.itemCodes).filter(([, id]) => id !== selected.product.id),
-                );
-                next[code || myCode] = selected.product.id;
-                update({ itemCodes: next });
-                setToast(t('pos.labels.saved'));
-              }}
+              onClick={() =>
+                void run(
+                  () => kilo.assignItemCode(selected.product.id, code || myCode),
+                  t('pos.labels.saved'),
+                )
+              }
             >
               {t('pos.labels.save')}
+            </Button>
+          </Inline>
+          <Inline align="end" gap={4}>
+            <TextField
+              label={t('pos.lowStock.label', {
+                name: selected.product.name,
+                unit: unitLabel(isKg ? 'kg' : 'piece'),
+              })}
+              inputMode="decimal"
+              value={low}
+              placeholder={lowNow > 0 ? fmtQty(lowNow, isKg ? 'kg' : 'piece') : ''}
+              onChange={(e) => setLow(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              disabled={lowValue === null}
+              onClick={() =>
+                void run(async () => {
+                  await kilo.setSetting(lowStockKey(selected.product.id), lowValue as number);
+                  setLow('');
+                }, t('pos.lowStock.saved'))
+              }
+            >
+              {t('pos.lowStock.save')}
             </Button>
           </Inline>
         </Stack>

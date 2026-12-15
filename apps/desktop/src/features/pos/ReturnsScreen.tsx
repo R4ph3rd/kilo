@@ -16,7 +16,7 @@ import {
   eur,
   type RefundQuantities,
 } from '@kilo/design-system';
-import { parisDay, type RefundableLine, type TicketView } from '@kilo/db';
+import { type RefundableLine, type TicketView } from '@kilo/db';
 import { useCallback, useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -33,8 +33,11 @@ function unitsOf(l: RefundableLine): { whole: boolean; sold: number } {
 }
 
 export function ReturnsScreen() {
-  const { kilo, devices, now } = useServices();
-  const [day, setDay] = useState(() => parisDay(now()));
+  const { kilo, devices } = useServices();
+  // Default day: the current business day (it moves on after a Z), until the user picks another.
+  const [picked, setPicked] = useState<string | null>(null);
+  const businessDay = useKiloQuery((k) => k.queries.currentBusinessDay(), []);
+  const day = picked ?? businessDay ?? '';
   const [search, setSearch] = useState('');
   const [saleId, setSaleId] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -43,7 +46,7 @@ export function ReturnsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<RefundQuantities>({});
 
-  const tickets = useKiloQuery((k) => k.queries.salesOfDay(day), [day]);
+  const tickets = useKiloQuery(async (k) => (day === '' ? [] : k.queries.salesOfDay(day)), [day]);
   const ticket = useKiloQuery(async (k) => (saleId ? k.queries.ticket(saleId) : null), [saleId]);
   const refundable = useKiloQuery(
     async (k) => (saleId ? k.queries.refundableLines(saleId) : null),
@@ -113,7 +116,7 @@ export function ReturnsScreen() {
                 label={t('pos.returns.day')}
                 type="date"
                 value={day}
-                onChange={(e) => setDay(e.target.value)}
+                onChange={(e) => setPicked(e.target.value)}
               />
               <SearchField
                 placeholder={t('pos.returns.number')}

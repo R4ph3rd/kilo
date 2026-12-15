@@ -341,6 +341,8 @@ describe('delivery start', () => {
     line = within(await editor());
     expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('3,4567');
     await confirm(user);
+    // Purchase costs show their sub-cent decimals in the lines table.
+    expect(await screen.findByRole('cell', { name: /^3,4567\s€$/ })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
     await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
     expect(await updates()).toHaveLength(1);

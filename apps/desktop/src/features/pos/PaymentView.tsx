@@ -19,7 +19,8 @@ import { inputToMicros } from '../../lib/format';
 
 /**
  * Payment of the open ticket: one method for the rest, or partial payments first (split).
- * The cash amount recorded is the amount due, so change never enters the Z.
+ * `onValidate` gets the amount received: for cash what was handed over (change = received minus
+ * due, recorded on the sale), for card and cheque the amount due.
  */
 export function PaymentView({
   total,
@@ -37,7 +38,7 @@ export function PaymentView({
   busy: boolean;
   onPrintChange: (v: boolean) => void;
   onAddPartial: (p: DraftPayment) => void;
-  onValidate: (method: PaymentMethod, amountMicros: number) => void;
+  onValidate: (method: PaymentMethod, receivedMicros: number) => void;
   onBack: () => void;
 }) {
   const paid = payments.reduce((a, p) => a + p.amountMicros, 0);
@@ -63,7 +64,7 @@ export function PaymentView({
           key={`${rest}`}
           total={rest}
           methods={['cash', 'card', 'cheque']}
-          onValidate={(m) => !busy && onValidate(m, rest)}
+          onValidate={(m, received) => !busy && onValidate(m, received)}
         />
         <Toggle label={t('pos.pay.print')} checked={print} onChange={onPrintChange} />
         <Inline justify="between">

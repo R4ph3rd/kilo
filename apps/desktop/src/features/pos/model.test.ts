@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { addLine, cancelLine, emptyDraft, fmtBps, stableOrder } from './model';
+import {
+  addLine,
+  cancelLine,
+  emptyDraft,
+  fmtBps,
+  layoutKind,
+  pinnedOf,
+  resolveScan,
+  stableOrder,
+  type PosData,
+} from './model';
 
 describe('stableOrder', () => {
   it('keeps the frozen order whatever the current order does (property)', () => {
@@ -38,3 +48,36 @@ describe('draft', () => {
     expect(fmtBps(2000)).toBe('20 %');
   });
 });
+
+const data = (settings: PosData['settings']): PosData => ({
+  items: [],
+  snapshotPrice: {},
+  codes: {},
+  containers: [],
+  categories: [],
+  settings,
+});
+
+describe('synced settings', () => {
+  it('reads pinned ids and layout from the settings map, with safe defaults', () => {
+    expect(pinnedOf(data({}))).toEqual([]);
+    expect(pinnedOf(data({ 'pos.pinned': '["b","a"]' }))).toEqual(['b', 'a']);
+    expect(pinnedOf(data({ 'pos.pinned': 'garbage' }))).toEqual([]);
+    expect(layoutKind(data({}))).toBe('price');
+    expect(layoutKind(data({ 'pos.weighedLayout': '2IIIIIWWWWWWC' }))).toBe('weight');
+    expect(layoutKind(data({ 'pos.weighedLayout': 'bad' }))).toBe('price');
+  });
+
+  it('resolves a weighed label through the item code lookup', async () => {
+    const label = withCheck('212345000450');
+    const found = await resolveScan(label, data({}), async (c) => (c === '12345' ? 'p1' : null));
+    expect(found).toMatchObject({ kind: 'label_price', productId: 'p1', amountMicros: 4_500_000 });
+    expect(await resolveScan(label, data({}), async () => null)).toEqual({ kind: 'unknown' });
+  });
+});
+
+function withCheck(d12: string): string {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(d12[i]) * (i % 2 === 0 ? 1 : 3);
+  return d12 + String((10 - (sum % 10)) % 10);
+}
