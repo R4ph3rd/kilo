@@ -6,7 +6,12 @@ import { ScaleReadout } from './ScaleReadout';
 describe('ScaleReadout', () => {
   it('shows the weight untouched, price per kilo and total', () => {
     render(
-      <ScaleReadout product="Lentilles vertes" weight="0,742" pricePerKg={6.3} total={4.67} />,
+      <ScaleReadout
+        product="Lentilles vertes"
+        weight="0,742"
+        pricePerKg={6_300_000}
+        total={4_670_000}
+      />,
     );
     expect(screen.getByRole('region', { name: 'Balance' })).toBeInTheDocument();
     expect(screen.getByText(/0,742/, { selector: 'output' })).toBeInTheDocument();
@@ -16,7 +21,15 @@ describe('ScaleReadout', () => {
   });
   it('adds to ticket when stable', async () => {
     const onAdd = vi.fn();
-    render(<ScaleReadout product="P" weight="1,000" pricePerKg={1} total={1} onAdd={onAdd} />);
+    render(
+      <ScaleReadout
+        product="P"
+        weight="1,000"
+        pricePerKg={1_000_000}
+        total={1_000_000}
+        onAdd={onAdd}
+      />,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Ajouter au ticket' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
@@ -25,8 +38,8 @@ describe('ScaleReadout', () => {
       <ScaleReadout
         product="P"
         weight="1,000"
-        pricePerKg={1}
-        total={1}
+        pricePerKg={1_000_000}
+        total={1_000_000}
         stable={false}
         tare="0,412"
       />,

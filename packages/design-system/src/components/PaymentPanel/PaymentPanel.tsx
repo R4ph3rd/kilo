@@ -2,13 +2,21 @@ import { useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
-import { eur } from '../eur/eur';
+import {
+  assertCentAligned,
+  centsToInput,
+  eur,
+  MICROS_PER_CENT,
+  microsToCents,
+  parseCents,
+} from '../eur/eur';
 import { Numpad } from '../Numpad/Numpad';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
 
 export type PaymentMethod = 'cash' | 'card';
 
 export interface PaymentPanelProps extends CommonProps {
+  /** Amount due, integer micro-euros, cent-aligned. */
   total: number;
   defaultMethod?: PaymentMethod;
   defaultReceived?: string;
@@ -26,8 +34,9 @@ export function PaymentPanel({
 }: PaymentPanelProps) {
   const [m, setM] = useState<PaymentMethod>(defaultMethod);
   const [r, setR] = useState(defaultReceived);
-  const rec = Math.round(parseFloat((r || '0').replace(',', '.')) * 100);
-  const tot = Math.round(total * 100);
+  // Integer cents throughout: the received amount is parsed from the Numpad string.
+  const rec = parseCents(r);
+  const tot = microsToCents(assertCentAligned(total, 'total'));
   const short = tot - rec;
   return (
     <section className={cx('kl-pay', className)} id={id} data-testid={testId}>
@@ -48,12 +57,12 @@ export function PaymentPanel({
       {m === 'cash' ? (
         <>
           <div className="kl-pay__quick">
-            {[total, 20, 50].map((a, i) => (
+            {[total, 20_000_000, 50_000_000].map((a, i) => (
               <Button
                 key={i}
                 variant="secondary"
                 size="lg"
-                onClick={() => setR(a.toFixed(2).replace('.', ','))}
+                onClick={() => setR(centsToInput(microsToCents(a)))}
               >
                 {i ? eur(a) : 'Compte juste'}
               </Button>
@@ -62,7 +71,7 @@ export function PaymentPanel({
           <Numpad label="Reçu" value={r} onChange={setR} />
           <div className={cx('kl-pay__change', short > 0 && 'is-short')}>
             <span>{short > 0 ? 'Reste à payer' : 'À rendre'}</span>
-            <output className="title">{eur(Math.abs(short) / 100)}</output>
+            <output className="title">{eur(Math.abs(short) * MICROS_PER_CENT)}</output>
           </div>
         </>
       ) : (

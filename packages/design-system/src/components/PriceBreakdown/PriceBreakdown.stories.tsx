@@ -19,10 +19,10 @@ export const Accepted: Story = {
       ['TVA', '5,5 %'],
       ['Prix calculé TTC', '6,29 €/kg'],
     ],
-    rounded: 6.3,
+    rounded: 6_300_000,
     realMargin: '35,1 %',
     targetMargin: '35 %',
-    floorPrice: 5.7,
+    floorPrice: 5_700_000,
   },
 };
-export const BelowFloor: Story = { args: { ...Accepted.args, rounded: 5.5 } };
+export const BelowFloor: Story = { args: { ...Accepted.args, rounded: 5_500_000 } };

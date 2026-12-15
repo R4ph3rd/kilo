@@ -5,6 +5,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const hexColour = '^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$';
 const hexInString = '#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b';
 const pxInString = '\\b\\d+(\\.\\d+)?px\\b';
+const pxInTemplate = '(^px\\b|\\d(\\.\\d+)?px\\b)';
+const colourFn = '\\b(rgba?|hsla?)\\(';
 
 const dsRules = [
   {
@@ -16,8 +18,26 @@ const dsRules = [
     message: 'Hardcoded px value. Use a design token from @kilo/design-system.',
   },
   {
-    selector: 'JSXOpeningElement[name.name=/^(button|input|select)$/]',
-    message: 'Raw form element. Use the design-system component (Button, Input, Select).',
+    selector: `Literal[value=/${colourFn}/i], TemplateElement[value.raw=/${colourFn}/i]`,
+    message: 'Hardcoded rgb()/hsl() colour. Use a design token from @kilo/design-system.',
+  },
+  {
+    selector: `TemplateElement[value.raw=/${pxInTemplate}/]`,
+    message:
+      'Hardcoded px value in a template literal. Use a design token from @kilo/design-system.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="style"]',
+    message: 'Inline style attribute. Use design-system components and tokens.',
+  },
+  {
+    selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|table)$/]',
+    message:
+      'Raw form or table element. Use the design-system component (Button, Input, Select, Textarea, Table).',
+  },
+  {
+    selector: 'JSXOpeningElement[name.name=/^(div|span|p|section|ul|li)$/]',
+    message: 'Raw layout element. Use Stack, Inline, Grid, Panel or PageLayout (R-A6).',
   },
 ];
 

@@ -5,8 +5,8 @@ import { RepackLabel } from './RepackLabel';
 const props = {
   name: 'Muesli maison',
   weight: '0,500',
-  price: 4.9,
-  pricePerKg: 9.8,
+  price: 4_900_000,
+  pricePerKg: 9_800_000,
   dlc: '15/03/2027',
   lot: 'INT-1215',
   ingredients: 'flocons d’avoine, raisins secs, noisettes',

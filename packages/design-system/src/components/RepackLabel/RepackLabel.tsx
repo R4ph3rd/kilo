@@ -4,7 +4,9 @@ import { eur } from '../eur/eur';
 export interface RepackLabelProps extends CommonProps {
   name: string;
   weight: string;
+  /** Integer micro-euros. */
   price: number;
+  /** Integer micro-euros. */
   pricePerKg: number;
   dlc: string;
   lot: string;

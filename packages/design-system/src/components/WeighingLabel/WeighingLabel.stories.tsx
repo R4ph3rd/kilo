@@ -13,8 +13,8 @@ export const Default: Story = {
   args: {
     name: 'Lentilles vertes',
     weight: '0,742',
-    pricePerKg: 6.3,
-    total: 4.67,
+    pricePerKg: 6_300_000,
+    total: 4_670_000,
     dlc: '30/11/2027',
     lot: 'L2411-07',
     itemCode: '00123',

@@ -4,12 +4,13 @@ import { eur } from '../eur/eur';
 
 export interface PriceBreakdownProps extends CommonProps {
   rows: [string, string][];
+  /** Rounded price, integer micro-euros. */
   rounded: number;
   unit?: string;
   realMargin: string;
   targetMargin: string;
   /** Minimum allowed price; a rounded price below it is refused. */
-  floorPrice?: number;
+  floorPrice?: number; // integer micro-euros
 }
 
 export function PriceBreakdown({
