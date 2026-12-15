@@ -81,18 +81,39 @@ export type SignInResult = { ok: true; user: User } | { ok: false; reason: 'inva
 
 let decoy: Promise<PinCredential> | undefined;
 
-/** Same error for unknown name and wrong PIN, and the same work, so neither is distinguishable. */
+/**
+ * Sign in by user id. Same error for unknown id and wrong PIN, and the same work,
+ * so neither is distinguishable.
+ */
+export async function signInById(
+  users: readonly UserRecord[],
+  userId: Id,
+  pin: string,
+): Promise<SignInResult> {
+  const user = typeof userId === 'string' ? users.find((u) => u.id === userId) : undefined;
+  const credential = user?.credential ?? (await (decoy ??= hashPin('0000')));
+  const match = await verifyPin(pin, credential);
+  if (!user || !user.credential || !match) return { ok: false, reason: 'invalid' };
+  return { ok: true, user: { id: user.id, name: user.name, role: user.role } };
+}
+
+/**
+ * Deprecated: sign-in by name. Kept only for compatibility. A name shared by several users
+ * (possible after sync) is refused, so a PIN is never checked against the wrong credential.
+ * Use signInById.
+ */
 export async function signInWith(
   users: readonly UserRecord[],
   name: string,
   pin: string,
 ): Promise<SignInResult> {
-  const user =
-    typeof name === 'string' ? users.find((u) => sameName(u.name, name.trim())) : undefined;
-  const credential = user?.credential ?? (await (decoy ??= hashPin('0000')));
-  const match = await verifyPin(pin, credential);
-  if (!user || !user.credential || !match) return { ok: false, reason: 'invalid' };
-  return { ok: true, user: { id: user.id, name: user.name, role: user.role } };
+  const matches =
+    typeof name === 'string' ? users.filter((u) => sameName(u.name, name.trim())) : [];
+  if (matches.length !== 1) {
+    await verifyPin(pin, await (decoy ??= hashPin('0000')));
+    return { ok: false, reason: 'invalid' };
+  }
+  return signInById(users, matches[0]!.id, pin);
 }
 
 export async function signIn(
@@ -101,6 +122,14 @@ export async function signIn(
   pin: string,
 ): Promise<SignInResult> {
   return signInWith(await listUsers(store), name, pin);
+}
+
+export async function signInUserById(
+  store: Pick<EventStore, 'all'>,
+  userId: Id,
+  pin: string,
+): Promise<SignInResult> {
+  return signInById(await listUsers(store), userId, pin);
 }
 
 const bootstrapping = new WeakMap<object, Promise<User | undefined>>();
