@@ -50,7 +50,7 @@ A manager gets a selling price from a supplier parcel in under 10 seconds. The p
 
 ## Added during the build
 
-Merged so far: K-ANA-004, K-PLT-034, K-PRC-002, K-PRC-001, K-DSY-012, K-PRC-003, K-POS-020, K-PRC-004, K-PRC-005, K-PRC-006.
+Merged: K-ANA-004, K-PLT-034, K-PRC-002, K-PRC-001, K-DSY-012, K-PRC-003, K-POS-020, K-PRC-004, K-PRC-005, K-PRC-006, K-PRC-008, K-DSY-013, K-PRC-009, K-PRC-007.
 
 | ID | Source | Owner | Model | Depends on | Acceptance |
 | --- | --- | --- | --- | --- | --- |
@@ -58,9 +58,11 @@ Merged so far: K-ANA-004, K-PLT-034, K-PRC-002, K-PRC-001, K-DSY-012, K-PRC-003,
 | K-DSY-013 | K-PRC-006 escalations | design-system-agent | sonnet | K-DSY-012 | `pnpm --filter @kilo/design-system test`: `WeighingLabel` renders a given `ean13` exactly (no 999,99 EUR limit); `PrintQueueItem` copies read-only or controlled; `ScaleReadout` action label configurable or hidden. |
 | K-PRC-009 | follow-ups of K-PRC-005 and K-PRC-006 | frontend-builder | sonnet | K-PRC-008, K-DSY-013 | `pnpm --filter @kilo/desktop test`: the calculator passes the parcel cost and shows the engine's floor refusal; weighed labels print `document.ean13` unchanged; the queue shows copies read-only; the shelf weighing uses `ScaleReadout`; the blocked-label link opens the "Prix à valider" tab. |
 
+| K-PRC-010 | K-PRC-007 findings: confirmation toast lost on the last accepted proposal; print banner lost after printing | frontend-builder | sonnet | K-PRC-007 | `pnpm --filter @kilo/desktop test` and e2e green with both confirmations shown. |
+
 Wave 3b: K-PRC-008 and K-DSY-013 in parallel, then K-PRC-009. K-PRC-007 follows K-PRC-009.
 
-Deferred (minor, listed for the review): a per-card ignore reason on `PriceReviewCard`; editable label text overrides in `LabelTemplateConfig`; a logo file picker; one browser print dialog per paper size; the "contrôle de stock" marker in Retours (needs `RefundSelector` and `RefundableLine` changes); binding blocked labels when a price is validated on another device; a printer-failure event. Open for the human: cashiers do not have `label.print`.
+Deferred (minor, listed for the review): a per-card ignore reason on `PriceReviewCard`; editable label text overrides in `LabelTemplateConfig`; a logo file picker; one browser print dialog per paper size; the "contrôle de stock" marker in Retours (needs `RefundSelector` and `RefundableLine` changes); binding blocked labels when a price is validated on another device; a printer-failure event. Also deferred: `WeighingLabel.itemCode` still required when `ean13` is given. Open for the human: cashiers do not have `label.print`.
 
 ## Waves
 
