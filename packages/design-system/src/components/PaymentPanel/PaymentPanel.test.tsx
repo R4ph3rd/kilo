@@ -69,4 +69,43 @@ describe('PaymentPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /^20,00\s€$/ }));
     expect(screen.getByText('0,73 €', { selector: 'output' })).toBeInTheDocument();
   });
+  it('F4: an over-long defaultReceived is bounded like the keypad, display and amount agree', () => {
+    render(<PaymentPanel total={19_275_000} defaultReceived="999999999999" />);
+    expect(screen.getByLabelText('Reçu')).toHaveTextContent('999999999 €');
+    expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeEnabled();
+    expect(screen.getByText('À rendre')).toBeInTheDocument();
+  });
+  it('F4: an invalid defaultReceived shows nothing instead of an unused amount', () => {
+    render(<PaymentPanel total={19_275_000} defaultReceived="abc" />);
+    expect(screen.getByLabelText('Reçu')).toHaveTextContent('0 €');
+    expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeDisabled();
+  });
+  it('cheque: labelled method, banner with the amount, validates with cheque', async () => {
+    const onValidate = vi.fn();
+    render(<PaymentPanel total={19_270_000} defaultMethod="cheque" onValidate={onValidate} />);
+    expect(screen.getByRole('button', { name: 'Chèque' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/^Chèque de 19,27\s€$/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reçu')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Chèque reçu' }));
+    expect(onValidate).toHaveBeenCalledWith('cheque');
+  });
+  it('card: states that the amount is typed on the stand-alone terminal', () => {
+    render(<PaymentPanel total={19_270_000} defaultMethod="card" />);
+    expect(screen.getByText(/pas relié à la caisse/)).toBeInTheDocument();
+  });
+  it('methods restricts the offered methods', () => {
+    render(<PaymentPanel total={19_270_000} methods={['cash', 'card']} />);
+    expect(screen.getByRole('button', { name: 'Espèces' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Carte' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chèque' })).not.toBeInTheDocument();
+  });
+  it('methods: a defaultMethod outside the list falls back to the first one', () => {
+    render(<PaymentPanel total={19_270_000} methods={['card', 'cheque']} defaultMethod="cash" />);
+    expect(screen.getByRole('button', { name: 'Carte' })).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('a single method hides the selector', () => {
+    render(<PaymentPanel total={19_270_000} methods={['cheque']} />);
+    expect(screen.queryByRole('group', { name: 'Mode de paiement' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chèque reçu' })).toBeEnabled();
+  });
 });

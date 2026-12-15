@@ -22,3 +22,17 @@ export const WithGap: Story = {
   },
 };
 export const NoGap: Story = { args: { ...WithGap.args, counted: 562_300_000 } };
+export const LargeGap: Story = { args: { ...WithGap.args, counted: 540_000_000 } };
+export const WithVatRows: Story = {
+  args: {
+    ...WithGap.args,
+    counted: 562_300_000,
+    vat: [
+      { rate: '5,5 %', base: 1_250_000_000, tax: 68_750_000 },
+      { rate: '20 %', base: 130_000_000, tax: 26_000_000 },
+    ],
+  },
+};
+export const CountedCashEntry: Story = {
+  args: { ...WithGap.args, counted: 0, onCountedChange: () => {} },
+};

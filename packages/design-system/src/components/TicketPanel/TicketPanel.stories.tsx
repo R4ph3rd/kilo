@@ -23,3 +23,25 @@ export const WithDiscount: Story = {
   args: { ...WithLines.args, number: '0149', discount: 1_500_000 },
 };
 export const Empty: Story = { args: { number: '0150' } };
+export const WithTicketNumber: Story = {
+  args: { ...WithLines.args, number: '0151', ticketNumber: '2026-000123' },
+};
+export const WithCancelledAndBulkLines: Story = {
+  args: {
+    number: '0152',
+    lines: [
+      {
+        id: 'l1',
+        name: 'Lentilles vertes',
+        detail: '0,742 kg × 6,30 €/kg',
+        total: 4_170_000,
+        discount: 500_000,
+        tare: '0,412',
+        net: '0,742',
+        origin: 'France',
+      },
+      { id: 'l2', name: 'Œufs x6', detail: '1 × 3,20 €', total: 3_200_000, voided: true },
+      { id: 'l3', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9_800_000 },
+    ],
+  },
+};

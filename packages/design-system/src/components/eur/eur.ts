@@ -35,11 +35,6 @@ export function centsToMicros(cents: number): number {
   return cents * MICROS_PER_CENT;
 }
 
-/** True when the amount is a whole number of cents. */
-export function isCentAligned(micros: number): boolean {
-  return Number.isSafeInteger(micros) && micros % MICROS_PER_CENT === 0;
-}
-
 /**
  * Parse a Numpad string (French comma, up to 2 decimals) into whole cents.
  * Digits only, no float parsing. Empty, invalid or over-long input (more than 9 integer
@@ -54,6 +49,20 @@ export function parseCents(input: string): number {
   const euros = Number(m[1] || '0');
   const frac = Number(((m[2] ?? '') + '00').slice(0, 2));
   return euros * CENTS_PER_EUR + frac;
+}
+
+/**
+ * Bound a programmatic Numpad string the way the keypad does: only digits and one decimal
+ * comma (a dot is read as a comma), at most 9 integer digits and 2 decimals. Anything that is
+ * not a number gives an empty string. What this returns is what `parseCents` reads, so a
+ * displayed entry and the amount derived from it never disagree.
+ */
+export function clampInput(input: string): string {
+  const m = /^(\d*)(?:[,.](\d*))?$/.exec(input.trim());
+  if (!m) return '';
+  const int = (m[1] ?? '').slice(0, MAX_INPUT_INTEGER_DIGITS);
+  if (m[2] === undefined) return int;
+  return `${int},${m[2].slice(0, 2)}`;
 }
 
 /** Whole cents to a Numpad string such as `19,27` or `20,00`. */

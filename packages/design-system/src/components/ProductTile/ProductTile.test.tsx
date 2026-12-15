@@ -43,4 +43,30 @@ describe('ProductTile', () => {
     const { container } = render(<ProductTile name="Savon" price={4_900_000} image="/x.png" />);
     expect(container.querySelector('img')).toHaveAttribute('src', '/x.png');
   });
+  it('out of stock stays tappable so the app can ask for confirmation', async () => {
+    const onAdd = vi.fn();
+    render(<ProductTile name="Courge" price={2_800_000} stock="out" onAdd={onAdd} />);
+    const b = screen.getByRole('button');
+    expect(b).toBeEnabled();
+    expect(b).toHaveAttribute('data-stock', 'out');
+    await userEvent.click(b);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+  it('low stock keeps the reason chip and adds a warning badge with an icon', () => {
+    render(<ProductTile name="Tomates" price={3_950_000} stock="low" reason="expiring" />);
+    expect(screen.getByText('À écouler')).toBeInTheDocument();
+    const low = screen.getByText('Stock bas');
+    expect(low.closest('.kl-tile__low')).not.toBeNull();
+    expect(low.closest('.kl-tile__low')?.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('button')).toHaveAttribute('data-stock', 'low');
+  });
+  it('reason chip slot: default words, or a specific label for the dynamic zone', () => {
+    const { rerender } = render(<ProductTile name="Flocons" price={3_100_000} reason="top" />);
+    expect(screen.getByText('Top ventes')).toBeInTheDocument();
+    rerender(
+      <ProductTile name="Flocons" price={3_100_000} reason="top" reasonLabel="Top de la semaine" />,
+    );
+    expect(screen.getByText('Top de la semaine')).toBeInTheDocument();
+    expect(screen.queryByText('Top ventes')).not.toBeInTheDocument();
+  });
 });

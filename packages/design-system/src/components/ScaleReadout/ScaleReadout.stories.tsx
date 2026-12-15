@@ -30,3 +30,15 @@ export const WithTare: Story = {
     total: 4_670_000,
   },
 };
+export const Disconnected: Story = {
+  args: { product: 'Lentilles vertes', pricePerKg: 6_300_000, state: 'disconnected' },
+};
+export const FromGrams: Story = {
+  args: {
+    product: 'Lentilles vertes',
+    grams: 742,
+    tareGrams: 412,
+    pricePerKg: 6_300_000,
+    total: 4_670_000,
+  },
+};

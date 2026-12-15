@@ -2,31 +2,55 @@ import { useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
-import { centsToInput, eur, MICROS_PER_CENT, microsToCents, parseCents } from '../eur/eur';
+import {
+  centsToInput,
+  clampInput,
+  eur,
+  MICROS_PER_CENT,
+  microsToCents,
+  parseCents,
+} from '../eur/eur';
+import type { IconName } from '../Icon/Icon';
 import { Numpad } from '../Numpad/Numpad';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
 
-export type PaymentMethod = 'cash' | 'card';
+export type PaymentMethod = 'cash' | 'card' | 'cheque';
 
 export interface PaymentPanelProps extends CommonProps {
   /** Amount due, integer micro-euros, displayed rounded to the cent. */
   total: number;
+  /** Methods offered, in order (default: cash, card, cheque). One method hides the selector. */
+  methods?: PaymentMethod[];
   defaultMethod?: PaymentMethod;
+  /** Numpad string. It is bounded like the keypad (9 integer digits, 2 decimals). */
   defaultReceived?: string;
   onValidate?: (m: PaymentMethod) => void;
 }
 
+const ALL_METHODS: PaymentMethod[] = ['cash', 'card', 'cheque'];
+const METHOD_OPTION: Record<PaymentMethod, { label: string; icon: IconName }> = {
+  cash: { label: 'Espèces', icon: 'cash' },
+  card: { label: 'Carte', icon: 'card' },
+  cheque: { label: 'Chèque', icon: 'file-text' },
+};
+
 export function PaymentPanel({
   total,
+  methods = ALL_METHODS,
   onValidate,
-  defaultMethod = 'cash',
+  defaultMethod,
   defaultReceived = '',
   className,
   id,
   'data-testid': testId,
 }: PaymentPanelProps) {
-  const [m, setM] = useState<PaymentMethod>(defaultMethod);
-  const [r, setR] = useState(defaultReceived);
+  const offered = methods.length ? methods : ALL_METHODS;
+  const first = offered[0] ?? 'cash';
+  const [m, setM] = useState<PaymentMethod>(
+    defaultMethod && offered.includes(defaultMethod) ? defaultMethod : first,
+  );
+  // The shown string and the parsed amount come from the same bounded string.
+  const [r, setR] = useState(() => clampInput(defaultReceived));
   // Integer cents throughout: the received amount is parsed from the Numpad string.
   const rec = parseCents(r);
   const tot = microsToCents(total);
@@ -37,17 +61,16 @@ export function PaymentPanel({
         <span className="heading">À encaisser</span>
         <output className="display-lg">{eur(total)}</output>
       </div>
-      <SegmentedControl
-        block
-        label="Mode de paiement"
-        value={m}
-        onChange={(v) => setM(v as PaymentMethod)}
-        options={[
-          { value: 'cash', label: 'Espèces', icon: 'cash' },
-          { value: 'card', label: 'Carte', icon: 'card' },
-        ]}
-      />
-      {m === 'cash' ? (
+      {offered.length > 1 && (
+        <SegmentedControl
+          block
+          label="Mode de paiement"
+          value={m}
+          onChange={(v) => setM(v as PaymentMethod)}
+          options={offered.map((v) => ({ value: v, ...METHOD_OPTION[v] }))}
+        />
+      )}
+      {m === 'cash' && (
         <>
           <div className="kl-pay__quick">
             {[total, 20_000_000, 50_000_000].map((a, i) => (
@@ -67,9 +90,15 @@ export function PaymentPanel({
             <output className="title">{eur(Math.abs(short) * MICROS_PER_CENT)}</output>
           </div>
         </>
-      ) : (
+      )}
+      {m === 'card' && (
         <Banner tone="info" title={`Saisissez ${eur(total)} sur le TPE`}>
-          Validez ici après l’accord affiché par le terminal.
+          Le terminal n’est pas relié à la caisse : validez ici après l’accord affiché.
+        </Banner>
+      )}
+      {m === 'cheque' && (
+        <Banner tone="info" title={`Chèque de ${eur(total)}`}>
+          Vérifiez le montant, la date et la signature avant de valider.
         </Banner>
       )}
       <Button
@@ -79,7 +108,7 @@ export function PaymentPanel({
         disabled={m === 'cash' && short > 0}
         onClick={() => onValidate?.(m)}
       >
-        {m === 'card' ? 'Paiement accepté' : 'Valider le ticket'}
+        {m === 'card' ? 'Paiement accepté' : m === 'cheque' ? 'Chèque reçu' : 'Valider le ticket'}
       </Button>
     </section>
   );

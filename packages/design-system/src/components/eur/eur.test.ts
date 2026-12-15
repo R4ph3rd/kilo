@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centsToInput, centsToMicros, eur, microsToCents, parseCents } from './eur';
+import { centsToInput, clampInput, centsToMicros, eur, microsToCents, parseCents } from './eur';
 
 const NBSP = '\u00a0';
 
@@ -55,5 +55,27 @@ describe('money helpers', () => {
     expect(Number.isSafeInteger(parseCents('999999999,99'))).toBe(true);
     expect(parseCents('1000000000')).toBe(0);
     expect(parseCents('12345678901234567')).toBe(0);
+  });
+});
+
+describe('clampInput', () => {
+  it('bounds a programmatic entry the way the keypad does', () => {
+    expect(clampInput('999999999999')).toBe('999999999');
+    expect(clampInput('999999999,999')).toBe('999999999,99');
+    expect(clampInput('19.27')).toBe('19,27');
+    expect(clampInput(' 20 ')).toBe('20');
+    expect(clampInput('12,')).toBe('12,');
+  });
+  it('gives an empty string for anything that is not a number', () => {
+    expect(clampInput('abc')).toBe('');
+    expect(clampInput('1,2,3')).toBe('');
+    expect(clampInput('-5')).toBe('');
+  });
+  it('what it returns is what parseCents reads', () => {
+    for (const raw of ['999999999999', '000000000123', '999999999,999', '19,27']) {
+      const c = clampInput(raw);
+      expect(c.split(',')[0]?.length ?? 0).toBeLessThanOrEqual(9);
+    }
+    expect(parseCents(clampInput('999999999999'))).toBe(99_999_999_900);
   });
 });

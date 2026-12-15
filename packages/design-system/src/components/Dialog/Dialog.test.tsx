@@ -86,4 +86,25 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
   });
+  it('confirmDisabled disables confirm only; cancel still works', async () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <Dialog
+        title="T"
+        confirmLabel="OK"
+        confirmDisabled
+        inline
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      >
+        body
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'OK' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
 });
