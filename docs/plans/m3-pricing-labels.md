@@ -3,7 +3,7 @@
 - Slug: m3-pricing-labels
 - Date: 2026-12-15
 - Branch: kilo/m3-pricing-labels (from `main` at caafd07)
-- Status: DRAFT
+- Status: APPROVED (human, 2026-12-15: "Ok for M3", defaults of the decisions table apply)
 
 ## Goal
 
