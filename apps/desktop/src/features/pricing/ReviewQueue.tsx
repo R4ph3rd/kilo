@@ -33,9 +33,13 @@ export function ReviewQueue({ data }: { data: PricingData }) {
   if (!kilo) return null;
   if (data.pending.length === 0)
     return (
-      <EmptyState icon="tag" title={t('empty.prices.title')}>
-        {t('empty.prices.body')}
-      </EmptyState>
+      <Stack gap={4}>
+        {toast && <Toast>{toast}</Toast>}
+        {error && <Banner tone="danger" title={error} />}
+        <EmptyState icon="tag" title={t('empty.prices.title')}>
+          {t('empty.prices.body')}
+        </EmptyState>
+      </Stack>
     );
 
   const run = async (id: string, fn: () => Promise<unknown>, done: string) => {
