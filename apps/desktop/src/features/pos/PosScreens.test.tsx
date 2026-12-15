@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TicketDraft } from '@kilo/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { decodeWeighedLayout } from '@kilo/core';
 import { t } from '../../i18n';
+import { createKilo } from '@kilo/db';
+import { App } from '../../App';
+import { MANAGER } from '../../test/helpers';
 import { CASHIER, makeRig, renderPos, type Rig } from '../../test/pos';
 
 let rig: Rig;
@@ -76,9 +79,79 @@ describe('Clôture Z', () => {
     expect(await screen.findByText(/Journée du .* clôturée/)).toBeInTheDocument();
   });
 
+  it('proposes the oldest unclosed day (late Z); its Z holds its sales, the next day keeps its own', async () => {
+    const at = (day: string) =>
+      createKilo({
+        store: rig.store,
+        clock: () => `${day}T09:00:00.000Z`,
+        actor: 'seed',
+        deviceId: rig.store.deviceId,
+        role: 'manager',
+      });
+    const one = {
+      lines: [{ kind: 'unit' as const, productId: rig.seed.lentilles, quantityMilli: 2000 }],
+      payments: [{ method: 'cash' as const, amountMicros: 5_000_000 }],
+    };
+    await at('2026-03-10').completeSale(one);
+    await at('2026-03-10').completeSale(one);
+    await at('2026-03-11').completeSale(one);
+    const user = userEvent.setup();
+    window.location.hash = '#/closing';
+    render(
+      <App
+        store={rig.store}
+        clock={() => '2026-03-11T10:00:00.000Z'}
+        initialUser={MANAGER}
+        device={rig.store.deviceId}
+        devices={{ scale: rig.scale, drawer: rig.drawer, printer: rig.printer }}
+        drafts={rig.drafts}
+      />,
+    );
+    expect(await screen.findByText(t('pos.z.unclosed', { day: '10/03/2026' }))).toBeInTheDocument();
+    for (const k of ['1', '0', '0', ',', '0', '0'])
+      await user.click(screen.getByRole('button', { name: k }));
+    await user.click(screen.getByRole('button', { name: /Clôturer/ }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('pos.z.confirm') }),
+    );
+    await waitFor(async () => expect(await rig.store.byType('day.closed')).toHaveLength(1));
+    const [closed] = await rig.store.byType('day.closed');
+    expect(closed!.payload.day).toBe('2026-03-10');
+    expect((closed!.payload.z as { salesCount: number }).salesCount).toBe(2);
+    expect(await rig.kilo.queries.salesOfDay('2026-03-11')).toHaveLength(1);
+    // The next proposal is the 11th, no longer flagged as late.
+    await waitFor(() =>
+      expect(screen.queryByText(t('pos.z.unclosed', { day: '10/03/2026' }))).toBeNull(),
+    );
+  });
+
   it('is hidden from the cashier', async () => {
     renderPos(rig, 'closing', CASHIER);
     expect(await screen.findByText(t('auth.denied.title'))).toBeInTheDocument();
+  });
+});
+
+describe('Retours, montant au prorata', () => {
+  it('2 of 3 pieces paid 10,00 € shows 6,67 € and records 6,67 €', async () => {
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_500_000);
+    const { sale } = await sell({
+      lines: [{ kind: 'unit', productId: rig.seed.lentilles, quantityMilli: 3000 }],
+      payments: [{ method: 'cash', amountMicros: 10_000_000 }],
+      discount: { type: 'amount', amountMicros: 500_000 },
+    });
+    expect(sale.totalMicros).toBe(10_000_000);
+    const user = userEvent.setup();
+    renderPos(rig, 'returns', CASHIER);
+    await user.type(await screen.findByLabelText(t('pos.returns.number')), '1');
+    await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
+    const plus = screen.getAllByRole('button', { name: /plus|\+|Augmenter/i })[0]!;
+    await user.click(plus);
+    await user.click(plus);
+    expect(await screen.findByRole('button', { name: /Rembourser 6,67/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Rembourser 6,67/ }));
+    expect(await screen.findByText(/Retour enregistré : 6,67/)).toBeInTheDocument();
+    const [v] = await rig.kilo.queries.salesOfDay('2026-01-05');
+    expect(v!.refunds[0]!.totalMicros).toBe(6_670_000);
   });
 });
 

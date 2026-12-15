@@ -23,7 +23,8 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRecovered } from '../../app/recovery';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
 import { usePrint } from '../../app/print';
@@ -62,6 +63,7 @@ type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value
 
 export function SaleScreen() {
   const { kilo, devices, drafts, session } = useServices();
+  const recovered = useRecovered();
   const print = usePrint();
   const aside = useAsideTarget();
   const data = useKiloQuery(readPos);
@@ -95,6 +97,37 @@ export function SaleScreen() {
   }, [toast]);
 
   const open = activeCount(draft) > 0 || draft.lines.length > 0;
+
+  // The open ticket is persisted as it is built (K-POS-014). Writes run in order on a queue and
+  // never sit on the render path, so adding a line is not slowed down by storage.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = useCallback(<T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = queue.current.then(fn, fn);
+    queue.current = next.catch(() => undefined);
+    return next;
+  }, []);
+  const wasOpen = useRef(false);
+  // Bumped whenever the ticket is replaced, so a late save never stamps its id on the next one.
+  const generation = useRef(0);
+  useEffect(() => {
+    if (!recovered) return;
+    if (!open) {
+      if (wasOpen.current) {
+        wasOpen.current = false;
+        void enqueue(() => drafts.clearOpen()).catch(() => undefined);
+      }
+      return;
+    }
+    wasOpen.current = true;
+    const snapshot = draft;
+    const gen = generation.current;
+    void enqueue(async () => {
+      const saved = await drafts.saveOpen(snapshot);
+      // Keep the id on the draft: completeSale uses it as the idempotency key.
+      if (!snapshot.id && gen === generation.current)
+        setDraft((d) => (d.id ? d : { ...d, id: saved.id }));
+    }).catch(() => undefined);
+  }, [draft, open, drafts, enqueue, recovered]);
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
   const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
@@ -219,6 +252,7 @@ export function SaleScreen() {
   };
 
   const resetTicket = () => {
+    generation.current += 1;
     setDraft(emptyDraft());
     setPaying(false);
     setWeighId(null);
@@ -273,13 +307,14 @@ export function SaleScreen() {
   };
 
   const hold = async () => {
-    await drafts.hold(draft);
+    await enqueue(() => drafts.hold(draft));
     resetTicket();
     setToast(t('pos.hold.done'));
   };
   const resume = async (id: string) => {
     const d = await drafts.resume(id);
     if (d) {
+      generation.current += 1;
       setDraft(d);
       setHeldOpen(false);
     }
