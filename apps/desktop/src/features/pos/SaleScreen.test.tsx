@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { decodePinned } from '@kilo/core';
+import { POS_WEIGHED_LAYOUT_KEY, decodePinned } from '@kilo/core';
+import { patternOf } from './model';
 import { t } from '../../i18n';
 import { burst, GTIN_A } from '../../test/helpers';
 import { CASHIER, makeRig, renderPos, weigh, type Rig } from '../../test/pos';
@@ -152,6 +153,59 @@ describe('Vente', () => {
       expect(l.grossGrams).toBe(742);
       expect(l.totalMicros).toBe(total);
     }
+  });
+
+  describe('weighed label of a product without catalogue price', () => {
+    async function unpriced() {
+      return rig.kilo.createProduct({
+        name: 'Barquette fraises',
+        category: 'Fruits',
+        kind: 'produce',
+        saleUnit: 'kg',
+        vatBps: 550,
+        allergens: [],
+        defaultOrigin: 'France',
+        itemCode: '23456',
+      });
+    }
+
+    it('price label creates the line from the label amount', async () => {
+      const user = userEvent.setup();
+      await unpriced();
+      renderPos(rig, 'sale');
+      await screen.findByTestId('catalogue-grid');
+      burst(withCheck('223456000350'));
+      // The product has no stock: the register asks first, as for any out-of-stock sale.
+      await user.click(
+        await within(await screen.findByRole('dialog')).findByRole('button', {
+          name: t('pos.oos.confirm'),
+        }),
+      );
+      const panel = within(screen.getByTestId('ticket-panel'));
+      expect(await panel.findByText('Barquette fraises')).toBeInTheDocument();
+      expect(screen.queryByText(/n’a pas de prix/)).toBeNull();
+      await user.click(pay());
+      await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+      await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+      await screen.findByText(/validé/);
+      const l = (await sales())[0]!.sale.lines[0]!;
+      expect(l.totalMicros).toBe(3_500_000);
+      expect(l.vatBps).toBe(550);
+    });
+
+    it('weight label is still refused', async () => {
+      await unpriced();
+      await rig.kilo.setSetting(POS_WEIGHED_LAYOUT_KEY, patternOf('weight'));
+      renderPos(rig, 'sale');
+      await screen.findByTestId('catalogue-grid');
+      burst(withCheck('223456000742'));
+      expect(
+        await screen.findByText(t('pos.err.noPrice', { name: 'Barquette fraises' })),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('ticket-panel')).queryByText('Barquette fraises'),
+      ).toBeNull();
+    });
   });
 
   it('asks before selling an out-of-stock product', async () => {
