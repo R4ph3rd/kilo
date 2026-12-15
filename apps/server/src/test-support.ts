@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { GENESIS_HASH, hashEvent, type KiloEvent, type UnhashedEvent } from '@kilo/core';
 import pg from 'pg';
 import { afterAll, beforeEach, describe } from 'vitest';
-import { runMigrations } from './migrate';
-import { PostgresRepository } from './postgres-repository';
-import { MemoryServerEventRepository, type ServerEventRepository } from './repository';
+import { runMigrations } from './migrate.js';
+import { PostgresRepository } from './postgres-repository.js';
+import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 
 /** Throwaway database only. Never point this at a real one. */
 export const TEST_DATABASE_URL = process.env.KILO_TEST_DATABASE_URL;
