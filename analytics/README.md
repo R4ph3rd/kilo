@@ -69,3 +69,27 @@ Same seed gives the same bytes (gzip written with mtime 0). The year files (abou
 - Produce: sales are allocated FEFO across lots on hand (earliest expiry first). Expired remainders are written off the day after expiry (`waste`). Missing quantity is a `stockout` row, not a sale.
 - Checks in `tests/test_synthetic.py`: no sale before reception or after expiry, never more than the lot holds, FEFO on fills and sales, stock-outs only when nothing is available, ticket and line volumes within range.
 - Month sample `fixtures/store_month_bulk.json`: the first 30 days (bulk, seed 42) including the opening stock build, about 0.6 MB.
+
+## Checkout vectors and sales day (K-ANA-003)
+
+```
+uv run python -m kilo_analytics.checkout_vectors   # fixtures/checkout_vectors.json (87 cases)
+uv run python -m kilo_analytics.sales_day          # fixtures/sales_day.json (seed 20261217)
+```
+
+Format: `docs/plans/m2-checkout/briefs/VECTORS.md`. Reference engine: `src/kilo_analytics/ticket.py` (Python `int` only, half up). Tests: `tests/test_checkout.py` (vectors against the engine, hand-derived values, Z recomputed with plain sums, stock replay, regeneration is byte-identical). The TypeScript engine (K-POS-001) passes all 87 cases.
+
+### Checkout rule interpretations
+
+1. `lineTotalsMicros` has one entry per input line, cancelled lines included, net of the line discount. `lineDiscountsMicros` is one number: line discounts of active lines. `discountMicros` is the ticket discount. Every line is validated, cancelled ones too.
+2. Percent over 10000 bps is `discount_exceeds_total`; negative percent or unknown type is `invalid_discount`. Weight: gross <= 0 or tare < 0 is `invalid_quantity`; tare = gross is valid (net 0). VAT < 0 is `invalid_vat`, 0 is accepted.
+3. Payments: a negative amount is `negative_amount`, 0 is accepted, methods are not validated. Change = paid - total, only up to the cash tendered, otherwise `overpayment_non_cash`. A zero-total ticket needs no payment.
+4. VAT: `ht` is rounded half up to whole micros (literal VECTORS.md formula), not to the cent. Rates listed are those with at least one active line, ascending. Ticket discount shares are floored to the cent per rate, remainder cents on the largest TTC rate, ties on the higher rate.
+5. Sales day, per-line paid amount (not in VECTORS.md, needed for refunds): a rate's ticket-discount share is spread over its active lines pro rata to their net, floored to the cent, remainder on the largest line (ties: the last). Fixture field `expected.paidLineTotalsMicros`.
+6. Refund quantity unit: milli-units (unit), net grams (weight, label_weight), 1 (free, label_price). Amount = `paid * qty / sold` half up to the cent; the remaining quantity returns exactly the unrefunded remainder. Refund VAT groups line amounts per rate then extracts HT. Refunds do not restock (stock replay ignores them). A label_price line consumes 1000 milli of its product.
+7. Stock: draw order is FEFO (expiry, reception time, lot id; no expiry last). A bin product draws the lot of the latest fill first, then other filled lots (latest fill first), then FEFO. A shortfall goes to the last lot in order with `oversold: true` (one product ends negative on purpose). Expiry is not checked at sale time.
+8. Z field names follow `ZTotals` (`closing.ts`). Z `byVat` is net of refunds (sales and refunds listed in `byVatSales`, `byVatRefunds`). `countedCashMicros` equals `cashExpectedMicros`, gap 0.
+
+### Sales day assumptions (synthetic)
+
+2026-11-17 (Tuesday, UTC+1), one device, opening float 150 EUR, 276 tickets between 08:30 and 19:30 local with morning and evening peaks, 24 products (7 bulk, 6 produce by weight, 2 weighed labels, 9 by piece or price label), 1 bulk bin (lentils, fill A at 07:45, fill B at 14:10, backroom lot C earlier DDM and never drawn), one price change (tomatoes at 14:00, two frozen snapshots), 7 held-then-resumed tickets, about 8 percent with a cancelled line, 7 percent with a ticket discount, 3 zero-total tickets, payment mix about 48 percent card, 30 percent cash, 10 percent split, a few cheques, 11 refunds (cash and card, partial quantities, a discounted ticket). Lot quantities are derived from the day's consumption (about 1.35x, first lot smaller so FEFO crosses lots). Sizes: 276 tickets, 558 lines, one day: it tests rules, not volume.
