@@ -7,7 +7,10 @@ export interface Projection<S> {
   apply(state: S, event: KiloEvent): S;
 }
 
-export async function project<S>(store: Pick<EventStore, 'all'>, projection: Projection<S>): Promise<S> {
+export async function project<S>(
+  store: Pick<EventStore, 'all'>,
+  projection: Projection<S>,
+): Promise<S> {
   let state = projection.initial;
   for (const event of await store.all()) state = projection.apply(state, event);
   return state;

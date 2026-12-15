@@ -2,15 +2,23 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { GENESIS_HASH, type EventDraft, type KiloEvent } from '@kilo/core';
 import {
-  IndexedDbEventStore, MemoryEventStore, openKiloDb, project, StockProjection,
-  type EventStore, type EventStoreConfig,
+  IndexedDbEventStore,
+  MemoryEventStore,
+  openKiloDb,
+  project,
+  StockProjection,
+  type EventStore,
+  type EventStoreConfig,
 } from './index';
 
 const drawer = (n = 0): EventDraft => ({
-  type: 'cash.drawer_opened', actor: `u${n}`, payload: { reason: 'manual' },
+  type: 'cash.drawer_opened',
+  actor: `u${n}`,
+  payload: { reason: 'manual' },
 });
 const stock = (lotId: string, quantity: number): EventDraft => ({
-  type: 'stock.moved', actor: 'u',
+  type: 'stock.moved',
+  actor: 'u',
   payload: { lotId, productId: 'p', quantity: quantity as never, reason: 'reception', refId: null },
 });
 
@@ -58,7 +66,8 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
     for (let o: object | null = s; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
       Object.getOwnPropertyNames(o).forEach((n) => names.add(n));
     }
-    for (const n of names) expect(n).not.toMatch(/update|delete|remove|clear|put|set|truncate|drop/i);
+    for (const n of names)
+      expect(n).not.toMatch(/update|delete|remove|clear|put|set|truncate|drop/i);
   });
 
   describe('importRemote', () => {
@@ -75,7 +84,13 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
       const shuffled = [remote[3]!, remote[1]!, remote[0]!];
       expect((await s.importRemote(shuffled)).imported).toBe(3);
       expect(await s.verify()).toEqual({ ok: true }); // gap at seq 3 tolerated while in transit
-      const res = await s.importRemote([remote[0]!, remote[2]!, remote[5]!, remote[4]!, remote[3]!]);
+      const res = await s.importRemote([
+        remote[0]!,
+        remote[2]!,
+        remote[5]!,
+        remote[4]!,
+        remote[3]!,
+      ]);
       expect(res).toEqual({ imported: 3, duplicates: 2, rejected: [] });
       expect(await s.importRemote(remote)).toMatchObject({ imported: 0, duplicates: 6 });
       expect((await s.all()).length).toBe(7);

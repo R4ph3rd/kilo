@@ -15,12 +15,20 @@ describe('hash', () => {
   it('genesis is 64 zeros and hash depends on prevHash and key order is irrelevant', async () => {
     expect(GENESIS_HASH).toHaveLength(64);
     const e = {
-      id: 'x', storeId: 's', deviceId: 'd', seq: 1, at: '2026-01-01T00:00:00.000Z', actor: 'u',
-      type: 'cash.drawer_opened', payload: { reason: 'manual' },
+      id: 'x',
+      storeId: 's',
+      deviceId: 'd',
+      seq: 1,
+      at: '2026-01-01T00:00:00.000Z',
+      actor: 'u',
+      type: 'cash.drawer_opened',
+      payload: { reason: 'manual' },
     } as UnhashedEvent;
     const h1 = await hashEvent(GENESIS_HASH, e);
     expect(h1).toMatch(/^[0-9a-f]{64}$/);
-    expect(await hashEvent(GENESIS_HASH, { ...e, payload: { reason: 'manual' } } as UnhashedEvent)).toBe(h1);
+    expect(
+      await hashEvent(GENESIS_HASH, { ...e, payload: { reason: 'manual' } } as UnhashedEvent),
+    ).toBe(h1);
     expect(await hashEvent('1'.repeat(64), e)).not.toBe(h1);
   });
 });

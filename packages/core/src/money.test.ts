@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  add, applyBps, bps, divide, microsFromDecimal, micros, mulRatio, roundUpToStep, sub, grams,
+  add,
+  applyBps,
+  bps,
+  divide,
+  microsFromDecimal,
+  micros,
+  mulRatio,
+  roundUpToStep,
+  sub,
+  grams,
 } from './index';
 
 describe('money', () => {

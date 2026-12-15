@@ -146,7 +146,11 @@ export class ChainedEventStore implements EventStore {
         const res = await this.backend.add(structuredClone(event));
         if (res === 'added') result.imported++;
         else if (res === 'duplicate') result.duplicates++;
-        else result.rejected.push({ id: event.id, reason: 'conflicting event at same device and seq' });
+        else
+          result.rejected.push({
+            id: event.id,
+            reason: 'conflicting event at same device and seq',
+          });
       }
       return result;
     });
@@ -157,7 +161,10 @@ export class ChainedEventStore implements EventStore {
  * Verify every event hash and each device chain independently.
  * Remote chains may have gaps (events still in transit); the local chain may not.
  */
-export async function verifyEvents(events: KiloEvent[], localDeviceId: string): Promise<VerifyResult> {
+export async function verifyEvents(
+  events: KiloEvent[],
+  localDeviceId: string,
+): Promise<VerifyResult> {
   const byDevice = new Map<string, { index: number; event: KiloEvent }[]>();
   for (let i = 0; i < events.length; i++) {
     const event = events[i]!;
@@ -175,7 +182,11 @@ export async function verifyEvents(events: KiloEvent[], localDeviceId: string): 
     for (const cur of list) {
       const { event, index } = cur;
       if (prev && prev.event.seq === event.seq) {
-        return { ok: false, brokenAt: Math.max(index, prev.index), reason: `duplicate seq ${event.seq} on device ${deviceId}` };
+        return {
+          ok: false,
+          brokenAt: Math.max(index, prev.index),
+          reason: `duplicate seq ${event.seq} on device ${deviceId}`,
+        };
       }
       if (!prev) {
         if (event.seq === 1 && event.prevHash !== GENESIS_HASH) {
@@ -186,7 +197,11 @@ export async function verifyEvents(events: KiloEvent[], localDeviceId: string): 
         }
       } else if (event.seq === prev.event.seq + 1) {
         if (event.prevHash !== prev.event.hash) {
-          return { ok: false, brokenAt: index, reason: `prevHash does not match event seq ${prev.event.seq}` };
+          return {
+            ok: false,
+            brokenAt: index,
+            reason: `prevHash does not match event seq ${prev.event.seq}`,
+          };
         }
       } else if (isLocal) {
         return { ok: false, brokenAt: index, reason: `gap in local chain before seq ${event.seq}` };
