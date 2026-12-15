@@ -26,6 +26,16 @@ export class MemoryBackend implements EventBackend {
     return 'added';
   }
 
+  private readonly meta = new Map<string, string>();
+
+  async getMeta(key: string): Promise<string | undefined> {
+    return this.meta.get(key);
+  }
+
+  async saveMeta(key: string, value: string): Promise<void> {
+    this.meta.set(key, value);
+  }
+
   async all(): Promise<KiloEvent[]> {
     return structuredClone(this.events);
   }

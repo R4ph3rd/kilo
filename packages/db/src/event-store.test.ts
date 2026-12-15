@@ -266,3 +266,22 @@ describe('tamper detection', () => {
     expect(await s.verify()).toMatchObject({ ok: false, brokenAt: 3 });
   });
 });
+
+describe('meta', () => {
+  it('stores device-local metadata outside the event log', async () => {
+    const store = new MemoryEventStore({ storeId: 'S', deviceId: 'D' });
+    expect(await store.getMeta('k')).toBeUndefined();
+    await store.saveMeta('k', 'v');
+    expect(await store.getMeta('k')).toBe('v');
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('persists metadata in IndexedDB across reopen', async () => {
+    const name = `meta-${dbCounter++}`;
+    const cfg2 = { storeId: 'S', deviceId: 'D' };
+    const first = new IndexedDbEventStore(await openKiloDb(name), cfg2);
+    await first.saveMeta('sync.pushedSeq', '7');
+    const second = new IndexedDbEventStore(await openKiloDb(name), cfg2);
+    expect(await second.getMeta('sync.pushedSeq')).toBe('7');
+  });
+});

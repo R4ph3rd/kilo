@@ -2,13 +2,15 @@ import {
   computeEventHash,
   GENESIS_HASH,
   hashEvent,
-  isKiloEventType,
   newId,
+  validateEventShape,
   type EventDraft,
   type KiloEvent,
   type KiloEventType,
   type UnhashedEvent,
 } from '@kilo/core';
+
+export { validateEventShape };
 
 export type VerifyResult = { ok: true } | { ok: false; brokenAt: number; reason: string };
 
@@ -39,6 +41,9 @@ export interface EventStore {
   verify(): Promise<VerifyResult>;
   /** Idempotent by event id. Remote events live in their device's own chain. */
   importRemote(events: KiloEvent[]): Promise<ImportResult>;
+  /** Device-local metadata (sync cursors). Never part of the event log and never synced. */
+  getMeta(key: string): Promise<string | undefined>;
+  saveMeta(key: string, value: string): Promise<void>;
 }
 
 export interface EventStoreConfig {
@@ -55,11 +60,15 @@ export interface EventBackend {
   add(event: KiloEvent): Promise<BackendAddResult>;
   all(): Promise<KiloEvent[]>;
   lastOf(deviceId: string): Promise<KiloEvent | undefined>;
+  /** Optional durable metadata; the store falls back to memory when absent. */
+  getMeta?(key: string): Promise<string | undefined>;
+  saveMeta?(key: string, value: string): Promise<void>;
 }
 
 export class ChainedEventStore implements EventStore {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly now: () => string;
+  private readonly metaFallback = new Map<string, string>();
   private readonly makeId: () => string;
 
   constructor(
@@ -121,6 +130,15 @@ export class ChainedEventStore implements EventStore {
   async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
     const all = await this.backend.all();
     return all.filter((e): e is Extract<KiloEvent, { type: T }> => e.type === type);
+  }
+
+  async getMeta(key: string): Promise<string | undefined> {
+    return this.backend.getMeta ? this.backend.getMeta(key) : this.metaFallback.get(key);
+  }
+
+  async saveMeta(key: string, value: string): Promise<void> {
+    if (this.backend.saveMeta) await this.backend.saveMeta(key, value);
+    else this.metaFallback.set(key, value);
   }
 
   async head(): Promise<StoreHead> {
@@ -200,33 +218,6 @@ export class ChainedEventStore implements EventStore {
       return result;
     });
   }
-}
-
-const HEX64 = /^[0-9a-f]{64}$/;
-const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
-
-/** Structural validation of an untrusted event. Returns the problem, or undefined if fine. */
-export function validateEventShape(value: unknown): string | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return 'not an object';
-  }
-  const e = value as Record<string, unknown>;
-  for (const key of ['id', 'storeId', 'deviceId', 'actor'] as const) {
-    if (typeof e[key] !== 'string' || e[key] === '') return `${key} must be a non-empty string`;
-  }
-  if (typeof e.seq !== 'number' || !Number.isSafeInteger(e.seq) || e.seq < 1) {
-    return 'seq must be an integer >= 1';
-  }
-  if (typeof e.at !== 'string' || !ISO_AT.test(e.at) || Number.isNaN(Date.parse(e.at))) {
-    return 'at must be an ISO 8601 UTC timestamp';
-  }
-  if (!isKiloEventType(e.type)) return 'unknown type';
-  if (typeof e.payload !== 'object' || e.payload === null || Array.isArray(e.payload)) {
-    return 'payload must be an object';
-  }
-  if (typeof e.prevHash !== 'string' || !HEX64.test(e.prevHash)) return 'prevHash must be 64 hex';
-  if (typeof e.hash !== 'string' || !HEX64.test(e.hash)) return 'hash must be 64 hex';
-  return undefined;
 }
 
 /**

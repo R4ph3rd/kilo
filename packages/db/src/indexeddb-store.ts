@@ -13,16 +13,20 @@ interface KiloDbSchema extends DBSchema {
     value: KiloEvent;
     indexes: { id: string; device_seq: [string, number] };
   };
+  meta: { key: string; value: string };
 }
 
 export type KiloIdb = IDBPDatabase<KiloDbSchema>;
 
 export function openKiloDb(name = 'kilo-events'): Promise<KiloIdb> {
-  return openDB<KiloDbSchema>(name, 1, {
-    upgrade(db) {
-      const store = db.createObjectStore('events', { autoIncrement: true });
-      store.createIndex('id', 'id', { unique: true });
-      store.createIndex('device_seq', ['deviceId', 'seq'], { unique: true });
+  return openDB<KiloDbSchema>(name, 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        const store = db.createObjectStore('events', { autoIncrement: true });
+        store.createIndex('id', 'id', { unique: true });
+        store.createIndex('device_seq', ['deviceId', 'seq'], { unique: true });
+      }
+      if (oldVersion < 2) db.createObjectStore('meta');
     },
   });
 }
@@ -48,6 +52,14 @@ export class IndexedDbBackend implements EventBackend {
 
   all(): Promise<KiloEvent[]> {
     return this.db.getAll('events');
+  }
+
+  getMeta(key: string): Promise<string | undefined> {
+    return this.db.get('meta', key);
+  }
+
+  async saveMeta(key: string, value: string): Promise<void> {
+    await this.db.put('meta', value, key);
   }
 
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
