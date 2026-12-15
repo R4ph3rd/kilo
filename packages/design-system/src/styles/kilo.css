@@ -125,7 +125,14 @@ small{font-size:14px;line-height:18px;font-weight:500}
 .kl-tile.is-out .kl-tile__art{background:var(--surface-sunken);color:var(--ink-muted)}
 
 .kl-line{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--line);min-height:64px}
-.kl-line>div{flex:1;display:flex;flex-direction:column;min-width:0}
+.kl-line{flex-wrap:wrap}
+.kl-line__main{flex:1;display:flex;flex-direction:column;min-width:0}
+.kl-line__select{min-height:var(--size-touch);padding:var(--space-1) var(--space-2);margin:0 calc(-1 * var(--space-2));border:0;border-radius:var(--radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kl-line__select:focus-visible{outline:3px solid var(--focus);outline-offset:0}
+.kl-line.is-selected{background:var(--blush-soft);box-shadow:inset var(--space-1) 0 0 var(--ink);padding-left:var(--space-3);padding-right:var(--space-2)}
+.kl-line.is-selected b{display:flex;align-items:center;gap:var(--space-1)}
+.kl-line__actions{flex-basis:100%;display:flex;gap:var(--space-2);padding-bottom:var(--space-2)}
+.kl-line__actions>*{flex:1;min-height:var(--size-touch)}
 .kl-line b{font-size:18px;line-height:24px;font-weight:600}
 .kl-line small{color:var(--ink-muted)}
 .kl-line output{font-size:18px;font-weight:700}

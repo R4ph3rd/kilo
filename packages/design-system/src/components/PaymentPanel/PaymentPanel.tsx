@@ -4,6 +4,7 @@ import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
 import {
   centsToInput,
+  centsToMicros,
   clampInput,
   eur,
   MICROS_PER_CENT,
@@ -24,7 +25,12 @@ export interface PaymentPanelProps extends CommonProps {
   defaultMethod?: PaymentMethod;
   /** Numpad string. It is bounded like the keypad (9 integer digits, 2 decimals). */
   defaultReceived?: string;
-  onValidate?: (m: PaymentMethod) => void;
+  /**
+   * Called with the method and the amount received, integer micro-euros. For cash it is what
+   * was keyed (it may exceed the amount due, the change is received minus due); for card and
+   * cheque it is the amount due. Handlers that take only the method keep working.
+   */
+  onValidate?: (m: PaymentMethod, receivedMicros: number) => void;
 }
 
 const ALL_METHODS: PaymentMethod[] = ['cash', 'card', 'cheque'];
@@ -106,7 +112,7 @@ export function PaymentPanel({
         size="xl"
         block
         disabled={m === 'cash' && short > 0}
-        onClick={() => onValidate?.(m)}
+        onClick={() => onValidate?.(m, m === 'cash' ? centsToMicros(rec) : centsToMicros(tot))}
       >
         {m === 'card' ? 'Paiement accepté' : m === 'cheque' ? 'Chèque reçu' : 'Valider le ticket'}
       </Button>

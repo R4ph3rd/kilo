@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { centsToInput, clampInput, centsToMicros, eur, microsToCents, parseCents } from './eur';
+import {
+  centsToInput,
+  clampInput,
+  centsToMicros,
+  eur,
+  eurPrecise,
+  microsToCents,
+  parseCents,
+} from './eur';
 
 const NBSP = '\u00a0';
 
@@ -77,5 +85,32 @@ describe('clampInput', () => {
       expect(c.split(',')[0]?.length ?? 0).toBeLessThanOrEqual(9);
     }
     expect(parseCents(clampInput('999999999999'))).toBe(99_999_999_900);
+  });
+});
+
+describe('eurPrecise', () => {
+  it('shows up to 4 decimals and trims zeros down to 2', () => {
+    expect(eurPrecise(3_456_700)).toBe(`3,4567${NBSP}€`);
+    expect(eurPrecise(2_500_000)).toBe(`2,50${NBSP}€`);
+    expect(eurPrecise(3_450_000)).toBe(`3,45${NBSP}€`);
+    expect(eurPrecise(3_456_000)).toBe(`3,456${NBSP}€`);
+    expect(eurPrecise(0)).toBe(`0,00${NBSP}€`);
+  });
+  it('rounds half away from zero at maxDecimals', () => {
+    expect(eurPrecise(3_456_750)).toBe(`3,4568${NBSP}€`);
+    expect(eurPrecise(3_456_749)).toBe(`3,4567${NBSP}€`);
+    expect(eurPrecise(1_005_000, 2)).toBe(`1,01${NBSP}€`);
+    expect(eurPrecise(999_995, 4)).toBe(`1,00${NBSP}€`);
+  });
+  it('handles negatives, grouping and maxDecimals bounds', () => {
+    expect(eurPrecise(-3_456_700)).toBe(`-3,4567${NBSP}€`);
+    expect(eurPrecise(-10)).toBe(`0,00${NBSP}€`);
+    expect(eurPrecise(1_234_567_123_456, 6)).toBe(`1${NBSP}234${NBSP}567,123456${NBSP}€`);
+    expect(eurPrecise(3_456_700, 0)).toBe(`3,46${NBSP}€`);
+    expect(eurPrecise(3_456_789, 9)).toBe(`3,456789${NBSP}€`);
+  });
+  it('rejects floats', () => {
+    expect(() => eurPrecise(1.5)).toThrow(TypeError);
+    expect(() => eurPrecise(1, 2.5)).toThrow(TypeError);
   });
 });

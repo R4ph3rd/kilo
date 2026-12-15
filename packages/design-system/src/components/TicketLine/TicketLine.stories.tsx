@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { Button } from '../Button/Button';
 import { TicketLine } from './TicketLine';
 
 const meta = {
@@ -27,4 +28,26 @@ export const BulkWithTareAndOrigin: Story = {
     net: '0,742',
     origin: 'France',
   },
+};
+export const Selected: Story = {
+  args: {
+    name: 'Lentilles vertes',
+    detail: '0,742 kg × 6,30 €/kg',
+    total: 4_670_000,
+    onSelect: () => {},
+    selected: true,
+    actions: (
+      <>
+        <Button variant="secondary" icon="percent">
+          Remise ligne
+        </Button>
+        <Button variant="secondary" icon="trash">
+          Annuler la ligne
+        </Button>
+      </>
+    ),
+  },
+};
+export const Selectable: Story = {
+  args: { ...Selected.args, selected: false },
 };
