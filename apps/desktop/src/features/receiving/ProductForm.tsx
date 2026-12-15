@@ -1,0 +1,221 @@
+import {
+  Badge,
+  Banner,
+  Button,
+  Checkbox,
+  Grid,
+  Inline,
+  Panel,
+  SegmentedControl,
+  Select,
+  Stack,
+  TextField,
+} from '@kilo/design-system';
+import { EU_ALLERGENS_FR } from '@kilo/db';
+import type { ProductKind, SaleUnit } from '@kilo/core';
+import { useState } from 'react';
+import { t } from '../../i18n';
+import { parsePriceMicros, parseWhole } from '../../lib/format';
+import { priceErrorMessage } from './priceError';
+
+export const ALLERGENS: string[] = Object.values(EU_ALLERGENS_FR);
+const VAT: { label: string; bps: number }[] = [
+  { label: '5,5 %', bps: 550 },
+  { label: '10 %', bps: 1000 },
+  { label: '20 %', bps: 2000 },
+];
+
+export interface ProductDefaults {
+  name: string;
+  category: string;
+  kind: ProductKind;
+  saleUnit: SaleUnit;
+  allergens: string[];
+  origin: string;
+  /** Grams (kg products) or units (piece products), as digits. */
+  packSize: string;
+  price: string;
+}
+
+export interface ProductValues {
+  name: string;
+  category: string;
+  kind: ProductKind;
+  saleUnit: SaleUnit;
+  vatBps: number;
+  allergens: string[];
+  origin: string;
+  /** Grams or milli-units. */
+  packSizeAmount: number;
+  /** Exact purchase price of one pack, micro-euros. */
+  priceMicros: number;
+}
+
+export interface ProductFormProps {
+  source: 'off' | 'new';
+  defaults: ProductDefaults;
+  /** Message above the form: Open Food Facts status, offline fallback. */
+  notice?: { tone: 'info' | 'warning'; title: string; body?: string };
+  onSubmit: (values: ProductValues) => void;
+  onCancel: () => void;
+}
+
+export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: ProductFormProps) {
+  const [name, setName] = useState(defaults.name);
+  const [category, setCategory] = useState(defaults.category);
+  const [kind, setKind] = useState<ProductKind>(defaults.kind);
+  const [saleUnit, setSaleUnit] = useState<SaleUnit>(defaults.saleUnit);
+  const [vat, setVat] = useState(VAT[0]!.label);
+  const [allergens, setAllergens] = useState<string[]>(defaults.allergens);
+  const [none, setNone] = useState(false);
+  const [origin, setOrigin] = useState(defaults.origin);
+  const [packSize, setPackSize] = useState(defaults.packSize);
+  const [price, setPrice] = useState(defaults.price);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const toggle = (a: string, on: boolean) => {
+    setAllergens((cur) => (on ? [...cur, a] : cur.filter((x) => x !== a)));
+    if (on) setNone(false);
+  };
+
+  const submit = () => {
+    const e: Record<string, string> = {};
+    if (name.trim() === '') e.name = t('receiving.product.err.name');
+    if (category.trim() === '') e.category = t('receiving.product.err.category');
+    const size = parseWhole(packSize);
+    if (size === null) e.packSize = t('receiving.product.err.packSize');
+    const parsedPrice = parsePriceMicros(price);
+    if (!parsedPrice.ok) e.price = priceErrorMessage(parsedPrice.error);
+    if (!none && allergens.length === 0) e.allergens = t('receiving.product.err.allergens');
+    setErrors(e);
+    if (Object.keys(e).length > 0 || size === null || !parsedPrice.ok) return;
+    onSubmit({
+      name: name.trim(),
+      category: category.trim(),
+      kind,
+      saleUnit,
+      vatBps: VAT.find((v) => v.label === vat)?.bps ?? 550,
+      allergens: none ? [] : allergens,
+      origin: origin.trim(),
+      packSizeAmount: saleUnit === 'kg' ? size : size * 1000,
+      priceMicros: parsedPrice.micros,
+    });
+  };
+
+  return (
+    <Panel raised data-testid="product-form">
+      <Stack gap={4}>
+        <Inline justify="between" align="center">
+          <b className="heading">{t('receiving.product.title')}</b>
+          <Badge tone={source === 'off' ? 'lilac' : 'amber'}>
+            {t(source === 'off' ? 'receiving.match.off' : 'receiving.match.new')}
+          </Badge>
+        </Inline>
+        {notice && (
+          <Banner tone={notice.tone} title={notice.title}>
+            {notice.body}
+          </Banner>
+        )}
+        <Grid min="size-ticket-w" gap={4}>
+          <TextField
+            label={t('receiving.product.name')}
+            value={name}
+            onChange={(ev) => setName(ev.target.value)}
+            error={errors.name}
+          />
+          <TextField
+            label={t('receiving.product.category')}
+            value={category}
+            onChange={(ev) => setCategory(ev.target.value)}
+            error={errors.category}
+          />
+          <Stack gap={1}>
+            <small className="caption">{t('receiving.product.kind')}</small>
+            <SegmentedControl
+              label={t('receiving.product.kind')}
+              options={[
+                { value: 'packaged', label: t('receiving.product.kind.packaged') },
+                { value: 'produce', label: t('receiving.product.kind.produce') },
+                { value: 'bulk', label: t('receiving.product.kind.bulk') },
+              ]}
+              value={kind}
+              onChange={(v) => setKind(v as ProductKind)}
+            />
+          </Stack>
+          <Stack gap={1}>
+            <small className="caption">{t('receiving.product.unit')}</small>
+            <SegmentedControl
+              label={t('receiving.product.unit')}
+              options={[
+                { value: 'kg', label: t('receiving.product.unit.kg') },
+                { value: 'piece', label: t('receiving.product.unit.piece') },
+              ]}
+              value={saleUnit}
+              onChange={(v) => setSaleUnit(v as SaleUnit)}
+            />
+          </Stack>
+          <Select
+            label={t('receiving.product.vat')}
+            options={VAT.map((v) => v.label)}
+            value={vat}
+            onChange={(ev) => setVat(ev.target.value)}
+          />
+          <TextField
+            label={t('receiving.product.origin')}
+            value={origin}
+            onChange={(ev) => setOrigin(ev.target.value)}
+          />
+          <TextField
+            label={t(
+              saleUnit === 'kg'
+                ? 'receiving.product.packSize.kg'
+                : 'receiving.product.packSize.piece',
+            )}
+            inputMode="numeric"
+            value={packSize}
+            onChange={(ev) => setPackSize(ev.target.value)}
+            error={errors.packSize}
+          />
+          <TextField
+            label={t('receiving.product.price')}
+            suffix={t('receiving.line.priceSuffix')}
+            inputMode="decimal"
+            value={price}
+            onChange={(ev) => setPrice(ev.target.value)}
+            error={errors.price}
+          />
+        </Grid>
+        <Stack gap={2}>
+          <b className="body-lg">{t('receiving.product.allergens')}</b>
+          <Grid min="size-ticket-w" gap={2}>
+            {ALLERGENS.map((a) => (
+              <Checkbox
+                key={a}
+                label={a}
+                checked={allergens.includes(a)}
+                onChange={(ev) => toggle(a, ev.target.checked)}
+              />
+            ))}
+          </Grid>
+          <Checkbox
+            label={t('receiving.product.allergens.none')}
+            checked={none}
+            onChange={(ev) => {
+              setNone(ev.target.checked);
+              if (ev.target.checked) setAllergens([]);
+            }}
+          />
+          {errors.allergens && <Banner tone="danger" title={errors.allergens} />}
+        </Stack>
+        <Inline justify="end">
+          <Button variant="ghost" onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" icon="check" onClick={submit}>
+            {t('receiving.product.submit')}
+          </Button>
+        </Inline>
+      </Stack>
+    </Panel>
+  );
+}

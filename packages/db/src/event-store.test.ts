@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
 import {
   GENESIS_HASH,
@@ -38,6 +39,31 @@ const factories: [string, Factory][] = [
 ];
 
 describe.each(factories)('EventStore (%s)', (_name, make) => {
+  it('since(cursor) returns only newer events, including imports, with a usable cursor', async () => {
+    const local = await make(cfg('dev-A'));
+    const remote = await make({ storeId: 's1', deviceId: 'dev-B' });
+    await local.appendMany([drawer(1), drawer(2)]);
+    const first = await local.since(0);
+    expect(first.events).toHaveLength(2);
+    expect((await local.since(first.cursor)).events).toEqual([]);
+    await remote.appendMany([drawer(3), drawer(4), drawer(5)]);
+    await local.importRemote(await remote.all());
+    await local.append(drawer(6));
+    const next = await local.since(first.cursor);
+    expect(next.events.map((e) => e.actor)).toEqual(['u3', 'u4', 'u5', 'u6']);
+    expect(next.cursor).toBe(6);
+  });
+
+  it('ownAfter returns the own chain after a seq and nothing foreign', async () => {
+    const local = await make(cfg('dev-A'));
+    const remote = await make({ storeId: 's1', deviceId: 'dev-B' });
+    await local.appendMany([drawer(1), drawer(2), drawer(3)]);
+    await remote.append(drawer(4));
+    await local.importRemote(await remote.all());
+    expect((await local.ownAfter(1)).map((e) => e.seq)).toEqual([2, 3]);
+    expect(await local.ownAfter(3)).toEqual([]);
+  });
+
   it('assigns seq, genesis link and chains hashes', async () => {
     const s = await make(cfg());
     const e1 = await s.append(drawer());
@@ -270,6 +296,46 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
   });
 });
 
+describe.each(factories)('EventStore subscribe (%s)', (_name, make) => {
+  it('notifies after append, appendMany and effective imports only', async () => {
+    const s = await make(cfg());
+    const seen: unknown[] = [];
+    const off = s.subscribe((c) => seen.push(c));
+    await s.append(drawer());
+    await s.appendMany([drawer(1), drawer(2)]);
+    const r = new MemoryEventStore({ storeId: 's1', deviceId: 'dev-B' });
+    await r.appendMany([drawer(3), drawer(4)]);
+    const remote = await r.all();
+    await s.importRemote(remote);
+    await s.importRemote(remote); // all duplicates: no notification
+    await s.importRemote([{ ...remote[0]!, storeId: 'x' } as KiloEvent]); // rejected
+    expect(seen).toEqual([
+      { kind: 'append', count: 1 },
+      { kind: 'append', count: 2 },
+      { kind: 'import', count: 2 },
+    ]);
+    off();
+    await s.append(drawer(5));
+    expect(seen).toHaveLength(3);
+  });
+
+  it('listener errors never break writes', async () => {
+    const s = await make(cfg());
+    const ok: unknown[] = [];
+    s.subscribe(() => {
+      throw new Error('boom');
+    });
+    s.subscribe(async () => {
+      throw new Error('async boom');
+    });
+    s.subscribe((c) => ok.push(c));
+    const e = await s.append(drawer());
+    expect(e.seq).toBe(1);
+    expect(ok).toHaveLength(1);
+    expect(await s.verify()).toEqual({ ok: true });
+  });
+});
+
 describe('tamper detection', () => {
   it('memory: payload change fails verify at that index', async () => {
     const s = new MemoryEventStore(cfg());
@@ -298,5 +364,71 @@ describe('tamper detection', () => {
     const val = c!.value as KiloEvent;
     await c!.update({ ...val, actor: 'mallory' });
     expect(await s.verify()).toMatchObject({ ok: false, brokenAt: 3 });
+  });
+});
+
+describe('IndexedDB v1 to v2 upgrade on a populated database', () => {
+  it('keeps the 50 events and the chain, adds meta, and continues at seq 51', async () => {
+    const name = `upgrade-${dbCounter++}`;
+    const v1 = await openDB(name, 1, {
+      upgrade(db) {
+        const store = db.createObjectStore('events', { autoIncrement: true });
+        store.createIndex('id', 'id', { unique: true });
+        store.createIndex('device_seq', ['deviceId', 'seq'], { unique: true });
+      },
+    });
+    let prev = GENESIS_HASH;
+    const ids: string[] = [];
+    for (let seq = 1; seq <= 50; seq++) {
+      const unhashed = {
+        id: `v1-${seq}`,
+        storeId: 's1',
+        deviceId: 'dev-A',
+        seq,
+        at: '2026-01-01T00:00:00.000Z',
+        actor: 'u',
+        type: 'cash.drawer_opened',
+        payload: { reason: 'manual' },
+      } as UnhashedEvent;
+      const hash = await hashEvent(prev, unhashed);
+      await v1.add('events', { ...unhashed, prevHash: prev, hash });
+      ids.push(unhashed.id);
+      prev = hash;
+    }
+    v1.close();
+
+    const db = await openKiloDb(name); // v2 upgrade runs here
+    expect(db.objectStoreNames.contains('meta')).toBe(true);
+    const s = new IndexedDbEventStore(db, cfg());
+    expect((await s.all()).map((e) => e.id)).toEqual(ids);
+    expect(await s.verify()).toEqual({ ok: true });
+    expect(await s.head()).toMatchObject({ seq: 50, hash: prev });
+    await s.saveMeta('k', 'v');
+    expect(await s.getMeta('k')).toBe('v');
+    const next = await s.append(drawer());
+    expect(next).toMatchObject({ seq: 51, prevHash: prev });
+    expect(await s.verify()).toEqual({ ok: true });
+    expect((await s.since(50)).events.map((e) => e.seq)).toEqual([51]);
+    // the upgrade preserved the unique indexes
+    expect((await s.ownAfter(48)).map((e) => e.seq)).toEqual([49, 50, 51]);
+  });
+});
+
+describe('meta', () => {
+  it('stores device-local metadata outside the event log', async () => {
+    const store = new MemoryEventStore({ storeId: 'S', deviceId: 'D' });
+    expect(await store.getMeta('k')).toBeUndefined();
+    await store.saveMeta('k', 'v');
+    expect(await store.getMeta('k')).toBe('v');
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('persists metadata in IndexedDB across reopen', async () => {
+    const name = `meta-${dbCounter++}`;
+    const cfg2 = { storeId: 'S', deviceId: 'D' };
+    const first = new IndexedDbEventStore(await openKiloDb(name), cfg2);
+    await first.saveMeta('sync.pushedSeq', '7');
+    const second = new IndexedDbEventStore(await openKiloDb(name), cfg2);
+    expect(await second.getMeta('sync.pushedSeq')).toBe('7');
   });
 });

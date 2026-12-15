@@ -15,7 +15,7 @@ Icons, formatting and tokens.
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `Icon` | `name: IconName`, `size?: number` (20), `label?: string` | decorative (aria-hidden) or labelled (role img) | 42 Lucide line icons (ISC), stroke `currentColor`. 20px in buttons, 24px in navigation. Pass `label` only when the icon stands alone. Includes `external`, `log-out`, `eye`. `IconName` and `iconNames` are exported. |
+| `Icon` | `name: IconName`, `size?: number` (20), `label?: string` | decorative (aria-hidden) or labelled (role img) | 44 Lucide line icons (ISC), stroke `currentColor`. 20px in buttons, 24px in navigation. Pass `label` only when the icon stands alone. Includes `external`, `log-in`, `log-out`, `edit` (pencil), `eye`. `IconName` and `iconNames` are exported. |
 | `eur` | `eur(micros: number): string`. Helpers: `MICROS_PER_EUR`, `MICROS_PER_CENT`, `microsToCents`, `centsToMicros`, `parseCents(numpadString)`, `centsToInput(cents)` | n/a | Display formatter: integer micro-euros in, `6,30 €` out (half rounded away from zero to the cent, integer arithmetic, non-breaking spaces, French grouping). Throws on a non-integer. Use it for every amount shown. Money props are integer micro-euros. |
 
 ## Actions
@@ -33,11 +33,11 @@ Icons, formatting and tokens.
 | --- | --- | --- | --- |
 | `TextField` | `label: string`, `suffix?`, `hint?`, `error?`, `required?`, any input attribute | default, hint, error (aria-invalid, alert icon), required, disabled | Labelled 48px input. Keep the label visible, units in `suffix`. `error` states what to do and replaces the hint. Prefill from a scan and say so with `hint`. |
 | `SearchField` | `placeholder?`, any input attribute (`value`, `onChange`) | default, focus | Pill search input for names. HID scanners type like a keyboard: route scans to ScanField. |
-| `Select` | `label: string`, `options: string[]`, `hint?`, any select attribute | default, focus, disabled | Native select for short known lists (supplier, VAT rate). |
+| `Select` | `label: string`, `options: string[] \| {value,label}[]`, `value?` (matches the option value), `hint?`, any select attribute | default, focus, disabled | Native select for short known lists (supplier, VAT rate). Use `{value,label}` when the stored id differs from the shown text. |
 | `QuantityStepper` | `value?`, `defaultValue?` (1), `min?` (0), `max?` (999), `onChange?(n)`, `label?` | minus disabled at min, plus disabled at max | Units, parcel count, label copies. Weights come from the scale, never from a stepper. |
 | `Toggle` | `label: string`, `checked?`, `defaultChecked?`, `onChange?(v)`, `disabled?` | off, on, disabled; role switch | Immediate on/off setting, no save button. |
 | `Checkbox` | `label: string`, any input attribute (`checked`, `defaultChecked`, `onChange`) | unchecked, checked, focus, disabled | Multiple selection in a form validated afterwards. |
-| `Numpad` | `value?`, `defaultValue?`, `onChange?(v: string)`, `unit?` (€), `label?`, `decimals?` (2), `maxIntegerDigits?` (9) | empty (shows 0), decimal comma, decimals limit, integer digits limit, delete | Touch keypad with 56px keys and the French decimal comma. Free amount, cash received, manual tare. Never edits a weight read from the scale. Value is a string such as `4,50`. |
+| `Numpad` | `value?`, `defaultValue?`, `onChange?(v: string)`, `unit?` (€), `label?`, `decimals?` (2), `maxIntegerDigits?` (9), `mask?` (false), `allowDecimal?` (true), `maxLength?`, `onSubmit?(v)`, `maskedCountLabel?(n: number): string` (French default `N caractère(s) saisi(s)`), `deleteLabel?` (`Effacer`) | empty (shows 0), decimal comma, decimals limit, integer digits limit, delete, masked, integer only, maxLength reached | Touch keypad with 56px keys and the French decimal comma. Free amount, cash received, manual tare. Never edits a weight read from the scale. Value is a string such as `4,50`. PIN entry: `mask allowDecimal={false} maxLength={n}`, the display shows bullets only with an accessible label giving the count, never the digits (`onChange` still gets the real value). `allowDecimal={false}` swaps the comma key for an empty cell. Physical keyboard while the display or pad has focus: digits, Backspace, Enter (calls `onSubmit`), comma or period when decimals are allowed. |
 
 ## Feedback
 
@@ -47,7 +47,7 @@ Icons, formatting and tokens.
 | `ReasonTag` | `reason: top|new|expiring` | top (blush), new (leaf), expiring (citrus) | Why a tile sits in the dynamic zone. Icon plus words. |
 | `Banner` | `tone?: info|success|warning|danger`, `title`, `children?`, `action?` | info, success, warning, danger (role alert) | Persistent in-page message. State the fact first, then the figure or the way out. |
 | `Toast` | `children`, `actionLabel?`, `onAction?`, `icon?` | with or without action | Brief confirmation on an inverse pill; dismiss after 4 seconds (the app owns the timer). Never over Encaisser, never for errors that need a decision. |
-| `Dialog` | `title`, `children`, `confirmLabel`, `cancelLabel?` (Annuler), `danger?`, `inline?`, `onConfirm?`, `onCancel?` | modal with scrim, inline, danger | Blocking confirmation (rupture sale, void, day close). The host app handles focus trapping and Escape. This is the ConfirmDialog of the MVP list. |
+| `Dialog` | `title`, `children`, `confirmLabel`, `cancelLabel?` (Annuler), `danger?`, `inline?`, `onConfirm?`, `onCancel?` | modal with scrim, inline, danger | Blocking confirmation (rupture sale, void, day close). Escape calls `onCancel`. In the modal form focus moves to the first button (Annuler) on open, Tab is trapped inside, and focus returns to the opener on close. This is the ConfirmDialog of the MVP list. |
 | `EmptyState` | `icon?`, `title`, `children`, `action?` | n/a | Blush disc, one line on what is empty, one on how it fills, at most one action. |
 | `SyncStatus` | `state?: synced|syncing|offline`, `pending?` | synced (leaf), syncing (info), offline (amber, count) | Offline is normal operation: amber, informative, never blocks a sale. |
 
@@ -76,9 +76,9 @@ Icons, formatting and tokens.
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `ScanField` | `state?: idle|matched|unknown`, `code?`, `message?`, `onScan?(code)` | idle, matched, unknown | Scan target for receiving. Keep its input focused so a HID scanner lands in it. `onScan` fires on Enter. This is the ScanInput of the MVP list. |
-| `ReceptionLine` | `product`, `packaging`, `match?: alias|gtin|off|new`, `packs?`, `lot?`, `dlc?`, `origin?`, `price?`, `prefilled?: (lot|dlc)[]`, `errors?: {lot?,dlc?}`, `onConfirm?` | match badge, prefilled hints, field errors | Prefilled line after a scan. Lot and DLC/DDM block validation for packaged products: pass `errors`. |
-| `BinCard` | `code`, `product`, `lot`, `dlc`, `filledAt`, `remaining: number`, `capacity: number`, `onRefill?` | normal, low stock under 20% | A bulk bin with its current lot and theoretical fill. Refilling with a new lot closes the previous one at that date. |
+| `ScanField` | `state?: idle|matched|unknown`, `code?`, `message?`, `onScan?(code)`, `autoFocus?` (true), `inputRef?`, `labels?` (partial: idleTitle, idleHint, matchedTitle, unknownTitle, unknownHint, inputLabel, placeholder) | idle, matched, unknown | Scan target for receiving. Focuses its input on mount and after each scan so a HID scanner lands in it. `onScan` fires on Enter, then the input is cleared. This is the ScanInput of the MVP list. |
+| `ReceptionLine` | `product`, `packaging`, `match?: alias|gtin|off|new|edit`, initial `packs?`, `lot?`, `dlc?`, `origin?`, `price?` (uncontrolled), or controlled `values?: {packs,lot,dlc,dlcKind:'DLC'|'DDM',origin,price}` + `onChange?(values)`, `prefilled?: (lot|dlc)[]`, `errors?: {packs?,lot?,dlc?,origin?,price?}`, `labels?` (partial map of every string), `confirmLabel?`, `disabled?`, `onConfirm?(values)`, `onCancel?` | match badge, prefilled hints, field errors, DLC/DDM toggle, disabled, controlled or uncontrolled | Prefilled line after a scan. Lot and DLC/DDM block validation for packaged products: pass `errors`. Validation (date format, required lot) stays in the app. Cancel button only appears with `onCancel`. |
+| `BinCard` | `code`, `product`, `lot`, `dlc`, `filledAt`, `remaining: number`, `capacity: number`, `unit?: kg|pièce` (kg), `labels?` (partial: lot, dlc, filledAt, lowStock, remaining, refill, unitKg, unitPiece), `onRefill?` | normal, low stock under 20% | A bulk bin with its current lot and theoretical fill. Refilling with a new lot closes the previous one at that date. |
 
 ## Stock and traceability
 

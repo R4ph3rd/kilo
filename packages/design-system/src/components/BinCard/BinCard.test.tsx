@@ -36,4 +36,32 @@ describe('BinCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remplir' }));
     expect(onRefill).toHaveBeenCalledTimes(1);
   });
+  it('supports the piece unit and label overrides', () => {
+    render(
+      <BinCard
+        {...base}
+        remaining={12}
+        capacity={40}
+        unit="pièce"
+        labels={{ lot: 'Batch', dlc: 'DLC', refill: 'Refill' }}
+      />,
+    );
+    expect(screen.getByText(/12 \/ 40 pièce/)).toBeInTheDocument();
+    expect(screen.getByText(/Batch .* · DLC /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refill' })).toBeInTheDocument();
+  });
+  it('takes the unit words from labels', () => {
+    const { unmount } = render(<BinCard {...base} remaining={2.4} />);
+    expect(screen.getByText('2,4 / 15 kg')).toBeInTheDocument();
+    unmount();
+    const second = render(
+      <BinCard {...base} remaining={2.4} unit="kg" labels={{ unitKg: 'kilo' }} />,
+    );
+    expect(screen.getByText('2,4 / 15 kilo')).toBeInTheDocument();
+    second.unmount();
+    render(
+      <BinCard {...base} remaining={12} capacity={40} unit="pièce" labels={{ unitPiece: 'pc' }} />,
+    );
+    expect(screen.getByText('12 / 40 pc')).toBeInTheDocument();
+  });
 });

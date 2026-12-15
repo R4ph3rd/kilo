@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { signInAsManager } from './helpers';
 
 const sections = [
   ['Vente', 'Aucune vente en cours'],
@@ -17,6 +18,7 @@ test('app loads with title Kilo', async ({ page }) => {
 
 test('each nav item shows its section', async ({ page }) => {
   await page.goto('/');
+  await signInAsManager(page);
   for (const [nav, heading] of sections) {
     await page.getByRole('navigation').getByRole('button', { name: nav }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();

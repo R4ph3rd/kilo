@@ -17,7 +17,12 @@ function setOnline(value: boolean) {
 }
 
 function renderApp() {
-  return render(<App store={new MemoryEventStore({ storeId: 's', deviceId: 'd' })} />);
+  return render(
+    <App
+      store={new MemoryEventStore({ storeId: 's', deviceId: 'd' })}
+      initialUser={{ id: 'u', name: 'Gérant', role: 'manager' }}
+    />,
+  );
 }
 
 describe('App shell', () => {
@@ -28,21 +33,25 @@ describe('App shell', () => {
     setOnline(true);
   });
 
-  it('navigation switches sections', () => {
+  it('navigation switches sections', async () => {
     renderApp();
     expect(screen.getByRole('heading', { name: t('empty.sale.title') })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Stock/ }));
-    expect(screen.getByRole('heading', { name: t('empty.stock.title') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: t('empty.stock.title') }),
+    ).toBeInTheDocument();
     expect(window.location.hash).toBe('#/stock');
   });
 
-  it('follows hash changes', () => {
+  it('follows hash changes', async () => {
     renderApp();
     act(() => {
       window.location.hash = '#/register';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('heading', { name: t('empty.register.title') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: t('empty.register.title') }),
+    ).toBeInTheDocument();
   });
 
   it('theme toggle persists and sets data-theme', () => {
@@ -53,14 +62,9 @@ describe('App shell', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
   });
 
-  it('offline event updates the sync status', () => {
+  it('shows offline with the pending count while no server is configured', async () => {
     renderApp();
-    expect(screen.queryByText(/hors ligne/i)).not.toBeInTheDocument();
-    act(() => {
-      setOnline(false);
-      window.dispatchEvent(new Event('offline'));
-    });
-    expect(screen.getByText(/hors ligne/i)).toBeInTheDocument();
+    expect(await screen.findByText(/hors ligne · 0 en attente/i)).toBeInTheDocument();
   });
 
   it('shows the storybook link in settings', () => {
@@ -75,7 +79,7 @@ describe('t()', () => {
     expect(t('does.not.exist')).toBe('does.not.exist');
   });
   it('fills params', () => {
-    expect(t('storage.error.body', { reason: 'quota' })).toContain('Raison : quota.');
+    expect(t('auth.pin.maskedCount', { count: 3 })).toBe('3 caractère(s) saisi(s)');
   });
 });
 
@@ -126,7 +130,7 @@ describe('local storage failure', () => {
     render(<App />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(t('storage.error.title'));
-    expect(alert).toHaveTextContent('quota exceeded');
+    expect(alert).toHaveTextContent(t('storage.error.body'));
     openDb.fn = () => new Promise(() => {});
     fireEvent.click(screen.getByRole('button', { name: t('storage.error.retry') }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());

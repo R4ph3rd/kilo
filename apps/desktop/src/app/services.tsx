@@ -1,6 +1,64 @@
-import { newId } from '@kilo/core';
-import { IndexedDbEventStore, openKiloDb, type EventStore } from '@kilo/db';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { User } from '@kilo/core';
+import {
+  CachedLookup,
+  createKilo,
+  IndexedDbEventStore,
+  OpenFoodFactsLookup,
+  openKiloDb,
+  type EventStore,
+  assertSecureServerUrl,
+  HttpTransport,
+  pairDevice,
+  TransportError,
+  SyncEngine,
+  type FetchLike,
+  type Kilo,
+  type ProductLookup,
+  type SyncFetch,
+  type SyncStatus,
+  type SyncTransport,
+} from '@kilo/db';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  clearSync,
+  EMPTY_SYNC,
+  generateIdentity,
+  loadIdentity,
+  loadSync,
+  normalizePairingCode,
+  PAIRING_CODE_LENGTH,
+  saveIdentity,
+  saveSync,
+  type DeviceIdentity,
+  type SyncSettings,
+} from './identity';
+
+export type { DeviceIdentity, SyncSettings };
+
+/** Why a pairing attempt did not complete. */
+export type PairFailure = 'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign';
+export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
+
+export interface SyncInfo {
+  state: 'synced' | 'syncing' | 'offline';
+  pending: number;
+}
+
+export interface Session {
+  user: User | null;
+  signIn: (user: User) => void;
+  /** Ends the in-memory session. Nothing is persisted. */
+  signOut: () => void;
+}
 
 export interface Services {
   /** Null while the local database opens. Never depends on the network. */
@@ -9,49 +67,163 @@ export interface Services {
   error: string | null;
   /** Tries to open the local database again. */
   retry: () => void;
+  /** Receiving, stock and register API over the local store; null until a user is signed in. */
+  kilo: Kilo | null;
+  /** Open Food Facts lookup (cascade step 3). Offline it reports `unavailable`. */
+  lookup: ProductLookup;
+  /** Signed-in user id, recorded on events. */
+  actor: string;
+  /** Increments after every command and when the store head moves. */
+  version: number;
+  session: Session;
+  sync: SyncInfo;
+  /** Pairing credentials; empty strings while the device is not paired. */
+  syncSettings: SyncSettings;
+  /** The identity events are written under; null until the first-run choice is made. */
+  identity: DeviceIdentity | null;
+  /** True once a pairing code was exchanged for credentials. */
+  paired: boolean;
+  /**
+   * Exchanges a one-time pairing code for the device identity. Refuses (`foreign`) when the device
+   * already holds events under another store or device id: nothing is re-labelled or deleted.
+   */
+  pair: (url: string, code: string) => Promise<PairOutcome>;
+  /** Forgets the credentials. The identity and every event stay. */
+  unpair: () => void;
+  /** First run: keep a generated identity and never contact a server (pairing stays possible later). */
+  chooseOffline: () => void;
+  /** True when a valid server URL and a token are set (or a transport is injected). */
+  syncConfigured: boolean;
+  /** Runs one push and pull cycle now. Never throws. */
+  syncNow: () => Promise<void>;
 }
 
-const ServicesContext = createContext<Services>({ store: null, error: null, retry: () => {} });
+const offlineLookup: ProductLookup = {
+  lookup: async () => ({ status: 'unavailable', reason: 'offline' }),
+};
 
-const DEVICE_KEY = 'kilo.deviceId';
-const STORE_ID = 'store-local';
+const ServicesContext = createContext<Services>({
+  store: null,
+  error: null,
+  retry: () => {},
+  kilo: null,
+  lookup: offlineLookup,
+  actor: 'system',
+  version: 0,
+  session: { user: null, signIn: () => {}, signOut: () => {} },
+  sync: { state: 'offline', pending: 0 },
+  syncSettings: EMPTY_SYNC,
+  identity: null,
+  paired: false,
+  pair: async () => ({ ok: false, reason: 'unreachable' }),
+  unpair: () => {},
+  chooseOffline: () => {},
+  syncConfigured: false,
+  syncNow: async () => {},
+});
 
-function deviceId(): string {
+const SYNC_INTERVAL_MS = 15_000;
+
+/** A server URL the transport will accept (https, or http on localhost). Never throws. */
+function usableUrl(url: string): boolean {
   try {
-    let id = localStorage.getItem(DEVICE_KEY);
-    if (!id) {
-      id = newId();
-      localStorage.setItem(DEVICE_KEY, id);
-    }
-    return id;
+    assertSecureServerUrl(url);
+    return true;
   } catch {
-    return newId();
+    return false;
   }
 }
 
-/** Creates the IndexedDB event store once, unless a store is injected (tests use MemoryEventStore). */
+function defaultLookup(): ProductLookup {
+  const fetchFn: FetchLike =
+    typeof window.fetch === 'function'
+      ? (url, init) => window.fetch(url, init)
+      : () => Promise.reject(new Error('fetch unavailable'));
+  return new CachedLookup(new OpenFoodFactsLookup({ fetch: fetchFn }));
+}
+
+/** Transport used while no server is configured: never started, only refreshPending runs. */
+const NO_TRANSPORT: SyncTransport = {
+  push: () => Promise.reject(new Error('sync not configured')),
+  pull: () => Promise.reject(new Error('sync not configured')),
+};
+
+/**
+ * Creates the IndexedDB event store once, unless a store is injected (tests use MemoryEventStore).
+ * Owns the in-memory session, the Kilo API bound to the signed-in user and the sync engine.
+ */
 export function ServicesProvider({
   store: injected,
+  lookup,
+  initialUser = null,
+  device,
+  transport: injectedTransport,
+  fetch: pairFetch,
+  requireIdentityChoice = false,
+  syncIntervalMs = SYNC_INTERVAL_MS,
+  clock,
   children,
 }: {
   store?: EventStore;
+  lookup?: ProductLookup;
+  /** Starts with this user signed in (tests); the app itself starts signed out. */
+  initialUser?: User | null;
+  /** Device id used by the sync engine with an injected store (tests). */
+  device?: string;
+  /** Replaces the HTTP transport (tests). */
+  transport?: SyncTransport;
+  /** Fetch used for pairing and sync (tests); defaults to the window fetch. */
+  fetch?: SyncFetch;
+  /** Tests: show the first-run choice even with an injected store. */
+  requireIdentityChoice?: boolean;
+  syncIntervalMs?: number;
+  clock?: () => string;
   children: ReactNode;
 }) {
-  const [store, setStore] = useState<EventStore | null>(injected ?? null);
+  const [opened, setOpened] = useState<{ store: EventStore; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [version, setVersion] = useState(0);
+  const [user, setUser] = useState<User | null>(initialUser);
+  // Not persisted until the user chooses: a device that never chose has no identity yet.
+  const [provisional] = useState<DeviceIdentity>(generateIdentity);
+  const [identity, setIdentity] = useState<DeviceIdentity | null>(() => {
+    const stored = loadIdentity();
+    if (stored) return device ? { ...stored, deviceId: device } : stored;
+    if (injected && !requireIdentityChoice) {
+      return {
+        storeId: provisional.storeId,
+        deviceId: device ?? provisional.deviceId,
+      };
+    }
+    return null;
+  });
+  const [settings, setSettings] = useState<SyncSettings>(() => loadSync() ?? EMPTY_SYNC);
+  const [status, setStatus] = useState<SyncStatus>({ state: 'synced', pending: 0 });
+  const engineRef = useRef<SyncEngine | null>(null);
   const retry = useCallback(() => {
     setError(null);
     setAttempt((n) => n + 1);
   }, []);
+  const storeId = (identity ?? provisional).storeId;
+  const deviceId = (identity ?? provisional).deviceId;
   useEffect(() => {
     if (injected) return;
     let cancelled = false;
     openKiloDb()
-      .then((db) => {
-        if (!cancelled) {
-          setStore(new IndexedDbEventStore(db, { storeId: STORE_ID, deviceId: deviceId() }));
+      .then(async (db) => {
+        const next = new IndexedDbEventStore(db, { storeId, deviceId });
+        if (identity === null) {
+          // Storage was cleared but the database was not: keep the identity the events carry.
+          const first = (await next.all())[0];
+          if (first && !cancelled) {
+            const adopted = { storeId: first.storeId, deviceId: first.deviceId };
+            saveIdentity(adopted);
+            setIdentity(adopted);
+            return;
+          }
         }
+        if (!cancelled) setOpened({ store: next, key: `${storeId}/${deviceId}` });
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error && e.message ? e.message : String(e));
@@ -59,9 +231,167 @@ export function ServicesProvider({
     return () => {
       cancelled = true;
     };
-  }, [injected, attempt]);
+    // identity is read once per (storeId, deviceId) pair
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [injected, attempt, storeId, deviceId, identity === null]);
+
+  // A store opened under another identity is never handed out while the new one opens.
+  const current = injected ?? (opened?.key === `${storeId}/${deviceId}` ? opened.store : null);
+  const actor = user?.id ?? 'system';
+  const kilo = useMemo(
+    () =>
+      current && user
+        ? createKilo({
+            store: current,
+            clock: clock ?? (() => new Date().toISOString()),
+            actor,
+          })
+        : null,
+    [current, user, actor, clock],
+  );
+  const lookupValue = useMemo(() => lookup ?? defaultLookup(), [lookup]);
+
+  const paired = settings.token !== '' && settings.url !== '';
+  const configured = injectedTransport !== undefined || (paired && usableUrl(settings.url));
+
+  // Every append or import (this tab or the sync engine) re-renders readers and refreshes the pending count.
+  useEffect(() => {
+    if (!current) return;
+    return current.subscribe(() => {
+      setVersion((v) => v + 1);
+      void engineRef.current?.refreshPending().catch(() => undefined);
+    });
+  }, [current]);
+
+  // The sync engine never sits on a command's path (invariant 2): it only reads the store.
+  useEffect(() => {
+    if (!current) return;
+    if (!identity) return;
+    // HttpTransport throws on a disallowed URL: an unusable saved URL means "not configured".
+    const transport =
+      injectedTransport ??
+      (paired && usableUrl(settings.url)
+        ? new HttpTransport(settings.url, settings.token, pairFetch)
+        : NO_TRANSPORT);
+    const engine = new SyncEngine({
+      store: current,
+      transport,
+      storeId: identity.storeId,
+      deviceId: identity.deviceId,
+      intervalMs: syncIntervalMs,
+    });
+    engineRef.current = engine;
+    const unsubscribe = engine.status$.subscribe(setStatus);
+    void engine.refreshPending().catch(() => undefined);
+    if (configured) engine.start();
+    const onOnline = () => {
+      if (configured) void engine.syncNow();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      engine.stop();
+      unsubscribe();
+      if (engineRef.current === engine) engineRef.current = null;
+    };
+  }, [
+    current,
+    settings,
+    paired,
+    identity,
+    injectedTransport,
+    pairFetch,
+    configured,
+    syncIntervalMs,
+  ]);
+
+  const pair = useCallback(
+    async (rawUrl: string, rawCode: string): Promise<PairOutcome> => {
+      const url = rawUrl.trim();
+      try {
+        new URL(url);
+      } catch {
+        return { ok: false, reason: 'badUrl' };
+      }
+      if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
+      const code = normalizePairingCode(rawCode);
+      if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
+      let granted;
+      try {
+        granted = await pairDevice(url, code, pairFetch);
+      } catch (e) {
+        const status = e instanceof TransportError ? e.status : 0;
+        if (status === 400) return { ok: false, reason: 'invalid' };
+        if (status === 429) return { ok: false, reason: 'locked' };
+        return { ok: false, reason: 'unreachable' };
+      }
+      // Never re-label: events written under another store or device id stay as they are.
+      const events = current ? await current.all() : [];
+      const foreign = events.some(
+        (e) =>
+          e.storeId !== granted.storeId ||
+          (identity !== null &&
+            e.deviceId === identity.deviceId &&
+            e.deviceId !== granted.deviceId),
+      );
+      if (foreign) return { ok: false, reason: 'foreign' };
+      const next: SyncSettings = { url, ...granted };
+      const own = { storeId: granted.storeId, deviceId: granted.deviceId };
+      saveSync(next);
+      saveIdentity(own);
+      setIdentity(own);
+      setSettings(next);
+      return { ok: true };
+    },
+    [current, identity, pairFetch],
+  );
+  const unpair = useCallback(() => {
+    // The identity stays: events already written keep their store and device id.
+    if (identity) saveIdentity(identity);
+    clearSync();
+    setSettings(EMPTY_SYNC);
+  }, [identity]);
+  const chooseOffline = useCallback(() => {
+    saveIdentity(provisional);
+    setIdentity(provisional);
+  }, [provisional]);
+  const syncNow = useCallback(async () => {
+    await engineRef.current?.syncNow();
+  }, []);
+  const session = useMemo<Session>(
+    () => ({ user, signIn: setUser, signOut: () => setUser(null) }),
+    [user],
+  );
+  const sync = useMemo<SyncInfo>(
+    () => ({
+      state: configured ? status.state : 'offline',
+      pending: status.pending,
+    }),
+    [configured, status],
+  );
+
   return (
-    <ServicesContext.Provider value={{ store: injected ?? store, error, retry }}>
+    <ServicesContext.Provider
+      value={{
+        store: current,
+        error,
+        retry,
+        kilo,
+        lookup: lookupValue,
+        actor,
+        version,
+        session,
+        sync,
+        syncSettings: settings,
+        identity,
+        paired,
+        pair,
+        unpair,
+        chooseOffline,
+        syncConfigured: configured,
+        syncNow,
+      }}
+    >
       {children}
     </ServicesContext.Provider>
   );
@@ -69,4 +399,38 @@ export function ServicesProvider({
 
 export function useServices(): Services {
   return useContext(ServicesContext);
+}
+
+/** The Kilo API plus a version that changes after each event; re-renders on new events. */
+export function useKiloState(): { kilo: Kilo | null; version: number } {
+  const { kilo, version } = useServices();
+  return { kilo, version };
+}
+
+/** Runs an async read against the Kilo API and re-runs it after every event. */
+export function useKiloQuery<T>(
+  read: (kilo: Kilo) => Promise<T>,
+  extra: unknown[] = [],
+): T | undefined {
+  const { kilo, version } = useKiloState();
+  const [value, setValue] = useState<T>();
+  const readRef = useRef(read);
+  useEffect(() => {
+    readRef.current = read;
+  });
+  const key = JSON.stringify(extra);
+  useEffect(() => {
+    if (!kilo) return;
+    let alive = true;
+    readRef
+      .current(kilo)
+      .then((v) => {
+        if (alive) setValue(v);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [kilo, version, key]);
+  return value;
 }

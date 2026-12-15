@@ -74,6 +74,13 @@ export interface DeliveryLine {
   lotNumber: string | null;
   expiry: IsoDate | null;
   origin: string | null;
+  /** Set when the line replaces an earlier draft line (never mutated: a new event). */
+  replaces?: Id | null;
+  expiryKind?: DlcKind | null;
+  /** Raw scanned code, turned into a code alias at validation when new. */
+  scannedCode?: string | null;
+  toBin?: boolean;
+  binId?: Id | null;
 }
 
 export interface Lot {
@@ -94,6 +101,8 @@ export interface Container {
   id: Id;
   qrCode: string;
   productId: Id | null;
+  label?: string | null;
+  tareGrams?: Grams | null;
 }
 
 export interface ContainerFill {

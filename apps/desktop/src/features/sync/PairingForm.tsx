@@ -1,0 +1,67 @@
+import { Banner, Button, Inline, Stack, TextField } from '@kilo/design-system';
+import { useState } from 'react';
+import { useServices, type PairFailure } from '../../app/services';
+import { t } from '../../i18n';
+
+/** Server URL and one-time pairing code. On success the credentials are stored by the services. */
+export function PairingForm({ onPaired }: { onPaired?: () => void }) {
+  const { pair } = useServices();
+  const [url, setUrl] = useState('');
+  const [code, setCode] = useState('');
+  const [failure, setFailure] = useState<PairFailure | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    const outcome = await pair(url, code);
+    setBusy(false);
+    if (outcome.ok) {
+      setCode('');
+      onPaired?.();
+    } else setFailure(outcome.reason);
+  };
+
+  return (
+    <Stack gap={4}>
+      <small className="caption">{t('settings.sync.pair.intro')}</small>
+      {failure && (
+        <Banner tone="danger" title={t(`settings.sync.pair.error.${failure}`)}>
+          {failure === 'foreign' ? t('settings.sync.pair.error.foreignBody') : undefined}
+        </Banner>
+      )}
+      <TextField
+        label={t('settings.sync.url')}
+        type="url"
+        inputMode="url"
+        autoComplete="off"
+        placeholder="https://"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+      />
+      <TextField
+        label={t('settings.sync.pair.code')}
+        hint={t('settings.sync.pair.codeHint')}
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void submit();
+        }}
+      />
+      <Inline justify="end">
+        <Button
+          variant="primary"
+          icon="sync"
+          disabled={busy || url.trim() === '' || code.trim() === ''}
+          onClick={() => void submit()}
+        >
+          {busy ? t('settings.sync.pair.busy') : t('settings.sync.pair.submit')}
+        </Button>
+      </Inline>
+    </Stack>
+  );
+}

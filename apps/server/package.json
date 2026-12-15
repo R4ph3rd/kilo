@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "build": "tsc -p tsconfig.build.json",
+    "pair": "tsc -p tsconfig.build.json && node dist/pair.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@kilo/core": "workspace:*",
     "fastify": "^5.0.0"
+  },
+  "devDependencies": {
+    "@kilo/db": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { CommonProps } from '../../internal/cx';
 import { cx } from '../../internal/cx';
 import { Button } from '../Button/Button';
@@ -15,6 +15,9 @@ export interface DialogProps extends CommonProps {
   onCancel?: () => void;
 }
 
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Dialog({
   title,
   children,
@@ -29,8 +32,38 @@ export function Dialog({
   'data-testid': testId,
 }: DialogProps) {
   const titleId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  // Modal only: move focus in on open, give it back on close.
+  useEffect(() => {
+    if (inline) return;
+    const previous = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    return () => previous?.focus?.();
+  }, [inline]);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onCancel?.();
+      return;
+    }
+    if (e.key !== 'Tab' || inline) return;
+    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !ref.current?.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !ref.current?.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   const box = (
     <div
+      ref={ref}
+      onKeyDown={onKeyDown}
       className={cx('kl-dialog', className)}
       id={id}
       data-testid={testId}

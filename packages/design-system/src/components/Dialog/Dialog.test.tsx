@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog';
 
@@ -44,5 +45,45 @@ describe('Dialog', () => {
     );
     expect(screen.getByRole('button', { name: 'Détruire' })).toHaveClass('kl-btn--danger');
     expect(screen.getByRole('button', { name: 'Garder' })).toBeInTheDocument();
+  });
+  it('Escape calls onCancel', async () => {
+    const onCancel = vi.fn();
+    render(
+      <Dialog title="T" confirmLabel="Ok" onCancel={onCancel}>
+        x
+      </Dialog>,
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+  it('moves focus in on open, traps Tab and returns focus on close', async () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Ouvrir</button>
+          {open && (
+            <Dialog title="T" confirmLabel="Ok" onCancel={() => setOpen(false)}>
+              x
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const opener = screen.getByRole('button', { name: 'Ouvrir' });
+    await userEvent.click(opener);
+    const cancel = screen.getByRole('button', { name: 'Annuler' });
+    const ok = screen.getByRole('button', { name: 'Ok' });
+    expect(cancel).toHaveFocus();
+    await userEvent.tab();
+    expect(ok).toHaveFocus();
+    await userEvent.tab();
+    expect(cancel).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(ok).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });

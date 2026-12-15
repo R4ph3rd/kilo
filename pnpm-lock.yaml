@@ -111,6 +111,10 @@ importers:
       fastify:
         specifier: ^5.0.0
         version: 5.12.9
+    devDependencies:
+      '@kilo/db':
+        specifier: workspace:*
+        version: link:../../packages/db
 
   packages/core: {}
 
