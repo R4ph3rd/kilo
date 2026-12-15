@@ -138,11 +138,33 @@ export interface PriceSnapshot {
   origin: string;
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'voucher';
+export type PaymentMethod = 'cash' | 'card' | 'cheque' | 'voucher';
 
 export interface LotAllocation {
   lotId: Id;
   quantity: Grams | MilliUnits;
+  /** True when part of the quantity exceeded the theoretical stock of the lot. */
+  oversold?: boolean;
+}
+
+/** VAT breakdown for one rate. All amounts in micros, TTC amounts after discounts. */
+export interface VatBreakdownLine {
+  vatBps: Bps;
+  baseHtMicros: Micros;
+  vatMicros: Micros;
+  ttcMicros: Micros;
+}
+
+/** A discount recorded on a sale, at ticket level or on one line. */
+export interface SaleDiscount {
+  scope: 'ticket' | 'line';
+  /** Set when scope is 'line'. */
+  lineId?: Id;
+  type: 'percent' | 'amount';
+  /** Set when type is 'percent'. */
+  bps?: Bps;
+  /** Discount actually applied, micros. */
+  amountMicros: Micros;
 }
 
 export interface SaleLine {
@@ -165,6 +187,18 @@ export interface Sale {
   lines: SaleLine[];
   totalMicros: Micros;
   payments: { method: PaymentMethod; amountMicros: Micros }[];
+  /** Sequential per device and business day. */
+  ticketNumber?: number;
+  deviceId?: string;
+  /** Business day (YYYY-MM-DD, Europe/Paris), advanced after a Z. */
+  businessDay?: string;
+  /** Lines cancelled before payment, kept for the record (FISCAL). */
+  cancelledLines?: SaleLine[];
+  discounts?: SaleDiscount[];
+  vat?: VatBreakdownLine[];
+  /** Change given back, from cash only. */
+  changeMicros?: Micros;
+  cashierId?: Id;
 }
 
 export type PosZone = 'pinned' | 'dynamic' | 'catalog';
