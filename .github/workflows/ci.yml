@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # One-line change if the runner's SDK lacks these (see android-sdk-probe.yml).
-      ANDROID_PLATFORM: platforms;android-37
+      ANDROID_PLATFORM: platforms;android-37.0
       ANDROID_BUILD_TOOLS: build-tools;37.0.0
     steps:
       - uses: actions/checkout@v4
