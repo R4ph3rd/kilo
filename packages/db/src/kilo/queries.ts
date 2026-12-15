@@ -5,6 +5,8 @@ import {
   refundUnits,
   type EffectiveRule,
   type ContainerFill,
+  type LabelKind,
+  type LabelTemplateConfig,
   type DlcKind,
   type Id,
   type Lot,
@@ -29,7 +31,42 @@ import {
 } from './pricing.js';
 import { KiloError } from './errors.js';
 import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
-import { dayKey, type KiloState, type RefundRecord, type SaleRecord } from './state.js';
+import {
+  activeTemplate,
+  effectiveSnapshotId,
+  jobKind,
+  jobStatus,
+  orderedJobs,
+  PENDING_PRICE_REASON,
+  type LabelJobStatus,
+} from './label-queue.js';
+import {
+  dayKey,
+  type KiloState,
+  type PrintRecord,
+  type RefundRecord,
+  type SaleRecord,
+} from './state.js';
+
+/** One row of the print queue. */
+export interface PrintQueueItem {
+  id: Id;
+  kind: LabelKind;
+  productId: Id;
+  productName: string;
+  lotId: Id | null;
+  templateId: Id;
+  /** Snapshot the label prints with (binding, else the job's own). `pending` while unpriced. */
+  priceSnapshotId: Id;
+  copies: number;
+  netGrams: number | null;
+  status: LabelJobStatus;
+  /** "prix à valider" for a blocked job, else null. */
+  reason: string | null;
+  queuedAt: string | null;
+  /** Number of prints and reprints so far. */
+  printCount: number;
+}
 
 export interface RegisterFilter {
   productId?: Id;
@@ -705,7 +742,49 @@ export function createQueries(
       });
   }
 
+  /** The print queue, in queue order. Optionally only the jobs of one status. */
+  function printQueue(filter: { status?: LabelJobStatus } = {}): PrintQueueItem[] {
+    const out: PrintQueueItem[] = [];
+    for (const j of orderedJobs(state)) {
+      const status = jobStatus(state, j);
+      if (filter.status && filter.status !== status) continue;
+      out.push({
+        id: j.id,
+        kind: jobKind(j),
+        productId: j.productId,
+        productName: state.products.get(j.productId)?.name ?? '',
+        lotId: j.lotId,
+        templateId: j.templateId,
+        priceSnapshotId: effectiveSnapshotId(state, j),
+        copies: j.copies ?? 1,
+        netGrams: j.netGrams ?? null,
+        status,
+        reason: status === 'blocked' ? PENDING_PRICE_REASON : null,
+        queuedAt: state.printJobAt.get(j.id)?.at ?? null,
+        printCount: state.printRecords.get(j.id)?.length ?? 0,
+      });
+    }
+    return out;
+  }
+
+  /** Every print and reprint of a job with the snapshot, template and values frozen at the time. */
+  function printRecords(jobId: Id): PrintRecord[] {
+    return [...(state.printRecords.get(jobId) ?? [])];
+  }
+
+  /** Active template of each kind (stored, else the shipped default). */
+  function labelTemplates(): Record<LabelKind, LabelTemplateConfig> {
+    return {
+      shelf: activeTemplate(state, 'shelf'),
+      weighed: activeTemplate(state, 'weighed'),
+      repack: activeTemplate(state, 'repack'),
+    };
+  }
+
   return {
+    printQueue,
+    printRecords,
+    labelTemplates,
     pendingProposals,
     proposal,
     effectiveRule,
