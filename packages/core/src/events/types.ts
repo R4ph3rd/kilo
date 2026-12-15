@@ -17,6 +17,16 @@ import type {
   User,
 } from '../types/entities.js';
 
+/** PBKDF2 PIN credential. The PIN itself is never stored. */
+export interface PinCredential {
+  algo: 'PBKDF2-SHA256';
+  iterations: number;
+  /** Hex, 16 random bytes. */
+  salt: string;
+  /** Hex, 32 bytes. */
+  hash: string;
+}
+
 export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
 
 /** Payload per event type. Single source of truth for the KiloEvent union. */
@@ -70,7 +80,8 @@ export interface EventPayloads {
   'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
   'label.queued': { job: PrintJob };
   'label.printed': { jobId: Id };
-  'user.created': { user: User };
+  'user.created': { user: User; credential?: PinCredential };
+  'user.pin_changed': { userId: Id; credential: PinCredential };
   'settings.changed': { key: string; value: string | number | boolean | null };
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
 }
@@ -102,6 +113,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'label.queued': true,
   'label.printed': true,
   'user.created': true,
+  'user.pin_changed': true,
   'settings.changed': true,
   'correction.recorded': true,
 };
