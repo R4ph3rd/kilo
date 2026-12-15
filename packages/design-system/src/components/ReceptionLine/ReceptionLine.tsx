@@ -34,6 +34,7 @@ export interface ReceptionLineLabels {
   kindDdm: string;
   origin: string;
   price: string;
+  priceSuffix: string;
   fromCode: string;
   cancel: string;
   confirm: string;
@@ -55,6 +56,7 @@ const DEFAULT_LABELS: ReceptionLineLabels = {
   kindDdm: 'DDM',
   origin: 'Origine',
   price: 'Prix du colis HT',
+  priceSuffix: '€',
   fromCode: 'Lu dans le code',
   cancel: 'Annuler',
   confirm: 'Confirmer la ligne',
@@ -198,7 +200,7 @@ export function ReceptionLine({
         />
         <TextField
           label={l.price}
-          suffix="€"
+          suffix={l.priceSuffix}
           inputMode="decimal"
           value={cur.price}
           onChange={(e) => set({ price: e.target.value })}

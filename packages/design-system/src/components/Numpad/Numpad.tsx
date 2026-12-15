@@ -21,7 +21,14 @@ export interface NumpadProps extends CommonProps {
   maxLength?: number;
   /** Called on Enter from the physical keyboard. */
   onSubmit?: (v: string) => void;
+  /** Spoken count for the masked display, given the number of characters (already translated). Default French. */
+  maskedCountLabel?: (n: number) => string;
+  /** Accessible name of the delete key (already translated). Default `Effacer`. */
+  deleteLabel?: string;
 }
+
+const DEFAULT_MASKED_COUNT_LABEL = (n: number): string =>
+  n > 1 ? `${n} caractères saisis` : `${n} caractère saisi`;
 
 const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', 'del'] as const;
 
@@ -37,6 +44,8 @@ export function Numpad({
   allowDecimal = true,
   maxLength,
   onSubmit,
+  maskedCountLabel = DEFAULT_MASKED_COUNT_LABEL,
+  deleteLabel = 'Effacer',
   className,
   id,
   'data-testid': testId,
@@ -65,9 +74,7 @@ export function Numpad({
     else return;
     e.preventDefault();
   };
-  const outLabel = mask
-    ? `${label}, ${cur.length} ${cur.length > 1 ? 'caractères saisis' : 'caractère saisi'}`
-    : label;
+  const outLabel = mask ? `${label}, ${maskedCountLabel(cur.length)}` : label;
   return (
     <div className={cx('kl-pad', className)} id={id} data-testid={testId} onKeyDown={onKeyDown}>
       <output className="kl-pad__out" aria-label={outLabel} tabIndex={0}>
@@ -83,7 +90,7 @@ export function Numpad({
               type="button"
               key={k}
               onClick={() => press(k)}
-              aria-label={k === 'del' ? 'Effacer' : k}
+              aria-label={k === 'del' ? deleteLabel : k}
             >
               {k === 'del' ? <Icon name="delete" size={24} /> : k}
             </button>
