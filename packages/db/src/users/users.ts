@@ -7,7 +7,9 @@ import {
   type UserRole,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
-import { hashPin, verifyPin } from './pin.js';
+import { hashPin, isValidNewPinFormat, verifyPin } from './pin.js';
+
+const NEW_PIN_ERROR = 'PIN must be 6 to 8 digits';
 
 export const USER_ROLES: readonly UserRole[] = ['manager', 'cashier', 'receiver'];
 
@@ -49,6 +51,7 @@ export async function createUser(store: EventStore, input: NewUser): Promise<Use
   const name = input.name.trim();
   if (name === '') throw new Error('name is required');
   if (!USER_ROLES.includes(input.role)) throw new Error('unknown role');
+  if (!isValidNewPinFormat(input.pin)) throw new Error(NEW_PIN_ERROR);
   const existing = await listUsers(store);
   if (existing.some((u) => sameName(u.name, name))) throw new Error('a user with this name exists');
   const credential = await hashPin(input.pin);
@@ -67,6 +70,7 @@ export async function changePin(
   newPin: string,
   actor: string,
 ): Promise<void> {
+  if (!isValidNewPinFormat(newPin)) throw new Error(NEW_PIN_ERROR);
   const users = await listUsers(store);
   if (!users.some((u) => u.id === userId)) throw new Error('unknown user');
   const credential = await hashPin(newPin);
@@ -80,6 +84,8 @@ export async function changePin(
 export type SignInResult = { ok: true; user: User } | { ok: false; reason: 'invalid' };
 
 let decoy: Promise<PinCredential> | undefined;
+/** Only used to spend the same work on unknown users. Never stored. */
+const DECOY_PIN = '000000';
 
 /**
  * Sign in by user id. Same error for unknown id and wrong PIN, and the same work,
@@ -91,7 +97,7 @@ export async function signInById(
   pin: string,
 ): Promise<SignInResult> {
   const user = typeof userId === 'string' ? users.find((u) => u.id === userId) : undefined;
-  const credential = user?.credential ?? (await (decoy ??= hashPin('0000')));
+  const credential = user?.credential ?? (await (decoy ??= hashPin(DECOY_PIN)));
   const match = await verifyPin(pin, credential);
   if (!user || !user.credential || !match) return { ok: false, reason: 'invalid' };
   return { ok: true, user: { id: user.id, name: user.name, role: user.role } };
@@ -110,7 +116,7 @@ export async function signInWith(
   const matches =
     typeof name === 'string' ? users.filter((u) => sameName(u.name, name.trim())) : [];
   if (matches.length !== 1) {
-    await verifyPin(pin, await (decoy ??= hashPin('0000')));
+    await verifyPin(pin, await (decoy ??= hashPin(DECOY_PIN)));
     return { ok: false, reason: 'invalid' };
   }
   return signInById(users, matches[0]!.id, pin);
@@ -139,6 +145,7 @@ export function ensureBootstrapManager(
   store: EventStore,
   input: { name: string; pin: string },
 ): Promise<User | undefined> {
+  if (!isValidNewPinFormat(input.pin)) return Promise.reject(new Error(NEW_PIN_ERROR));
   const running = bootstrapping.get(store);
   if (running) return running;
   const task = (async () => {
