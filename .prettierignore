@@ -5,3 +5,9 @@ analytics/
 .claude/
 CLAUDE.md
 *.md
+packages/design-system/src/vendor/
+packages/design-system/src/tokens/*.json
+packages/design-system/src/tokens/*.css
+packages/design-system/src/styles/kilo.css
+packages/design-system/src/components/Icon/icons.ts
+docs/design-system/source/
