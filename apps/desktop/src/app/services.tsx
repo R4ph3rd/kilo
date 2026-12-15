@@ -1,4 +1,4 @@
-import { newId } from '@kilo/core';
+import { newId, type User } from '@kilo/core';
 import {
   CachedLookup,
   createKilo,
@@ -6,9 +6,13 @@ import {
   OpenFoodFactsLookup,
   openKiloDb,
   type EventStore,
+  HttpTransport,
+  SyncEngine,
   type FetchLike,
   type Kilo,
   type ProductLookup,
+  type SyncStatus,
+  type SyncTransport,
 } from '@kilo/db';
 import {
   createContext,
@@ -21,6 +25,25 @@ import {
   type ReactNode,
 } from 'react';
 
+export interface SyncSettings {
+  url: string;
+  /** Device credential. Kept in localStorage: acceptable for the MVP (device-level secret, not a user PIN). */
+  token: string;
+  storeId: string;
+}
+
+export interface SyncInfo {
+  state: 'synced' | 'syncing' | 'offline';
+  pending: number;
+}
+
+export interface Session {
+  user: User | null;
+  signIn: (user: User) => void;
+  /** Ends the in-memory session. Nothing is persisted. */
+  signOut: () => void;
+}
+
 export interface Services {
   /** Null while the local database opens. Never depends on the network. */
   store: EventStore | null;
@@ -28,19 +51,29 @@ export interface Services {
   error: string | null;
   /** Tries to open the local database again. */
   retry: () => void;
-  /** Receiving, stock and register API over the local store; null until the store is open. */
+  /** Receiving, stock and register API over the local store; null until a user is signed in. */
   kilo: Kilo | null;
   /** Open Food Facts lookup (cascade step 3). Offline it reports `unavailable`. */
   lookup: ProductLookup;
-  /** User id recorded on events. */
+  /** Signed-in user id, recorded on events. */
   actor: string;
   /** Increments after every command and when the store head moves. */
   version: number;
+  session: Session;
+  sync: SyncInfo;
+  syncSettings: SyncSettings;
+  saveSyncSettings: (next: SyncSettings) => void;
+  /** True when a server URL and a token are set (or a transport is injected). */
+  syncConfigured: boolean;
+  /** Runs one push and pull cycle now. Never throws. */
+  syncNow: () => Promise<void>;
 }
 
 const offlineLookup: ProductLookup = {
   lookup: async () => ({ status: 'unavailable', reason: 'offline' }),
 };
+
+const DEFAULT_SETTINGS: SyncSettings = { url: '', token: '', storeId: 'store-local' };
 
 const ServicesContext = createContext<Services>({
   store: null,
@@ -48,15 +81,20 @@ const ServicesContext = createContext<Services>({
   retry: () => {},
   kilo: null,
   lookup: offlineLookup,
-  actor: 'local-manager',
+  actor: 'system',
   version: 0,
+  session: { user: null, signIn: () => {}, signOut: () => {} },
+  sync: { state: 'offline', pending: 0 },
+  syncSettings: DEFAULT_SETTINGS,
+  saveSyncSettings: () => {},
+  syncConfigured: false,
+  syncNow: async () => {},
 });
 
 const DEVICE_KEY = 'kilo.deviceId';
+const SYNC_KEY = 'kilo.sync';
 const STORE_ID = 'store-local';
-/** Placeholder until sign-in lands (K-PLT-006, K-RCV-004). */
-export const PLACEHOLDER_ACTOR = 'local-manager';
-const HEAD_POLL_MS = 2000;
+const SYNC_INTERVAL_MS = 15_000;
 
 function deviceId(): string {
   try {
@@ -71,6 +109,21 @@ function deviceId(): string {
   }
 }
 
+function loadSettings(): SyncSettings {
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem(SYNC_KEY) ?? 'null',
+    ) as Partial<SyncSettings> | null;
+    return {
+      url: typeof raw?.url === 'string' ? raw.url : '',
+      token: typeof raw?.token === 'string' ? raw.token : '',
+      storeId: typeof raw?.storeId === 'string' && raw.storeId !== '' ? raw.storeId : STORE_ID,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
 function defaultLookup(): ProductLookup {
   const fetchFn: FetchLike =
     typeof window.fetch === 'function'
@@ -79,34 +132,35 @@ function defaultLookup(): ProductLookup {
   return new CachedLookup(new OpenFoodFactsLookup({ fetch: fetchFn }));
 }
 
-/** Wraps every command so subscribers re-render once it settles; queries and state pass through. */
-function observed(kilo: Kilo, bump: () => void): Kilo {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(kilo)) {
-    if (typeof value === 'function' && key !== 'state') {
-      out[key] = async (...args: unknown[]) => {
-        try {
-          return await (value as (...a: unknown[]) => Promise<unknown>)(...args);
-        } finally {
-          bump();
-        }
-      };
-    } else out[key] = value;
-  }
-  return out as unknown as Kilo;
-}
+/** Transport used while no server is configured: never started, only refreshPending runs. */
+const NO_TRANSPORT: SyncTransport = {
+  push: () => Promise.reject(new Error('sync not configured')),
+  pull: () => Promise.reject(new Error('sync not configured')),
+};
 
-/** Creates the IndexedDB event store once, unless a store is injected (tests use MemoryEventStore). */
+/**
+ * Creates the IndexedDB event store once, unless a store is injected (tests use MemoryEventStore).
+ * Owns the in-memory session, the Kilo API bound to the signed-in user and the sync engine.
+ */
 export function ServicesProvider({
   store: injected,
   lookup,
-  actor = PLACEHOLDER_ACTOR,
+  initialUser = null,
+  device,
+  transport: injectedTransport,
+  syncIntervalMs = SYNC_INTERVAL_MS,
   clock,
   children,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
-  actor?: string;
+  /** Starts with this user signed in (tests); the app itself starts signed out. */
+  initialUser?: User | null;
+  /** Device id used by the sync engine; defaults to the persisted one. */
+  device?: string;
+  /** Replaces the HTTP transport (tests). */
+  transport?: SyncTransport;
+  syncIntervalMs?: number;
   clock?: () => string;
   children: ReactNode;
 }) {
@@ -114,17 +168,22 @@ export function ServicesProvider({
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [version, setVersion] = useState(0);
+  const [user, setUser] = useState<User | null>(initialUser);
+  const [settings, setSettings] = useState<SyncSettings>(loadSettings);
+  const [status, setStatus] = useState<SyncStatus>({ state: 'synced', pending: 0 });
+  const engineRef = useRef<SyncEngine | null>(null);
   const retry = useCallback(() => {
     setError(null);
     setAttempt((n) => n + 1);
   }, []);
+  const deviceRef = useRef(device ?? deviceId());
   useEffect(() => {
     if (injected) return;
     let cancelled = false;
     openKiloDb()
       .then((db) => {
         if (!cancelled) {
-          setStore(new IndexedDbEventStore(db, { storeId: STORE_ID, deviceId: deviceId() }));
+          setStore(new IndexedDbEventStore(db, { storeId: STORE_ID, deviceId: deviceRef.current }));
         }
       })
       .catch((e: unknown) => {
@@ -136,48 +195,103 @@ export function ServicesProvider({
   }, [injected, attempt]);
 
   const current = injected ?? store;
+  const actor = user?.id ?? 'system';
   const kilo = useMemo(
     () =>
-      current
-        ? observed(
-            createKilo({
-              store: current,
-              clock: clock ?? (() => new Date().toISOString()),
-              actor,
-            }),
-            () => setVersion((v) => v + 1),
-          )
+      current && user
+        ? createKilo({
+            store: current,
+            clock: clock ?? (() => new Date().toISOString()),
+            actor,
+          })
         : null,
-    [current, actor, clock],
+    [current, user, actor, clock],
   );
   const lookupValue = useMemo(() => lookup ?? defaultLookup(), [lookup]);
 
-  // Another tab or the sync module may append events: watch the log head (cheap), at most every 2 s.
+  const configured =
+    injectedTransport !== undefined || (settings.url !== '' && settings.token !== '');
+
+  // Every append or import (this tab or the sync engine) re-renders readers and refreshes the pending count.
   useEffect(() => {
     if (!current) return;
-    let last = -1;
-    let alive = true;
-    const tick = () => {
-      current
-        .head()
-        .then((h) => {
-          if (!alive) return;
-          if (last !== -1 && h.seq !== last) setVersion((v) => v + 1);
-          last = h.seq;
-        })
-        .catch(() => undefined);
-    };
-    tick();
-    const timer = setInterval(tick, HEAD_POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
+    return current.subscribe(() => {
+      setVersion((v) => v + 1);
+      void engineRef.current?.refreshPending().catch(() => undefined);
+    });
   }, [current]);
+
+  // The sync engine never sits on a command's path (invariant 2): it only reads the store.
+  useEffect(() => {
+    if (!current) return;
+    const transport =
+      injectedTransport ??
+      (settings.url !== '' && settings.token !== ''
+        ? new HttpTransport(settings.url, settings.token)
+        : NO_TRANSPORT);
+    const engine = new SyncEngine({
+      store: current,
+      transport,
+      storeId: settings.storeId,
+      deviceId: device ?? deviceRef.current,
+      intervalMs: syncIntervalMs,
+    });
+    engineRef.current = engine;
+    const unsubscribe = engine.status$.subscribe(setStatus);
+    void engine.refreshPending().catch(() => undefined);
+    if (configured) engine.start();
+    const onOnline = () => {
+      if (configured) void engine.syncNow();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      engine.stop();
+      unsubscribe();
+      if (engineRef.current === engine) engineRef.current = null;
+    };
+  }, [current, settings, injectedTransport, configured, device, syncIntervalMs]);
+
+  const saveSyncSettings = useCallback((next: SyncSettings) => {
+    try {
+      localStorage.setItem(SYNC_KEY, JSON.stringify(next));
+    } catch {
+      // storage refused: the settings still apply for this session
+    }
+    setSettings(next);
+  }, []);
+  const syncNow = useCallback(async () => {
+    await engineRef.current?.syncNow();
+  }, []);
+  const session = useMemo<Session>(
+    () => ({ user, signIn: setUser, signOut: () => setUser(null) }),
+    [user],
+  );
+  const sync = useMemo<SyncInfo>(
+    () => ({
+      state: configured ? status.state : 'offline',
+      pending: status.pending,
+    }),
+    [configured, status],
+  );
 
   return (
     <ServicesContext.Provider
-      value={{ store: current, error, retry, kilo, lookup: lookupValue, actor, version }}
+      value={{
+        store: current,
+        error,
+        retry,
+        kilo,
+        lookup: lookupValue,
+        actor,
+        version,
+        session,
+        sync,
+        syncSettings: settings,
+        saveSyncSettings,
+        syncConfigured: configured,
+        syncNow,
+      }}
     >
       {children}
     </ServicesContext.Provider>

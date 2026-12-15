@@ -120,7 +120,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const [scan, setScan] = useState<{ state: 'idle' | 'matched' | 'unknown'; message?: string }>({
     state: 'idle',
   });
-  const [scanKey, setScanKey] = useState(0);
   const [editing, setEditing] = useState<string[]>([]);
   const [issues, setIssues] = useState<Map<string, LineIssues>>(new Map());
   const [deliveryIssue, setDeliveryIssue] = useState<string | null>(null);
@@ -140,7 +139,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const onScan = useCallback(
     (raw: string) => {
       const mine = ++token.current;
-      setScanKey((k) => k + 1);
       void guard(async () => {
         const result: ScanResult = await kilo.scan(deliveryId, raw);
         if (mine !== token.current) return;
@@ -470,7 +468,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       price: eur(l.priceMicros),
       bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
       actions: (
-        <Button variant="secondary" onClick={() => setEditing((cur) => [...cur, l.id])}>
+        <Button variant="secondary" icon="edit" onClick={() => setEditing((cur) => [...cur, l.id])}>
           {t('receiving.lines.edit')}
         </Button>
       ),
@@ -511,7 +509,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         current={step}
       />
       <ScanField
-        key={scanKey}
         state={scan.state}
         message={scan.message}
         onScan={(code) => code.trim().length > 0 && onScan(code.trim())}

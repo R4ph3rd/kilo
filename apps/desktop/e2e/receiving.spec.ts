@@ -1,74 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-
-interface Parcel {
-  product: string;
-  kind: 'packaged' | 'produce' | 'bulk';
-  code_type: string;
-  raw_code: string;
-}
-
-// Imported at test time from the shared analytics fixture (readable codes only).
-const parcels: Parcel[] = (
-  JSON.parse(
-    readFileSync(resolve(process.cwd(), '../../analytics/fixtures/parcels_sample.json'), 'utf8'),
-  ) as Parcel[]
-)
-  .filter((p) => p.raw_code !== '')
-  .slice(0, 20);
-
-const KIND_LABEL = { packaged: 'Préemballé', produce: 'Fruits et légumes', bulk: 'Vrac' } as const;
-const GS = '\x1d';
-
-/** Types a code like a HID scanner: back-to-back keys, Ctrl+] for GS, then Enter. */
-async function scan(page: Page, code: string) {
-  const parts = code.split(GS);
-  for (const [i, part] of parts.entries()) {
-    if (i > 0) await page.keyboard.press('Control+]');
-    await page.keyboard.type(part);
-  }
-  await page.keyboard.press('Enter');
-}
-
-async function openDelivery(page: Page, number: string) {
-  await page.getByLabel('Fournisseur', { exact: true }).selectOption('Terres du Sud');
-  await page.getByLabel('N° du bon de livraison').fill(number);
-  await page.getByRole('button', { name: 'Ouvrir la réception' }).click();
-  await expect(page.getByLabel('Code scanné')).toBeVisible();
-}
-
-async function confirmLine(page: Page, packaged: boolean) {
-  const editor = page.getByTestId('line-editor');
-  const lot = editor.getByLabel('N° de lot');
-  if ((await lot.inputValue()) === '') await lot.fill(`INT-${Date.now() % 100000}`);
-  const dlc = editor.getByLabel('DLC / DDM');
-  if (packaged && (await dlc.inputValue()) === '') await dlc.fill('31/12/2027');
-  await editor.getByRole('button', { name: 'Confirmer la ligne' }).click();
-  await expect(editor).toBeHidden();
-}
-
-/** Scans one parcel; creates the product when the code is unknown. Returns true when created. */
-async function receive(page: Page, p: Parcel): Promise<boolean> {
-  await scan(page, p.raw_code);
-  const form = page.getByTestId('product-form');
-  const editor = page.getByTestId('line-editor');
-  await expect(form.or(editor)).toBeVisible();
-  let created = false;
-  if (await form.isVisible()) {
-    created = true;
-    await form.getByLabel('Nom du produit').fill(p.product);
-    await form.getByRole('button', { name: KIND_LABEL[p.kind], exact: true }).click();
-    const size = form.getByLabel(/Poids du colis|Pièces par colis/);
-    if ((await size.inputValue()) === '') await size.fill('10');
-    await form.getByLabel('Prix d’achat du colis HT').fill('10,00');
-    await form.getByLabel('Aucun allergène').check();
-    await form.getByRole('button', { name: 'Créer le produit' }).click();
-    await expect(editor).toBeVisible();
-  }
-  await confirmLine(page, p.kind === 'packaged');
-  return created;
-}
+import { expect, test } from '@playwright/test';
+import {
+  confirmLine,
+  createSupplier,
+  openDelivery,
+  parcels,
+  receive,
+  scan,
+  signInAsManager,
+} from './helpers';
 
 test('receive 20 parcels by scanner, validate, find them in the register, then recognise them', async ({
   page,
@@ -76,11 +15,10 @@ test('receive 20 parcels by scanner, validate, find them in the register, then r
   // Open Food Facts is unreachable on purpose: unknown codes fall through to manual creation.
   await page.route(/openfoodfacts\.org/, (route) => route.abort());
   await page.goto('/#/reception');
+  await signInAsManager(page);
 
   // A supplier is created inline: the app starts empty.
-  await page.getByRole('button', { name: 'Nouveau fournisseur' }).click();
-  await page.getByLabel('Nom du fournisseur').fill('Terres du Sud');
-  await page.getByRole('button', { name: 'Créer le fournisseur' }).click();
+  await createSupplier(page);
 
   const started = Date.now();
   await openDelivery(page, 'BL-E2E-1');

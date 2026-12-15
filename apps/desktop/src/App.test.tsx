@@ -17,7 +17,12 @@ function setOnline(value: boolean) {
 }
 
 function renderApp() {
-  return render(<App store={new MemoryEventStore({ storeId: 's', deviceId: 'd' })} />);
+  return render(
+    <App
+      store={new MemoryEventStore({ storeId: 's', deviceId: 'd' })}
+      initialUser={{ id: 'u', name: 'Gérant', role: 'manager' }}
+    />,
+  );
 }
 
 describe('App shell', () => {
@@ -57,14 +62,9 @@ describe('App shell', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
   });
 
-  it('offline event updates the sync status', () => {
+  it('shows offline with the pending count while no server is configured', async () => {
     renderApp();
-    expect(screen.queryByText(/hors ligne/i)).not.toBeInTheDocument();
-    act(() => {
-      setOnline(false);
-      window.dispatchEvent(new Event('offline'));
-    });
-    expect(screen.getByText(/hors ligne/i)).toBeInTheDocument();
+    expect(await screen.findByText(/hors ligne · 0 en attente/i)).toBeInTheDocument();
   });
 
   it('shows the storybook link in settings', () => {
