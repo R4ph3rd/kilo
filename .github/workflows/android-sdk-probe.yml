@@ -1,0 +1,31 @@
+name: android-sdk-probe
+
+# Diagnostic only: prints what the ubuntu-latest runner ships for the Android SDK.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Environment
+        continue-on-error: true
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+      - name: List cmdline-tools, platforms, build-tools
+        continue-on-error: true
+        run: |
+          for d in cmdline-tools platforms build-tools; do
+            echo "== $ANDROID_HOME/$d"
+            ls -la "$ANDROID_HOME/$d"
+          done
+      - name: sdkmanager version
+        continue-on-error: true
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version'
+      - name: sdkmanager list (filtered)
+        continue-on-error: true
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>&1 \
+            | grep -E 'platforms;android-3[5-9]|build-tools;3[5-9]|cmdline-tools' || echo "no matching lines"

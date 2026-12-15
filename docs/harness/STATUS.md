@@ -35,6 +35,8 @@
 
 ## Open human decisions
 
+- 2026-12-15 DECIDED (human): M0 review round 3 = CHANGES_REQUESTED only on build-android (SDK 37 not found by setup-android@v3). Human chose "diagnose, then fix": K-PLT-014a probe workflow, then K-PLT-014b install via the runner's sdkmanager. M0 merges to main only once Android is green (round 4 review).
+
 - Certification route (NF525 vs attestation), cost and delay
 - Share of supplier parcels with readable GS1 codes (phase 0 field measure)
 - Scale models and protocol
