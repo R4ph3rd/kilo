@@ -20,6 +20,13 @@ export interface ImportResult {
   rejected: { id: string; reason: string }[];
 }
 
+export interface StoreChange {
+  kind: 'append' | 'import';
+  count: number;
+}
+
+export type StoreListener = (change: StoreChange) => void;
+
 export interface StoreHead {
   seq: number;
   hash: string;
@@ -44,6 +51,11 @@ export interface EventStore {
   /** Device-local metadata (sync cursors). Never part of the event log and never synced. */
   getMeta(key: string): Promise<string | undefined>;
   saveMeta(key: string, value: string): Promise<void>;
+  /**
+   * Notified after a successful append, appendMany or importRemote (import only when at
+   * least one event was imported). Listener errors never affect writes. Returns an unsubscribe.
+   */
+  subscribe(listener: StoreListener): () => void;
 }
 
 export interface EventStoreConfig {
@@ -79,6 +91,28 @@ export class ChainedEventStore implements EventStore {
     this.makeId = config.newId ?? newId;
   }
 
+  private readonly listeners = new Set<StoreListener>();
+
+  subscribe(listener: StoreListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(change: StoreChange): void {
+    for (const l of [...this.listeners]) {
+      try {
+        const r = l(change) as unknown;
+        if (r && typeof (r as Promise<unknown>).catch === 'function') {
+          (r as Promise<unknown>).catch(() => undefined);
+        }
+      } catch {
+        // a faulty listener must never break a write
+      }
+    }
+  }
+
   /** Serialise all mutations so concurrent callers never fork the chain. */
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(task, task);
@@ -87,13 +121,21 @@ export class ChainedEventStore implements EventStore {
   }
 
   append(draft: EventDraft): Promise<KiloEvent> {
-    return this.enqueue(() => this.appendOne(draft));
+    return this.enqueue(async () => {
+      const event = await this.appendOne(draft);
+      this.notify({ kind: 'append', count: 1 });
+      return event;
+    });
   }
 
   appendMany(drafts: EventDraft[]): Promise<KiloEvent[]> {
     return this.enqueue(async () => {
       const out: KiloEvent[] = [];
-      for (const d of drafts) out.push(await this.appendOne(d));
+      try {
+        for (const d of drafts) out.push(await this.appendOne(d));
+      } finally {
+        if (out.length > 0) this.notify({ kind: 'append', count: out.length });
+      }
       return out;
     });
   }
@@ -217,6 +259,7 @@ export class ChainedEventStore implements EventStore {
         } else if (res === 'duplicate') result.duplicates++;
         else reject(event, 'conflicting event at same device and seq');
       }
+      if (result.imported > 0) this.notify({ kind: 'import', count: result.imported });
       return result;
     });
   }

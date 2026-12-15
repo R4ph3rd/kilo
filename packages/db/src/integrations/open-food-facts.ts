@@ -9,6 +9,7 @@ export interface OpenFoodFactsOptions {
   fetch: FetchLike;
   baseUrl?: string;
   timeoutMs?: number;
+  /** Ignored in plain browser contexts, where app_name/app_version query params are used. */
   userAgent?: string;
 }
 
@@ -57,17 +58,25 @@ function prettyTag(tag: string): string {
   return (i >= 0 ? tag.slice(i + 1) : tag).replace(/-/g, ' ');
 }
 
+/** Plain browser (not Tauri): User-Agent is a forbidden header in fetch. */
+function isBrowserContext(): boolean {
+  const w = (globalThis as { window?: object }).window;
+  return typeof w !== 'undefined' && !('__TAURI_INTERNALS__' in w);
+}
+
 export class OpenFoodFactsLookup implements ProductLookup {
   private readonly fetchFn: FetchLike;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly userAgent: string;
+  private readonly browser: boolean;
 
   constructor(opts: OpenFoodFactsOptions) {
     this.fetchFn = opts.fetch;
     this.baseUrl = (opts.baseUrl ?? 'https://world.openfoodfacts.org').replace(/\/+$/, '');
     this.timeoutMs = opts.timeoutMs ?? 3000;
     this.userAgent = opts.userAgent ?? 'Kilo/0.1 (caisse vrac)';
+    this.browser = isBrowserContext();
   }
 
   async lookup(gtin14: string): Promise<LookupResult> {
@@ -76,7 +85,8 @@ export class OpenFoodFactsLookup implements ProductLookup {
     const code = gtin14.startsWith('0') ? gtin14.slice(1) : gtin14;
     const url =
       `${this.baseUrl}/api/v2/product/${code}.json` +
-      '?fields=product_name,product_name_fr,brands,allergens_tags,origins,categories_tags,quantity';
+      '?fields=product_name,product_name_fr,brands,allergens_tags,origins,categories_tags,quantity' +
+      (this.browser ? '&app_name=Kilo&app_version=0.1' : '');
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +101,9 @@ export class OpenFoodFactsLookup implements ProductLookup {
       const work = (async () => {
         const res = await this.fetchFn(url, {
           signal: controller.signal,
-          headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
+          headers: this.browser
+            ? { Accept: 'application/json' }
+            : { 'User-Agent': this.userAgent, Accept: 'application/json' },
         });
         if (res.status === 404) return { status: 'not_found' } as LookupResult;
         if (res.status !== 200) {

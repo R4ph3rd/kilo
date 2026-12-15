@@ -65,6 +65,33 @@ describe('OpenFoodFactsLookup', () => {
     expect(init.headers['User-Agent']).toBe('Kilo/0.1 (caisse vrac)');
   });
 
+  it('browser context: no User-Agent, app_name and app_version query params', async () => {
+    vi.stubGlobal('window', {});
+    try {
+      const spy = vi.fn(json(FOUND));
+      await make(spy).lookup(GTIN);
+      const [url, init] = spy.mock.calls[0]!;
+      expect(url).toMatch(/&app_name=Kilo&app_version=0\.1$/);
+      expect(init.headers['User-Agent']).toBeUndefined();
+      expect(init.headers.Accept).toBe('application/json');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Tauri context keeps the User-Agent header', async () => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+    try {
+      const spy = vi.fn(json(FOUND));
+      await new OpenFoodFactsLookup({ fetch: spy, userAgent: 'X/1' }).lookup(GTIN);
+      const [url, init] = spy.mock.calls[0]!;
+      expect(url).not.toContain('app_name');
+      expect(init.headers['User-Agent']).toBe('X/1');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('malformed payloads are unavailable', async () => {
     for (const body of ['{"status":1}', '{"status":1,"product":[]}', '[]', '"x"', '{"status":7}']) {
       const r = await make(reply(200, body)).lookup(GTIN);

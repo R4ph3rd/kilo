@@ -270,6 +270,46 @@ describe.each(factories)('EventStore (%s)', (_name, make) => {
   });
 });
 
+describe.each(factories)('EventStore subscribe (%s)', (_name, make) => {
+  it('notifies after append, appendMany and effective imports only', async () => {
+    const s = await make(cfg());
+    const seen: unknown[] = [];
+    const off = s.subscribe((c) => seen.push(c));
+    await s.append(drawer());
+    await s.appendMany([drawer(1), drawer(2)]);
+    const r = new MemoryEventStore({ storeId: 's1', deviceId: 'dev-B' });
+    await r.appendMany([drawer(3), drawer(4)]);
+    const remote = await r.all();
+    await s.importRemote(remote);
+    await s.importRemote(remote); // all duplicates: no notification
+    await s.importRemote([{ ...remote[0]!, storeId: 'x' } as KiloEvent]); // rejected
+    expect(seen).toEqual([
+      { kind: 'append', count: 1 },
+      { kind: 'append', count: 2 },
+      { kind: 'import', count: 2 },
+    ]);
+    off();
+    await s.append(drawer(5));
+    expect(seen).toHaveLength(3);
+  });
+
+  it('listener errors never break writes', async () => {
+    const s = await make(cfg());
+    const ok: unknown[] = [];
+    s.subscribe(() => {
+      throw new Error('boom');
+    });
+    s.subscribe(async () => {
+      throw new Error('async boom');
+    });
+    s.subscribe((c) => ok.push(c));
+    const e = await s.append(drawer());
+    expect(e.seq).toBe(1);
+    expect(ok).toHaveLength(1);
+    expect(await s.verify()).toEqual({ ok: true });
+  });
+});
+
 describe('tamper detection', () => {
   it('memory: payload change fails verify at that index', async () => {
     const s = new MemoryEventStore(cfg());
