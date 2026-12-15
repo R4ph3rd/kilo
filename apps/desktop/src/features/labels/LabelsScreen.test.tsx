@@ -1,5 +1,5 @@
 import { DEFAULT_TEMPLATES, grams, micros, SimulatedLabelPrinter, type User } from '@kilo/core';
-import { KiloError, SimulatedScale, type Kilo } from '@kilo/db';
+import { KiloError, ROLE_PERMISSIONS, SimulatedScale, type Action, type Kilo } from '@kilo/db';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,17 @@ import { managerKilo, seedPos, type PosSeed } from '../../test/pos';
 import { BrowserLabelPrinter } from './browserPrinter';
 import { LabelView } from './LabelView';
 import { sampleDocument } from './sample';
+
+const CASHIER: User = { id: 'u-cashier', name: 'Caissière', role: 'cashier' };
+
+/**
+ * Stub for K-PRC-011 (cashier gets `label.print` in the db). Remove once that task is merged:
+ * the grant is then already in ROLE_PERMISSIONS and this does nothing.
+ */
+function grantCashierLabelPrint() {
+  const perms = ROLE_PERMISSIONS as unknown as Record<string, Action[]>;
+  if (!perms.cashier!.includes('label.print')) perms.cashier = [...perms.cashier!, 'label.print'];
+}
 
 const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'receiver' };
 
@@ -481,5 +492,38 @@ describe('LabelView: weighed label', () => {
     render(<LabelView template={template} document={doc} />);
     expect(screen.getByRole('img', { name: 'Code EAN-13 2001231234507' })).toBeInTheDocument();
     expect(screen.queryByText(t('labels.preview.unavailable'))).toBeNull();
+  });
+});
+
+describe('Étiquettes: cashier', () => {
+  let rig: Rig;
+  beforeEach(async () => {
+    grantCashierLabelPrint();
+    rig = await makeRig();
+  });
+
+  it('opens the section, prints the queue and weighs at the shelf, but cannot save a template', async () => {
+    const user = userEvent.setup();
+    renderLabels(rig, CASHIER);
+    expect(screen.queryByText(t('labels.noRight'))).not.toBeInTheDocument();
+    const printAll = await screen.findByRole('button', { name: /Tout imprimer/ });
+    expect(printAll).toBeEnabled();
+    await user.click(printAll);
+    await waitFor(() => expect(rig.printer.printed.length).toBeGreaterThan(0));
+    await openTab(user, 'weigh');
+    await user.selectOptions(
+      await screen.findByLabelText(t('labels.weigh.lot')),
+      t('labels.lot.option', { product: 'Tomates grappe', lot: 'T1', qty: '10 kg' }),
+    );
+    const before = rig.printer.printed.length;
+    act(() => {
+      rig.scale.setWeight(grams(500));
+      rig.scale.settle();
+    });
+    await user.click(screen.getByRole('button', { name: t('labels.weigh.print') }));
+    await waitFor(() => expect(rig.printer.printed).toHaveLength(before + 1));
+    await openTab(user, 'templates');
+    expect(await screen.findByText(t('labels.tpl.managerOnly'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('labels.tpl.save') })).toBeDisabled();
   });
 });

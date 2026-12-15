@@ -89,4 +89,29 @@ describe('Prix: calculator and the engine floor', () => {
     const expected = flat(t('pricing.floor', { min: eur(5_700_000), unit: t('pos.unit.kg') }));
     expect(await screen.findByText((text) => flat(text) === expected)).toBeInTheDocument();
   });
+
+  it('shows the engine minimum in the manual tab when it refuses', async () => {
+    hook.refuse = { minimumMicros: 5_700_000 };
+    const store = makeStore();
+    const kilo = managerKilo(store);
+    await kilo.createProduct({
+      name: 'Tomates grappe',
+      category: 'Vrac',
+      kind: 'bulk',
+      saleUnit: 'kg',
+      vatBps: 550,
+      allergens: [],
+    });
+    window.location.hash = '#/prices';
+    render(<App store={store} clock={CLOCK} initialUser={MANAGER} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
+    await user.type(await screen.findByLabelText(/Prix TTC/), '1');
+    await user.click(
+      screen.getByRole('button', { name: t('pos.prices.save', { amount: eur(1_000_000) }) }),
+    );
+    const flat = (x: string) => x.replace(/\s/g, ' ');
+    const expected = flat(t('pricing.floor', { min: eur(5_700_000), unit: t('pos.unit.kg') }));
+    expect(await screen.findByText((text) => flat(text) === expected)).toBeInTheDocument();
+  });
 });

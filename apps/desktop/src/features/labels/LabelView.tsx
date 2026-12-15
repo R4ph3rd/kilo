@@ -36,6 +36,11 @@ export function LabelView({
         origin={document.origin ?? ''}
         price={document.unitPriceMicros}
         unit={document.unit === 'kg' ? 'kg' : 'pièce'}
+        labels={{
+          vatSuffix: t('labels.vatSuffix', {
+            unit: document.unit === 'kg' ? 'kg' : t('labels.unit.piece'),
+          }),
+        }}
         allergens={document.allergens.join(', ')}
         binCode={document.binQr?.replace(/^kilo:bin:/, '')}
         fields={{ origin: has('origin'), allergens: has('allergens'), qr: has('binQr') }}
