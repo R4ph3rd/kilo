@@ -7,3 +7,4 @@ export * from './integrations/index.js';
 export * from './kilo/index.js';
 export * from './sync/index.js';
 export * from './users/index.js';
+export * from './devices/index.js';
