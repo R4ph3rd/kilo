@@ -1,6 +1,8 @@
 import {
   Button,
+  Banner,
   EmptyState,
+  Inline,
   PageLayout,
   SideNav,
   Stack,
@@ -12,7 +14,8 @@ import type { EventStore } from '@kilo/db';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
-import { ServicesProvider } from './app/services';
+import { ServicesProvider, useServices } from './app/services';
+import { storybookUrl } from './app/storybook';
 import { SyncProvider, useSync } from './app/sync';
 import { useTheme } from './app/theme';
 
@@ -26,13 +29,10 @@ const ICONS: Record<Route, IconName> = {
   settings: 'settings',
 };
 
-function openStorybook() {
-  window.open('/storybook/', '_blank');
-}
-
 function Settings() {
   const t = useT();
   const { theme, setTheme } = useTheme();
+  const storybook = storybookUrl();
   return (
     <Stack gap={6}>
       <Toggle
@@ -40,11 +40,17 @@ function Settings() {
         checked={theme === 'dark'}
         onChange={(on) => setTheme(on ? 'dark' : 'light')}
       />
-      <div>
-        <Button variant="secondary" onClick={openStorybook}>
-          {t('settings.storybook')}
-        </Button>
-      </div>
+      {storybook && (
+        <Inline align="start">
+          <Button
+            variant="secondary"
+            iconEnd="external"
+            onClick={() => window.open(storybook, '_blank', 'noopener')}
+          >
+            {t('settings.storybook')}
+          </Button>
+        </Inline>
+      )}
     </Stack>
   );
 }
@@ -63,6 +69,7 @@ function Shell() {
   const t = useT();
   const route = useRoute();
   const sync = useSync();
+  const { error, retry } = useServices();
   useTheme();
   const items = ROUTES.map((id) => ({
     id,
@@ -71,14 +78,7 @@ function Shell() {
   }));
   return (
     <PageLayout
-      nav={
-        <SideNav
-          key={route}
-          items={items}
-          active={route}
-          onSelect={(id) => navigate(id as Route)}
-        />
-      }
+      nav={<SideNav items={items} active={route} onSelect={(id) => navigate(id as Route)} />}
       top={
         <TopBar
           title={t(`nav.${route}` as MessageKey)}
@@ -89,7 +89,18 @@ function Shell() {
         />
       }
     >
-      <Section route={route} />
+      <Stack gap={4}>
+        {error && (
+          <Banner
+            tone="danger"
+            title={t('storage.error.title')}
+            action={<Button onClick={retry}>{t('storage.error.retry')}</Button>}
+          >
+            {t('storage.error.body', { reason: error })}
+          </Banner>
+        )}
+        <Section route={route} />
+      </Stack>
     </PageLayout>
   );
 }
