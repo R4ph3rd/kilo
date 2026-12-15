@@ -1,4 +1,4 @@
-import type { SettingValue, TicketDocument, TicketDocumentVat, Micros } from '@kilo/core';
+import type { SettingValue, TicketDocument } from '@kilo/core';
 
 /** Setting keys of the store's legal mentions (synced through `settings.changed`). */
 export const STORE_KEYS = {
@@ -38,14 +38,5 @@ export function missingMentions(p: StoreProfile): MentionKey[] {
   return REQUIRED_MENTIONS.filter((k) => p[k] === '');
 }
 
-/** A VAT row of the receipt: the base, VAT and TTC of the sale as computed by core. */
-export interface ReceiptVat extends TicketDocumentVat {
-  ttc: Micros;
-}
-
-/** The ticket document plus the mentions the shared core type does not carry yet. */
-export interface ReceiptDocument extends TicketDocument {
-  header: TicketDocument['header'] & { vatNumber?: string };
-  vat: ReceiptVat[];
-  footer?: string;
-}
+/** The ticket document is the core one: it carries the VAT number, the footer and the TTC per rate. */
+export type ReceiptDocument = TicketDocument;

@@ -57,7 +57,7 @@ export function TicketPrintView() {
           rate: fmtBps(v.vatBps),
           base: eur(v.base),
           vat: eur(v.vat),
-          ttc: eur(v.ttc),
+          ttc: eur(v.ttc ?? v.base + v.vat),
         }))}
       />
       <b className="heading">{t('pos.print.total', { total: eur(ticket.totalInclVat) })}</b>

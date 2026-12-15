@@ -415,7 +415,7 @@ describe('Vente', () => {
     expect(z.byMethod.find((m) => m.method === 'cash')!.netMicros).toBe(5_000_000);
   });
 
-  it('the next ticket number follows the business day, not the calendar day', async () => {
+  it('ticket numbering continues across a Z (one unbroken sequence per register)', async () => {
     await rig.kilo.completeSale({
       lines: [{ kind: 'unit', productId: rig.seed.lentilles, quantityMilli: 1000 }],
       payments: [{ method: 'cash', amountMicros: 2_500_000 }],
@@ -430,8 +430,40 @@ describe('Vente', () => {
     renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
     await waitFor(() =>
-      expect(within(screen.getByTestId('ticket-panel')).getByText('Ticket 1')).toBeInTheDocument(),
+      expect(within(screen.getByTestId('ticket-panel')).getByText('Ticket 2')).toBeInTheDocument(),
     );
+  });
+
+  it('a reload mid-ticket records one sale.abandoned (interrupted) and tells the cashier', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    renderPos(rig, 'sale');
+    expect(await screen.findByText(t('pos.open.recovered'))).toBeInTheDocument();
+    const abandoned = await rig.store.byType('sale.abandoned');
+    expect(abandoned).toHaveLength(1);
+    expect(abandoned[0]!.payload.reason).toBe('interrupted');
+    expect(await rig.drafts.loadOpen()).toBeNull();
+  });
+
+  it('a completed ticket leaves nothing to recover', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).toBeNull());
+    first.unmount();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    expect(screen.queryByText(t('pos.open.recovered'))).toBeNull();
+    expect(await rig.store.byType('sale.abandoned')).toHaveLength(0);
+    expect(await sales()).toHaveLength(1);
   });
 
   it('the grid does not reorder and the pinned zone does not move while a ticket is open', async () => {

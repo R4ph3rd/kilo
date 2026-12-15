@@ -1,6 +1,6 @@
 import type { ZTotals } from '@kilo/core';
 import { Banner, DayClose, Dialog, Stack, TextField, Toast } from '@kilo/design-system';
-import { businessDayAt, dayKey } from '@kilo/db';
+import { businessDayAt, dayKey, KiloError } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -12,6 +12,8 @@ const TOAST_MS = 4000;
 
 interface ClosingData {
   day: string;
+  /** True when the proposed day is earlier than the current business day (a forgotten Z). */
+  late: boolean;
   preview: ZTotals;
   /** Last Z of this device, when its day is already today or later. */
   closed: { day: string; z: ZTotals; counted: number } | null;
@@ -30,7 +32,9 @@ export function ClosingScreen() {
     async (k) => {
       const s = await k.state();
       const iso = now();
-      const day = businessDayAt(s, device, iso);
+      const current = businessDayAt(s, device, iso);
+      // The oldest unclosed day with activity: a forgotten Z is proposed before today's.
+      const day = await k.queries.oldestUnclosedDay();
       const last = s.lastClosedDay.get(device);
       const rec = last ? s.closures.get(dayKey(device, last)) : undefined;
       const active =
@@ -41,6 +45,7 @@ export function ClosingScreen() {
       const z = rec?.payload.z as ZTotals | undefined;
       return {
         day,
+        late: day < current,
         preview,
         closed:
           rec && z && last && active === 0
@@ -69,13 +74,22 @@ export function ClosingScreen() {
       setToast(t('pos.z.done', { day: frDate(r.day) }));
     } catch (e) {
       setConfirming(false);
-      setError(errorMessage(e));
+      setError(
+        e instanceof KiloError && e.code === 'invalid_input'
+          ? t('pos.z.err.future')
+          : errorMessage(e),
+      );
     }
   };
   return (
     <Stack gap={4}>
       {toast && <Toast>{toast}</Toast>}
       {error && <Banner tone="danger" title={error} />}
+      {data.late && !data.closed && (
+        <Banner tone="warning" title={t('pos.z.unclosed', { day: frDate(data.day) })}>
+          {t('pos.z.unclosed.body')}
+        </Banner>
+      )}
       {data.closed ? (
         <Banner tone="success" title={t('pos.z.closed', { day: frDate(data.closed.day) })} />
       ) : (

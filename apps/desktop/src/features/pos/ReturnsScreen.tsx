@@ -56,18 +56,6 @@ export function refundAmountOf(l: RefundableLine, units: number): number {
   return r.ok ? Number(r.value.totalMicros) : 0;
 }
 
-/**
- * Per-unit amount handed to the selector, which multiplies it by the quantity. It is the exact
- * refund of the current selection divided by its units when that division is exact in cents,
- * else the refund of one unit (see the escalation on RefundSelector in the report).
- */
-function unitAmountOf(l: RefundableLine, units: number): number {
-  const n = Math.max(1, units);
-  const exact = refundAmountOf(l, n);
-  const perUnit = exact / n;
-  return Number.isInteger(perUnit / 10_000) ? perUnit : refundAmountOf(l, 1);
-}
-
 export function ReturnsScreen() {
   const { kilo, devices } = useServices();
   // Default day: the current business day (it moves on after a Z), until the user picks another.
@@ -216,7 +204,7 @@ export function ReturnsScreen() {
             lines={refundable.map((l, i) => {
               const sl = ticket.sale.lines[i]!;
               const u = unitsOf(l);
-              const unitAmount = unitAmountOf(l, selected[l.saleLineId] ?? 0);
+              const unitAmount = refundAmountOf(l, 1);
               return {
                 id: l.saleLineId,
                 name: names?.[l.productId] ?? l.productId.replace(/^category:/, ''),
@@ -231,6 +219,19 @@ export function ReturnsScreen() {
                 weighed: u.whole,
               };
             })}
+            amountOf={(id, q) => {
+              const l = refundable.find((r) => r.saleLineId === id);
+              return l ? refundAmountOf(l, q) : 0;
+            }}
+            labels={{
+              title: t('pos.refund.title'),
+              total: t('pos.refund.total'),
+              refundLine: t('pos.refund.line'),
+              quantityOf: t('pos.refund.quantity'),
+              alreadyRefunded: t('pos.refund.already'),
+              selectLines: t('pos.refund.select'),
+              confirm: t('pos.refund.confirm'),
+            }}
             onConfirm={(v) => void confirm(v)}
           />
         </Stack>
