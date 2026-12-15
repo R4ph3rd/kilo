@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { PaymentPanel } from './PaymentPanel';
 
 describe('PaymentPanel', () => {
+  it('never throws on a 17-digit keypad entry', async () => {
+    render(<PaymentPanel total={19_270_000} />);
+    for (let i = 0; i < 17; i++) {
+      await userEvent.click(screen.getByRole('button', { name: '9' }));
+    }
+    expect(screen.getByLabelText('Reçu')).toHaveTextContent('999999999 €');
+    expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeInTheDocument();
+  });
   it('cash: validate is disabled while the amount received is missing', () => {
     render(<PaymentPanel total={19_270_000} />);
     expect(screen.getByRole('button', { name: 'Valider le ticket' })).toBeDisabled();

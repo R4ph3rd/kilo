@@ -21,6 +21,28 @@ describe('DayClose', () => {
     expect(screen.getByText('86 tickets')).toBeInTheDocument();
     expect(screen.getByText('1 451,05 €')).toBeInTheDocument();
   });
+  it('total equals the sum of displayed lines for unaligned inputs, in production', () => {
+    vi.stubEnv('PROD', true);
+    try {
+      render(
+        <DayClose
+          {...base}
+          lines={[
+            ['A', 1_005_000],
+            ['B', 2_675_000],
+            ['C', 145_000],
+          ]}
+          counted={562_300_000}
+        />,
+      );
+      expect(screen.getByText('1,01 €')).toBeInTheDocument();
+      expect(screen.getByText('2,68 €')).toBeInTheDocument();
+      expect(screen.getByText('0,15 €')).toBeInTheDocument();
+      expect(screen.getByText('86 tickets').nextElementSibling).toHaveTextContent(/^3,84\s€$/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('no gap: success banner', () => {
     render(<DayClose {...base} counted={562_300_000} />);
     expect(screen.getByRole('status')).toHaveTextContent('Aucun écart de caisse');

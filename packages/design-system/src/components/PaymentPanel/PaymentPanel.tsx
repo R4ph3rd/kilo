@@ -2,21 +2,14 @@ import { useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
-import {
-  assertCentAligned,
-  centsToInput,
-  eur,
-  MICROS_PER_CENT,
-  microsToCents,
-  parseCents,
-} from '../eur/eur';
+import { centsToInput, eur, MICROS_PER_CENT, microsToCents, parseCents } from '../eur/eur';
 import { Numpad } from '../Numpad/Numpad';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl';
 
 export type PaymentMethod = 'cash' | 'card';
 
 export interface PaymentPanelProps extends CommonProps {
-  /** Amount due, integer micro-euros, cent-aligned. */
+  /** Amount due, integer micro-euros, displayed rounded to the cent. */
   total: number;
   defaultMethod?: PaymentMethod;
   defaultReceived?: string;
@@ -36,7 +29,7 @@ export function PaymentPanel({
   const [r, setR] = useState(defaultReceived);
   // Integer cents throughout: the received amount is parsed from the Numpad string.
   const rec = parseCents(r);
-  const tot = microsToCents(assertCentAligned(total, 'total'));
+  const tot = microsToCents(total);
   const short = tot - rec;
   return (
     <section className={cx('kl-pay', className)} id={id} data-testid={testId}>
