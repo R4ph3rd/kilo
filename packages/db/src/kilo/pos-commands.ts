@@ -33,6 +33,7 @@ import type { DraftStore } from '../drafts.js';
 import { businessDayAt, computeDayZ, lastClosedDay, oldestUnclosedDay } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
+import { labelDraftsForPrice } from './label-queue.js';
 import { assertAboveFloor } from './price-commands.js';
 import { referenceCost } from './pricing.js';
 import { dayKey, type KiloState } from './state.js';
@@ -628,6 +629,7 @@ export function createPosCommands(deps: PosDeps) {
             actor,
             payload: { proposalId, snapshotId, productId, validFrom: at },
           },
+          ...labelDraftsForPrice(s, productId, snapshotId, actor, makeId),
         ]);
         return s.snapshots.get(snapshotId) as PriceSnapshot;
       });

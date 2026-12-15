@@ -215,6 +215,38 @@ const printJob = obj({
   priceSnapshotId: str,
   lotId: optional(str),
   status: oneOf('queued', 'printed', 'failed'),
+  kind: optional(oneOf('shelf', 'weighed', 'repack')),
+  copies: optional(posInt),
+  netGrams: optional(posInt),
+  ingredients: optional(anyStr),
+});
+const finiteNum: Check = (v) =>
+  typeof v === 'number' && Number.isFinite(v) ? undefined : 'number';
+const labelTemplate = obj({
+  id: str,
+  kind: oneOf('shelf', 'weighed', 'repack'),
+  paper: obj({ widthMm: finiteNum, heightMm: finiteNum }),
+  fontScalePermille: int,
+  logo: optional(anyStr),
+  fields: arrayOf(anyStr),
+});
+const labelDocument = obj({
+  kind: oneOf('shelf', 'weighed', 'repack'),
+  priceSnapshotId: str,
+  productId: str,
+  lotId: nullable(str),
+  name: anyStr,
+  origin: nullable(anyStr),
+  allergens: arrayOf(anyStr),
+  ingredients: nullable(anyStr),
+  unitPriceMicros: int,
+  unit: oneOf('kg', 'piece'),
+  netGrams: nullable(int),
+  priceToPayMicros: nullable(int),
+  expiry: nullable(obj({ date: str, kind: oneOf('DLC', 'DDM') })),
+  lotNumber: nullable(anyStr),
+  ean13: nullable(anyStr),
+  binQr: nullable(anyStr),
 });
 
 const GUARDS: { [T in KiloEventType]: Check } = {
@@ -333,7 +365,17 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   }),
   'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
   'label.queued': obj({ job: printJob }),
-  'label.printed': obj({ jobId: str }),
+  'label.bound': obj({ jobId: str, snapshotId: str }),
+  'label.printed': obj({
+    jobId: str,
+    snapshotId: optional(str),
+    templateId: optional(str),
+    template: optional(labelTemplate),
+    document: optional(labelDocument),
+    copies: optional(posInt),
+    reprint: optional(bool),
+  }),
+  'label_template.saved': obj({ template: labelTemplate }),
   'user.created': obj({ user, credential: optional(credential) }),
   'user.pin_changed': obj({ userId: str, credential }),
   'settings.changed': obj({

@@ -34,14 +34,15 @@ import {
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
+import { NO_SNAPSHOT } from './label-queue.js';
+import { createLabelCommands } from './label-commands.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState, projectionVersion } from './state.js';
 
-/** Placeholder until pricing (M2) produces snapshots; labels reference the latest one when any. */
-export const NO_SNAPSHOT = 'pending';
+export { NO_SNAPSHOT } from './label-queue.js';
 export const DEFAULT_SHELF_TEMPLATE = 'shelf-default';
 
 export { KiloError, type KiloErrorCode } from './errors.js';
@@ -844,6 +845,8 @@ export function createKilo(config: KiloConfig) {
                 priceSnapshotId: s.latestSnapshotByProduct.get(product.id) ?? NO_SNAPSHOT,
                 lotId,
                 status: 'queued',
+                kind: 'shelf',
+                copies: 1,
               },
             },
           });
@@ -1034,10 +1037,22 @@ export function createKilo(config: KiloConfig) {
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
   });
 
+  const labels = createLabelCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   return {
     ...commands,
     ...pos,
     ...price,
+    ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),

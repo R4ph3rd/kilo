@@ -450,8 +450,9 @@ describe('drawer, manual price, containers', () => {
     const snap = await m.kilo.setManualPrice('pk', 2_800_000);
     expect(snap).toMatchObject({ productId: 'pk', priceTtcMicros: 2_800_000, origin: 'manual' });
     expect((await m.kilo.queries.priceOf('pk'))!.id).toBe(snap.id);
-    const types = (await m.store.all()).slice(-2).map((e) => e.type);
-    expect(types).toEqual(['price.proposed', 'price.validated']);
+    const types = (await m.store.all()).slice(-3).map((e) => e.type);
+    // The validation also queues the shelf label to redo (K-PRC-004).
+    expect(types).toEqual(['price.proposed', 'price.validated', 'label.queued']);
     await expect(m.kilo.setManualPrice('zzz', 1)).rejects.toMatchObject({ code: 'not_found' });
     await expect(m.kilo.setManualPrice('pk', 0)).rejects.toMatchObject({ code: 'invalid_input' });
     const c = await setup('cashier');

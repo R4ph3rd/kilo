@@ -3,6 +3,7 @@
 import { bps, micros, type Id, type PriceRuleLevel, type PriceSnapshot } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
+import { labelDraftsForPrice } from './label-queue.js';
 import type { PosDeps } from './pos-commands.js';
 import { approachKey, floorMinimum, proposalStatus } from './pricing.js';
 import type { KiloState } from './state.js';
@@ -131,6 +132,7 @@ export function createPriceCommands(deps: PosDeps) {
             actor,
             payload: { proposalId, snapshotId, productId: p.productId, validFrom: clock() },
           },
+          ...labelDraftsForPrice(s, p.productId, snapshotId, actor, makeId),
         ]);
         return s.snapshots.get(snapshotId) as PriceSnapshot;
       });
@@ -174,6 +176,7 @@ export function createPriceCommands(deps: PosDeps) {
               validFrom: clock(),
             },
           },
+          ...labelDraftsForPrice(s, p.productId, snapshotId, actor, makeId),
         ]);
         return s.snapshots.get(snapshotId) as PriceSnapshot;
       });
