@@ -58,6 +58,15 @@ describe('DayClose', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clôturer la journée' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('shows the close button when onClose is given', () => {
+    render(<DayClose {...base} counted={562_300_000} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Clôturer la journée' })).toBeInTheDocument();
+  });
+  it('hides the close button when onClose is absent (Z not due or already closed)', () => {
+    render(<DayClose {...base} counted={562_300_000} />);
+    expect(screen.queryByRole('button', { name: 'Clôturer la journée' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Clôture journalière/ })).toBeInTheDocument();
+  });
   it('F3: equal displayed amounts never come with a gap', () => {
     render(<DayClose {...base} expected={1_005_000} counted={1_010_000} />);
     expect(screen.getAllByText('1,01 €')).toHaveLength(2);

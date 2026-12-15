@@ -33,6 +33,8 @@ export const WithVatRows: Story = {
     ],
   },
 };
+/** No onClose: the Z is not due yet or the day is already closed, so no close button is rendered. */
+export const NotDue: Story = { args: { ...WithGap.args, counted: 562_300_000 } };
 export const CountedCashEntry: Story = {
   args: { ...WithGap.args, counted: 0, onCountedChange: () => {} },
 };

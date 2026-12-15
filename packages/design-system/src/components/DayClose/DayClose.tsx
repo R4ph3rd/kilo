@@ -42,6 +42,7 @@ export interface DayCloseProps extends CommonProps {
   onCountedChange?: (micros: number) => void;
   /** From this absolute gap (integer micro-euros) the banner is `danger` instead of `warning`. Default 5,00 €. */
   gapDangerAt?: number;
+  /** Renders the « Clôturer la journée » button. Omit when the Z is not due yet or the day is already closed: no button is shown. */
   onClose?: () => void;
 }
 
@@ -150,9 +151,11 @@ export function DayClose({
             ? 'Il manque de l’espèce en caisse. Recomptez avant de clôturer.'
             : 'Il y a plus d’espèces que prévu. Recomptez avant de clôturer.')}
       </Banner>
-      <Button size="lg" block icon="lock" onClick={onClose}>
-        Clôturer la journée
-      </Button>
+      {onClose && (
+        <Button size="lg" block icon="lock" onClick={onClose}>
+          Clôturer la journée
+        </Button>
+      )}
     </section>
   );
 }
