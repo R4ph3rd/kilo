@@ -32,6 +32,8 @@ The `android/` and `ios/` projects are generated in CI (`cap add`) and are not c
 - Android: build web, then in `apps/desktop`: `pnpm exec cap add android && pnpm exec cap sync android && cd android && ./gradlew assembleDebug`
 - iOS (macOS): same with `ios`, then `xcodebuild` as in the workflow
 - Icons: `node scripts/make-icon.mjs out.png && pnpm --filter @kilo/desktop tauri icon out.png`
+- Pairing code for a desktop device: `KILO_ADMIN_TOKEN=<admin token> KILO_SERVER_URL=<server url> pnpm --filter @kilo/server pair -- --store <storeId> [--device <deviceId>] [--label <text>]`.
+  The script builds `apps/server` to `dist/` and prints a single-use code with its expiry. It needs `KILO_ADMIN_TOKEN` (required, otherwise it exits with an error) and `KILO_SERVER_URL` (optional, defaults to `http://localhost:3000`; the server must be reachable at that URL). The admin token must never be committed or printed in CI logs.
 
 ## TODO: signing and release
 

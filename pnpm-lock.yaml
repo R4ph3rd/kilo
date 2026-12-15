@@ -99,6 +99,9 @@ importers:
       '@capacitor/ios':
         specifier: ^9.2.0
         version: 9.2.0(@capacitor/core@9.2.0)
+      '@kilo/server':
+        specifier: workspace:*
+        version: link:../server
       '@tauri-apps/cli':
         specifier: ^2.13.1
         version: 2.13.1
