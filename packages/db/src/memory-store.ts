@@ -19,18 +19,20 @@ export class MemoryBackend implements EventBackend {
     if (this.slots.has(slot)) return 'conflict';
     this.ids.add(event.id);
     this.slots.add(slot);
-    this.events.push(event);
-    const prev = this.last.get(event.deviceId);
-    if (!prev || event.seq > prev.seq) this.last.set(event.deviceId, event);
+    const stored = structuredClone(event);
+    this.events.push(stored);
+    const prev = this.last.get(stored.deviceId);
+    if (!prev || stored.seq > prev.seq) this.last.set(stored.deviceId, stored);
     return 'added';
   }
 
   async all(): Promise<KiloEvent[]> {
-    return this.events.slice();
+    return structuredClone(this.events);
   }
 
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
-    return this.last.get(deviceId);
+    const best = this.last.get(deviceId);
+    return best && structuredClone(best);
   }
 }
 

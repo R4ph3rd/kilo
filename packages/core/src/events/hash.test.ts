@@ -7,6 +7,24 @@ describe('hash', () => {
       '{"a":{"c":null,"d":[2,{"y":2,"z":1}]},"b":1}',
     );
   });
+  it('throws on non-plain or non-JSON values', () => {
+    for (const bad of [
+      { d: new Date(0) },
+      { m: new Map() },
+      { s: new Set() },
+      [undefined],
+      { a: [1, undefined] },
+      { f: () => 1 },
+      { n: Number.NaN },
+      { n: Infinity },
+      { s: Symbol('x') },
+      { c: new (class X {})() },
+      undefined,
+    ]) {
+      expect(() => canonicalJson(bad)).toThrow(TypeError);
+    }
+    expect(canonicalJson(Object.assign(Object.create(null), { a: 1 }))).toBe('{"a":1}');
+  });
   it('sha256 known vector', async () => {
     expect(await sha256Hex('abc')).toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
