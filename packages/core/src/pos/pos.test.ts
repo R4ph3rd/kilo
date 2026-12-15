@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allocateFefo, drawOrder, type LotStock } from './allocate.js';
 import { computeZ } from './closing.js';
+import { labelPriceGrams } from './label.js';
 import { priceLine } from './line.js';
 import { paidLineTotals, refundUnits } from './paid.js';
 import { computeRefund } from './refund.js';
@@ -262,5 +263,23 @@ describe('paidLineTotals', () => {
     expect(refundUnits({ kind: 'label_price', quantity: 1000 })).toBe(1);
     expect(refundUnits({ kind: 'weight', quantity: 525 })).toBe(525);
     expect(refundUnits({ quantity: 2000 })).toBe(2000);
+  });
+});
+
+describe('labelPriceGrams', () => {
+  it.each([
+    [1_200_000, 4_000_000, 300],
+    [1_000_000, 3_000_000, 333],
+    [2_000_000, 3_000_000, 667],
+    [2_000, 4_000_000, 1], // 0.5 g rounds half up
+    [1_999, 4_000_000, 0],
+    [0, 4_000_000, 0],
+  ])('amount %i at %i per kg gives %i g', (a, p, g) => {
+    expect(labelPriceGrams(a, p)).toBe(g);
+  });
+  it('returns null without a usable price', () => {
+    expect(labelPriceGrams(1_000_000, null)).toBeNull();
+    expect(labelPriceGrams(1_000_000, 0)).toBeNull();
+    expect(labelPriceGrams(-1, 4_000_000)).toBeNull();
   });
 });

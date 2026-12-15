@@ -191,6 +191,13 @@ export interface SaleLine {
   discountMicros?: Micros;
   /** Free-amount lines: the category sold on (productId is then `category:<id>`). */
   categoryId?: string;
+  /**
+   * Label-price line on a kg product: `quantity` (grams) is a stock estimate derived from the label
+   * amount and the price per kg, NOT a scale reading (invariant 4).
+   */
+  quantityDerived?: boolean;
+  /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
+  stockFlag?: 'no_price_snapshot';
 }
 
 export interface Sale {

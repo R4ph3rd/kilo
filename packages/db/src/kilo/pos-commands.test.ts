@@ -27,6 +27,7 @@ async function setup(role: 'manager' | 'cashier' | 'receiver' = 'manager') {
           name: 'Tomates grappe',
         },
         { id: 'riz', kind: 'bulk', unit: 'kg', vatBps: 550, category: 'Vrac', name: 'Riz basmati' },
+        { id: 'nosnap', kind: 'produce', unit: 'kg', vatBps: 550, category: 'Fruits' },
         { id: 'noprice', kind: 'packaged', unit: 'piece', vatBps: 550, category: 'Epicerie' },
       ],
       lots: [
@@ -175,6 +176,39 @@ describe('completeSale', () => {
     expect(r.sale.lines[1]!.allocations).toEqual([{ lotId: 'pk1', quantity: 1000 }]);
     expect(r.sale.lines[2]!.totalMicros).toBe(2_000_000);
     expect(r.sale.changeMicros).toBe(10_000_000 - 1_000_000 - 3_670_000 - 2_000_000);
+  });
+
+  it('label_price on a kg product draws grams derived from the snapshot price (F3)', async () => {
+    const { kilo } = await setup();
+    const r = await kilo.completeSale({
+      lines: [{ kind: 'label_price', productId: 'tom', amountMicros: 1_200_000 }],
+      payments: cash(1_200_000),
+    });
+    const l = r.sale.lines[0]!;
+    expect(l.unit).toBe('kg');
+    expect(l.quantity).toBe(300);
+    expect(l.quantityDerived).toBe(true);
+    expect(l.grossGrams).toBeUndefined();
+    expect(l.totalMicros).toBe(1_200_000);
+    expect(l.priceSnapshotId).toBe('snap-tom');
+    expect(l.allocations).toEqual([{ lotId: 'tom1', quantity: 300 }]);
+    expect((await kilo.state()).stockByLot.get('tom1')).toBe(4700);
+    // refund with restock returns the same grams
+    await kilo.refund(r.sale.id, [{ saleLineId: l.id, quantity: 1, restock: true }], 'cash');
+    expect((await kilo.state()).stockByLot.get('tom1')).toBe(5000);
+  });
+
+  it('label_price on a kg product without snapshot is unallocated and flagged (F3)', async () => {
+    const { kilo } = await setup();
+    const r = await kilo.completeSale({
+      lines: [{ kind: 'label_price', productId: 'nosnap', amountMicros: 1_200_000 }],
+      payments: cash(1_200_000),
+    });
+    const l = r.sale.lines[0]!;
+    expect(l.stockFlag).toBe('no_price_snapshot');
+    expect(l.quantity).toBe(0);
+    expect(l.allocations).toEqual([]);
+    expect(l.totalMicros).toBe(1_200_000);
   });
 
   it('bulk bin draws the lot of the latest fill first', async () => {

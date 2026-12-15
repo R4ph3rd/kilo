@@ -7,3 +7,4 @@ export * from './closing.js';
 export * from './draft.js';
 export * from './paid.js';
 export * from './settings.js';
+export * from './label.js';
