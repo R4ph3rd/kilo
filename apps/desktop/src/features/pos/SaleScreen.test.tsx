@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { POS_WEIGHED_LAYOUT_KEY, decodePinned } from '@kilo/core';
+import { POS_PINNED_KEY, POS_WEIGHED_LAYOUT_KEY, decodePinned, encodePinned } from '@kilo/core';
 import { patternOf } from './model';
 import { t } from '../../i18n';
 import { burst, GTIN_A } from '../../test/helpers';
@@ -434,37 +434,44 @@ describe('Vente', () => {
     );
   });
 
-  it('the grid does not change while a ticket is open (property)', async () => {
+  it('the grid does not reorder and the pinned zone does not move while a ticket is open', async () => {
+    const k = rig.kilo;
+    await k.setSetting(POS_PINNED_KEY, encodePinned([rig.seed.tomates, rig.seed.lentilles]));
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     const grid = await screen.findByTestId('catalogue-grid');
-    const ids = () =>
-      within(grid)
+    const pinnedZone = await screen.findByTestId('pinned-zone');
+    const tiles = (zone: HTMLElement) =>
+      within(zone)
         .getAllByTestId(/^tile-/)
         .map((e) => e.dataset.testid);
-    const before = ids();
-    await user.click(await tile(rig.seed.lentilles));
-    // random arrivals and price changes while the ticket is open
-    const k = rig.kilo;
-    let seed = 7;
-    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-    for (let i = 0; i < 6; i++) {
-      const ids3 = [rig.seed.lentilles, rig.seed.tomates, rig.seed.riz];
-      const id = ids3[Math.floor(rnd() * 3)]!;
-      await act(async () => {
-        await k.setManualPrice(id, 1_000_000 + Math.floor(rnd() * 900) * 10_000);
-        if (i === 3)
-          await k.createProduct({
-            name: `Aaa nouveau ${i}`,
-            category: 'Épicerie',
-            kind: 'packaged',
-            saleUnit: 'piece',
-            vatBps: 550,
-            allergens: [],
-          });
+    await waitFor(() => expect(tiles(pinnedZone)).toHaveLength(2));
+    const before = tiles(grid);
+    const pinnedBefore = tiles(pinnedZone);
+    await user.click(await within(grid).findByTestId(`tile-${rig.seed.lentilles}`));
+
+    // Something that would sort first and reorder an unfrozen grid: a new priced product whose
+    // name sorts before every other one, and a price change on an existing product.
+    let newId = '';
+    await act(async () => {
+      const p = await k.createProduct({
+        name: 'Aaa nouveau',
+        category: 'Épicerie',
+        kind: 'packaged',
+        saleUnit: 'piece',
+        vatBps: 550,
+        allergens: [],
       });
-      await waitFor(() => expect(ids().slice(0, before.length)).toEqual(before));
-    }
+      newId = p.id;
+      await k.setManualPrice(newId, 1_000_000);
+      await k.setManualPrice(rig.seed.riz, 6_500_000);
+    });
+    // The catalogue did refresh: the new product is there, after the frozen order.
+    const newTile = await within(grid).findByTestId(`tile-${newId}`);
+    expect(newTile).toBeInTheDocument();
+    expect(tiles(grid).slice(0, before.length)).toEqual(before);
+    expect(tiles(grid).indexOf(`tile-${newId}`)).toBe(before.length);
+    expect(tiles(pinnedZone)).toEqual(pinnedBefore);
   });
 });
 

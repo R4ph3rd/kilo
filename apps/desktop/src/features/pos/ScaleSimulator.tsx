@@ -5,11 +5,20 @@ import { Panel, Stack, TextField, Toggle } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
 
+/**
+ * Build-time gate (F11): the simulator and the test hook exist only in dev builds and in the
+ * e2e build (`VITE_KILO_SIM=1`, set by playwright.config.ts). A production build ignores `?sim=1`.
+ */
+export function simBuild(): boolean {
+  return import.meta.env.DEV || import.meta.env['VITE_KILO_SIM'] === '1';
+}
+
 export function simulatorEnabled(): boolean {
   return (
-    import.meta.env.DEV ||
-    (typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('sim') === '1')
+    simBuild() &&
+    (import.meta.env.DEV ||
+      (typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('sim') === '1'))
   );
 }
 

@@ -539,6 +539,11 @@ export const fr = {
   'pos.line.cancel': 'Annuler la ligne',
   'pos.sale.doneChange': 'Ticket n° {number} validé : {total}. Reçu : {received}, rendu : {change}',
   'pos.print.received': 'Reçu {method} : {amount}',
+  'pos.print.paid': '{method} : {amount}',
+  'pos.line.weightDetail': '{net} kg × {price}/kg',
+  'pos.tile.piece': 'pièce',
+  'pos.weigh.noTare': '0,000 kg',
+  'pos.weigh.tareValue': '{value} kg',
 } as const;
 
 export type MessageKey = keyof typeof fr;

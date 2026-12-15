@@ -34,7 +34,7 @@ export function TicketPrintView() {
         <small className="caption" key={p.method}>
           {ticket.changeGiven > 0
             ? t('pos.print.received', { method: p.method, amount: eur(p.amount) })
-            : `${p.method} : ${eur(p.amount)}`}
+            : t('pos.print.paid', { method: p.method, amount: eur(p.amount) })}
         </small>
       ))}
       {ticket.changeGiven > 0 && (
