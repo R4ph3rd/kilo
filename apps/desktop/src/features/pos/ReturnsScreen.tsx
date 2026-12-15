@@ -1,4 +1,4 @@
-import type { PaymentMethod } from '@kilo/core';
+import { computeRefund, type PaymentMethod } from '@kilo/core';
 import {
   Banner,
   Button,
@@ -30,6 +30,42 @@ const TOAST_MS = 4000;
 function unitsOf(l: RefundableLine): { whole: boolean; sold: number } {
   const piece = l.kind === 'unit' && l.soldQuantity % 1000 === 0;
   return piece ? { whole: false, sold: l.soldQuantity / 1000 } : { whole: true, sold: 1 };
+}
+
+/** Quantity `computeRefund` receives for `units` selector units of a line. */
+function quantityOf(l: RefundableLine, units: number): number {
+  return unitsOf(l).whole ? l.remainingQuantity : units * 1000;
+}
+
+/** The amount `computeRefund` will record for `units` of a line (micro-euros). */
+export function refundAmountOf(l: RefundableLine, units: number): number {
+  if (units <= 0) return 0;
+  const r = computeRefund(
+    [{ saleLineId: l.saleLineId, quantity: l.soldQuantity, paidTotalMicros: l.paidTotalMicros }],
+    l.refundedQuantity > 0
+      ? [
+          {
+            saleLineId: l.saleLineId,
+            quantity: l.refundedQuantity,
+            amountMicros: l.paidTotalMicros - l.remainingPaidMicros,
+          },
+        ]
+      : [],
+    [{ saleLineId: l.saleLineId, quantity: quantityOf(l, units) }],
+  );
+  return r.ok ? Number(r.value.totalMicros) : 0;
+}
+
+/**
+ * Per-unit amount handed to the selector, which multiplies it by the quantity. It is the exact
+ * refund of the current selection divided by its units when that division is exact in cents,
+ * else the refund of one unit (see the escalation on RefundSelector in the report).
+ */
+function unitAmountOf(l: RefundableLine, units: number): number {
+  const n = Math.max(1, units);
+  const exact = refundAmountOf(l, n);
+  const perUnit = exact / n;
+  return Number.isInteger(perUnit / 10_000) ? perUnit : refundAmountOf(l, 1);
 }
 
 export function ReturnsScreen() {
@@ -180,14 +216,12 @@ export function ReturnsScreen() {
             lines={refundable.map((l, i) => {
               const sl = ticket.sale.lines[i]!;
               const u = unitsOf(l);
-              const unitCents = Math.floor(
-                (2 * (l.paidTotalMicros / 10_000) + u.sold) / (2 * u.sold),
-              );
+              const unitAmount = unitAmountOf(l, selected[l.saleLineId] ?? 0);
               return {
                 id: l.saleLineId,
                 name: names?.[l.productId] ?? l.productId.replace(/^category:/, ''),
                 detail: eur(sl.totalMicros),
-                unitAmount: unitCents * 10_000,
+                unitAmount,
                 sold: u.sold,
                 refunded: u.whole
                   ? l.refundedQuantity > 0

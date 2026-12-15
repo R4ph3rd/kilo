@@ -16,7 +16,9 @@ type HookWindow = Window & { __kiloTest?: KiloTestHook };
 
 export function testHookEnabled(): boolean {
   return (
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sim') === '1'
+    (import.meta.env.DEV || import.meta.env['VITE_KILO_SIM'] === '1') &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('sim') === '1'
   );
 }
 

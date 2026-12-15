@@ -365,7 +365,7 @@ export function SaleScreen() {
       key={i.product.id}
       name={i.product.name}
       price={i.price!.unitPriceMicros}
-      unit={i.product.saleUnit === 'kg' ? 'kg' : 'pièce'}
+      unit={i.product.saleUnit === 'kg' ? 'kg' : t('pos.tile.piece')}
       category={
         i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
       }
@@ -386,7 +386,10 @@ export function SaleScreen() {
     let detail = '';
     const extra: { tare?: string; net?: string; origin?: string } = {};
     if (pl && (l.kind === 'weight' || l.kind === 'label_weight')) {
-      detail = `${formatGrams(pl.netGrams ?? 0)} kg × ${eur(pl.unitPriceMicros ?? 0)}/kg`;
+      detail = t('pos.line.weightDetail', {
+        net: formatGrams(pl.netGrams ?? 0),
+        price: eur(pl.unitPriceMicros ?? 0),
+      });
       if (l.kind === 'weight') {
         extra.tare = formatGrams(pl.tareGrams ?? 0);
         extra.net = formatGrams(pl.netGrams ?? 0);

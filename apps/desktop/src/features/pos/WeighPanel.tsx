@@ -8,6 +8,7 @@ import {
   Stack,
   TarePicker,
   TextField,
+  formatGrams,
 } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
@@ -90,11 +91,11 @@ export function WeighPanel({
         {tare > gross && gross > 0 && <Banner tone="warning" title={t('pos.weigh.tareTooHigh')} />}
         <TarePicker
           containers={[
-            { id: NONE, label: t('pos.weigh.noContainer'), tare: '0,000 kg' },
+            { id: NONE, label: t('pos.weigh.noContainer'), tare: t('pos.weigh.noTare') },
             ...containers.map((c) => ({
               id: c.id,
               label: c.label,
-              tare: `${Math.floor(c.tareGrams / 1000)},${String(c.tareGrams % 1000).padStart(3, '0')} kg`,
+              tare: t('pos.weigh.tareValue', { value: formatGrams(c.tareGrams) }),
             })),
           ]}
           value={container}
