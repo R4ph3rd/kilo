@@ -28,21 +28,25 @@ describe('App shell', () => {
     setOnline(true);
   });
 
-  it('navigation switches sections', () => {
+  it('navigation switches sections', async () => {
     renderApp();
     expect(screen.getByRole('heading', { name: t('empty.sale.title') })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Stock/ }));
-    expect(screen.getByRole('heading', { name: t('empty.stock.title') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: t('empty.stock.title') }),
+    ).toBeInTheDocument();
     expect(window.location.hash).toBe('#/stock');
   });
 
-  it('follows hash changes', () => {
+  it('follows hash changes', async () => {
     renderApp();
     act(() => {
       window.location.hash = '#/register';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('heading', { name: t('empty.register.title') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: t('empty.register.title') }),
+    ).toBeInTheDocument();
   });
 
   it('theme toggle persists and sets data-theme', () => {

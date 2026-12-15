@@ -1,0 +1,160 @@
+import {
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  EmptyState,
+  Inline,
+  Panel,
+  Select,
+  Stack,
+  TextField,
+  type DataTableRow,
+} from '@kilo/design-system';
+import type { Kilo } from '@kilo/db';
+import { useState } from 'react';
+import { t } from '../../i18n';
+import { frDate, todayParis } from '../../lib/format';
+import { uniqueLabels, type ReceivingData } from './model';
+
+export interface DeliveryStartProps {
+  kilo: Kilo;
+  data: ReceivingData;
+  onOpen: (deliveryId: string) => void;
+}
+
+export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
+  const labels = uniqueLabels(data.suppliers.map((s) => s.name));
+  const placeholder = t('receiving.start.choose');
+  const [supplier, setSupplier] = useState(placeholder);
+  const [number, setNumber] = useState('');
+  const [date, setDate] = useState(todayParis());
+  const [newSupplier, setNewSupplier] = useState(false);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (work: () => Promise<void>) => {
+    try {
+      setError(null);
+      await work();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const createSupplier = () =>
+    run(async () => {
+      const s = await kilo.createSupplier({ name });
+      setName('');
+      setNewSupplier(false);
+      // The new supplier is selected by its name; homonyms get a counter in the list.
+      setSupplier(s.name);
+    });
+
+  const open = () =>
+    run(async () => {
+      const idx = labels.indexOf(supplier);
+      const chosen = idx >= 0 ? data.suppliers[idx] : undefined;
+      if (!chosen) throw new Error(t('receiving.start.err.supplier'));
+      if (number.trim() === '') throw new Error(t('receiving.start.err.number'));
+      const d = await kilo.openDelivery({ supplierId: chosen.id, number, date });
+      setNumber('');
+      onOpen(d.id);
+    });
+
+  const rows: DataTableRow[] = data.deliveries.map((d) => ({
+    number: d.delivery.deliveryNoteNumber,
+    supplier: d.supplierName,
+    date: frDate(d.delivery.date),
+    lines: d.lines.length,
+    status:
+      d.delivery.status === 'open' ? (
+        <Badge tone="amber">{t('receiving.status.open')}</Badge>
+      ) : (
+        <Badge tone="leaf" icon="check">
+          {t('receiving.status.validated')}
+        </Badge>
+      ),
+    actions:
+      d.delivery.status === 'open' ? (
+        <Button variant="secondary" onClick={() => onOpen(d.delivery.id)}>
+          {t('receiving.list.resume')}
+        </Button>
+      ) : (
+        ''
+      ),
+    id: d.delivery.id,
+  }));
+
+  return (
+    <Stack gap={6}>
+      <Panel title={t('receiving.start.title')} raised>
+        <Stack gap={4}>
+          {error && <Banner tone="danger" title={error} />}
+          <Inline align="end" gap={4}>
+            <Select
+              label={t('receiving.start.supplier')}
+              options={[placeholder, ...labels]}
+              value={supplier}
+              onChange={(e) => setSupplier(e.target.value)}
+            />
+            <Button variant="secondary" icon="plus" onClick={() => setNewSupplier((v) => !v)}>
+              {t('receiving.start.newSupplier')}
+            </Button>
+          </Inline>
+          {newSupplier && (
+            <Inline align="end" gap={4}>
+              <TextField
+                label={t('receiving.start.supplierName')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <Button variant="secondary" icon="check" onClick={() => void createSupplier()}>
+                {t('receiving.start.createSupplier')}
+              </Button>
+            </Inline>
+          )}
+          <Inline align="end" gap={4}>
+            <TextField
+              label={t('receiving.start.number')}
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+            />
+            <TextField
+              label={t('receiving.start.date')}
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+            <Button variant="primary" size="lg" icon="truck" onClick={() => void open()}>
+              {t('receiving.start.open')}
+            </Button>
+          </Inline>
+        </Stack>
+      </Panel>
+      {rows.length === 0 ? (
+        <EmptyState icon="truck" title={t('empty.reception.title')}>
+          {t('empty.reception.body')}
+        </EmptyState>
+      ) : (
+        <DataTable
+          caption={t('receiving.list.title')}
+          columns={[
+            { key: 'number', label: t('receiving.list.number') },
+            { key: 'supplier', label: t('receiving.list.supplier') },
+            { key: 'date', label: t('receiving.list.date') },
+            { key: 'lines', label: t('receiving.list.lines'), num: true },
+            { key: 'status', label: t('receiving.list.status') },
+            { key: 'actions', label: '' },
+          ]}
+          rows={rows}
+          onRow={(r) => {
+            const id = String(r.id);
+            if (data.deliveries.find((d) => d.delivery.id === id)?.delivery.status === 'open')
+              onOpen(id);
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
