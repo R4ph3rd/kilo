@@ -10,7 +10,35 @@ export interface StoredEvent {
  * Server-side event persistence. Add-only (invariants 1 and 10): no update, no delete.
  * The PostgreSQL adapter arrives in M5; this interface is its contract.
  */
-export interface ServerEventRepository {
+export interface PairingCodeRecord {
+  /** SHA-256 hex of the normalised code. The code itself is never stored. */
+  codeHash: string;
+  storeId: string;
+  deviceId: string;
+  label?: string;
+  /** Epoch milliseconds. */
+  expiresAt: number;
+}
+
+export interface TokenRecord {
+  /** SHA-256 hex of the token. The token itself is never stored. */
+  tokenHash: string;
+  storeId: string;
+  deviceId: string;
+  label?: string;
+  createdAt: number;
+}
+
+/** Device provisioning storage: one-time pairing codes and issued device tokens. */
+export interface DeviceRegistry {
+  savePairingCode(record: PairingCodeRecord): Promise<void>;
+  /** Atomically removes and returns the code if it exists and has not expired at `now`. */
+  consumePairingCode(codeHash: string, now: number): Promise<PairingCodeRecord | undefined>;
+  saveToken(record: TokenRecord): Promise<void>;
+  findToken(tokenHash: string): Promise<TokenRecord | undefined>;
+}
+
+export interface ServerEventRepository extends DeviceRegistry {
   byId(storeId: string, id: string): Promise<KiloEvent | undefined>;
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
@@ -31,6 +59,29 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   private readonly log: { storeId: string; serverSeq: number; event: KiloEvent }[] = [];
   private readonly ids = new Map<string, KiloEvent>();
   private readonly slots = new Map<string, KiloEvent>();
+  private readonly codes = new Map<string, PairingCodeRecord>();
+  private readonly tokenRecords = new Map<string, TokenRecord>();
+
+  async savePairingCode(record: PairingCodeRecord): Promise<void> {
+    this.codes.set(record.codeHash, { ...record });
+  }
+
+  async consumePairingCode(codeHash: string, now: number): Promise<PairingCodeRecord | undefined> {
+    const rec = this.codes.get(codeHash);
+    if (!rec) return undefined;
+    // Single use: burned even when expired.
+    this.codes.delete(codeHash);
+    return rec.expiresAt > now ? rec : undefined;
+  }
+
+  async saveToken(record: TokenRecord): Promise<void> {
+    this.tokenRecords.set(record.tokenHash, { ...record });
+  }
+
+  async findToken(tokenHash: string): Promise<TokenRecord | undefined> {
+    const rec = this.tokenRecords.get(tokenHash);
+    return rec && { ...rec };
+  }
 
   async byId(storeId: string, id: string): Promise<KiloEvent | undefined> {
     const e = this.ids.get(`${storeId}#${id}`);

@@ -160,17 +160,17 @@ describe('HttpTransport', () => {
       url: string;
       init: { method: string; headers: Record<string, string>; body?: string };
     }[] = [];
-    const t = new HttpTransport('http://x/', 'tok', async (url, init) => {
+    const t = new HttpTransport('https://x/', 'tok', async (url, init) => {
       calls.push({ url, init });
       return url.includes('/events?')
         ? { status: 200, json: async () => ({ events: [], cursor: 0, more: false }) }
         : { status: 401, json: async () => ({ error: 'unauthorized' }) };
     });
     await t.pull('S 1', 3, 10);
-    expect(calls[0]!.url).toBe('http://x/v1/stores/S%201/events?after=3&limit=10');
+    expect(calls[0]!.url).toBe('https://x/v1/stores/S%201/events?after=3&limit=10');
     expect(calls[0]!.init.headers.authorization).toBe('Bearer tok');
     await expect(t.push('S', 'A', [])).rejects.toMatchObject({ status: 401 });
-    const down = new HttpTransport('http://x', 't', async () => {
+    const down = new HttpTransport('https://x', 't', async () => {
       throw new Error('ECONNREFUSED');
     });
     await expect(down.pull('S', 0, 1)).rejects.toMatchObject({ status: 0 });
