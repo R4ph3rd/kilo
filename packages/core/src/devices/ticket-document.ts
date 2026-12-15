@@ -16,6 +16,8 @@ export interface TicketDocumentVat {
   vatBps: Bps;
   base: Micros;
   vat: Micros;
+  /** Base plus VAT for this rate. */
+  ttc?: Micros;
 }
 
 export interface TicketDocumentPayment {
@@ -27,6 +29,8 @@ export interface TicketDocumentHeader {
   name: string;
   addressLines: string[];
   siret?: string;
+  /** VAT number of the store (legal mention). */
+  vatNumber?: string;
 }
 
 export interface TicketDocument {
@@ -40,4 +44,6 @@ export interface TicketDocument {
   totalInclVat: Micros;
   payments: TicketDocumentPayment[];
   changeGiven: Micros;
+  /** Free legal or courtesy mention printed at the bottom. */
+  footer?: string;
 }

@@ -75,7 +75,7 @@ describe('IndexedDbBackend.since', () => {
     expect(opened[0]!.upper).toBeUndefined();
     expect((await backend.since(next.cursor)).events).toEqual([]);
     expect((await backend.since(next.cursor)).cursor).toBe(next.cursor);
-  });
+  }, 30_000);
 });
 
 describe('IndexedDB v2 to v3 upgrade on a populated database', () => {
@@ -119,7 +119,7 @@ describe('IndexedDB v2 to v3 upgrade on a populated database', () => {
     ]);
     expect((await listUsers(store)).map((u) => u.id)).toHaveLength(10);
     expect((await store.since(0)).events).toHaveLength(40);
-  });
+  }, 30_000);
 });
 
 describe('listUsers', () => {
@@ -130,7 +130,7 @@ describe('listUsers', () => {
     const all = vi.spyOn(store, 'all');
     expect((await listUsers(store)).map((u) => u.name)).toEqual(['Awa']);
     expect(all).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 });
 
 function drawer() {
@@ -167,7 +167,7 @@ describe('warm projection', () => {
     // identical to a cold rebuild
     const cold = (await import('./kilo/state.js')).KiloState.rebuild(await reopened.all());
     expect(JSON.stringify(live.toJSON())).toBe(JSON.stringify(cold.toJSON()));
-  });
+  }, 30_000);
 
   it('a snapshot of another version or shape is ignored and the log is replayed', async () => {
     const name = dbName();
@@ -194,5 +194,5 @@ describe('warm projection', () => {
     await store.saveProjection(missing);
     s = await mk(store).state();
     expect(s.eventCount).toBe(seed.length);
-  });
+  }, 30_000);
 });

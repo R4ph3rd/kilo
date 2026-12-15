@@ -4,13 +4,32 @@ import { addDays, parisDay } from './dates.js';
 import { dayKey, type KiloState } from './state.js';
 
 /**
- * Business day (Europe/Paris) of an instant for a device: the calendar day, or the day after
- * the last Z when that day is already closed.
+ * Business day (Europe/Paris) of an instant for a device: the calendar day of the instant,
+ * moved to the next day only while that day is already closed by a Z. It depends on the
+ * instant and on the closed days, never on how many Zs were done.
  */
 export function businessDayAt(state: KiloState, deviceId: string, nowIso: string): string {
-  const day = parisDay(nowIso);
-  const last = state.lastClosedDay.get(deviceId);
-  return last !== undefined && day <= last ? addDays(last, 1) : day;
+  let day = parisDay(nowIso);
+  while (state.closures.has(dayKey(deviceId, day))) day = addDays(day, 1);
+  return day;
+}
+
+/**
+ * Oldest unclosed business day of the device that has activity (sale, refund or abandoned
+ * ticket), or the current business day when there is none.
+ */
+export function oldestUnclosedDay(state: KiloState, deviceId: string, nowIso: string): string {
+  const current = businessDayAt(state, deviceId, nowIso);
+  let oldest = current;
+  const prefix = dayKey(deviceId, '');
+  for (const map of [state.salesByDay, state.refundsByDay, state.abandonedByDay]) {
+    for (const [key, list] of map) {
+      if (!key.startsWith(prefix) || list.length === 0 || state.closures.has(key)) continue;
+      const day = key.slice(prefix.length);
+      if (day < oldest) oldest = day;
+    }
+  }
+  return oldest;
 }
 
 /** Z totals of one device and business day, from the projection. */

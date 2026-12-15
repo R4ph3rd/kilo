@@ -132,7 +132,7 @@ describe('product item code', () => {
 });
 
 describe('business-day queries', () => {
-  it('numbers tickets per device and day, and moves to the next day after the Z', async () => {
+  it('numbers tickets per device without reset, and moves to the next day after the Z', async () => {
     const { kilo, ctl } = await setup();
     const sell = () =>
       kilo.completeSale({
@@ -149,12 +149,58 @@ describe('business-day queries', () => {
     await kilo.closeDay(10_000_000, 0);
     // same calendar day, but closed: the next sale belongs to the next business day
     expect(await kilo.queries.currentBusinessDay()).toBe('2026-03-11');
-    expect(await kilo.queries.nextTicketNumber()).toBe(1);
+    expect(await kilo.queries.nextTicketNumber()).toBe(2);
     const after = await sell();
     expect(after.sale.businessDay).toBe('2026-03-11');
-    expect(after.sale.ticketNumber).toBe(1);
-    expect(await kilo.queries.nextTicketNumber()).toBe(2);
+    expect(after.sale.ticketNumber).toBe(2);
+    expect(await kilo.queries.nextTicketNumber()).toBe(3);
     // another device is not affected by this device's Z
     expect(await kilo.queries.currentBusinessDay('other')).toBe('2026-03-10');
+  });
+
+  it('late Z: the Z of a forgotten day holds its own sales, later days stay on their day', async () => {
+    const { kilo, ctl } = await setup();
+    const sell = () =>
+      kilo.completeSale({
+        lines: [{ kind: 'unit', productId: 'a', quantityMilli: 1000 }],
+        payments: [{ method: 'cash', amountMicros: 20_000_000 }],
+      });
+    await sell();
+    ctl.now = '2026-03-10T15:00:00.000Z';
+    await sell();
+    ctl.now = '2026-03-11T10:00:00.000Z';
+    const d11 = await sell();
+    expect(d11.sale.businessDay).toBe('2026-03-11');
+    expect(await kilo.queries.oldestUnclosedDay()).toBe('2026-03-10');
+    // later day refused while an earlier one has activity, and a future day is refused
+    await expect(kilo.closeDay(0, 0, '2026-03-11')).rejects.toMatchObject({
+      code: 'earlier_day_unclosed',
+    });
+    await expect(kilo.closeDay(0, 0, '2026-03-12')).rejects.toBeInstanceOf(KiloError);
+    ctl.now = '2026-03-11T11:00:00.000Z';
+    const z = await kilo.closeDay(0, 0); // defaults to the oldest unclosed day
+    expect(z.day).toBe('2026-03-10');
+    expect(z.z.salesCount).toBe(2);
+    expect(await kilo.queries.currentBusinessDay()).toBe('2026-03-11');
+    expect(await kilo.queries.oldestUnclosedDay()).toBe('2026-03-11');
+    const next = await sell();
+    expect(next.sale.businessDay).toBe('2026-03-11');
+    expect(next.sale.ticketNumber).toBe(4);
+    const z11 = await kilo.closeDay(0, 0);
+    expect([z11.day, z11.z.salesCount]).toEqual(['2026-03-11', 2]);
+  });
+
+  it('a price snapshot starting in the future is not the fallback price', async () => {
+    const p = makePos({ start: DAY1 });
+    await p.store.appendMany(
+      catalogueEvents({
+        products: [{ id: 'a', kind: 'bulk', unit: 'kg', vatBps: 550 }],
+        lots: [],
+        prices: [
+          { id: 'f', productId: 'a', unitPriceMicros: 9_000_000, from: '2026-03-11T00:00:00Z' },
+        ],
+      }),
+    );
+    expect(await p.kilo.queries.priceOf('a')).toBeNull();
   });
 });

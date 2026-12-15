@@ -13,7 +13,8 @@ export type KiloErrorCode =
   | 'empty_ticket'
   | 'ticket_error'
   | 'refund_error'
-  | 'day_already_closed';
+  | 'day_already_closed'
+  | 'earlier_day_unclosed';
 
 export class KiloError extends Error {
   constructor(

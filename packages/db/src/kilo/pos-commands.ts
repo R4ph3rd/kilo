@@ -29,7 +29,7 @@ import {
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
-import { businessDayAt, computeDayZ } from './day.js';
+import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { dayKey, type KiloState } from './state.js';
@@ -353,7 +353,6 @@ export function createPosCommands(deps: PosDeps) {
           d.scope === 'line' ? { ...d, lineId: pd.lines[Number(d.lineId)]!.id } : d,
         );
         const businessDay = businessDayAt(s, deviceId, now);
-        const key = dayKey(deviceId, businessDay);
         const sale: Sale = {
           id: saleId,
           at: now,
@@ -363,7 +362,7 @@ export function createPosCommands(deps: PosDeps) {
             method: p.method,
             amountMicros: micros(p.amountMicros),
           })),
-          ticketNumber: (s.ticketCounter.get(key) ?? 0) + 1,
+          ticketNumber: (s.ticketCounter.get(deviceId) ?? 0) + 1,
           deviceId,
           businessDay,
           cancelledLines,
@@ -567,10 +566,19 @@ export function createPosCommands(deps: PosDeps) {
         nonNegInt(countedCashMicros, 'countedCashMicros');
         nonNegInt(openingFloatMicros, 'openingFloatMicros');
         const now = clock();
-        const target = day ?? businessDayAt(s, deviceId, now);
+        const current = businessDayAt(s, deviceId, now);
+        const oldest = oldestUnclosedDay(s, deviceId, now);
+        const target = day ?? oldest;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) bad('day must be YYYY-MM-DD');
         if (s.closures.has(dayKey(deviceId, target)))
           throw new KiloError('day_already_closed', `day ${target} already closed`);
+        if (target > current)
+          bad(`day ${target} is later than the current business day ${current}`);
+        if (target > oldest)
+          throw new KiloError(
+            'earlier_day_unclosed',
+            `day ${oldest} has unclosed activity and must be closed first`,
+          );
         const key = dayKey(deviceId, target);
         const last = s.lastClosedDay.get(deviceId);
         const active =
