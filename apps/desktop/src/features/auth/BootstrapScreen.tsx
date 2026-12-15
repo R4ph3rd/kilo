@@ -73,7 +73,7 @@ export function BootstrapScreen({
             <>
               <b className="heading">{t('auth.bootstrap.pin1')}</b>
               <small className="caption">{t('auth.pin.hint')}</small>
-              <PinPad value={pin} onChange={setPin} />
+              <PinPad value={pin} onChange={setPin} onSubmit={next} />
               <Inline justify="end">
                 <Button variant="primary" onClick={next}>
                   {t('auth.bootstrap.next')}
@@ -84,7 +84,12 @@ export function BootstrapScreen({
           {step === 'confirm' && (
             <>
               <b className="heading">{t('auth.bootstrap.pin2')}</b>
-              <PinPad value={again} onChange={setAgain} label={t('auth.bootstrap.pin2')} />
+              <PinPad
+                value={again}
+                onChange={setAgain}
+                onSubmit={() => void create()}
+                label={t('auth.bootstrap.pin2')}
+              />
               <Inline justify="end">
                 <Button
                   variant="ghost"

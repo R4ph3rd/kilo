@@ -129,6 +129,35 @@ describe('sign-in', () => {
   });
 });
 
+describe('PIN pad', () => {
+  it('signs in typing the PIN on the physical keyboard, Enter submits', async () => {
+    const store = makeStore();
+    await seedUsers(store);
+    render(<App store={store} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }));
+    const display = screen.getByRole('status', { name: /Code PIN/ });
+    await waitFor(() => expect(display).toHaveFocus());
+    for (const d of '1234') fireEvent.keyDown(display, { key: d });
+    expect(document.body.textContent).not.toMatch(/1234/);
+    expect(display).toHaveAccessibleName(/4 caractères saisis/);
+    fireEvent.keyDown(display, { key: 'Enter' });
+    expect(
+      await screen.findByRole('button', { name: t('auth.logout') }, waitUi),
+    ).toBeInTheDocument();
+  });
+
+  it('shows bullets only and has no comma key', async () => {
+    const store = makeStore();
+    await seedUsers(store);
+    render(<App store={store} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }));
+    pressPin('98');
+    expect(screen.getByText('••')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/98(?!\d{2})/);
+    expect(screen.queryByRole('button', { name: ',' })).toBeNull();
+  });
+});
+
 describe('roles', () => {
   async function open(name: string, pin: string, hash = '') {
     const store = makeStore();
