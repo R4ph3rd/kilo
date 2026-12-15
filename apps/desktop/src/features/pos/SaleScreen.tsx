@@ -1,0 +1,641 @@
+import { type DiscountSpec, type TicketDraft } from '@kilo/core';
+import {
+  Banner,
+  Button,
+  CategoryTabs,
+  Dialog,
+  DiscountDialog,
+  EmptyState,
+  HeldTicketList,
+  Inline,
+  Panel,
+  ProductTile,
+  QuantityStepper,
+  SearchField,
+  SegmentedControl,
+  Select,
+  Stack,
+  TicketPanel,
+  Toast,
+  Toggle,
+  eur,
+  formatGrams,
+  parseCents,
+  type DiscountMode,
+  type PaymentMethod,
+} from '@kilo/design-system';
+import { parisDay } from '@kilo/db';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAsideTarget } from '../../app/aside';
+import { usePrint } from '../../app/print';
+import { useKiloQuery, useServices } from '../../app/services';
+import { t } from '../../i18n';
+import { fmtQty } from '../../lib/format';
+import { useScanner } from '../../lib/useScanner';
+import { FreeAmountPanel } from './FreeAmountPanel';
+import {
+  activeCount,
+  addLine,
+  buildTicketDocument,
+  cancelLine,
+  discountPreview,
+  emptyDraft,
+  errorKey,
+  previewDraft,
+  readPos,
+  resolveScan,
+  setLineDiscount,
+  setTicketDiscount,
+  stableOrder,
+  type PosData,
+} from './model';
+import { PaymentView } from './PaymentView';
+import { ScaleSimulator } from './ScaleSimulator';
+import { usePosSettings } from './settings';
+import { WeighPanel, type WeighAdd } from './WeighPanel';
+
+const TOAST_MS = 4000;
+const ALL = '';
+type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
+type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value: string };
+
+export function SaleScreen() {
+  const { kilo, devices, drafts, session, now } = useServices();
+  const print = usePrint();
+  const aside = useAsideTarget();
+  const data = useKiloQuery(readPos);
+  const [settings, updateSettings] = usePosSettings();
+  const isManager = session.user?.role === 'manager';
+
+  const [draft, setDraft] = useState<TicketDraft>(emptyDraft);
+  const [mode, setMode] = useState<'catalogue' | 'free'>('catalogue');
+  const [category, setCategory] = useState(ALL);
+  const [search, setSearch] = useState('');
+  const [qty, setQty] = useState(1);
+  const [weighId, setWeighId] = useState<string | null>(null);
+  const [outOfStock, setOutOfStock] = useState<{ name: string; run: () => void } | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [printReceipt, setPrintReceipt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [toast, setToast] = useState<string | null>(() => print.takeNotice());
+  const [pinEdit, setPinEdit] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [abandonOpen, setAbandonOpen] = useState(false);
+  const [cancelHeld, setCancelHeld] = useState<string | null>(null);
+  const [discountPick, setDiscountPick] = useState<null | { scope: string }>(null);
+  const [discount, setDiscount] = useState<DiscountStep>(null);
+  const [tick, setTick] = useState(0);
+  const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, tick]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const open = activeCount(draft) > 0 || draft.lines.length > 0;
+
+  // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
+  const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
+  const [frozen, setFrozen] = useState<string[] | null>(null);
+  if (open && frozen === null && data) setFrozen(naturalIds);
+  if (!open && frozen !== null) setFrozen(null);
+  const order = stableOrder(open ? frozen : null, naturalIds);
+
+  const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.product.id, i])), [data]);
+  const preview = useMemo(
+    () => (data ? previewDraft(draft, data) : { lines: [], totals: null }),
+    [draft, data],
+  );
+  const total = preview.totals?.totalMicros ?? 0;
+  const nextNumber = useKiloQuery(
+    async (k) => (await k.queries.salesOfDay(parisDay(now()))).length + 1,
+    [],
+  );
+
+  const fail = useCallback((e: unknown) => {
+    setNotice({ tone: 'danger', text: t(`pos.err.${errorKey(e)}`) });
+  }, []);
+
+  const tryAdd = useCallback(
+    (productId: string, run: (d: PosData) => void) => {
+      if (!data) return;
+      const item = byId.get(productId);
+      if (!item) return;
+      if (!item.price) {
+        setNotice({ tone: 'warning', text: t('pos.err.noPrice', { name: item.product.name }) });
+        return;
+      }
+      setNotice(null);
+      if (item.stockState === 'out')
+        setOutOfStock({ name: item.product.name, run: () => run(data) });
+      else run(data);
+    },
+    [data, byId],
+  );
+
+  const pick = useCallback(
+    (productId: string) => {
+      tryAdd(productId, () => {
+        const item = byId.get(productId);
+        if (!item?.price) return;
+        if (item.product.saleUnit === 'kg') {
+          setWeighId(productId);
+          setMode('catalogue');
+        } else {
+          setDraft((d) =>
+            addLine(d, {
+              kind: 'unit',
+              productId,
+              quantityMilli: qty * 1000,
+              snapshotId: item.price!.id,
+            }),
+          );
+          setQty(1);
+        }
+      });
+    },
+    [tryAdd, byId, qty],
+  );
+
+  const onScan = useCallback(
+    (raw: string) => {
+      if (!data || paying) return;
+      const r = resolveScan(raw, data, settings);
+      if (r.kind === 'unknown' || r.kind === 'ticket') {
+        setNotice({ tone: 'warning', text: t('pos.err.unknownCode') });
+        return;
+      }
+      if (r.kind === 'product') {
+        pick(r.productId);
+        return;
+      }
+      tryAdd(r.productId, () => {
+        const item = byId.get(r.productId);
+        if (!item) return;
+        setDraft((d) =>
+          addLine(
+            d,
+            r.kind === 'label_price'
+              ? { kind: 'label_price', productId: r.productId, amountMicros: r.amountMicros }
+              : {
+                  kind: 'label_weight',
+                  productId: r.productId,
+                  grams: r.grams,
+                  ...(item.price ? { snapshotId: item.price.id } : {}),
+                },
+          ),
+        );
+      });
+    },
+    [data, paying, settings, pick, tryAdd, byId],
+  );
+  const dialogOpen =
+    !!outOfStock || heldOpen || abandonOpen || !!cancelHeld || !!discountPick || !!discount;
+  useScanner(onScan, !dialogOpen && !paying);
+
+  const addWeight = (w: WeighAdd) => {
+    const item = weighId ? byId.get(weighId) : undefined;
+    if (!item?.price) return;
+    setDraft((d) =>
+      addLine(d, {
+        kind: 'weight',
+        productId: item.product.id,
+        grossGrams: w.grossGrams,
+        snapshotId: item.price!.id,
+        ...(w.containerId ? { containerId: w.containerId } : {}),
+        ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
+      }),
+    );
+    setWeighId(null);
+  };
+
+  const resetTicket = () => {
+    setDraft(emptyDraft());
+    setPaying(false);
+    setWeighId(null);
+  };
+
+  const validate = async (method: PaymentMethod, amount: number) => {
+    if (!kilo || !data) return;
+    setBusy(true);
+    try {
+      const payments = [...(draft.payments ?? []), { method, amountMicros: amount }];
+      const { sale } = await kilo.completeSale({ ...draft, payments });
+      const names = new Map(data.items.map((i) => [i.product.id, i.product.name]));
+      const message = t('pos.sale.done', {
+        number: sale.ticketNumber ?? 0,
+        total: eur(sale.totalMicros),
+      });
+      resetTicket();
+      setNotice(null);
+      if (payments.some((p) => p.method === 'cash')) {
+        void kilo.openDrawer('sale').catch(() => undefined);
+        void devices.drawer.open('sale').catch(() => undefined);
+      }
+      if (printReceipt) {
+        const doc = buildTicketDocument(sale, names, t('app.store'), (m) => t(`pos.method.${m}`));
+        if (devices.printer) {
+          const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
+          if (r === 'unavailable') setNotice({ tone: 'warning', text: t('pos.print.unavailable') });
+          setToast(message);
+        } else {
+          print.printTicket(doc, message);
+          setToast(message);
+        }
+      } else setToast(message);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hold = async () => {
+    await drafts.hold(draft);
+    resetTicket();
+    setToast(t('pos.hold.done'));
+  };
+  const resume = async (id: string) => {
+    const d = await drafts.resume(id);
+    if (d) {
+      setDraft(d);
+      setHeldOpen(false);
+    }
+  };
+  const abandon = async () => {
+    if (!kilo) return;
+    try {
+      await kilo.abandonTicket(draft, 'abandoned');
+      resetTicket();
+      setAbandonOpen(false);
+      setToast(t('pos.abandon.done'));
+    } catch (e) {
+      setAbandonOpen(false);
+      fail(e);
+    }
+  };
+  const dropHeld = async (id: string) => {
+    const d = await drafts.resume(id);
+    setCancelHeld(null);
+    if (!d || !kilo) return;
+    try {
+      await kilo.abandonTicket(d, 'held_cancelled');
+    } catch (e) {
+      fail(e);
+    }
+    setTick((n) => n + 1);
+  };
+
+  // ---- discount ----
+  const discountSpec = (step: NonNullable<DiscountStep>): DiscountSpec => {
+    const cents = parseCents(step.value);
+    return step.mode === 'percent'
+      ? { type: 'percent', bps: cents }
+      : { type: 'amount', amountMicros: cents * 10_000 };
+  };
+  const discountBase = (scope: 'ticket' | number): number =>
+    scope === 'ticket'
+      ? (preview.totals?.subtotalMicros ?? 0)
+      : (preview.lines[scope]?.priced?.grossTotalMicros ?? 0);
+  let discountView: { preview?: number; error?: string } = {};
+  if (discount && discount.value !== '') {
+    const r = discountPreview(discountBase(discount.scope), discountSpec(discount));
+    discountView = r.ok ? { preview: r.micros } : { error: t(`pos.discount.err.${r.error}`) };
+  }
+  const applyDiscount = () => {
+    if (!discount) return;
+    const spec = discountSpec(discount);
+    setDraft((d) =>
+      discount.scope === 'ticket'
+        ? setTicketDiscount(d, spec)
+        : setLineDiscount(d, discount.scope, spec),
+    );
+    setDiscount(null);
+  };
+
+  // ---- rendering ----
+  if (!kilo || !data) return null;
+  const shown = order
+    .map((id) => byId.get(id))
+    .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
+  const needle = fold(search.trim());
+  const catalogue = shown.filter(
+    (i) =>
+      (category === ALL || i.product.category === category) &&
+      (needle === '' || fold(i.product.name).includes(needle)),
+  );
+  const unpriced = data.items.length - data.items.filter((i) => i.price).length;
+  const pinned = settings.pinned
+    .map((id) => byId.get(id))
+    .filter((i): i is NonNullable<typeof i> => !!i && !!i.price);
+  const weighItem = weighId ? byId.get(weighId) : undefined;
+
+  const tile = (i: (typeof shown)[number], isPinned: boolean) => (
+    <ProductTile
+      key={i.product.id}
+      name={i.product.name}
+      price={i.price!.unitPriceMicros}
+      unit={i.product.saleUnit === 'kg' ? 'kg' : 'pièce'}
+      category={
+        i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
+      }
+      stock={i.stockState}
+      pinned={isPinned}
+      selected={pinEdit ? settings.pinned.includes(i.product.id) : weighId === i.product.id}
+      data-testid={`tile-${i.product.id}`}
+      onAdd={() => {
+        if (pinEdit) {
+          const has = settings.pinned.includes(i.product.id);
+          updateSettings({
+            pinned: has
+              ? settings.pinned.filter((x) => x !== i.product.id)
+              : [...settings.pinned, i.product.id],
+          });
+        } else pick(i.product.id);
+      }}
+    />
+  );
+
+  const panelLines = draft.lines.map((l, i) => {
+    const p = preview.lines[i];
+    const pl = p?.priced;
+    let detail = '';
+    const extra: { tare?: string; net?: string; origin?: string } = {};
+    if (pl && (l.kind === 'weight' || l.kind === 'label_weight')) {
+      detail = `${formatGrams(pl.netGrams ?? 0)} kg × ${eur(pl.unitPriceMicros ?? 0)}/kg`;
+      if (l.kind === 'weight') {
+        extra.tare = formatGrams(pl.tareGrams ?? 0);
+        extra.net = formatGrams(pl.netGrams ?? 0);
+      }
+      if (p?.origin) extra.origin = p.origin;
+    } else if (pl && l.kind === 'unit') {
+      detail = `${fmtQty(l.quantityMilli, 'piece')} × ${eur(pl.unitPriceMicros ?? 0)}`;
+    } else if (l.kind === 'free') detail = t('pos.line.free');
+    else if (l.kind === 'label_price') detail = t('pos.line.labelPrice');
+    return {
+      id: String(i),
+      name: p?.name ?? '',
+      detail,
+      total: pl?.totalMicros ?? 0,
+      voided: p?.cancelled ?? false,
+      ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
+      ...extra,
+    };
+  });
+
+  const ticket = (
+    <TicketPanel
+      number={String(nextNumber ?? 1)}
+      lines={panelLines}
+      discount={preview.totals?.discountMicros ?? 0}
+      onRemove={(index) => setDraft((d) => cancelLine(d, index))}
+      onHold={() => void hold()}
+      onDiscount={() => setDiscountPick({ scope: 'ticket' })}
+      onPay={() => {
+        if (activeCount(draft) === 0 || !preview.totals) {
+          setNotice({ tone: 'warning', text: t('pos.err.empty_ticket') });
+          return;
+        }
+        setPaying(true);
+      }}
+      data-testid="ticket-panel"
+    />
+  );
+
+  const lineOptions = [
+    { value: 'ticket', label: t('pos.discount.scope.ticket') },
+    ...draft.lines.flatMap((_, i) =>
+      preview.lines[i]?.cancelled
+        ? []
+        : [{ value: String(i), label: `${i + 1}. ${preview.lines[i]?.name ?? ''}` }],
+    ),
+  ];
+
+  return (
+    <Stack gap={4}>
+      {aside ? createPortal(ticket, aside) : ticket}
+      {toast && <Toast>{toast}</Toast>}
+      {notice && <Banner tone={notice.tone} title={notice.text} />}
+      {paying ? (
+        <PaymentView
+          total={total}
+          payments={draft.payments ?? []}
+          print={printReceipt}
+          busy={busy}
+          onPrintChange={setPrintReceipt}
+          onAddPartial={(p) => setDraft((d) => ({ ...d, payments: [...(d.payments ?? []), p] }))}
+          onValidate={(m, a) => void validate(m, a)}
+          onBack={() => {
+            setDraft((d) => {
+              const { payments: _drop, ...rest } = d;
+              void _drop;
+              return rest;
+            });
+            setPaying(false);
+          }}
+        />
+      ) : (
+        <>
+          <Inline justify="between" align="center">
+            <SegmentedControl
+              label={t('pos.mode')}
+              value={mode}
+              onChange={(v) => setMode(v === 'free' ? 'free' : 'catalogue')}
+              options={[
+                { value: 'catalogue', label: t('pos.mode.catalogue'), icon: 'grid' },
+                { value: 'free', label: t('pos.mode.free'), icon: 'edit' },
+              ]}
+            />
+            <Inline>
+              <Button variant="secondary" icon="pause" onClick={() => setHeldOpen(true)}>
+                {t('pos.held.open', { count: held?.length ?? 0 })}
+              </Button>
+              <Button
+                variant="ghost"
+                icon="x"
+                disabled={draft.lines.length === 0}
+                onClick={() => setAbandonOpen(true)}
+              >
+                {t('pos.abandon')}
+              </Button>
+            </Inline>
+          </Inline>
+          {mode === 'free' ? (
+            <FreeAmountPanel
+              categories={data.categories}
+              onAdd={(categoryId, amountMicros, vatBps) => {
+                setDraft((d) => addLine(d, { kind: 'free', categoryId, amountMicros, vatBps }));
+                setMode('catalogue');
+              }}
+            />
+          ) : (
+            <>
+              {weighItem?.price && (
+                <WeighPanel
+                  key={weighItem.product.id}
+                  name={weighItem.product.name}
+                  pricePerKg={weighItem.price.unitPriceMicros}
+                  vatBps={weighItem.product.vatBps}
+                  scale={devices.scale}
+                  containers={data.containers}
+                  onAdd={addWeight}
+                  onClose={() => setWeighId(null)}
+                />
+              )}
+              <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
+                <Stack gap={3}>
+                  {isManager && (
+                    <Toggle label={t('pos.pin.edit')} checked={pinEdit} onChange={setPinEdit} />
+                  )}
+                  {pinned.length === 0 ? (
+                    <small className="caption">{t('pos.pin.empty')}</small>
+                  ) : (
+                    <Inline>{pinned.map((i) => tile(i, true))}</Inline>
+                  )}
+                </Stack>
+              </Panel>
+              <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
+                <small className="caption">{t('pos.zone.dynamic.later')}</small>
+              </Panel>
+              <Panel title={t('pos.zone.catalogue')}>
+                <Stack gap={3}>
+                  <CategoryTabs
+                    categories={[t('pos.category.all'), ...data.categories]}
+                    active={category === ALL ? t('pos.category.all') : category}
+                    onSelect={(c) => setCategory(c === t('pos.category.all') ? ALL : c)}
+                  />
+                  <Inline align="end" gap={4}>
+                    <SearchField
+                      placeholder={t('pos.search')}
+                      aria-label={t('pos.search')}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <QuantityStepper label={t('pos.qty')} value={qty} min={1} onChange={setQty} />
+                  </Inline>
+                  {unpriced > 0 && (
+                    <Banner tone="info" title={t('pos.unpriced', { count: unpriced })} />
+                  )}
+                  {catalogue.length === 0 ? (
+                    <EmptyState icon="search" title={t('pos.catalogue.empty.title')}>
+                      {t('pos.catalogue.empty.body')}
+                    </EmptyState>
+                  ) : (
+                    <Inline data-testid="catalogue-grid">
+                      {catalogue.map((i) => tile(i, settings.pinned.includes(i.product.id)))}
+                    </Inline>
+                  )}
+                </Stack>
+              </Panel>
+            </>
+          )}
+          <ScaleSimulator scale={devices.scale} onChange={() => setTick((n) => n + 1)} />
+        </>
+      )}
+      {outOfStock && (
+        <Dialog
+          title={t('pos.oos.title')}
+          confirmLabel={t('pos.oos.confirm')}
+          onCancel={() => setOutOfStock(null)}
+          onConfirm={() => {
+            const run = outOfStock.run;
+            setOutOfStock(null);
+            run();
+          }}
+        >
+          {t('pos.oos.body', { name: outOfStock.name })}
+        </Dialog>
+      )}
+      {abandonOpen && (
+        <Dialog
+          danger
+          title={t('pos.abandon.title')}
+          confirmLabel={t('pos.abandon.confirm')}
+          onCancel={() => setAbandonOpen(false)}
+          onConfirm={() => void abandon()}
+        >
+          {t('pos.abandon.body')}
+        </Dialog>
+      )}
+      {heldOpen && (
+        <Dialog
+          title={t('pos.held.title')}
+          confirmLabel={t('pos.held.close')}
+          onCancel={() => setHeldOpen(false)}
+          onConfirm={() => setHeldOpen(false)}
+        >
+          <HeldTicketList
+            tickets={(held ?? []).map((h, i) => ({
+              id: h.id,
+              number: String(i + 1),
+              lines: activeCount(h.draft),
+              total: heldTotal(h.draft, data),
+              heldAt: heldTime(h.heldAt),
+            }))}
+            resumeDisabled={draft.lines.length > 0}
+            onResume={(id) => void resume(id)}
+            onCancelTicket={setCancelHeld}
+          />
+        </Dialog>
+      )}
+      {cancelHeld && (
+        <Dialog
+          danger
+          title={t('pos.held.cancel.title')}
+          confirmLabel={t('pos.held.cancel.confirm')}
+          onCancel={() => setCancelHeld(null)}
+          onConfirm={() => void dropHeld(cancelHeld)}
+        >
+          {t('pos.held.cancel.body')}
+        </Dialog>
+      )}
+      {discountPick && (
+        <Dialog
+          title={t('pos.discount.scope.title')}
+          confirmLabel={t('pos.discount.scope.next')}
+          onCancel={() => setDiscountPick(null)}
+          onConfirm={() => {
+            const scope = discountPick.scope === 'ticket' ? 'ticket' : Number(discountPick.scope);
+            setDiscountPick(null);
+            setDiscount({ scope, mode: 'percent', value: '' });
+          }}
+        >
+          <Select
+            label={t('pos.discount.scope')}
+            options={lineOptions}
+            value={discountPick.scope}
+            onChange={(e) => setDiscountPick({ scope: e.target.value })}
+          />
+        </Dialog>
+      )}
+      {discount && (
+        <DiscountDialog
+          mode={discount.mode}
+          value={discount.value}
+          onModeChange={(m) => setDiscount({ ...discount, mode: m, value: '' })}
+          onValueChange={(v) => setDiscount({ ...discount, value: v })}
+          {...discountView}
+          onConfirm={applyDiscount}
+          onCancel={() => setDiscount(null)}
+        />
+      )}
+    </Stack>
+  );
+}
+
+const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function heldTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Paris',
+  });
+}
+
+function heldTotal(d: TicketDraft, data: PosData): number {
+  return previewDraft(d, data).totals?.totalMicros ?? 0;
+}

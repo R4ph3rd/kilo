@@ -1,8 +1,20 @@
-import { newId, type User } from '@kilo/core';
+import {
+  newId,
+  type CashDrawer,
+  type ScaleReader,
+  type TicketPrinter,
+  type User,
+} from '@kilo/core';
 import {
   CachedLookup,
   createKilo,
+  IndexedDbDraftStore,
   IndexedDbEventStore,
+  MemoryDraftStore,
+  openDraftDb,
+  SimulatedDrawer,
+  SimulatedScale,
+  type DraftStore,
   OpenFoodFactsLookup,
   openKiloDb,
   type EventStore,
@@ -44,6 +56,14 @@ export interface Session {
   signOut: () => void;
 }
 
+/** Device ports of the till. Simulators until a hardware model is chosen. */
+export interface Devices {
+  scale: ScaleReader;
+  drawer: CashDrawer;
+  /** Null: the screen prints through the browser (app/print.tsx). */
+  printer: TicketPrinter | null;
+}
+
 export interface Services {
   /** Null while the local database opens. Never depends on the network. */
   store: EventStore | null;
@@ -59,6 +79,12 @@ export interface Services {
   actor: string;
   /** Increments after every command and when the store head moves. */
   version: number;
+  /** Scale, drawer and printer ports. */
+  devices: Devices;
+  /** Current time, UTC ISO 8601 (the injected clock in tests). */
+  now: () => string;
+  /** Held tickets: drafts outside the event log. */
+  drafts: DraftStore;
   session: Session;
   sync: SyncInfo;
   syncSettings: SyncSettings;
@@ -73,7 +99,14 @@ const offlineLookup: ProductLookup = {
   lookup: async () => ({ status: 'unavailable', reason: 'offline' }),
 };
 
+const defaultNow = () => new Date().toISOString();
 const DEFAULT_SETTINGS: SyncSettings = { url: '', token: '', storeId: 'store-local' };
+
+const defaultDevices: Devices = {
+  scale: new SimulatedScale(),
+  drawer: new SimulatedDrawer(),
+  printer: null,
+};
 
 const ServicesContext = createContext<Services>({
   store: null,
@@ -83,6 +116,9 @@ const ServicesContext = createContext<Services>({
   lookup: offlineLookup,
   actor: 'system',
   version: 0,
+  devices: defaultDevices,
+  now: () => new Date().toISOString(),
+  drafts: new MemoryDraftStore(),
   session: { user: null, signIn: () => {}, signOut: () => {} },
   sync: { state: 'offline', pending: 0 },
   syncSettings: DEFAULT_SETTINGS,
@@ -150,6 +186,8 @@ export function ServicesProvider({
   transport: injectedTransport,
   syncIntervalMs = SYNC_INTERVAL_MS,
   clock,
+  devices: injectedDevices,
+  drafts: injectedDrafts,
   children,
 }: {
   store?: EventStore;
@@ -162,6 +200,10 @@ export function ServicesProvider({
   transport?: SyncTransport;
   syncIntervalMs?: number;
   clock?: () => string;
+  /** Replaces the simulated scale, drawer and printer (tests). */
+  devices?: Partial<Devices>;
+  /** Replaces the IndexedDB draft store (tests). */
+  drafts?: DraftStore;
   children: ReactNode;
 }) {
   const [store, setStore] = useState<EventStore | null>(injected ?? null);
@@ -196,6 +238,25 @@ export function ServicesProvider({
 
   const current = injected ?? store;
   const actor = user?.id ?? 'system';
+  const devices = useMemo<Devices>(
+    () => ({ ...defaultDevices, ...injectedDevices }),
+    [injectedDevices],
+  );
+  const [openedDrafts, setOpenedDrafts] = useState<DraftStore | null>(null);
+  useEffect(() => {
+    if (injectedDrafts || typeof indexedDB === 'undefined') return;
+    let cancelled = false;
+    openDraftDb()
+      .then((db) => {
+        if (!cancelled) setOpenedDrafts(new IndexedDbDraftStore(db));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [injectedDrafts]);
+  const fallbackDrafts = useMemo(() => new MemoryDraftStore(), []);
+  const drafts = injectedDrafts ?? openedDrafts ?? fallbackDrafts;
   const kilo = useMemo(
     () =>
       current && user
@@ -203,6 +264,7 @@ export function ServicesProvider({
             store: current,
             clock: clock ?? (() => new Date().toISOString()),
             actor,
+            role: user.role,
           })
         : null,
     [current, user, actor, clock],
@@ -285,6 +347,9 @@ export function ServicesProvider({
         lookup: lookupValue,
         actor,
         version,
+        devices,
+        now: clock ?? defaultNow,
+        drafts,
         session,
         sync,
         syncSettings: settings,

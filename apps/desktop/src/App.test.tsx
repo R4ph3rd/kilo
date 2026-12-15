@@ -35,7 +35,9 @@ describe('App shell', () => {
 
   it('navigation switches sections', async () => {
     renderApp();
-    expect(screen.getByRole('heading', { name: t('empty.sale.title') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: t('pos.catalogue.empty.title') }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Stock/ }));
     expect(
       await screen.findByRole('heading', { name: t('empty.stock.title') }),

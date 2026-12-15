@@ -1,0 +1,357 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../../i18n';
+import { burst, GTIN_A } from '../../test/helpers';
+import { CASHIER, makeRig, renderPos, weigh, type Rig } from '../../test/pos';
+
+let rig: Rig;
+beforeEach(async () => {
+  rig = await makeRig();
+});
+
+const tile = (id: string) => screen.findByTestId(`tile-${id}`);
+const pay = () => screen.getByRole('button', { name: /^Encaisser/ });
+
+async function sales() {
+  return rig.kilo.queries.salesOfDay('2026-01-05');
+}
+
+describe('Vente', () => {
+  it('sells units, takes cash and opens the drawer', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(await tile(rig.seed.lentilles));
+    const panel = screen.getByTestId('ticket-panel');
+    expect(within(panel).getByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(within(panel).getAllByText(/5,00/).length).toBeGreaterThan(0);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(await screen.findByText(/Ticket n° 1 validé/)).toBeInTheDocument();
+    const [v] = await sales();
+    expect(v!.sale.totalMicros).toBe(5_000_000);
+    expect(v!.sale.payments).toEqual([{ method: 'cash', amountMicros: 5_000_000 }]);
+    expect(rig.drawer.opens).toEqual(['sale']);
+  });
+
+  it('adds a quantity chosen with the stepper', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('button', { name: /plus|\+|Augmenter/i }));
+    await user.click(await tile(rig.seed.lentilles));
+    expect(within(screen.getByTestId('ticket-panel')).getAllByText(/5,00/).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('scans a GTIN and adds the product', async () => {
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    burst(GTIN_A);
+    expect(
+      await within(screen.getByTestId('ticket-panel')).findByText('Lentilles vertes 500 g'),
+    ).toBeInTheDocument();
+  });
+
+  it('weight mode records the scale reading untouched and only when stable', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.tomates));
+    const panel = await screen.findByTestId('weigh-panel');
+    weigh(rig, 742, false);
+    const add = within(panel).getByRole('button', { name: /Ajouter|Valider/ });
+    expect(add).toBeDisabled();
+    weigh(rig, 742, true);
+    await waitFor(() => expect(add).toBeEnabled());
+    expect(within(panel).getAllByText(/0,742/).length).toBeGreaterThan(0);
+    await user.click(add);
+    const line = within(screen.getByTestId('ticket-panel'));
+    expect(line.getAllByText(/0,742/).length).toBeGreaterThan(0);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const [v] = await sales();
+    expect(v!.sale.lines[0]!.grossGrams).toBe(742);
+    expect(v!.sale.lines[0]!.totalMicros).toBe(2_970_000);
+  });
+
+  it('bulk mode takes a container tare', async () => {
+    await rig.kilo.createContainer({ code: 'BOC1', label: 'Bocal 1 L', tareGrams: 250 });
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.tomates));
+    const panel = await screen.findByTestId('weigh-panel');
+    await user.click(await within(panel).findByRole('radio', { name: /Bocal 1 L/ }));
+    weigh(rig, 1250);
+    await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
+    const sale = within(screen.getByTestId('ticket-panel'));
+    expect(sale.getAllByText(/Tare 0,250/).length).toBeGreaterThan(0);
+    expect(sale.getAllByText(/Net 1,000/).length).toBeGreaterThan(0);
+  });
+
+  it('bulk mode takes a typed tare', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.tomates));
+    const panel = await screen.findByTestId('weigh-panel');
+    await user.type(within(panel).getByLabelText(t('pos.weigh.typedTare')), '0,412');
+    weigh(rig, 1154);
+    await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
+    expect(
+      within(screen.getByTestId('ticket-panel')).getAllByText(/Net 0,742/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('free amount on a category', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('button', { name: t('pos.mode.free') }));
+    const panel = await screen.findByTestId('free-panel');
+    for (const k of ['4', ',', '5', '0'])
+      await user.click(within(panel).getByRole('button', { name: k }));
+    await user.click(within(panel).getByRole('button', { name: /Ajouter 4,50/ }));
+    expect(within(screen.getByTestId('ticket-panel')).getAllByText(/4,50/).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it.each([
+    ['price', '212345000450', 4_500_000],
+    ['weight', '212345000742', 2_970_000],
+  ] as const)('weighed label scan with the %s layout', async (layout, d12, total) => {
+    const user = userEvent.setup();
+    const { unmount } = renderPos(rig, 'prices');
+    await user.selectOptions(
+      await screen.findByLabelText(t('pos.prices.product')),
+      rig.seed.tomates,
+    );
+    await user.type(await screen.findByLabelText(/Code article/), '12345');
+    await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
+    if (layout === 'weight')
+      await user.click(screen.getByRole('button', { name: t('pos.labels.layout.weight') }));
+    unmount();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    burst(withCheck(d12));
+    const line = within(screen.getByTestId('ticket-panel'));
+    expect(await line.findByText('Tomates grappe')).toBeInTheDocument();
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const [v] = await sales();
+    const l = v!.sale.lines[0]!;
+    if (layout === 'price') expect(l.totalMicros).toBe(total);
+    else {
+      expect(l.grossGrams).toBe(742);
+      expect(l.totalMicros).toBe(total);
+    }
+  });
+
+  it('asks before selling an out-of-stock product', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    expect(await tile(rig.seed.riz)).toHaveAttribute('data-stock', 'out');
+    await user.click(await tile(rig.seed.riz));
+    const dlg = within(screen.getByRole('dialog'));
+    expect(dlg.getByText(t('pos.oos.title'))).toBeInTheDocument();
+    await user.click(dlg.getByRole('button', { name: t('pos.oos.confirm') }));
+    expect(await screen.findByTestId('weigh-panel')).toBeInTheDocument();
+  });
+
+  it('cancelling the out-of-stock dialog adds nothing', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.riz));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByTestId('weigh-panel')).toBeNull();
+  });
+
+  it('cancels a line and keeps it visible', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(
+      within(screen.getByTestId('ticket-panel')).getByRole('button', {
+        name: /Retirer|Supprimer|Annuler/i,
+      }),
+    );
+    expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
+  });
+
+  it('applies a percent discount to the ticket', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(screen.getByRole('button', { name: /Remise/ }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('pos.discount.scope.next'),
+      }),
+    );
+    const dlg = within(screen.getByRole('dialog'));
+    await user.click(dlg.getByRole('button', { name: '1' }));
+    await user.click(dlg.getByRole('button', { name: '0' }));
+    await user.click(dlg.getByRole('button', { name: /Appliquer/ }));
+    expect(await screen.findByText(/−0,25/)).toBeInTheDocument();
+    expect(pay()).toHaveTextContent('2,25');
+  });
+
+  it('applies a line discount', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(screen.getByRole('button', { name: /Remise/ }));
+    await user.selectOptions(
+      within(screen.getByRole('dialog')).getByLabelText(t('pos.discount.scope')),
+      '0',
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('pos.discount.scope.next'),
+      }),
+    );
+    const dlg = within(screen.getByRole('dialog'));
+    await user.click(dlg.getByRole('button', { name: 'Montant' }));
+    await user.click(dlg.getByRole('button', { name: '1' }));
+    await user.click(dlg.getByRole('button', { name: /Appliquer/ }));
+    expect(pay()).toHaveTextContent('1,50');
+  });
+
+  it('holds a ticket and resumes it', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(screen.getByRole('button', { name: /En attente$/ }));
+    expect(await screen.findByText('Ticket vide')).toBeInTheDocument();
+    expect((await rig.drafts.list()).length).toBe(1);
+    await user.click(await screen.findByRole('button', { name: /En attente \(1\)/ }));
+    await user.click(await screen.findByRole('button', { name: /Reprendre/ }));
+    expect(
+      await within(screen.getByTestId('ticket-panel')).findByText('Lentilles vertes 500 g'),
+    ).toBeInTheDocument();
+    expect((await rig.drafts.list()).length).toBe(0);
+  });
+
+  it('abandons a ticket with lines and records it', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(screen.getByRole('button', { name: t('pos.abandon') }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('pos.abandon.confirm') }),
+    );
+    await screen.findByText(t('pos.abandon.done'));
+    const events = await rig.store.byType('sale.abandoned');
+    expect(events).toHaveLength(1);
+  });
+
+  it('split payment: card part then cash for the rest', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: t('pos.pay.split') }));
+    const dlg = within(screen.getByRole('dialog'));
+    await user.click(dlg.getByRole('button', { name: '2' }));
+    await user.click(dlg.getByRole('button', { name: /Ajouter 2,00/ }));
+    expect(await screen.findByText(/Reste à payer : 3,00/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const [v] = await sales();
+    expect(v!.sale.payments).toEqual([
+      { method: 'card', amountMicros: 2_000_000 },
+      { method: 'cash', amountMicros: 3_000_000 },
+    ]);
+  });
+
+  it('pays by card without opening the drawer, and prints the ticket on request', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(pay());
+    await user.click(screen.getByRole('switch', { name: t('pos.pay.print') }));
+    await user.click(screen.getByRole('button', { name: 'Carte' }));
+    await user.click(screen.getByRole('button', { name: 'Paiement accepté' }));
+    await screen.findByText(/validé/);
+    expect(rig.drawer.opens).toEqual([]);
+    expect(rig.printer.printed).toHaveLength(1);
+    expect(rig.printer.printed[0]!.totalInclVat).toBe(2_500_000);
+  });
+
+  it('does not print by default', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: 'Chèque' }));
+    await user.click(screen.getByRole('button', { name: 'Chèque reçu' }));
+    await screen.findByText(/validé/);
+    expect(rig.printer.printed).toHaveLength(0);
+  });
+
+  it('manager pins a tile; the cashier sees it', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('switch', { name: t('pos.pin.edit') }));
+    await user.click(await tile(rig.seed.lentilles));
+    expect(
+      within(screen.getByTestId('pinned-zone')).getByText('Lentilles vertes 500 g'),
+    ).toBeInTheDocument();
+    await waitFor(async () => expect(await rig.store.byType('settings.changed')).toHaveLength(1));
+    unmount();
+    renderPos(rig, 'sale', CASHIER);
+    expect(
+      await within(await screen.findByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: t('pos.pin.edit') })).toBeNull();
+  });
+
+  it('the grid does not change while a ticket is open (property)', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const grid = await screen.findByTestId('catalogue-grid');
+    const ids = () =>
+      within(grid)
+        .getAllByTestId(/^tile-/)
+        .map((e) => e.dataset.testid);
+    const before = ids();
+    await user.click(await tile(rig.seed.lentilles));
+    // random arrivals and price changes while the ticket is open
+    const k = rig.kilo;
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 6; i++) {
+      const ids3 = [rig.seed.lentilles, rig.seed.tomates, rig.seed.riz];
+      const id = ids3[Math.floor(rnd() * 3)]!;
+      await act(async () => {
+        await k.setManualPrice(id, 1_000_000 + Math.floor(rnd() * 900) * 10_000);
+        if (i === 3)
+          await k.createProduct({
+            name: `Aaa nouveau ${i}`,
+            category: 'Épicerie',
+            kind: 'packaged',
+            saleUnit: 'piece',
+            vatBps: 550,
+            allergens: [],
+          });
+      });
+      await waitFor(() => expect(ids().slice(0, before.length)).toEqual(before));
+    }
+  });
+});
+
+/** Appends the EAN-13 check digit to 12 digits. */
+function withCheck(d12: string): string {
+  let s = 0;
+  for (let i = 0; i < 12; i++) s += Number(d12[i]) * (i % 2 === 0 ? 1 : 3);
+  return d12 + String((10 - (s % 10)) % 10);
+}

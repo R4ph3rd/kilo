@@ -7,12 +7,14 @@ import {
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { EventStore, ProductLookup, SyncTransport } from '@kilo/db';
+import type { DraftStore, EventStore, ProductLookup, SyncTransport } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
 import { PrintProvider, usePrint } from './app/print';
+import { ASIDE_ID } from './app/aside';
+import type { Devices } from './app/services';
 import { ServicesProvider, useServices } from './app/services';
 import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
@@ -22,10 +24,17 @@ import { StorageError } from './features/auth/StorageError';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
 import { RegisterScreen } from './features/register/RegisterScreen';
+import { ClosingScreen } from './features/pos/ClosingScreen';
+import { PricesScreen } from './features/pos/PricesScreen';
+import { ReturnsScreen } from './features/pos/ReturnsScreen';
+import { SaleScreen } from './features/pos/SaleScreen';
+import { TicketPrintView } from './features/pos/TicketPrintView';
 import { StockScreen } from './features/stock/StockScreen';
 
 const ICONS: Record<Route, IconName> = {
   sale: 'grid',
+  returns: 'return',
+  closing: 'lock',
   reception: 'truck',
   stock: 'box',
   prices: 'tag',
@@ -48,6 +57,10 @@ function Section({ route }: { route: Route }) {
   if (route === 'reception') return <ReceivingScreen />;
   if (route === 'stock') return <StockScreen />;
   if (route === 'register') return <RegisterScreen />;
+  if (route === 'sale') return <SaleScreen />;
+  if (route === 'returns') return <ReturnsScreen />;
+  if (route === 'closing') return <ClosingScreen />;
+  if (route === 'prices') return <PricesScreen />;
   return (
     <EmptyState icon={ICONS[route]} title={t(`empty.${route}.title` as MessageKey)}>
       {t(`empty.${route}.body` as MessageKey)}
@@ -60,7 +73,7 @@ function Shell() {
   const route = useRoute();
   const sync = useSync();
   const { session } = useServices();
-  const { printing } = usePrint();
+  const { printing, ticket } = usePrint();
   useTheme();
   const role = session.user?.role;
   const items = ROUTES.filter((id) => role !== undefined && canOpen(role, id)).map((id) => ({
@@ -68,11 +81,13 @@ function Shell() {
     label: t(`nav.${id}` as MessageKey),
     icon: ICONS[id],
   }));
+  if (ticket) return <TicketPrintView />;
   // A print view replaces the whole shell so the paper carries only the document.
   if (printing) return <Section route={route} />;
   return (
     <PageLayout
       nav={<SideNav items={items} active={route} onSelect={(id) => navigate(id as Route)} />}
+      aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
       top={
         <TopBar
           title={t(`nav.${route}` as MessageKey)}
@@ -102,6 +117,8 @@ export function App({
   initialUser,
   transport,
   device,
+  devices,
+  drafts,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
@@ -111,6 +128,10 @@ export function App({
   /** Test hook: replaces the HTTP sync transport. */
   transport?: SyncTransport;
   device?: string;
+  /** Test hook: replaces the simulated scale, drawer and printer. */
+  devices?: Partial<Devices>;
+  /** Test hook: replaces the IndexedDB draft store. */
+  drafts?: DraftStore;
 }) {
   return (
     <ServicesProvider
@@ -120,6 +141,8 @@ export function App({
       initialUser={initialUser}
       transport={transport}
       device={device}
+      devices={devices}
+      drafts={drafts}
     >
       <PrintProvider>
         <AuthGate>
