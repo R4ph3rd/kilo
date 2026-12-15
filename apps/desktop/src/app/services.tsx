@@ -1,4 +1,4 @@
-import type { CashDrawer, ScaleReader, TicketPrinter, User } from '@kilo/core';
+import type { CashDrawer, LabelPrinter, ScaleReader, TicketPrinter, User } from '@kilo/core';
 import {
   CachedLookup,
   createKilo,
@@ -76,6 +76,8 @@ export interface Devices {
   drawer: CashDrawer;
   /** Null: the screen prints through the browser (app/print.tsx). */
   printer: TicketPrinter | null;
+  /** Null: the Étiquettes screen prints through the browser (features/labels/browserPrinter.ts). */
+  labelPrinter: LabelPrinter | null;
 }
 
 export interface Services {
@@ -130,6 +132,7 @@ const defaultDevices: Devices = {
   scale: new SimulatedScale(),
   drawer: new SimulatedDrawer(),
   printer: null,
+  labelPrinter: null,
 };
 
 const ServicesContext = createContext<Services>({
