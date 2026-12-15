@@ -1,0 +1,85 @@
+import { cx, type CommonProps } from '../../internal/cx';
+import { Button } from '../Button/Button';
+import { EmptyState } from '../EmptyState/EmptyState';
+import { eur } from '../eur/eur';
+import { TicketLine, type TicketLineProps } from '../TicketLine/TicketLine';
+
+/** A ticket line. The optional `id` is used as the React key (falls back to the index). */
+export type TicketPanelLine = Omit<TicketLineProps, 'onRemove'> & { id?: string };
+
+export interface TicketPanelProps extends CommonProps {
+  number: string;
+  lines?: TicketPanelLine[];
+  discount?: number;
+  onPay?: () => void;
+  onHold?: () => void;
+  onDiscount?: () => void;
+  /** Called with the line index and, when the line has one, its id. */
+  onRemove?: (index: number, id?: string) => void;
+}
+
+export function TicketPanel({
+  number,
+  lines = [],
+  discount = 0,
+  onPay,
+  onHold,
+  onDiscount,
+  onRemove,
+  className,
+  id,
+  'data-testid': testId,
+}: TicketPanelProps) {
+  const active = lines.filter((l) => !l.voided);
+  const total = active.reduce((s, l) => s + Math.round(l.total * 100), 0) / 100 - discount;
+  return (
+    <aside
+      className={cx('kl-ticket', className)}
+      id={id}
+      data-testid={testId}
+      aria-label="Ticket en cours"
+    >
+      <header>
+        <b className="heading">Ticket {number}</b>
+        <span className="caption">{active.length} lignes</span>
+      </header>
+      <div className="kl-ticket__lines">
+        {lines.length ? (
+          lines.map((l, i) => {
+            const { id: lineId, ...line } = l;
+            return (
+              <TicketLine key={lineId ?? i} {...line} onRemove={() => onRemove?.(i, lineId)} />
+            );
+          })
+        ) : (
+          <EmptyState icon="scan" title="Ticket vide">
+            Scannez un article ou touchez une tuile.
+          </EmptyState>
+        )}
+      </div>
+      <footer>
+        {discount > 0 && (
+          <div className="kl-ticket__row">
+            <span>Remise</span>
+            <span>−{eur(discount)}</span>
+          </div>
+        )}
+        <div className="kl-ticket__total">
+          <span className="heading">Total</span>
+          <output className="display-lg">{eur(total)}</output>
+        </div>
+        <div className="kl-ticket__aux">
+          <Button variant="secondary" icon="pause" onClick={onHold} disabled={!lines.length}>
+            En attente
+          </Button>
+          <Button variant="secondary" icon="percent" onClick={onDiscount} disabled={!lines.length}>
+            Remise
+          </Button>
+        </div>
+        <Button variant="pay" size="xl" block onClick={onPay} disabled={!lines.length}>
+          Encaisser {eur(total)}
+        </Button>
+      </footer>
+    </aside>
+  );
+}

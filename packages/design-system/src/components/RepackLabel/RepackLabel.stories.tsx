@@ -1,0 +1,23 @@
+import type { Meta, StoryObj } from '@storybook/react';
+import { RepackLabel } from './RepackLabel';
+
+const meta = {
+  title: 'Pricing and labels/RepackLabel',
+  component: RepackLabel,
+  tags: ['autodocs'],
+} satisfies Meta<typeof RepackLabel>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  args: {
+    name: 'Muesli maison',
+    weight: '0,500',
+    price: 4.9,
+    pricePerKg: 9.8,
+    dlc: '15/03/2027',
+    lot: 'INT-1215',
+    ingredients: 'flocons d’avoine, raisins secs, noisettes',
+    allergens: 'gluten, fruits à coque',
+  },
+};

@@ -1,0 +1,32 @@
+import type { Meta, StoryObj } from '@storybook/react';
+import { ScaleReadout } from './ScaleReadout';
+
+const meta = {
+  title: 'Checkout/ScaleReadout',
+  component: ScaleReadout,
+  tags: ['autodocs'],
+} satisfies Meta<typeof ScaleReadout>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Stable: Story = {
+  args: { product: 'Lentilles vertes', weight: '0,742', pricePerKg: 6.3, total: 4.67 },
+};
+export const Settling: Story = {
+  args: {
+    product: 'Lentilles vertes',
+    weight: '0,738',
+    pricePerKg: 6.3,
+    total: 4.65,
+    stable: false,
+  },
+};
+export const WithTare: Story = {
+  args: {
+    product: 'Lentilles vertes',
+    weight: '0,742',
+    tare: '0,412',
+    pricePerKg: 6.3,
+    total: 4.67,
+  },
+};
