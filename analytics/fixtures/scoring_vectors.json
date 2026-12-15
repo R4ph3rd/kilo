@@ -1,0 +1,5812 @@
+[
+  {
+    "id": "pop-single-product",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "One product in category with sales: popularity 1"
+  },
+  {
+    "id": "pop-normalised-by-max",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "c",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        },
+        {
+          "id": "c",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    "rationale": "Popularity is quantity divided by category max"
+  },
+  {
+    "id": "pop-recent-weighted",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "recent",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "old",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "recent",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "old",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        }
+      ],
+      "dynamic": [
+        "recent",
+        "old"
+      ]
+    },
+    "rationale": "Last 3 days weigh double: sales concentrated recently beat equal total spread"
+  },
+  {
+    "id": "pop-all-zero",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Category max is 0: popularity 0 for all, no division by zero"
+  },
+  {
+    "id": "pop-two-categories",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "c",
+          "category": "fruits",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "d",
+          "category": "fruits",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        },
+        {
+          "id": "c",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "d",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "c",
+        "b",
+        "d"
+      ]
+    },
+    "rationale": "Normalisation is per category, not global"
+  },
+  {
+    "id": "pop-decimal-kg",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1.25",
+            "1.25",
+            "1.25",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5",
+            "0.5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0.75",
+            "0.75",
+            "0.75",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25",
+            "0.25"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.557692",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.278846"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Fractional kg quantities"
+  },
+  {
+    "id": "arrival-0h",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "0",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "1.000000",
+          "clearance": "0.000000",
+          "score": "0.300000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Arrival component at delivery"
+  },
+  {
+    "id": "arrival-18h",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "18",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.750000",
+          "clearance": "0.000000",
+          "score": "0.225000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Arrival component 18 h"
+  },
+  {
+    "id": "arrival-36h",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "36",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.500000",
+          "clearance": "0.000000",
+          "score": "0.150000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Arrival component mid-window"
+  },
+  {
+    "id": "arrival-72h",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "72",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Arrival component exactly 72 h"
+  },
+  {
+    "id": "arrival-100h",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "100",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Arrival component past 72 h"
+  },
+  {
+    "id": "arrival-none",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "No delivery known: arrival 0"
+  },
+  {
+    "id": "clearance-fresh-3",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "3"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance at fresh threshold: 0"
+  },
+  {
+    "id": "clearance-fresh-1.5",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "1.5"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.500000",
+          "score": "0.100000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance half-way fresh: 0.5"
+  },
+  {
+    "id": "clearance-fresh-0",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "0"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "1.000000",
+          "score": "0.200000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance DLC today: 1"
+  },
+  {
+    "id": "clearance-fresh--2",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "-2"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "1.000000",
+          "score": "0.200000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance past DLC: 1"
+  },
+  {
+    "id": "clearance-dry-10",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance at dry threshold: 0"
+  },
+  {
+    "id": "clearance-dry-5",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "5"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.500000",
+          "score": "0.100000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance half-way dry: 0.5"
+  },
+  {
+    "id": "clearance-dry-2",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "2"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.800000",
+          "score": "0.160000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance dry DLC in 2 days"
+  },
+  {
+    "id": "clearance-fresh-5",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "5"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance fresh with 5 days: 0"
+  },
+  {
+    "id": "clearance-dry-4",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": "4"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.600000",
+          "score": "0.120000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Clearance dry product 4 days: still ramping"
+  },
+  {
+    "id": "clearance-no-dlc",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Product without DLC: clearance 0"
+  },
+  {
+    "id": "cold-start-rank",
+    "inputs": {
+      "store_history_days": 5,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50"
+          ],
+          "hours_since_delivery": "10",
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "30",
+          "days_to_dlc": null
+        },
+        {
+          "id": "c",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "60",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.861111",
+          "clearance": "0.000000",
+          "score": "0.758333"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.583333",
+          "clearance": "0.000000",
+          "score": "0.425000"
+        },
+        {
+          "id": "c",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.166667",
+          "clearance": "0.000000",
+          "score": "0.050000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    "rationale": "Under 14 days: popularity = arrival rank, most recent = 1, oldest = 0"
+  },
+  {
+    "id": "cold-start-ignores-sales",
+    "inputs": {
+      "store_history_days": 13,
+      "products": [
+        {
+          "id": "big-seller",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99"
+          ],
+          "hours_since_delivery": "70",
+          "days_to_dlc": null
+        },
+        {
+          "id": "fresh-in",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "1",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "big-seller",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.027778",
+          "clearance": "0.000000",
+          "score": "0.008333"
+        },
+        {
+          "id": "fresh-in",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.986111",
+          "clearance": "0.000000",
+          "score": "0.795833"
+        }
+      ],
+      "dynamic": [
+        "fresh-in",
+        "big-seller"
+      ]
+    },
+    "rationale": "Cold start ignores sales history even when present"
+  },
+  {
+    "id": "cold-start-single",
+    "inputs": {
+      "store_history_days": 0,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "40",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.444444",
+          "clearance": "0.000000",
+          "score": "0.633333"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Cold start, single product in category: popularity 1"
+  },
+  {
+    "id": "cold-start-tie-arrival",
+    "inputs": {
+      "store_history_days": 3,
+      "products": [
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "12",
+          "days_to_dlc": null
+        },
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "12",
+          "days_to_dlc": null
+        },
+        {
+          "id": "c",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "30",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.833333",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.833333",
+          "clearance": "0.000000",
+          "score": "0.750000"
+        },
+        {
+          "id": "c",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.583333",
+          "clearance": "0.000000",
+          "score": "0.175000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    "rationale": "Cold start: equal delivery hours ranked by id"
+  },
+  {
+    "id": "cold-start-no-delivery-last",
+    "inputs": {
+      "store_history_days": 3,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "20",
+          "days_to_dlc": null
+        },
+        {
+          "id": "c",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "50",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.000000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.722222",
+          "clearance": "0.000000",
+          "score": "0.716667"
+        },
+        {
+          "id": "c",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.305556",
+          "clearance": "0.000000",
+          "score": "0.341667"
+        }
+      ],
+      "dynamic": [
+        "b",
+        "c",
+        "a"
+      ]
+    },
+    "rationale": "Cold start: product without delivery ranks last"
+  },
+  {
+    "id": "cold-start-boundary-14",
+    "inputs": {
+      "store_history_days": 14,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": "1",
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": "60",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.111111",
+          "arrival": "0.986111",
+          "clearance": "0.000000",
+          "score": "0.351389"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.166667",
+          "clearance": "0.000000",
+          "score": "0.550000"
+        }
+      ],
+      "dynamic": [
+        "b",
+        "a"
+      ]
+    },
+    "rationale": "Exactly 14 days of history is NOT cold start"
+  },
+  {
+    "id": "cold-start-boundary-13",
+    "inputs": {
+      "store_history_days": 13,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": "1",
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": "60",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.986111",
+          "clearance": "0.000000",
+          "score": "0.795833"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.166667",
+          "clearance": "0.000000",
+          "score": "0.050000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "13 days of history is cold start"
+  },
+  {
+    "id": "weekday-applies",
+    "inputs": {
+      "store_history_days": 57,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "15",
+          "daily_avg": "10"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.666667",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.333333"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "History 57 days: weekday factor 1.5 multiplies weighted quantity"
+  },
+  {
+    "id": "weekday-not-yet",
+    "inputs": {
+      "store_history_days": 56,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "15",
+          "daily_avg": "10"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "History exactly 56 days: weekday factor not applied"
+  },
+  {
+    "id": "weekday-cap-high",
+    "inputs": {
+      "store_history_days": 90,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "50",
+          "daily_avg": "10"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Weekday ratio 5 capped to 2"
+  },
+  {
+    "id": "weekday-cap-low",
+    "inputs": {
+      "store_history_days": 90,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "1",
+          "daily_avg": "10"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Weekday ratio 0.1 capped to 0.5"
+  },
+  {
+    "id": "weekday-zero-average",
+    "inputs": {
+      "store_history_days": 90,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "0",
+          "daily_avg": "0"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "b",
+        "a"
+      ]
+    },
+    "rationale": "Daily average 0: factor 1, no division by zero"
+  },
+  {
+    "id": "weekday-below-one",
+    "inputs": {
+      "store_history_days": 90,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "8",
+          "daily_avg": "10"
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null,
+          "weekday_avg": "10",
+          "daily_avg": "10"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "0.800000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.400000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "b",
+        "a"
+      ]
+    },
+    "rationale": "Weekday ratio 0.8 reduces popularity"
+  },
+  {
+    "id": "stockout-excluded",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "gone",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50",
+            "50"
+          ],
+          "hours_since_delivery": "0",
+          "days_to_dlc": "0"
+        },
+        {
+          "id": "ok",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "gone",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "ok",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "ok"
+      ]
+    },
+    "rationale": "Zero stock: eligible=false, never selected"
+  },
+  {
+    "id": "stockout-not-in-normalisation",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "gone",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "gone",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Out-of-stock best seller does not set the category max"
+  },
+  {
+    "id": "stockout-negative-theoretical",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "neg",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "-2",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "ok",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "neg",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "ok",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "ok"
+      ]
+    },
+    "rationale": "Negative theoretical stock counts as out of stock"
+  },
+  {
+    "id": "stockout-cold-start-rank",
+    "inputs": {
+      "store_history_days": 4,
+      "products": [
+        {
+          "id": "gone",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "1",
+          "days_to_dlc": null
+        },
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "20",
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": "40",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "gone",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.722222",
+          "clearance": "0.000000",
+          "score": "0.716667"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.000000",
+          "arrival": "0.444444",
+          "clearance": "0.000000",
+          "score": "0.133333"
+        }
+      ],
+      "dynamic": [
+        "a",
+        "b"
+      ]
+    },
+    "rationale": "Cold start rank ignores out-of-stock products"
+  },
+  {
+    "id": "all-out-of-stock",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "b",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        }
+      ],
+      "dynamic": []
+    },
+    "rationale": "Everything out of stock: empty dynamic zone"
+  },
+  {
+    "id": "tiny-stock-eligible",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0.001",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "a"
+      ]
+    },
+    "rationale": "Stock 0.001 kg is still eligible"
+  },
+  {
+    "id": "dlc-pressure-beats-popularity",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "expiring",
+          "category": "fruits",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": "100",
+          "days_to_dlc": "0"
+        },
+        {
+          "id": "seller",
+          "category": "fruits",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "hours_since_delivery": "100",
+          "days_to_dlc": "5"
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "expiring",
+          "eligible": true,
+          "popularity": "0.666667",
+          "arrival": "0.000000",
+          "clearance": "1.000000",
+          "score": "0.533333"
+        },
+        {
+          "id": "seller",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "expiring",
+        "seller"
+      ]
+    },
+    "rationale": "Fresh lot at DLC today (0.2 + arrival) outranks mid seller"
+  },
+  {
+    "id": "new-arrival-beats-seller",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "new",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": "0",
+          "days_to_dlc": null
+        },
+        {
+          "id": "best",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": "200",
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "new",
+          "eligible": true,
+          "popularity": "0.100000",
+          "arrival": "1.000000",
+          "clearance": "0.000000",
+          "score": "0.350000"
+        },
+        {
+          "id": "best",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "best",
+        "new"
+      ]
+    },
+    "rationale": "Brand-new arrival (0.3) vs best seller (0.5) with no arrival bonus"
+  },
+  {
+    "id": "custom-weights",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "a",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": "100",
+          "days_to_dlc": null
+        },
+        {
+          "id": "b",
+          "category": "vrac",
+          "dlc_class": "fresh",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": "100",
+          "days_to_dlc": "0"
+        }
+      ],
+      "weights": {
+        "pop": "0.2",
+        "arr": "0.2",
+        "clr": "0.6"
+      }
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "a",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.200000"
+        },
+        {
+          "id": "b",
+          "eligible": true,
+          "popularity": "0.100000",
+          "arrival": "0.000000",
+          "clearance": "1.000000",
+          "score": "0.620000"
+        }
+      ],
+      "dynamic": [
+        "b",
+        "a"
+      ]
+    },
+    "rationale": "Store weights 0.2/0.2/0.6 re-rank toward clearance"
+  },
+  {
+    "id": "ties-by-id",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "p3",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p1",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p2",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "p3",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "p1",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "p2",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "rationale": "Equal scores ordered by product id ascending"
+  },
+  {
+    "id": "select-default-18",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "p01",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p02",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p03",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p04",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p05",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p06",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p07",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p08",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p09",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p10",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p11",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p12",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p13",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p14",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p15",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p16",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p17",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p18",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p19",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p20",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "p01",
+          "eligible": true,
+          "popularity": "0.050000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.025000"
+        },
+        {
+          "id": "p02",
+          "eligible": true,
+          "popularity": "0.100000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.050000"
+        },
+        {
+          "id": "p03",
+          "eligible": true,
+          "popularity": "0.150000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.075000"
+        },
+        {
+          "id": "p04",
+          "eligible": true,
+          "popularity": "0.200000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.100000"
+        },
+        {
+          "id": "p05",
+          "eligible": true,
+          "popularity": "0.250000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.125000"
+        },
+        {
+          "id": "p06",
+          "eligible": true,
+          "popularity": "0.300000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.150000"
+        },
+        {
+          "id": "p07",
+          "eligible": true,
+          "popularity": "0.350000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.175000"
+        },
+        {
+          "id": "p08",
+          "eligible": true,
+          "popularity": "0.400000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.200000"
+        },
+        {
+          "id": "p09",
+          "eligible": true,
+          "popularity": "0.450000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.225000"
+        },
+        {
+          "id": "p10",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        },
+        {
+          "id": "p11",
+          "eligible": true,
+          "popularity": "0.550000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.275000"
+        },
+        {
+          "id": "p12",
+          "eligible": true,
+          "popularity": "0.600000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.300000"
+        },
+        {
+          "id": "p13",
+          "eligible": true,
+          "popularity": "0.650000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.325000"
+        },
+        {
+          "id": "p14",
+          "eligible": true,
+          "popularity": "0.700000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.350000"
+        },
+        {
+          "id": "p15",
+          "eligible": true,
+          "popularity": "0.750000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.375000"
+        },
+        {
+          "id": "p16",
+          "eligible": true,
+          "popularity": "0.800000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.400000"
+        },
+        {
+          "id": "p17",
+          "eligible": true,
+          "popularity": "0.850000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.425000"
+        },
+        {
+          "id": "p18",
+          "eligible": true,
+          "popularity": "0.900000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.450000"
+        },
+        {
+          "id": "p19",
+          "eligible": true,
+          "popularity": "0.950000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.475000"
+        },
+        {
+          "id": "p20",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "p20",
+        "p19",
+        "p18",
+        "p17",
+        "p16",
+        "p15",
+        "p14",
+        "p13",
+        "p12",
+        "p11",
+        "p10",
+        "p09",
+        "p08",
+        "p07",
+        "p06",
+        "p05",
+        "p04",
+        "p03"
+      ]
+    },
+    "rationale": "20 eligible products, default n=18: top 18 selected"
+  },
+  {
+    "id": "select-n-12",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "p01",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p02",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p03",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p04",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p05",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p06",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p07",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p08",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p09",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p10",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p11",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p12",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p13",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p14",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14",
+            "14"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p15",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15",
+            "15"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p16",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16",
+            "16"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p17",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17",
+            "17"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p18",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18",
+            "18"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p19",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19",
+            "19"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p20",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ],
+      "n": 12
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "p01",
+          "eligible": true,
+          "popularity": "0.050000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.025000"
+        },
+        {
+          "id": "p02",
+          "eligible": true,
+          "popularity": "0.100000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.050000"
+        },
+        {
+          "id": "p03",
+          "eligible": true,
+          "popularity": "0.150000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.075000"
+        },
+        {
+          "id": "p04",
+          "eligible": true,
+          "popularity": "0.200000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.100000"
+        },
+        {
+          "id": "p05",
+          "eligible": true,
+          "popularity": "0.250000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.125000"
+        },
+        {
+          "id": "p06",
+          "eligible": true,
+          "popularity": "0.300000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.150000"
+        },
+        {
+          "id": "p07",
+          "eligible": true,
+          "popularity": "0.350000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.175000"
+        },
+        {
+          "id": "p08",
+          "eligible": true,
+          "popularity": "0.400000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.200000"
+        },
+        {
+          "id": "p09",
+          "eligible": true,
+          "popularity": "0.450000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.225000"
+        },
+        {
+          "id": "p10",
+          "eligible": true,
+          "popularity": "0.500000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.250000"
+        },
+        {
+          "id": "p11",
+          "eligible": true,
+          "popularity": "0.550000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.275000"
+        },
+        {
+          "id": "p12",
+          "eligible": true,
+          "popularity": "0.600000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.300000"
+        },
+        {
+          "id": "p13",
+          "eligible": true,
+          "popularity": "0.650000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.325000"
+        },
+        {
+          "id": "p14",
+          "eligible": true,
+          "popularity": "0.700000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.350000"
+        },
+        {
+          "id": "p15",
+          "eligible": true,
+          "popularity": "0.750000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.375000"
+        },
+        {
+          "id": "p16",
+          "eligible": true,
+          "popularity": "0.800000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.400000"
+        },
+        {
+          "id": "p17",
+          "eligible": true,
+          "popularity": "0.850000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.425000"
+        },
+        {
+          "id": "p18",
+          "eligible": true,
+          "popularity": "0.900000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.450000"
+        },
+        {
+          "id": "p19",
+          "eligible": true,
+          "popularity": "0.950000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.475000"
+        },
+        {
+          "id": "p20",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "p20",
+        "p19",
+        "p18",
+        "p17",
+        "p16",
+        "p15",
+        "p14",
+        "p13",
+        "p12",
+        "p11",
+        "p10",
+        "p09"
+      ]
+    },
+    "rationale": "n=12 keeps the top 12"
+  },
+  {
+    "id": "select-fewer-than-n",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "p01",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p02",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p03",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p04",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p05",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ]
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "p01",
+          "eligible": true,
+          "popularity": "0.200000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.100000"
+        },
+        {
+          "id": "p02",
+          "eligible": true,
+          "popularity": "0.400000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.200000"
+        },
+        {
+          "id": "p03",
+          "eligible": true,
+          "popularity": "0.600000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.300000"
+        },
+        {
+          "id": "p04",
+          "eligible": true,
+          "popularity": "0.800000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.400000"
+        },
+        {
+          "id": "p05",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "p05",
+        "p04",
+        "p03",
+        "p02",
+        "p01"
+      ]
+    },
+    "rationale": "Fewer eligible products than n: all of them"
+  },
+  {
+    "id": "select-tie-at-cut",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "q01",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q02",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q03",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q04",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q05",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q06",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q07",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q08",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q09",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q10",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q11",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q12",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q13",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "q14",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ],
+      "n": 12
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "q01",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q02",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q03",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q04",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q05",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q06",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q07",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q08",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q09",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q10",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q11",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q12",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q13",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        },
+        {
+          "id": "q14",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "q01",
+        "q02",
+        "q03",
+        "q04",
+        "q05",
+        "q06",
+        "q07",
+        "q08",
+        "q09",
+        "q10",
+        "q11",
+        "q12"
+      ]
+    },
+    "rationale": "Tie at the cut line (n=12): lower id wins the last slot"
+  },
+  {
+    "id": "select-skips-stockout",
+    "inputs": {
+      "store_history_days": 120,
+      "products": [
+        {
+          "id": "gone",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "0",
+          "qty_last_14": [
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99",
+            "99"
+          ],
+          "hours_since_delivery": "0",
+          "days_to_dlc": null
+        },
+        {
+          "id": "p01",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p02",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p03",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p04",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4",
+            "4"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p05",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5",
+            "5"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p06",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6",
+            "6"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p07",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7",
+            "7"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p08",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8",
+            "8"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p09",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p10",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10",
+            "10"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p11",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11",
+            "11"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p12",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12",
+            "12"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        },
+        {
+          "id": "p13",
+          "category": "vrac",
+          "dlc_class": "dry",
+          "stock_qty": "10",
+          "qty_last_14": [
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13",
+            "13"
+          ],
+          "hours_since_delivery": null,
+          "days_to_dlc": null
+        }
+      ],
+      "n": 12
+    },
+    "expected": {
+      "products": [
+        {
+          "id": "gone",
+          "eligible": false,
+          "popularity": null,
+          "arrival": null,
+          "clearance": null,
+          "score": null
+        },
+        {
+          "id": "p01",
+          "eligible": true,
+          "popularity": "0.076923",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.038462"
+        },
+        {
+          "id": "p02",
+          "eligible": true,
+          "popularity": "0.153846",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.076923"
+        },
+        {
+          "id": "p03",
+          "eligible": true,
+          "popularity": "0.230769",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.115385"
+        },
+        {
+          "id": "p04",
+          "eligible": true,
+          "popularity": "0.307692",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.153846"
+        },
+        {
+          "id": "p05",
+          "eligible": true,
+          "popularity": "0.384615",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.192308"
+        },
+        {
+          "id": "p06",
+          "eligible": true,
+          "popularity": "0.461538",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.230769"
+        },
+        {
+          "id": "p07",
+          "eligible": true,
+          "popularity": "0.538462",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.269231"
+        },
+        {
+          "id": "p08",
+          "eligible": true,
+          "popularity": "0.615385",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.307692"
+        },
+        {
+          "id": "p09",
+          "eligible": true,
+          "popularity": "0.692308",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.346154"
+        },
+        {
+          "id": "p10",
+          "eligible": true,
+          "popularity": "0.769231",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.384615"
+        },
+        {
+          "id": "p11",
+          "eligible": true,
+          "popularity": "0.846154",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.423077"
+        },
+        {
+          "id": "p12",
+          "eligible": true,
+          "popularity": "0.923077",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.461538"
+        },
+        {
+          "id": "p13",
+          "eligible": true,
+          "popularity": "1.000000",
+          "arrival": "0.000000",
+          "clearance": "0.000000",
+          "score": "0.500000"
+        }
+      ],
+      "dynamic": [
+        "p13",
+        "p12",
+        "p11",
+        "p10",
+        "p09",
+        "p08",
+        "p07",
+        "p06",
+        "p05",
+        "p04",
+        "p03",
+        "p02"
+      ]
+    },
+    "rationale": "Out-of-stock product with top raw score does not take a slot"
+  }
+]
