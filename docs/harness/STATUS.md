@@ -4,7 +4,7 @@
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
-- M4 Dynamic register and compliance: plan DRAFT `docs/plans/m4-dynamic-compliance.md`, waiting for human approval.
+- M4 Dynamic register and compliance: plan APPROVED (human, with amendments: default legal mentions, editable scoring parameters, NF525 requirements). Wave 1 in progress on `kilo/m4-dynamic-compliance`.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
