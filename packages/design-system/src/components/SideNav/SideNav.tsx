@@ -37,6 +37,11 @@ export function SideNav({
   'data-testid': testId,
 }: SideNavProps) {
   const [a, setA] = useState(active);
+  const [seen, setSeen] = useState(active);
+  if (active !== seen) {
+    setSeen(active);
+    if (active !== undefined) setA(active);
+  }
   return (
     <nav
       className={cx('kl-nav', className)}

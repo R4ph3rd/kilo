@@ -31,4 +31,20 @@ describe('SideNav', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Till' })).toHaveAttribute('aria-current', 'page');
   });
+  it('follows the active prop when it changes (controlled)', () => {
+    const { rerender } = render(<SideNav active="stock" />);
+    expect(screen.getByRole('button', { name: /Stock/ })).toHaveAttribute('aria-current', 'page');
+    rerender(<SideNav active="prices" />);
+    expect(screen.getByRole('button', { name: /Prix/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /Stock/ })).not.toHaveAttribute('aria-current');
+  });
+  it('stays uncontrolled when active is undefined', async () => {
+    const { rerender } = render(<SideNav />);
+    await userEvent.click(screen.getByRole('button', { name: /Registre/ }));
+    rerender(<SideNav badges={{ print: 1 }} />);
+    expect(screen.getByRole('button', { name: /Registre/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
 });

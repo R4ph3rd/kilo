@@ -19,3 +19,4 @@ export const Default: Story = {
     ],
   },
 };
+export const Controlled: Story = { args: { ...Default.args, value: 'c' } };

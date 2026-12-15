@@ -22,3 +22,6 @@ export const Large: Story = {
 export const Pay: Story = {
   args: { variant: 'pay', size: 'xl', block: true, children: 'Encaisser 24,60 €' },
 };
+export const IconEnd: Story = {
+  args: { variant: 'secondary', iconEnd: 'external', children: 'Ouvrir le design system' },
+};
