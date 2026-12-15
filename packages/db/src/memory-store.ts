@@ -18,12 +18,12 @@ export class MemoryBackend implements EventBackend {
     if (this.slots.has(slot)) return 'conflict';
     this.ids.add(event.id);
     this.slots.add(slot);
-    this.events.push(event);
+    this.events.push(structuredClone(event));
     return 'added';
   }
 
   async all(): Promise<KiloEvent[]> {
-    return this.events.slice();
+    return structuredClone(this.events);
   }
 
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
@@ -31,7 +31,7 @@ export class MemoryBackend implements EventBackend {
     for (const e of this.events) {
       if (e.deviceId === deviceId && (!best || e.seq > best.seq)) best = e;
     }
-    return best;
+    return best && structuredClone(best);
   }
 }
 

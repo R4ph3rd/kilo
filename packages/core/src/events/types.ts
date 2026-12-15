@@ -69,6 +69,43 @@ export interface EventPayloads {
 
 export type KiloEventType = keyof EventPayloads;
 
+const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
+  'supplier.created': true,
+  'product.created': true,
+  'product.updated': true,
+  'supplier_product.created': true,
+  'code_alias.created': true,
+  'delivery.opened': true,
+  'delivery.line_added': true,
+  'delivery.validated': true,
+  'lot.created': true,
+  'container.created': true,
+  'container.filled': true,
+  'stock.moved': true,
+  'price.proposed': true,
+  'price.validated': true,
+  'price.rejected': true,
+  'sale.completed': true,
+  'sale.refunded': true,
+  'cash.drawer_opened': true,
+  'day.closed': true,
+  'month.closed': true,
+  'label.queued': true,
+  'label.printed': true,
+  'user.created': true,
+  'settings.changed': true,
+  'correction.recorded': true,
+};
+
+/** Runtime list of every known event type (compile-time exhaustive). */
+export const KILO_EVENT_TYPES: readonly KiloEventType[] = Object.keys(
+  EVENT_TYPE_MAP,
+) as KiloEventType[];
+
+export function isKiloEventType(value: unknown): value is KiloEventType {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(EVENT_TYPE_MAP, value);
+}
+
 export interface EventBase {
   id: Id;
   storeId: string;
