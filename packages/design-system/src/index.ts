@@ -18,7 +18,7 @@ export type { TextFieldProps } from './components/TextField/TextField';
 export { SearchField } from './components/SearchField/SearchField';
 export type { SearchFieldProps } from './components/SearchField/SearchField';
 export { Select } from './components/Select/Select';
-export type { SelectProps } from './components/Select/Select';
+export type { SelectProps, SelectOption } from './components/Select/Select';
 export { QuantityStepper } from './components/QuantityStepper/QuantityStepper';
 export type { QuantityStepperProps } from './components/QuantityStepper/QuantityStepper';
 export { Toggle } from './components/Toggle/Toggle';
@@ -68,11 +68,17 @@ export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel
 export { DayClose } from './components/DayClose/DayClose';
 export type { DayCloseProps } from './components/DayClose/DayClose';
 export { ScanField } from './components/ScanField/ScanField';
-export type { ScanState, ScanFieldProps } from './components/ScanField/ScanField';
+export type { ScanState, ScanFieldProps, ScanFieldLabels } from './components/ScanField/ScanField';
 export { ReceptionLine } from './components/ReceptionLine/ReceptionLine';
-export type { ReceptionMatch, ReceptionLineProps } from './components/ReceptionLine/ReceptionLine';
+export type {
+  ReceptionMatch,
+  ReceptionLineProps,
+  ReceptionLineValues,
+  ReceptionLineLabels,
+  ReceptionLineErrors,
+} from './components/ReceptionLine/ReceptionLine';
 export { BinCard } from './components/BinCard/BinCard';
-export type { BinCardProps } from './components/BinCard/BinCard';
+export type { BinCardProps, BinCardLabels } from './components/BinCard/BinCard';
 export { DataTable } from './components/DataTable/DataTable';
 export type {
   DataTableColumn,
