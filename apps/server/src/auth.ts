@@ -27,6 +27,10 @@ export class DeviceTokens {
     return found;
   }
 
+  get size(): number {
+    return this.entries.length;
+  }
+
   /** Parse `KILO_DEVICE_TOKENS`: JSON map of token to {storeId, deviceId}. */
   static fromEnv(raw: string | undefined): DeviceTokens {
     if (!raw) return new DeviceTokens({});
