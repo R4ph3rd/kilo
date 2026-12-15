@@ -29,6 +29,8 @@ Server tests that need a database read `KILO_TEST_DATABASE_URL`. Convention: use
 - CI: the `checks` job runs a `postgres:17` service container (healthcheck `pg_isready`) and sets `KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`.
 - Local (Debian/Ubuntu): `scripts/dev-postgres.sh` installs the `postgresql` package if missing, starts the cluster, creates the `kilo_test` role and database, and prints the export line. It is idempotent. Then `export KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`. Overrides: `KILO_PG_DB`, `KILO_PG_USER`, `KILO_PG_PASSWORD`, `KILO_PG_PORT`. Needs root or sudo. The distro server may be an older major than CI's 17 (Ubuntu 24.04 ships 16), so avoid features newer than 16.
 - Tests must use only this throwaway database and never a production URL.
+- Without `KILO_TEST_DATABASE_URL`, PostgreSQL-backed server tests are skipped with a warning (CI always sets it).
+- Server runtime variables (`KILO_DATABASE_URL`, `KILO_MIGRATION_DATABASE_URL`, `KILO_TRUST_PROXY`) and the `kilo_app` role are documented in `apps/server/README.md`.
 
 ## Run locally
 
