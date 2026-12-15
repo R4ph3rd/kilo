@@ -9,6 +9,8 @@ import { frDate, inputToMicros } from '../../lib/format';
 import { fmtBps } from './model';
 
 const TOAST_MS = 4000;
+/** How often the open screen checks whether the Paris date moved on (no busy loop). */
+const DAY_CHECK_MS = 30_000;
 
 interface ClosingData {
   day: string;
@@ -30,6 +32,14 @@ export function ClosingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const floatMicros = inputToMicros(float);
+  // The Paris date drives the late and future flags: follow it while the screen stays open.
+  const [today, setToday] = useState(() => parisDay(now()));
+  useEffect(() => {
+    const check = () => setToday(parisDay(now()));
+    check();
+    const timer = setInterval(check, DAY_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [now]);
   const data = useKiloQuery<ClosingData>(
     async (k) => {
       const s = await k.state();
@@ -56,7 +66,7 @@ export function ClosingScreen() {
             : null,
       };
     },
-    [floatMicros, device],
+    [floatMicros, device, today],
   );
   useEffect(() => {
     if (!toast) return;

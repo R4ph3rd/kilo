@@ -477,6 +477,7 @@ export function SaleScreen() {
       total: pl?.totalMicros ?? 0,
       voided: p?.cancelled ?? false,
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
+      ...(p?.stockCheck ? { marker: t('pos.line.stockCheck') } : {}),
       ...extra,
       actions: (
         <>

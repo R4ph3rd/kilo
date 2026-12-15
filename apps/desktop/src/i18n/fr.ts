@@ -406,6 +406,7 @@ export const fr = {
   'pos.returns.back': 'Autre ticket',
   'pos.returns.done': 'Retour enregistré : {total}',
   'pos.returns.err.scan': 'Ce code n’est pas un ticket.',
+  'pos.line.stockCheck': 'Contrôle de stock',
   'pos.z.float': 'Fond de caisse',
   'pos.z.closed': 'Journée du {day} clôturée',
   'pos.z.confirm.title': 'Clôturer la journée ?',
