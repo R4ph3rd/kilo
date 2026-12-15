@@ -18,7 +18,8 @@ export const fr = {
   'empty.prices.title': 'Aucun prix à valider',
   'empty.prices.body': 'Les changements de coût de plus de 3 % attendront votre validation ici.',
   'empty.labels.title': 'Aucune étiquette à imprimer',
-  'empty.labels.body': 'La file d’impression se remplit après un changement de prix ou une réception.',
+  'empty.labels.body':
+    'La file d’impression se remplit après un changement de prix ou une réception.',
   'empty.register.title': 'Registre vide',
   'empty.register.body': 'Chaque vente, réception et correction sera tracée ici.',
   'settings.title': 'Réglages',

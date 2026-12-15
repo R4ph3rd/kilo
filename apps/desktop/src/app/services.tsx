@@ -48,7 +48,11 @@ export function ServicesProvider({
       cancelled = true;
     };
   }, [injected]);
-  return <ServicesContext.Provider value={{ store: injected ?? store }}>{children}</ServicesContext.Provider>;
+  return (
+    <ServicesContext.Provider value={{ store: injected ?? store }}>
+      {children}
+    </ServicesContext.Provider>
+  );
 }
 
 export function useServices(): Services {
