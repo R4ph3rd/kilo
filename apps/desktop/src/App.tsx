@@ -10,14 +10,18 @@ import {
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { EventStore } from '@kilo/db';
+import type { EventStore, ProductLookup } from '@kilo/db';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
+import { PrintProvider, usePrint } from './app/print';
 import { ServicesProvider, useServices } from './app/services';
 import { storybookUrl } from './app/storybook';
 import { SyncProvider, useSync } from './app/sync';
 import { useTheme } from './app/theme';
+import { ReceivingScreen } from './features/receiving/ReceivingScreen';
+import { RegisterScreen } from './features/register/RegisterScreen';
+import { StockScreen } from './features/stock/StockScreen';
 
 const ICONS: Record<Route, IconName> = {
   sale: 'grid',
@@ -58,6 +62,9 @@ function Settings() {
 function Section({ route }: { route: Route }) {
   const t = useT();
   if (route === 'settings') return <Settings />;
+  if (route === 'reception') return <ReceivingScreen />;
+  if (route === 'stock') return <StockScreen />;
+  if (route === 'register') return <RegisterScreen />;
   return (
     <EmptyState icon={ICONS[route]} title={t(`empty.${route}.title` as MessageKey)}>
       {t(`empty.${route}.body` as MessageKey)}
@@ -70,12 +77,15 @@ function Shell() {
   const route = useRoute();
   const sync = useSync();
   const { error, retry } = useServices();
+  const { printing } = usePrint();
   useTheme();
   const items = ROUTES.map((id) => ({
     id,
     label: t(`nav.${id}` as MessageKey),
     icon: ICONS[id],
   }));
+  // A print view replaces the whole shell so the paper carries only the document.
+  if (printing) return <Section route={route} />;
   return (
     <PageLayout
       nav={<SideNav items={items} active={route} onSelect={(id) => navigate(id as Route)} />}
@@ -105,11 +115,21 @@ function Shell() {
   );
 }
 
-export function App({ store }: { store?: EventStore }) {
+export function App({
+  store,
+  lookup,
+  clock,
+}: {
+  store?: EventStore;
+  lookup?: ProductLookup;
+  clock?: () => string;
+}) {
   return (
-    <ServicesProvider store={store}>
+    <ServicesProvider store={store} lookup={lookup} clock={clock}>
       <SyncProvider>
-        <Shell />
+        <PrintProvider>
+          <Shell />
+        </PrintProvider>
       </SyncProvider>
     </ServicesProvider>
   );
