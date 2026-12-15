@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assertCentAligned,
-  centsToInput,
-  centsToMicros,
-  eur,
-  microsToCents,
-  parseCents,
-} from './eur';
+import { centsToInput, centsToMicros, eur, microsToCents, parseCents } from './eur';
 
 const NBSP = '\u00a0';
 
@@ -57,8 +50,10 @@ describe('money helpers', () => {
     expect(centsToInput(1927)).toBe('19,27');
     expect(centsToInput(2000)).toBe('20,00');
   });
-  it('asserts cent alignment in dev', () => {
-    expect(() => assertCentAligned(1_005_000, 'x')).toThrow(RangeError);
-    expect(assertCentAligned(1_000_000, 'x')).toBe(1_000_000);
+  it('bounds parseCents input to 9 integer digits and 2 decimals', () => {
+    expect(parseCents('999999999,99')).toBe(99_999_999_999);
+    expect(Number.isSafeInteger(parseCents('999999999,99'))).toBe(true);
+    expect(parseCents('1000000000')).toBe(0);
+    expect(parseCents('12345678901234567')).toBe(0);
   });
 });

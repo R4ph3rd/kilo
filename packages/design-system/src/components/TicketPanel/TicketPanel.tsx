@@ -1,7 +1,7 @@
 import { cx, type CommonProps } from '../../internal/cx';
 import { Button } from '../Button/Button';
 import { EmptyState } from '../EmptyState/EmptyState';
-import { assertCentAligned, eur } from '../eur/eur';
+import { centsToMicros, eur, microsToCents } from '../eur/eur';
 import { TicketLine, type TicketLineProps } from '../TicketLine/TicketLine';
 
 /** A ticket line. The optional `id` is used as the React key (falls back to the index). */
@@ -10,7 +10,7 @@ export type TicketPanelLine = Omit<TicketLineProps, 'onRemove'> & { id?: string 
 export interface TicketPanelProps extends CommonProps {
   number: string;
   lines?: TicketPanelLine[];
-  /** Integer micro-euros, cent-aligned. */
+  /** Integer micro-euros, displayed rounded to the cent. */
   discount?: number;
   onPay?: () => void;
   onHold?: () => void;
@@ -32,10 +32,12 @@ export function TicketPanel({
   'data-testid': testId,
 }: TicketPanelProps) {
   const active = lines.filter((l) => !l.voided);
-  // Integer micro-euros. Lines and discount are cent-aligned (asserted in dev), so the
-  // total equals the sum of the displayed line amounts minus the displayed discount.
-  assertCentAligned(discount, 'discount');
-  const total = active.reduce((s, l) => s + assertCentAligned(l.total, 'line total'), 0) - discount;
+  // The total is summed from the cent-rounded displayed amounts, so it always equals the
+  // sum of the displayed lines minus the displayed discount, in dev and in production.
+  const discountCents = microsToCents(discount);
+  const total = centsToMicros(
+    active.reduce((s, l) => s + microsToCents(l.total), 0) - discountCents,
+  );
   return (
     <aside
       className={cx('kl-ticket', className)}

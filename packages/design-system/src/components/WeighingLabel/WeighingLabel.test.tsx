@@ -31,6 +31,11 @@ describe('WeighingLabel', () => {
     const img = screen.getByRole('img', { name: /Code EAN-13/ });
     expect(img.getAttribute('aria-label')).toMatch(/^Code EAN-13 210012300101\d$/);
   });
+  it('refuses an item code that is not exactly 5 digits', () => {
+    for (const itemCode of ['123', '001234', '12a45', '']) {
+      expect(() => render(<WeighingLabel {...props} itemCode={itemCode} />)).toThrow(RangeError);
+    }
+  });
   it('refuses a total that does not fit the 5-digit price field', () => {
     expect(() => render(<WeighingLabel {...props} total={1_000_000_000} />)).toThrow(RangeError);
   });

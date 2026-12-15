@@ -46,4 +46,13 @@ describe('Numpad', () => {
     await press('Effacer');
     expect(onChange).toHaveBeenLastCalledWith('1');
   });
+  it('stops accepting integer digits after 9', async () => {
+    const onChange = vi.fn();
+    render(<Numpad defaultValue="123456789" onChange={onChange} />);
+    await press('5');
+    expect(onChange).not.toHaveBeenCalled();
+    await press(',');
+    await press('5');
+    expect(onChange).toHaveBeenLastCalledWith('123456789,5');
+  });
 });
