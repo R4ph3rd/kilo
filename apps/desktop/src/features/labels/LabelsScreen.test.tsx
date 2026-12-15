@@ -1,5 +1,5 @@
 import { DEFAULT_TEMPLATES, grams, micros, SimulatedLabelPrinter, type User } from '@kilo/core';
-import { KiloError, ROLE_PERMISSIONS, SimulatedScale, type Action, type Kilo } from '@kilo/db';
+import { KiloError, SimulatedScale, type Kilo } from '@kilo/db';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,15 +13,6 @@ import { LabelView } from './LabelView';
 import { sampleDocument } from './sample';
 
 const CASHIER: User = { id: 'u-cashier', name: 'Caissière', role: 'cashier' };
-
-/**
- * Stub for K-PRC-011 (cashier gets `label.print` in the db). Remove once that task is merged:
- * the grant is then already in ROLE_PERMISSIONS and this does nothing.
- */
-function grantCashierLabelPrint() {
-  const perms = ROLE_PERMISSIONS as unknown as Record<string, Action[]>;
-  if (!perms.cashier!.includes('label.print')) perms.cashier = [...perms.cashier!, 'label.print'];
-}
 
 const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'receiver' };
 
@@ -498,7 +489,6 @@ describe('LabelView: weighed label', () => {
 describe('Étiquettes: cashier', () => {
   let rig: Rig;
   beforeEach(async () => {
-    grantCashierLabelPrint();
     rig = await makeRig();
   });
 
