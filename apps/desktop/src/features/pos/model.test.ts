@@ -6,6 +6,7 @@ import {
   fmtBps,
   layoutKind,
   pinnedOf,
+  previewDraft,
   resolveScan,
   stableOrder,
   type PosData,
@@ -81,3 +82,23 @@ function withCheck(d12: string): string {
   for (let i = 0; i < 12; i++) sum += Number(d12[i]) * (i % 2 === 0 ? 1 : 3);
   return d12 + String((10 - (sum % 10)) % 10);
 }
+
+describe('previewDraft stock-check marker', () => {
+  const item = (price: number | null) =>
+    ({
+      product: { id: 'p1', name: 'Riz', saleUnit: 'kg', vatBps: 550, defaultOrigin: 'FR' },
+      price: price === null ? null : { unitPriceMicros: price },
+    }) as never;
+  const draft = {
+    lines: [{ kind: 'label_price', productId: 'p1', amountMicros: 2_000_000 }],
+  } as never;
+  const data = (price: number | null) =>
+    ({ items: [item(price)], snapshotPrice: {}, containers: [] }) as never;
+
+  it('flags a label-price line on a kg product without a price', () => {
+    expect(previewDraft(draft, data(null)).lines[0]!.stockCheck).toBe(true);
+  });
+  it('does not flag it when a price estimates the stock draw', () => {
+    expect(previewDraft(draft, data(8_000_000)).lines[0]!.stockCheck).toBe(false);
+  });
+});
