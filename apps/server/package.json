@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
   "scripts": {
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "build": "tsc -p tsconfig.build.json",
