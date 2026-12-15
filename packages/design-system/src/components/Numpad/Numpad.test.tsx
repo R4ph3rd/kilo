@@ -68,6 +68,36 @@ describe('Numpad', () => {
       expect(container.querySelector('.kl-pad__out')?.textContent).not.toMatch(/[0-9]/);
       expect(out).not.toHaveTextContent('€');
     });
+    it('takes the masked count label and the delete label from props', async () => {
+      const maskedCountLabel = vi.fn((n: number) => `${n} chiffre(s) saisi(s)`);
+      render(
+        <Numpad
+          mask
+          allowDecimal={false}
+          label="Code PIN"
+          maskedCountLabel={maskedCountLabel}
+          deleteLabel="Supprimer"
+        />,
+      );
+      await press('7');
+      await press('8');
+      expect(screen.getByLabelText('Code PIN, 2 chiffre(s) saisi(s)')).toHaveTextContent('••');
+      expect(maskedCountLabel).toHaveBeenLastCalledWith(2);
+      expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Effacer' })).toBeNull();
+    });
+    it('uses the French count wording for 0, 1 and several characters by default', async () => {
+      const { unmount } = render(<Numpad mask allowDecimal={false} label="PIN" />);
+      expect(screen.getByLabelText('PIN, 0 caractère saisi')).toBeInTheDocument();
+      unmount();
+      const { unmount: u2 } = render(
+        <Numpad mask allowDecimal={false} label="PIN" defaultValue="5" />,
+      );
+      expect(screen.getByLabelText('PIN, 1 caractère saisi')).toBeInTheDocument();
+      u2();
+      render(<Numpad mask allowDecimal={false} label="PIN" defaultValue="56" />);
+      expect(screen.getByLabelText('PIN, 2 caractères saisis')).toBeInTheDocument();
+    });
     it('still reports the real value through onChange', async () => {
       const onChange = vi.fn();
       render(<Numpad mask onChange={onChange} />);

@@ -10,6 +10,8 @@ export interface BinCardLabels {
   lowStock: string;
   remaining: string;
   refill: string;
+  unitKg: string;
+  unitPiece: string;
 }
 
 const DEFAULT_LABELS: BinCardLabels = {
@@ -19,6 +21,8 @@ const DEFAULT_LABELS: BinCardLabels = {
   lowStock: 'Stock bas',
   remaining: 'Quantité restante',
   refill: 'Remplir',
+  unitKg: 'kg',
+  unitPiece: 'pièce',
 };
 
 export interface BinCardProps extends CommonProps {
@@ -84,7 +88,8 @@ export function BinCard({
       </div>
       <div className="kl-bin__foot">
         <span className="body-lg">
-          {String(remaining).replace('.', ',')} / {capacity} {unit}
+          {String(remaining).replace('.', ',')} / {capacity}{' '}
+          {unit === 'kg' ? l.unitKg : l.unitPiece}
         </span>
         <Button variant="secondary" icon="scan" onClick={onRefill}>
           {l.refill}

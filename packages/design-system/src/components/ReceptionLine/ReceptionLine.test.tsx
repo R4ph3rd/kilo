@@ -122,4 +122,12 @@ describe('ReceptionLine', () => {
     expect(screen.getByLabelText('Lot no')).toBeInTheDocument();
     expect(screen.getByText('Edit')).toBeInTheDocument();
   });
+  it('takes the price suffix from labels and defaults to the euro sign', () => {
+    const { unmount } = render(<ReceptionLine {...props} />);
+    expect(screen.getByText('€')).toBeInTheDocument();
+    unmount();
+    render(<ReceptionLine {...props} labels={{ priceSuffix: 'EUR' }} />);
+    expect(screen.getByText('EUR')).toBeInTheDocument();
+    expect(screen.queryByText('€')).toBeNull();
+  });
 });
