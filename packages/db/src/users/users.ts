@@ -35,8 +35,13 @@ export function projectUsers(events: readonly KiloEvent[]): UserRecord[] {
   return [...users.values()];
 }
 
-export async function listUsers(store: Pick<EventStore, 'all'>): Promise<UserRecord[]> {
-  return projectUsers(await store.all());
+/** Reads only the user events (type index), so the cost does not grow with sales history. */
+export async function listUsers(store: Pick<EventStore, 'byType'>): Promise<UserRecord[]> {
+  const [created, changed] = await Promise.all([
+    store.byType('user.created'),
+    store.byType('user.pin_changed'),
+  ]);
+  return projectUsers([...created, ...changed]);
 }
 
 export interface NewUser {
@@ -123,7 +128,7 @@ export async function signInWith(
 }
 
 export async function signIn(
-  store: Pick<EventStore, 'all'>,
+  store: Pick<EventStore, 'byType'>,
   name: string,
   pin: string,
 ): Promise<SignInResult> {
@@ -131,7 +136,7 @@ export async function signIn(
 }
 
 export async function signInUserById(
-  store: Pick<EventStore, 'all'>,
+  store: Pick<EventStore, 'byType'>,
   userId: Id,
   pin: string,
 ): Promise<SignInResult> {

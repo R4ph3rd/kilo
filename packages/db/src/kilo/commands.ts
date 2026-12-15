@@ -31,7 +31,7 @@ import type { EventStore } from '../event-store.js';
 import { KiloError } from './errors.js';
 import { createPosCommands } from './pos-commands.js';
 import { createQueries, type KiloQueries } from './queries.js';
-import { KiloState } from './state.js';
+import { KiloState, projectionVersion } from './state.js';
 
 /** Placeholder until pricing (M2) produces snapshots; labels reference the latest one when any. */
 export const NO_SNAPSHOT = 'pending';
@@ -184,19 +184,60 @@ function optInt(v: unknown, name: string): number | null {
 export function createKilo(config: KiloConfig) {
   const { store, clock, actor } = config;
   const makeId = config.newId ?? newId;
-  const state = new KiloState();
+  let state = new KiloState();
   let chain: Promise<unknown> = Promise.resolve();
 
   let cursor = 0;
+  /** Events applied since the projection was last persisted. */
+  let unsaved = 0;
+  let warmed: Promise<void> | undefined;
+  /** A warm projection is cached again after this many new events (and after a cold build). */
+  const SNAPSHOT_EVERY = 5_000;
+
+  /** Start from the cached projection when it matches this code, else from an empty state. */
+  function warmStart(): Promise<void> {
+    return (warmed ??= (async () => {
+      try {
+        const snap = await store.loadProjection?.();
+        if (!snap || snap.version !== projectionVersion() || !(snap.cursor >= 0)) return;
+        const restored = KiloState.fromSnapshot(snap.data);
+        if (!restored) return;
+        state = restored;
+        cursor = snap.cursor;
+      } catch {
+        // an unreadable cache is ignored: the log is the source of truth
+      }
+    })());
+  }
+
+  /** Cache the projection with its cursor (a no-op on stores without a cache). Fire and forget. */
+  async function persist(): Promise<void> {
+    if (!store.saveProjection) return;
+    try {
+      // The snapshot is cloned when saveProjection starts, before any other command can run.
+      await store.saveProjection({
+        version: projectionVersion(),
+        cursor,
+        data: state.toSnapshot(),
+      });
+      unsaved = 0;
+    } catch {
+      // the cache is optional
+    }
+  }
 
   async function sync(): Promise<KiloState> {
     // Apply only the events stored since the last sync: local appends, and remote events
     // imported at any time (also while a command was running). The store log is insertion
     // ordered and add-only, so `since(cursor)` misses nothing. Apply is idempotent by id
     // (events applied by `emit` come back once more here).
+    await warmStart();
     const next = await store.since(cursor);
+    const cold = cursor === 0 && next.events.length > 0;
     for (const e of next.events) if (!state.has(e.id)) state.apply(e);
     cursor = next.cursor;
+    unsaved += next.events.length;
+    if (cold || unsaved >= SNAPSHOT_EVERY) void persist();
     return state;
   }
 
@@ -825,6 +866,8 @@ export function createKilo(config: KiloConfig) {
       store.subscribe(listener),
     /** Read model queries, always evaluated on the up-to-date state. */
     queries,
+    /** Cache the projection now (call before signing out so the next sign-in starts warm). */
+    persistProjection: (): Promise<void> => exclusive(async () => (await sync(), persist())),
     /** Catches up with the store and returns the projection (read only by convention). */
     async state(): Promise<KiloState> {
       return exclusive(sync);
