@@ -34,6 +34,7 @@ import { ReturnsScreen } from './features/pos/ReturnsScreen';
 import { SaleScreen } from './features/pos/SaleScreen';
 import { TicketPrintView } from './features/pos/TicketPrintView';
 import { StockScreen } from './features/stock/StockScreen';
+import { LabelsScreen } from './features/labels/LabelsScreen';
 
 const ICONS: Record<Route, IconName> = {
   sale: 'grid',
@@ -65,6 +66,7 @@ function Section({ route }: { route: Route }) {
   if (route === 'returns') return <ReturnsScreen />;
   if (route === 'closing') return <ClosingScreen />;
   if (route === 'prices') return <PricingScreen />;
+  if (route === 'labels') return <LabelsScreen />;
   return (
     <EmptyState icon={ICONS[route]} title={t(`empty.${route}.title` as MessageKey)}>
       {t(`empty.${route}.body` as MessageKey)}
