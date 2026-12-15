@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import type { EventDraft, KiloEvent } from '@kilo/core';
 import {
   InProcessTransport,
@@ -11,6 +11,7 @@ import {
 } from '../../../packages/db/src/index';
 import { buildApp } from './app';
 import { DeviceTokens } from './auth';
+import { describeRepos, newRepo } from './test-support';
 
 const tokens = () =>
   new DeviceTokens({
@@ -79,9 +80,9 @@ async function serverReport(app: ReturnType<typeof buildApp>) {
   };
 }
 
-describe('two devices and a server', () => {
+describeRepos('two devices and a server', () => {
   it('converges after a 4 h cut: 500 events on A, 200 on B, zero duplicates, all chains verify', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const a = device(app, 'A', Date.UTC(2026, 0, 5, 8));
     const b = device(app, 'B', Date.UTC(2026, 0, 5, 8));
     a.net.online = false;
@@ -114,7 +115,7 @@ describe('two devices and a server', () => {
   });
 
   it('survives duplicated, reordered and interrupted batches', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const a = device(app, 'A', Date.UTC(2026, 0, 5, 8));
     const b = device(app, 'B', Date.UTC(2026, 0, 5, 8));
     a.net.duplicatePush = true;
@@ -142,7 +143,7 @@ describe('two devices and a server', () => {
   });
 
   it('a device that pulls late chunks of the other chain still verifies', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const a = device(app, 'A', Date.UTC(2026, 0, 5, 8));
     const b = device(app, 'B', Date.UTC(2026, 0, 5, 8));
     await a.store.appendMany(Array.from({ length: 40 }, (_, i) => draft(i)));
@@ -160,7 +161,7 @@ describe('two devices and a server', () => {
   });
 
   it('writes are never blocked while the engine is offline and the sync loop runs', async () => {
-    const app = buildApp({ tokens: tokens() });
+    const app = buildApp({ tokens: tokens(), repository: await newRepo() });
     const a = device(app, 'A', Date.UTC(2026, 0, 5, 8));
     a.net.online = false;
     a.engine.start();
