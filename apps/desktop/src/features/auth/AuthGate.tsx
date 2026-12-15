@@ -5,6 +5,7 @@ import { homeRoute, canOpen } from '../../app/access';
 import { navigate, parseHash, ROUTES } from '../../app/router';
 import { useServices } from '../../app/services';
 import { useSync } from '../../app/sync';
+import { FirstRunScreen } from '../sync/FirstRunScreen';
 import { t } from '../../i18n';
 import { StorageError } from './StorageError';
 import { BootstrapScreen } from './BootstrapScreen';
@@ -12,7 +13,7 @@ import { SignInScreen } from './SignInScreen';
 
 /** Renders its children once a user is signed in; otherwise bootstrap (no user yet) or sign-in. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { store, session } = useServices();
+  const { store, session, identity } = useServices();
   const sync = useSync();
   const [users, setUsers] = useState<UserRecord[] | null>(null);
   const load = useCallback(() => {
@@ -50,6 +51,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </EmptyState>,
     );
   }
+  if (identity === null) return frame(<FirstRunScreen />);
   if (users.length === 0) return frame(<BootstrapScreen store={store} onCreated={() => load()} />);
   return frame(
     <SignInScreen

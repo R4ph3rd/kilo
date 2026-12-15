@@ -100,6 +100,6 @@ describe('Stock screen', () => {
     renderApp(store, 'stock');
     await user.type(await screen.findByLabelText(t('stock.bins.code')), 'BAC-1');
     await user.click(screen.getByRole('button', { name: t('stock.bins.create') }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('error.bin_code_taken'));
   });
 });

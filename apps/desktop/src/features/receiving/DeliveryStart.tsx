@@ -14,6 +14,7 @@ import {
 import type { Kilo } from '@kilo/db';
 import { useState } from 'react';
 import { t } from '../../i18n';
+import { errorMessage, UiError } from '../../lib/errors';
 import { frDate, todayParis } from '../../lib/format';
 import { uniqueLabels, type ReceivingData } from './model';
 
@@ -38,7 +39,7 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
       setError(null);
       await work();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     }
   };
 
@@ -55,8 +56,8 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
     run(async () => {
       const idx = labels.indexOf(supplier);
       const chosen = idx >= 0 ? data.suppliers[idx] : undefined;
-      if (!chosen) throw new Error(t('receiving.start.err.supplier'));
-      if (number.trim() === '') throw new Error(t('receiving.start.err.number'));
+      if (!chosen) throw new UiError(t('receiving.start.err.supplier'));
+      if (number.trim() === '') throw new UiError(t('receiving.start.err.number'));
       const d = await kilo.openDelivery({ supplierId: chosen.id, number, date });
       setNumber('');
       onOpen(d.id);

@@ -125,6 +125,7 @@ export function renderPos(rig: Rig, route: string, user: User = MANAGER) {
       store={rig.store}
       clock={CLOCK}
       initialUser={user}
+      device={rig.store.deviceId}
       devices={{ scale: rig.scale, drawer: rig.drawer, printer: rig.printer }}
       drafts={rig.drafts}
       lookup={{ lookup: async () => ({ status: 'unavailable', reason: 'offline' }) }}

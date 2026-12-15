@@ -1,0 +1,271 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  createKilo,
+  InProcessTransport,
+  MemoryEventStore,
+  pairDevice,
+  SyncEngine,
+  type SyncFetch,
+} from '@kilo/db';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../../../../server/src/app';
+import { App } from '../../App';
+import { t } from '../../i18n';
+import { CLOCK, makeStore, MANAGER, seedKilo } from '../../test/helpers';
+
+const waitUi = { timeout: 5000 };
+const URL_OK = 'https://sync.example.test';
+
+/** A fetch that answers pairing with a fixed status or identity. */
+function fakeFetch(
+  respond: () => { status: number; json?: unknown } | Error,
+): SyncFetch & { calls: string[] } {
+  const calls: string[] = [];
+  const fn = (async (url: string) => {
+    calls.push(url);
+    const r = respond();
+    if (r instanceof Error) throw r;
+    return { status: r.status, json: async () => r.json ?? {} };
+  }) as unknown as SyncFetch & { calls: string[] };
+  fn.calls = calls;
+  return fn;
+}
+
+const GRANT = { storeId: 'store-1', deviceId: 'register-1', token: 'secret-token' };
+
+function fill(url: string, code: string) {
+  fireEvent.change(screen.getByLabelText(t('settings.sync.url')), { target: { value: url } });
+  fireEvent.change(screen.getByLabelText(t('settings.sync.pair.code')), {
+    target: { value: code },
+  });
+  fireEvent.click(screen.getByRole('button', { name: t('settings.sync.pair.submit') }));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = '#/settings';
+});
+afterEach(() => localStorage.clear());
+
+describe('pairing in Réglages', () => {
+  it('pairs a fresh device, stores the credentials and shows the identity read-only', async () => {
+    const store = new MemoryEventStore({ storeId: 'x', deviceId: 'y' });
+    const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
+    render(<App store={store} initialUser={MANAGER} fetch={fetch} />);
+    fill(URL_OK, 'abcd-efgh');
+    expect(
+      await screen.findByText(t('settings.sync.pair.done'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kilo.sync')!)).toEqual({ url: URL_OK, ...GRANT });
+    expect(screen.getByLabelText(t('settings.sync.storeIdShown'))).toHaveValue('store-1');
+    expect(screen.getByLabelText(t('settings.sync.deviceIdShown'))).toHaveValue('register-1');
+    expect(screen.getByLabelText(t('settings.sync.deviceIdShown'))).toHaveAttribute('readonly');
+    expect(fetch.calls[0]).toBe(`${URL_OK}/pair`);
+  });
+
+  it('unpairs without deleting events', async () => {
+    const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'register-1' });
+    await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
+    const before = (await store.all()).length;
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: URL_OK, ...GRANT }));
+    render(<App store={store} initialUser={MANAGER} fetch={fakeFetch(() => new Error('down'))} />);
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.sync.unpair') }));
+    expect(await screen.findByText(t('settings.sync.unpaired'))).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('kilo.identity')!)).toEqual({
+      storeId: 'store-1',
+      deviceId: 'register-1',
+    });
+    expect((await store.all()).length).toBe(before);
+  });
+
+  it.each([
+    ['an invalid code (400)', () => ({ status: 400 }), 'settings.sync.pair.error.invalid'],
+    ['too many attempts (429)', () => ({ status: 429 }), 'settings.sync.pair.error.locked'],
+    ['an unreachable server', () => new Error('offline'), 'settings.sync.pair.error.unreachable'],
+  ] as const)('reports %s', async (_n, respond, key) => {
+    render(<App store={makeStore()} initialUser={MANAGER} fetch={fakeFetch(respond)} />);
+    fill(URL_OK, 'ABCDEFGH');
+    expect(await screen.findByText(t(key), undefined, waitUi)).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+
+  it('refuses an insecure URL without contacting the server', async () => {
+    const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
+    render(<App store={makeStore()} initialUser={MANAGER} fetch={fetch} />);
+    fill('http://sync.example.test', 'ABCDEFGH');
+    expect(
+      await screen.findByText(t('settings.sync.pair.error.insecure'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(fetch.calls).toHaveLength(0);
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+
+  it('does not crash on a saved insecure URL', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: 'http://evil.test', ...GRANT }));
+    render(<App store={makeStore()} initialUser={MANAGER} />);
+    expect(
+      await screen.findByText(t('settings.sync.title'), undefined, waitUi),
+    ).toBeInTheDocument();
+  });
+
+  it('refuses to pair a device that holds events of another store, and deletes nothing', async () => {
+    const store = makeStore(); // events carry store "s" and device "d"
+    await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
+    const before = await store.all();
+    render(
+      <App
+        store={store}
+        initialUser={MANAGER}
+        device="d"
+        fetch={fakeFetch(() => ({ status: 200, json: GRANT }))}
+      />,
+    );
+    fill(URL_OK, 'ABCDEFGH');
+    expect(
+      await screen.findByText(t('settings.sync.pair.error.foreign'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+    expect(await store.all()).toEqual(before);
+  });
+
+  it('pairs a device that holds events when the code was issued for its own identity', async () => {
+    const store = makeStore();
+    await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
+    render(
+      <App
+        store={store}
+        initialUser={MANAGER}
+        device="d"
+        fetch={fakeFetch(() => ({
+          status: 200,
+          json: { storeId: 's', deviceId: 'd', token: 'tk' },
+        }))}
+      />,
+    );
+    fill(URL_OK, 'ABCDEFGH');
+    expect(
+      await screen.findByText(t('settings.sync.pair.done'), undefined, waitUi),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('first run', () => {
+  it('offers to pair or to stay offline, and offline keeps a generated identity', async () => {
+    render(<App store={makeStore()} requireIdentityChoice />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: t('auth.firstRun.offline') }, waitUi),
+    );
+    expect(
+      await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi),
+    ).toBeInTheDocument();
+    const own = JSON.parse(localStorage.getItem('kilo.identity')!) as {
+      storeId: string;
+      deviceId: string;
+    };
+    expect(own.storeId).toMatch(/^local-/);
+    expect(own.deviceId).not.toBe('');
+  });
+
+  it('pairs before the manager bootstrap', async () => {
+    render(
+      <App
+        store={makeStore()}
+        requireIdentityChoice
+        fetch={fakeFetch(() => ({ status: 200, json: GRANT }))}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: t('auth.firstRun.pair') }, waitUi));
+    fill(URL_OK, 'ABCDEFGH');
+    expect(
+      await screen.findByLabelText(t('auth.bootstrap.name'), undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kilo.identity')!)).toEqual({
+      storeId: 'store-1',
+      deviceId: 'register-1',
+    });
+  });
+});
+
+/** In-process fetch: routes the HTTP calls of the desktop to `buildApp`. */
+function appFetch(app: ReturnType<typeof buildApp>): SyncFetch {
+  return async (url, init) => {
+    const u = new URL(url);
+    const res = await app.inject({
+      method: init.method as 'GET' | 'POST',
+      url: u.pathname + u.search,
+      headers: init.headers,
+      ...(init.body === undefined ? {} : { payload: init.body }),
+    });
+    return { status: res.statusCode, json: async () => res.json() as unknown };
+  };
+}
+
+describe('desktop engine against the real server', () => {
+  const ADMIN = 'admin-test-token';
+  let previous: string | undefined;
+  beforeEach(() => {
+    previous = process.env.KILO_ADMIN_TOKEN;
+    process.env.KILO_ADMIN_TOKEN = ADMIN;
+  });
+  afterEach(() => {
+    if (previous === undefined) delete process.env.KILO_ADMIN_TOKEN;
+    else process.env.KILO_ADMIN_TOKEN = previous;
+  });
+
+  async function issue(app: ReturnType<typeof buildApp>, body: object): Promise<string> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/pairing-codes',
+      headers: { authorization: `Bearer ${ADMIN}` },
+      payload: body,
+    });
+    expect(res.statusCode).toBe(200);
+    return (res.json() as { code: string }).code;
+  }
+
+  it('pairs, pushes its events and pulls the ones of another register', async () => {
+    const app = buildApp();
+    const fetch = appFetch(app);
+    const code = await issue(app, { storeId: 'store-1', deviceId: 'register-1' });
+    // The real app opens its store under the paired identity; mirror that here.
+    const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'register-1' });
+    render(<App store={store} initialUser={MANAGER} fetch={fetch} />);
+    fill('https://sync.example.test', `${code.slice(0, 4)}-${code.slice(4)}`);
+    expect(
+      await screen.findByText(t('settings.sync.pair.done'), undefined, waitUi),
+    ).toBeInTheDocument();
+    const creds = JSON.parse(localStorage.getItem('kilo.sync')!) as { token: string };
+
+    // Another register of the same store, paired the same way, receives a delivery.
+    const otherCode = await issue(app, { storeId: 'store-1', deviceId: 'register-2' });
+    const other = await pairDevice('https://sync.example.test', otherCode, fetch);
+    const otherStore = new MemoryEventStore({ storeId: other.storeId, deviceId: other.deviceId });
+    await createKilo({ store: otherStore, clock: CLOCK, actor: 'b' }).createSupplier({
+      name: 'Bio Plaine',
+    });
+    await new SyncEngine({
+      store: otherStore,
+      transport: new InProcessTransport(app, other.token),
+      storeId: other.storeId,
+      deviceId: other.deviceId,
+      intervalMs: 60_000,
+    }).syncNow();
+
+    // The desktop records a supplier, then syncs.
+    await createKilo({ store, clock: CLOCK, actor: 'a' }).createSupplier({ name: 'Terres du Sud' });
+    fireEvent.click(screen.getByRole('button', { name: t('settings.sync.now') }));
+
+    await waitFor(async () => {
+      const serverEvents = await app.inject({
+        method: 'GET',
+        url: '/v1/stores/store-1/events?after=0&limit=100',
+        headers: { authorization: `Bearer ${creds.token}` },
+      });
+      const onServer = (serverEvents.json() as { events: { deviceId: string }[] }).events;
+      expect(onServer.filter((e) => e.deviceId === 'register-1')).toHaveLength(1);
+      expect((await store.all()).some((e) => e.deviceId === 'register-2')).toBe(true);
+    }, waitUi);
+    within(screen.getByRole('banner')).getByRole('status');
+  });
+});

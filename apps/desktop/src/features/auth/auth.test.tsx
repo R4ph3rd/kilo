@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   createUser,
+  isValidNewPinFormat,
   listUsers,
   MemoryEventStore,
   TransportError,
@@ -19,9 +20,9 @@ function pressPin(pin: string) {
 const waitUi = { timeout: 5000 };
 
 async function seedUsers(store: MemoryEventStore) {
-  await createUser(store, { name: 'Alice', role: 'manager', pin: '1234', actor: 'system' });
-  await createUser(store, { name: 'Bob', role: 'cashier', pin: '5678', actor: 'system' });
-  await createUser(store, { name: 'Chloé', role: 'receiver', pin: '4321', actor: 'system' });
+  await createUser(store, { name: 'Alice', role: 'manager', pin: '123456', actor: 'system' });
+  await createUser(store, { name: 'Bob', role: 'cashier', pin: '567890', actor: 'system' });
+  await createUser(store, { name: 'Chloé', role: 'receiver', pin: '432109', actor: 'system' });
 }
 
 async function signIn(name: string, pin: string) {
@@ -43,11 +44,11 @@ describe('first run', () => {
       target: { value: 'Mina' },
     });
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('2468');
+    pressPin('246810');
     // PIN digits are masked.
-    expect(screen.queryByText(/2468/)).toBeNull();
+    expect(screen.queryByText(/246810/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('2468');
+    pressPin('246810');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.create') }));
     expect(await screen.findByText(t('auth.signin.title'), undefined, waitUi)).toBeInTheDocument();
     const users = await listUsers(store);
@@ -61,34 +62,49 @@ describe('first run', () => {
       target: { value: 'Mina' },
     });
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('12');
+    pressPin('12345');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
     expect(screen.getByText(t('auth.bootstrap.pinFormat'))).toBeInTheDocument();
-    pressPin('34');
+    pressPin('6');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('1235');
+    pressPin('123457');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.create') }));
     expect(await screen.findByText(t('auth.bootstrap.mismatch'))).toBeInTheDocument();
   });
 });
 
 describe('sign-in', () => {
+  it('signs in by user id when two users share a name', async () => {
+    const store = makeStore();
+    await createUser(store, { name: 'Alice', role: 'manager', pin: '123456', actor: 'system' });
+    // The namesake arrives from another device after a sync.
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
+    await createUser(other, { name: 'Alice', role: 'cashier', pin: '999999', actor: 'system' });
+    await store.importRemote(await other.all());
+    render(<App store={store} />);
+    const buttons = await screen.findAllByRole('button', { name: /Alice/ }, waitUi);
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]!);
+    pressPin('999999');
+    fireEvent.click(screen.getByRole('button', { name: t('auth.signin.submit') }));
+    expect(await screen.findByText(t('auth.logout'), undefined, waitUi)).toBeInTheDocument();
+  });
   it('signs in with the right PIN and keeps no session in storage', async () => {
     const store = makeStore();
     await seedUsers(store);
     render(<App store={store} />);
-    await signIn('Alice', '1234');
+    await signIn('Alice', '123456');
     expect(
       await screen.findByRole('button', { name: t('auth.logout') }, waitUi),
     ).toBeInTheDocument();
-    expect(JSON.stringify({ ...localStorage })).not.toContain('1234');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('123456');
   });
 
   it('shows an error on a wrong PIN', async () => {
     const store = makeStore();
     await seedUsers(store);
     render(<App store={store} />);
-    await signIn('Alice', '9999');
+    await signIn('Alice', '999999');
     expect(
       await screen.findByText(t('auth.signin.invalid'), undefined, waitUi),
     ).toBeInTheDocument();
@@ -100,22 +116,22 @@ describe('sign-in', () => {
     await seedUsers(store);
     render(<App store={store} />);
     for (let i = 1; i < LOCK_AFTER; i++) {
-      await signIn('Alice', '9999');
+      await signIn('Alice', '999999');
       const left = LOCK_AFTER - i;
       expect(
         await screen.findByText(new RegExp(`Encore ${left} essai`), undefined, waitUi),
       ).toBeInTheDocument();
     }
-    await signIn('Alice', '9999');
+    await signIn('Alice', '999999');
     expect(await screen.findByText(t('auth.signin.locked'), undefined, waitUi)).toBeInTheDocument();
-    pressPin('1234');
+    pressPin('123456');
     expect(screen.getByRole('button', { name: t('auth.signin.submit') })).toBeDisabled();
 
     // The lock lifts after 30 s.
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + LOCK_MS + 1000 });
     await waitFor(() => expect(screen.queryByText(t('auth.signin.locked'))).toBeNull(), waitUi);
     vi.useRealTimers();
-    pressPin('1234');
+    pressPin('123456');
     expect(screen.getByRole('button', { name: t('auth.signin.submit') })).toBeEnabled();
   }, 30_000);
 
@@ -123,9 +139,38 @@ describe('sign-in', () => {
     const store = makeStore();
     await seedUsers(store);
     render(<App store={store} />);
-    await signIn('Alice', '1234');
+    await signIn('Alice', '123456');
     fireEvent.click(await screen.findByRole('button', { name: t('auth.logout') }, waitUi));
     expect(await screen.findByText(t('auth.signin.title'))).toBeInTheDocument();
+  });
+});
+
+describe('PIN pad', () => {
+  it('signs in typing the PIN on the physical keyboard, Enter submits', async () => {
+    const store = makeStore();
+    await seedUsers(store);
+    render(<App store={store} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }));
+    const display = screen.getByRole('status', { name: /Code PIN/ });
+    await waitFor(() => expect(display).toHaveFocus());
+    for (const d of '123456') fireEvent.keyDown(display, { key: d });
+    expect(document.body.textContent).not.toMatch(/1234/);
+    expect(display).toHaveAccessibleName(/6 caractère\(s\) saisi\(s\)/);
+    fireEvent.keyDown(display, { key: 'Enter' });
+    expect(
+      await screen.findByRole('button', { name: t('auth.logout') }, waitUi),
+    ).toBeInTheDocument();
+  });
+
+  it('shows bullets only and has no comma key', async () => {
+    const store = makeStore();
+    await seedUsers(store);
+    render(<App store={store} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }));
+    pressPin('98');
+    expect(screen.getByText('••')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/98(?!\d{2})/);
+    expect(screen.queryByRole('button', { name: ',' })).toBeNull();
   });
 });
 
@@ -141,14 +186,14 @@ describe('roles', () => {
   }
 
   it('manager sees every section', async () => {
-    const nav = await open('Alice', '1234');
+    const nav = await open('Alice', '123456');
     for (const k of ['sale', 'reception', 'stock', 'prices', 'labels', 'register', 'settings']) {
       expect(nav.getByRole('button', { name: t(`nav.${k}`) })).toBeInTheDocument();
     }
   });
 
   it('cashier sees only Vente', async () => {
-    const nav = await open('Bob', '5678');
+    const nav = await open('Bob', '567890');
     expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
       t('nav.sale'),
       t('nav.returns'),
@@ -156,7 +201,7 @@ describe('roles', () => {
   });
 
   it('receiver sees Réception and Stock and lands on one of them', async () => {
-    const nav = await open('Chlo', '4321');
+    const nav = await open('Chlo', '432109');
     expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
       t('nav.reception'),
       t('nav.stock'),
@@ -165,10 +210,10 @@ describe('roles', () => {
   });
 
   it('a forbidden route shows the restricted message', async () => {
-    await open('Alice', '1234');
+    await open('Alice', '123456');
     fireEvent.click(screen.getByRole('button', { name: t('auth.logout') }));
     fireEvent.click(await screen.findByRole('button', { name: /Bob/ }));
-    pressPin('5678');
+    pressPin('567890');
     fireEvent.click(screen.getByRole('button', { name: t('auth.signin.submit') }));
     await screen.findByRole('button', { name: t('auth.logout') }, waitUi);
     act(() => {
@@ -186,7 +231,7 @@ describe('settings', () => {
 
   it('creates a user with a role and a PIN, who can then sign in', async () => {
     const store = makeStore();
-    await createUser(store, { name: 'Gérant', role: 'manager', pin: '1111', actor: 'system' });
+    await createUser(store, { name: 'Gérant', role: 'manager', pin: '111111', actor: 'system' });
     window.location.hash = '#/settings';
     render(<App store={store} initialUser={manager} />);
     fireEvent.click(await screen.findByRole('button', { name: t('settings.users.new') }));
@@ -195,7 +240,7 @@ describe('settings', () => {
     fireEvent.change(form.getByLabelText(t('settings.users.role')), {
       target: { value: 'receiver' },
     });
-    pressPin('7777');
+    pressPin('777777');
     fireEvent.click(form.getByRole('button', { name: t('settings.users.create') }));
     expect(await screen.findByText(/Utilisateur Dana créé/, undefined, waitUi)).toBeInTheDocument();
     const users = await listUsers(store);
@@ -204,11 +249,11 @@ describe('settings', () => {
 
   it('changes a PIN', async () => {
     const store = makeStore();
-    await createUser(store, { name: 'Gérant', role: 'manager', pin: '1111', actor: 'system' });
+    await createUser(store, { name: 'Gérant', role: 'manager', pin: '111111', actor: 'system' });
     window.location.hash = '#/settings';
     render(<App store={store} initialUser={manager} />);
     fireEvent.click(await screen.findByRole('button', { name: t('settings.users.changePin') }));
-    pressPin('2222');
+    pressPin('222222');
     fireEvent.click(screen.getByRole('button', { name: t('settings.users.savePin') }));
     expect(
       await screen.findByText(/Code de Gérant modifié/, undefined, waitUi),
@@ -216,23 +261,6 @@ describe('settings', () => {
     const before = (await store.all()).filter((e) => e.type === 'user.pin_changed');
     expect(before).toHaveLength(1);
     expect(before[0]!.actor).toBe('u-m');
-  });
-
-  it('saves the sync settings in localStorage', async () => {
-    window.location.hash = '#/settings';
-    render(<App store={makeStore()} initialUser={manager} />);
-    fireEvent.change(await screen.findByLabelText(t('settings.sync.url')), {
-      target: { value: 'https://sync.example.test' },
-    });
-    fireEvent.change(screen.getByLabelText(t('settings.sync.token')), {
-      target: { value: 'tok' },
-    });
-    expect(screen.getByLabelText(t('settings.sync.token'))).toHaveAttribute('type', 'password');
-    fireEvent.click(screen.getByRole('button', { name: t('settings.sync.save') }));
-    expect(JSON.parse(localStorage.getItem('kilo.sync')!)).toMatchObject({
-      url: 'https://sync.example.test',
-      token: 'tok',
-    });
   });
 });
 
@@ -278,5 +306,16 @@ describe('sync status', () => {
     expect(
       await screen.findByText(/Hors ligne · 2 en attente/, undefined, waitUi),
     ).toBeInTheDocument();
+  });
+});
+
+describe('new PIN length', () => {
+  it('accepts only 6 to 8 digits for a new PIN', () => {
+    expect(isValidNewPinFormat('1234')).toBe(false);
+    expect(isValidNewPinFormat('12345')).toBe(false);
+    expect(isValidNewPinFormat('123456')).toBe(true);
+    expect(isValidNewPinFormat('12345678')).toBe(true);
+    expect(isValidNewPinFormat('123456789')).toBe(false);
+    expect(isValidNewPinFormat('12345a')).toBe(false);
   });
 });

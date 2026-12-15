@@ -6,6 +6,7 @@ export type KiloErrorCode =
   | 'wrong_supplier'
   | 'insufficient_stock'
   | 'no_stock'
+  | 'bin_code_taken'
   | 'forbidden'
   | 'no_price'
   | 'empty_ticket'

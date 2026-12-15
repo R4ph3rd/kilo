@@ -3,10 +3,18 @@ import type { PinCredential } from '@kilo/core';
 export const PIN_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 256;
+/** Formats accepted when checking a PIN against an existing credential (legacy 4-digit PINs included). */
 const PIN_FORMAT = /^\d{4,8}$/;
+/** Format required for any new or changed PIN. */
+const NEW_PIN_FORMAT = /^\d{6,8}$/;
 
 export function isValidPinFormat(pin: unknown): pin is string {
   return typeof pin === 'string' && PIN_FORMAT.test(pin);
+}
+
+/** New and changed PINs must have 6 to 8 digits. Existing 4-digit credentials still verify. */
+export function isValidNewPinFormat(pin: unknown): pin is string {
+  return typeof pin === 'string' && NEW_PIN_FORMAT.test(pin);
 }
 
 const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -38,7 +46,7 @@ export function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 export async function hashPin(pin: string, salt?: Uint8Array): Promise<PinCredential> {
-  if (!isValidPinFormat(pin)) throw new Error('PIN must be 4 to 8 digits');
+  if (!isValidNewPinFormat(pin)) throw new Error('PIN must be 6 to 8 digits');
   const s = salt ?? globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   return {
     algo: 'PBKDF2-SHA256',
@@ -50,6 +58,8 @@ export async function hashPin(pin: string, salt?: Uint8Array): Promise<PinCreden
 
 export async function verifyPin(pin: string, credential: PinCredential): Promise<boolean> {
   if (typeof pin !== 'string' || credential.algo !== 'PBKDF2-SHA256') return false;
+  // Synced events are untrusted: a credential must carry exactly the local iteration count.
+  if (credential.iterations !== PIN_ITERATIONS) return false;
   if (!/^([0-9a-f]{2})+$/.test(credential.salt) || !/^([0-9a-f]{2})+$/.test(credential.hash)) {
     return false;
   }

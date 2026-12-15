@@ -1,5 +1,6 @@
-import { centsToInput, centsToMicros, microsToCents, parseCents } from '@kilo/design-system';
+import { centsToMicros, parseCents } from '@kilo/design-system';
 import { parisDay } from '@kilo/db';
+import { t } from '../i18n';
 
 /** YYYY-MM-DD (or ISO timestamp) to JJ/MM/AAAA, Europe/Paris. */
 export function frDate(iso: string): string {
@@ -39,6 +40,12 @@ export function parseWhole(text: string): number | null {
   return n > 0 && Number.isSafeInteger(n) ? n : null;
 }
 
+/** Unit word from i18n: kg, or pièce (singular) and pièces. */
+export function unitLabel(unit: 'kg' | 'piece', singular = false): string {
+  if (unit === 'kg') return t('unit.kg');
+  return t(singular ? 'unit.piece.one' : 'unit.piece.other');
+}
+
 /** Thousandths to a French decimal, trailing zeros trimmed, with its unit. Integer arithmetic only. */
 export function fmtQty(milli: number, unit: 'kg' | 'piece'): string {
   const abs = Math.abs(milli);
@@ -46,8 +53,50 @@ export function fmtQty(milli: number, unit: 'kg' | 'piece'): string {
     .padStart(3, '0')
     .replace(/0+$/, '');
   const num = `${milli < 0 ? '-' : ''}${Math.floor(abs / 1000)}${frac ? ',' + frac : ''}`;
-  return unit === 'kg' ? `${num} kg` : `${num} ${abs === 1000 ? 'pièce' : 'pièces'}`;
+  return `${num} ${unitLabel(unit, abs === 1000)}`;
 }
 
-export const microsToInput = (micros: number): string => centsToInput(microsToCents(micros));
+const PRICE_MAX_INT_DIGITS = 9;
+const PRICE_DECIMALS = 4;
+/** Micro-euros per unit of the last kept decimal (4 decimals of a euro). */
+const MICROS_PER_PRICE_STEP = 100;
+
+export type PriceError = 'empty' | 'invalid' | 'negative' | 'decimals';
+export type PriceResult = { ok: true; micros: number } | { ok: false; error: PriceError };
+
+/**
+ * Purchase price typed in euros (comma or dot, up to 4 decimals) to exact integer micro-euros.
+ * Spaces are ignored (1 234,50). Empty, invalid, negative or over-precise input is refused:
+ * nothing is rounded, truncated or turned into 0. Integer arithmetic only.
+ */
+export function parsePriceMicros(text: string): PriceResult {
+  const sep = text.search(/[,.]/);
+  const intPart = (sep < 0 ? text : text.slice(0, sep)).replace(/[\s\u00a0\u202f]/g, '');
+  // Spaces group thousands only: any space after the decimal separator is invalid.
+  const s = sep < 0 ? intPart : intPart + text.slice(sep).trimEnd();
+  if (s === '') return { ok: false, error: 'empty' };
+  if (s.startsWith('-')) return { ok: false, error: 'negative' };
+  const m = /^(\d+)(?:[,.](\d+))?$/.exec(s);
+  if (!m) return { ok: false, error: 'invalid' };
+  const whole = m[1]!;
+  const frac = m[2] ?? '';
+  if (whole.length > PRICE_MAX_INT_DIGITS) return { ok: false, error: 'invalid' };
+  if (frac.length > PRICE_DECIMALS) return { ok: false, error: 'decimals' };
+  const steps = Number(whole) * 10 ** PRICE_DECIMALS + Number(frac.padEnd(PRICE_DECIMALS, '0'));
+  return { ok: true, micros: steps * MICROS_PER_PRICE_STEP };
+}
+
+/**
+ * Micro-euros to an editable euro string: at least 2 and at most 4 decimals, exact, so a price
+ * shown and confirmed unchanged parses back to the same micros. Finer values keep all 6 digits.
+ */
+export function microsToInput(micros: number): string {
+  const abs = Math.abs(micros);
+  const whole = Math.floor(abs / 1_000_000);
+  let frac = String(abs % 1_000_000).padStart(6, '0');
+  while (frac.length > 2 && frac.endsWith('0')) frac = frac.slice(0, -1);
+  return `${micros < 0 ? '-' : ''}${whole},${frac}`;
+}
+
+/** Euro amount typed at the till (payments, discounts, free amount) to micro-euros. */
 export const inputToMicros = (text: string): number => centsToMicros(parseCents(text));

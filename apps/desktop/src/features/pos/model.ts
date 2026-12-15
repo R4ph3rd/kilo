@@ -17,7 +17,7 @@ import {
   micros,
   milliUnits,
 } from '@kilo/core';
-import { type CatalogueItem, type Kilo, KiloError } from '@kilo/db';
+import { type CatalogueItem, type Kilo } from '@kilo/db';
 
 export interface PosContainer {
   id: string;
@@ -290,16 +290,6 @@ export function buildTicketDocument(
     payments: sale.payments.map((p) => ({ method: methodLabel(p.method), amount: p.amountMicros })),
     changeGiven: sale.changeMicros ?? micros(0),
   };
-}
-
-/** i18n key suffix for a failed POS command. */
-export function errorKey(e: unknown): string {
-  if (e instanceof KiloError) {
-    if (e.code === 'ticket_error' || e.code === 'refund_error')
-      return `${e.code}.${e.detail ?? ''}`;
-    return e.code;
-  }
-  return 'unknown';
 }
 
 /** `5,5 %` from basis points, integer arithmetic. */

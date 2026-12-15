@@ -7,7 +7,7 @@ import {
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { DraftStore, EventStore, ProductLookup, SyncTransport } from '@kilo/db';
+import type { DraftStore, EventStore, ProductLookup, SyncFetch, SyncTransport } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
@@ -119,6 +119,8 @@ export function App({
   device,
   devices,
   drafts,
+  fetch,
+  requireIdentityChoice,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
@@ -132,6 +134,10 @@ export function App({
   devices?: Partial<Devices>;
   /** Test hook: replaces the IndexedDB draft store. */
   drafts?: DraftStore;
+  /** Test hook: fetch used for pairing and sync. */
+  fetch?: SyncFetch;
+  /** Test hook: show the first-run choice even with an injected store. */
+  requireIdentityChoice?: boolean;
 }) {
   return (
     <ServicesProvider
@@ -143,6 +149,8 @@ export function App({
       device={device}
       devices={devices}
       drafts={drafts}
+      fetch={fetch}
+      requireIdentityChoice={requireIdentityChoice}
     >
       <PrintProvider>
         <AuthGate>

@@ -34,6 +34,21 @@ export class TransportError extends Error {
   }
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+/** Throws unless the URL is https, or http to localhost / 127.0.0.1 (bearer tokens travel in it). */
+export function assertSecureServerUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('Invalid server URL');
+  }
+  if (url.protocol === 'https:') return url;
+  if (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname)) return url;
+  throw new Error('Server URL must use https (http is allowed only for localhost and 127.0.0.1)');
+}
+
 export interface RawResponse {
   status: number;
   json: unknown;
@@ -89,6 +104,7 @@ export class HttpTransport extends RestTransport {
     private readonly fetchFn: SyncFetch = (url, init) => globalThis.fetch(url, init),
   ) {
     super();
+    assertSecureServerUrl(baseUrl);
   }
 
   protected async request(method: 'GET' | 'POST', path: string, body?: unknown) {

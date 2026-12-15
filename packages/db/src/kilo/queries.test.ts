@@ -51,6 +51,43 @@ async function scenario() {
   return { kilo, store, c, other, lots, d1 };
 }
 
+describe('register CSV injection', () => {
+  it('neutralises cells starting with = + - @ tab or CR', async () => {
+    const { kilo } = makeKilo();
+    const c = await seedCatalogue(kilo);
+    const evil = await kilo.createSupplier({ name: '=HYPERLINK("x")' });
+    const sp = await kilo.createSupplierProduct({
+      supplierId: evil.id,
+      productId: c.packaged.id,
+      packSizeUnits: 1000,
+      purchasePriceHtMicros: 1,
+    });
+    const d = await kilo.openDelivery({ supplierId: evil.id, number: '+BL', date: '2026-01-05' });
+    await kilo.addLine(d.id, {
+      supplierProductId: sp.id,
+      packCount: 1,
+      priceMicros: 1,
+      lotNumber: '@LOT\tX',
+      expiry: '2026-06-01',
+      expiryKind: 'DLC',
+      origin: '-FR',
+    });
+    await kilo.validateDelivery(d.id);
+    const csv = await kilo.queries.registerCsv();
+    const body = csv.slice(1).split('\r\n').slice(1).filter(Boolean);
+    expect(body.length).toBeGreaterThan(0);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(csv).toContain(`'+BL`);
+    expect(csv).toContain(`'@LOT\tX`);
+    expect(csv).toContain(`'-FR`);
+    for (const line of body) {
+      for (const cell of line.split(';')) {
+        expect(/^[=+\-@\t\r]/.test(cell.replace(/^"/, ''))).toBe(false);
+      }
+    }
+  });
+});
+
 describe('queries', () => {
   it('register filters by product, supplier, lot and period', async () => {
     const { kilo, c, other } = await scenario();

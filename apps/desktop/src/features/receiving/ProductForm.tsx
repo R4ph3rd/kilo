@@ -15,7 +15,8 @@ import { EU_ALLERGENS_FR } from '@kilo/db';
 import type { ProductKind, SaleUnit } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { parseWhole } from '../../lib/format';
+import { parsePriceMicros, parseWhole } from '../../lib/format';
+import { priceErrorMessage } from './priceError';
 
 export const ALLERGENS: string[] = Object.values(EU_ALLERGENS_FR);
 const VAT: { label: string; bps: number }[] = [
@@ -46,7 +47,8 @@ export interface ProductValues {
   origin: string;
   /** Grams or milli-units. */
   packSizeAmount: number;
-  price: string;
+  /** Exact purchase price of one pack, micro-euros. */
+  priceMicros: number;
 }
 
 export interface ProductFormProps {
@@ -82,9 +84,11 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
     if (category.trim() === '') e.category = t('receiving.product.err.category');
     const size = parseWhole(packSize);
     if (size === null) e.packSize = t('receiving.product.err.packSize');
+    const parsedPrice = parsePriceMicros(price);
+    if (!parsedPrice.ok) e.price = priceErrorMessage(parsedPrice.error);
     if (!none && allergens.length === 0) e.allergens = t('receiving.product.err.allergens');
     setErrors(e);
-    if (Object.keys(e).length > 0 || size === null) return;
+    if (Object.keys(e).length > 0 || size === null || !parsedPrice.ok) return;
     onSubmit({
       name: name.trim(),
       category: category.trim(),
@@ -94,7 +98,7 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
       allergens: none ? [] : allergens,
       origin: origin.trim(),
       packSizeAmount: saleUnit === 'kg' ? size : size * 1000,
-      price,
+      priceMicros: parsedPrice.micros,
     });
   };
 
@@ -174,10 +178,11 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
           />
           <TextField
             label={t('receiving.product.price')}
-            suffix="€"
+            suffix={t('receiving.line.priceSuffix')}
             inputMode="decimal"
             value={price}
             onChange={(ev) => setPrice(ev.target.value)}
+            error={errors.price}
           />
         </Grid>
         <Stack gap={2}>

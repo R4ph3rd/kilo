@@ -413,7 +413,7 @@ describe('drawer, manual price, containers', () => {
     const c = await kilo.createContainer({ code: 'B2', label: 'Bocal', tareGrams: 180 });
     expect(c.tareGrams).toBe(180);
     await expect(kilo.createContainer({ code: 'B2' })).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'bin_code_taken',
     });
   });
   it('reads the role from the user projection when none is configured', async () => {

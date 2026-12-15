@@ -1,35 +1,41 @@
 import { Numpad } from '@kilo/design-system';
+import { useEffect, useId } from 'react';
 import { t } from '../../i18n';
 
-const MASK = '•';
+/** Longest PIN the db accepts; the rule itself is `isValidNewPinFormat` in @kilo/db. */
 export const PIN_MAX = 8;
 
 /**
- * PIN entry on the design-system Numpad with the digits masked. The Numpad is fed bullets and the
- * digit just pressed is read from the end of what it reports. No PIN is stored outside the caller.
+ * PIN entry on the masked design-system Numpad. The display takes focus on mount so a physical
+ * keyboard works straight away; Enter calls `onSubmit`.
  */
 export function PinPad({
   value,
   onChange,
+  onSubmit,
   label,
 }: {
   value: string;
   onChange: (pin: string) => void;
+  onSubmit?: () => void;
   label?: string;
 }) {
+  const id = useId();
+  useEffect(() => {
+    document.getElementById(id)?.querySelector('output')?.focus();
+  }, [id]);
   return (
     <Numpad
+      id={id}
+      mask
+      allowDecimal={false}
+      maxLength={PIN_MAX}
       label={label ?? t('auth.pin.label')}
-      unit=""
-      decimals={0}
-      maxIntegerDigits={PIN_MAX}
-      value={MASK.repeat(value.length)}
-      onChange={(next) => {
-        if (next.length < value.length) onChange(value.slice(0, next.length));
-        else if (/^\d$/.test(next.slice(-1)) && value.length < PIN_MAX) {
-          onChange(value + next.slice(-1));
-        }
-      }}
+      maskedCountLabel={(count) => t('auth.pin.maskedCount', { count })}
+      deleteLabel={t('auth.pin.delete')}
+      value={value}
+      onChange={onChange}
+      onSubmit={onSubmit}
     />
   );
 }

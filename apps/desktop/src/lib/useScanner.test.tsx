@@ -64,3 +64,39 @@ describe('useScanner', () => {
     expect(onScan).not.toHaveBeenCalled();
   });
 });
+
+describe('useScanner, focus moving mid-burst', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('delivers head and tail as one scan when focus lands in a field mid-burst', () => {
+    const onScan = vi.fn();
+    render(<Probe onScan={onScan} />);
+    const input = screen.getByLabelText('Nom') as HTMLInputElement;
+    type(document.body, '376385');
+    // Focus lands now: the rest is typed into the field.
+    input.focus();
+    for (const ch of '9260595') {
+      fireEvent.keyDown(input, { key: ch });
+      input.value += ch;
+    }
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onScan).toHaveBeenCalledTimes(1);
+    expect(onScan).toHaveBeenCalledWith('3763859260595');
+    expect(input.value).toBe('');
+  });
+
+  it('leaves a field alone when nothing was typed outside it', () => {
+    const onScan = vi.fn();
+    render(<Probe onScan={onScan} />);
+    const input = screen.getByLabelText('Nom') as HTMLInputElement;
+    input.focus();
+    for (const ch of 'abcdef') {
+      fireEvent.keyDown(input, { key: ch });
+      input.value += ch;
+    }
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onScan).not.toHaveBeenCalled();
+    expect(input.value).toBe('abcdef');
+  });
+});

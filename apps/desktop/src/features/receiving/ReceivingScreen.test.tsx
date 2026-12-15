@@ -291,4 +291,98 @@ describe('delivery start', () => {
     await user.click(await screen.findByRole('button', { name: t('receiving.start.open') }));
     expect(await screen.findByText(t('receiving.start.err.supplier'))).toBeInTheDocument();
   });
+
+  it('refuses invalid prices with a field error and writes nothing', async () => {
+    const store = makeStore();
+    await seedCatalogue(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    await openDelivery(user, 'Terres du Sud', 'BL-P1');
+    burst(gs1(GTIN_A14, '270818', 'LOTP'));
+    const line = within(await editor());
+    const price = line.getByLabelText(t('receiving.line.price'));
+    for (const [text, msg] of [
+      ['', 'receiving.err.price_empty'],
+      ['abc', 'receiving.err.price_invalid'],
+      ['-4', 'receiving.err.price_negative'],
+      ['3,45678', 'receiving.err.price_decimals'],
+    ] as const) {
+      await user.clear(price);
+      if (text) await user.type(price, text);
+      await confirm(user);
+      expect(await screen.findByText(t(msg))).toBeInTheDocument();
+      expect(screen.getByTestId('line-editor')).toBeInTheDocument();
+    }
+    expect((await store.all()).some((e) => e.type === 'delivery.line_added')).toBe(false);
+  });
+
+  it('stores a 4-decimal price exactly, and an unchanged price emits no price_updated', async () => {
+    const store = makeStore();
+    await seedCatalogue(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    await openDelivery(user, 'Terres du Sud', 'BL-P2');
+    burst(gs1(GTIN_A14, '270818', 'LOTA'));
+    let line = within(await editor());
+    await user.clear(line.getByLabelText(t('receiving.line.price')));
+    await user.type(line.getByLabelText(t('receiving.line.price')), '3,4567');
+    await confirm(user);
+    await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
+    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    const updates = () =>
+      store.all().then((a) => a.filter((e) => e.type === 'supplier_product.price_updated'));
+    const first = await updates();
+    expect(first).toHaveLength(1);
+    expect(JSON.stringify(first[0]!.payload)).toContain('3456700');
+
+    // Same price shown and confirmed unchanged: no new event.
+    await openDelivery(user, 'Terres du Sud', 'BL-P3');
+    burst(gs1(GTIN_A14, '270818', 'LOTB'));
+    line = within(await editor());
+    expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('3,4567');
+    await confirm(user);
+    await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
+    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    expect(await updates()).toHaveLength(1);
+  });
+
+  it('a rejected scan offers search by name; picking links no alias to the garbage code', async () => {
+    const store = makeStore();
+    await seedCatalogue(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    await openDelivery(user, 'Terres du Sud', 'BL-S1');
+    burst('3017620422004'); // bad check digit
+    expect(await screen.findByText(t('receiving.scan.rejectedTitle'))).toBeInTheDocument();
+    expect(screen.queryByText(/bad_check_digit/)).toBeNull();
+    expect(screen.getByText(t('scan.err.bad_check_digit'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t('receiving.search.open') }));
+    const search = within(await screen.findByTestId('name-search'));
+    await user.type(search.getByLabelText(t('receiving.search.field')), 'LENTILLES');
+    await user.click(await search.findByRole('button', { name: /Lentilles vertes 500 g/ }));
+    const line = within(await editor());
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'LN1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
+    await confirm(user);
+    await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
+    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    expect((await store.all()).filter((e) => e.type === 'code_alias.created')).toHaveLength(0);
+  });
+
+  it('search by name is accent insensitive and offers direct creation', async () => {
+    const store = makeStore();
+    await seedCatalogue(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    await openDelivery(user, 'Terres du Sud', 'BL-S2');
+    await user.click(screen.getByRole('button', { name: t('receiving.search.open') }));
+    const search = within(await screen.findByTestId('name-search'));
+    await user.type(search.getByLabelText(t('receiving.search.field')), 'zzz inconnu');
+    expect(search.getByText(t('receiving.search.none'))).toBeInTheDocument();
+    await user.click(
+      search.getByRole('button', { name: t('receiving.search.create', { name: 'zzz inconnu' }) }),
+    );
+    const form = within(await screen.findByTestId('product-form'));
+    expect(form.getByLabelText(t('receiving.product.name'))).toHaveValue('zzz inconnu');
+  });
 });

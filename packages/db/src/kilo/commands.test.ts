@@ -397,8 +397,9 @@ describe('containers', () => {
     const { kilo } = makeKilo();
     await kilo.createContainer({ code: 'B1', tareGrams: 800 });
     await expect(kilo.createContainer({ code: 'B1' })).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'bin_code_taken',
     });
+    await expect(kilo.createContainer({ code: 'B1' })).rejects.toBeInstanceOf(KiloError);
     await expect(kilo.createContainer({ code: 'bad code!' })).rejects.toMatchObject({
       code: 'invalid_input',
     });

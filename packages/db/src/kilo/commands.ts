@@ -185,13 +185,18 @@ export function createKilo(config: KiloConfig) {
   const { store, clock, actor } = config;
   const makeId = config.newId ?? newId;
   const state = new KiloState();
-  let cursor = 0;
   let chain: Promise<unknown> = Promise.resolve();
 
+  let cursor = 0;
+
   async function sync(): Promise<KiloState> {
-    const { events, cursor: next } = await store.since(cursor);
-    for (const e of events) state.apply(e);
-    cursor = next;
+    // Apply only the events stored since the last sync: local appends, and remote events
+    // imported at any time (also while a command was running). The store log is insertion
+    // ordered and add-only, so `since(cursor)` misses nothing. Apply is idempotent by id
+    // (events applied by `emit` come back once more here).
+    const next = await store.since(cursor);
+    for (const e of next.events) if (!state.has(e.id)) state.apply(e);
+    cursor = next.cursor;
     return state;
   }
 
@@ -206,7 +211,6 @@ export function createKilo(config: KiloConfig) {
     const out =
       drafts.length === 1 ? [await store.append(drafts[0]!)] : await store.appendMany(drafts);
     for (const e of out) state.apply(e);
-    cursor += out.length;
     return out;
   }
 
@@ -650,7 +654,9 @@ export function createKilo(config: KiloConfig) {
         const code = nonEmpty(input.code, 'code');
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(code)) bad('code must match [A-Za-z0-9_-]{1,64}');
         for (const c of s.containers.values()) {
-          if (c.container.qrCode === code) bad(`container code ${code} already exists`);
+          if (c.container.qrCode === code) {
+            throw new KiloError('bin_code_taken', `bin code ${code} already exists`);
+          }
         }
         const container: Container = {
           id: makeId(),

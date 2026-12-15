@@ -15,8 +15,9 @@ import {
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { errorMessage } from '../../lib/errors';
 import { inputToMicros, parseMilli } from '../../lib/format';
-import { errorKey, readPos } from './model';
+import { readPos } from './model';
 import { usePosSettings } from './settings';
 
 const TOAST_MS = 4000;
@@ -54,7 +55,7 @@ export function PricesScreen() {
       setError(null);
       setToast(done);
     } catch (e) {
-      setError(t(`pos.err.${errorKey(e)}`));
+      setError(errorMessage(e));
     }
   };
   const tare = parseMilli(cTare);

@@ -48,3 +48,30 @@ A receiver scans supplier parcels, the system decodes and matches them, creates 
 ## Definition of done
 
 All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet written.
+
+## Added during the build
+
+| ID | Owner | Model | State | Notes |
+| --- | --- | --- | --- | --- |
+| K-DSY-004 | design-system-agent | sonnet | DONE | ReceptionLine controlled, ScanField, Select, Dialog a11y |
+| K-PLT-013 | backend-builder | sonnet | DONE | store subscribe, browser-safe OFF client |
+| K-DSY-005 | design-system-agent | sonnet | DONE | Numpad mask |
+| K-RCV-005 | frontend-builder | sonnet | DONE | PIN on masked Numpad |
+
+The K-DSY-002 placeholder in the table above became K-DSY-004/005. K-RCV-002 deviation: the Open Food Facts cache is in memory with events as the durable record (review F14), not a separate cache store.
+
+## Review round 1 fix tasks (CHANGES_REQUESTED, docs/reviews/m1-receiving-round-1.md)
+
+Reviewer ids were renamed because they collided with M2 ids.
+
+| ID (review id) | Owner | Model | Closes |
+| --- | --- | --- | --- |
+| K-PLT-018 (K-PLT-015) | backend-builder | sonnet | F1 F2 F3 |
+| K-PLT-019 (K-PLT-016) | backend-builder | sonnet | F6 F13 backend |
+| K-PLT-020 (K-PLT-017) | backend-builder | haiku | F10 F11 F15 |
+| K-DSY-007 (K-DSY-006) | design-system-agent | haiku | F9 DS part |
+| K-PLT-021 | backend-builder | sonnet | F4 F12 server: pairing codes, scoped tokens |
+| K-RCV-006 | frontend-builder | sonnet | F4 F12 app: pairing in Réglages, offline sync e2e (after K-PLT-021) |
+| K-RCV-007 | frontend-builder | sonnet | F5 F7 F8 F9 app, 6-digit PIN |
+
+Human decisions (2026-12-15): purchase prices up to 4 decimals; provisioning by one-time pairing code; search by name is in M1; PIN minimum 6 digits for new and changed PINs.

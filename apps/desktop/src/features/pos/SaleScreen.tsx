@@ -31,6 +31,7 @@ import { useAsideTarget } from '../../app/aside';
 import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { errorMessage } from '../../lib/errors';
 import { fmtQty } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
 import { FreeAmountPanel } from './FreeAmountPanel';
@@ -41,7 +42,6 @@ import {
   cancelLine,
   discountPreview,
   emptyDraft,
-  errorKey,
   previewDraft,
   readPos,
   resolveScan,
@@ -116,7 +116,7 @@ export function SaleScreen() {
   );
 
   const fail = useCallback((e: unknown) => {
-    setNotice({ tone: 'danger', text: t(`pos.err.${errorKey(e)}`) });
+    setNotice({ tone: 'danger', text: errorMessage(e) });
   }, []);
 
   const tryAdd = useCallback(

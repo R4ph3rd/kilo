@@ -20,9 +20,9 @@ import { parisDay, type RefundableLine, type TicketView } from '@kilo/db';
 import { useCallback, useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
-import { errorKey } from './model';
 
 const TOAST_MS = 4000;
 
@@ -97,7 +97,7 @@ export function ReturnsScreen() {
       setSelected({});
       setSaleId(null);
     } catch (e) {
-      setError(t(`pos.err.${errorKey(e)}`));
+      setError(errorMessage(e));
     }
   };
 

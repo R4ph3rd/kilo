@@ -4,8 +4,9 @@ import { businessDayAt, dayKey } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { errorMessage } from '../../lib/errors';
 import { frDate, inputToMicros } from '../../lib/format';
-import { errorKey, fmtBps } from './model';
+import { fmtBps } from './model';
 
 const TOAST_MS = 4000;
 
@@ -68,7 +69,7 @@ export function ClosingScreen() {
       setToast(t('pos.z.done', { day: frDate(r.day) }));
     } catch (e) {
       setConfirming(false);
-      setError(t(`pos.err.${errorKey(e)}`));
+      setError(errorMessage(e));
     }
   };
   return (

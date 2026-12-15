@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 import {
   confirmLine,
   createSupplier,
+  mockSyncServer,
   openDelivery,
   packagedEan13,
   parcels,
   receive,
   scan,
   signInAsManager,
+  SYNC_ORIGIN,
 } from './helpers';
 
 const nav = (page: import('@playwright/test').Page, name: string) =>
@@ -76,16 +78,41 @@ test('M1 (b): a packaged line without lot blocks validation until fixed', async 
   await expect(page.getByText('1 lots créés, 1 étiquettes en file')).toBeVisible();
 });
 
-test('M1 (e): a delivery validates offline and the sync status shows the pending events', async ({
+test('M1 (e): a paired device validates offline, then every event reaches the server once', async ({
   page,
   context,
 }) => {
+  // The code an admin issues for this device id: the mock answers /pair with its own identity.
+  const server = await mockSyncServer(context, async () =>
+    JSON.parse((await page.evaluate(() => localStorage.getItem('kilo.identity')))!),
+  );
+  await nav(page, 'Réglages');
+  await page.getByLabel('Adresse du serveur').fill(SYNC_ORIGIN);
+  await page.getByLabel('Code d’association').fill('ABCD-EFGH');
+  await page.getByRole('button', { name: 'Associer cet appareil' }).click();
+  await expect(page.getByText('Appareil associé au serveur.')).toBeVisible();
+  const status = page.locator('header').getByRole('status');
+  await expect(status).toContainText('Synchronisé');
+  const alreadyOnServer = server.received.length;
+
+  await nav(page, 'Réception');
   await openDelivery(page, 'BL-M1-4');
-  await context.setOffline(true);
+  await server.setReachable(false);
   for (const p of parcels.slice(0, 3)) await receive(page, p);
   await page.getByRole('button', { name: 'Valider la réception' }).click();
   await expect(page.getByText('3 lots créés, 3 étiquettes en file')).toBeVisible();
-  const status = page.locator('header').getByRole('status');
-  await expect(status).toContainText(/Hors ligne · [1-9]\d* en attente/);
-  await context.setOffline(false);
+  // The next sync attempt (every 15 s) fails and the top bar shows what is waiting.
+  await expect(status).toContainText(/Hors ligne · [1-9]\d* en attente/, { timeout: 25_000 });
+  const duringOutage = server.received.length;
+  expect(duringOutage).toBe(alreadyOnServer);
+
+  await server.setReachable(true);
+  await expect(status).toContainText('Synchronisé', { timeout: 30_000 });
+  await expect(status).not.toContainText('en attente');
+  expect(server.received.length).toBeGreaterThan(duringOutage);
+  // Exactly once: no device and sequence number was pushed twice.
+  const keys = server.received.map((e) => `${e.deviceId}#${e.seq}`);
+  expect(new Set(keys).size).toBe(keys.length);
+  const seqs = server.received.map((e) => e.seq).sort((a, b) => a - b);
+  expect(seqs).toEqual(seqs.map((_, i) => i + 1));
 });
