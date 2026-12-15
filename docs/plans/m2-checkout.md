@@ -115,7 +115,8 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 | K-POS-014 | backend-builder, frontend-builder | sonnet | F12 lost open tickets recorded | DONE |
 | K-DSY-010 | design-system-agent | sonnet | F6 RefundSelector `amountOf` and labels | DONE |
 | K-POS-015 | frontend-builder | sonnet | Screens for K-POS-010, K-POS-014, K-DSY-010, receipt core fields | DONE |
-| K-POS-016 | frontend-builder | sonnet | Open ticket kept across screen changes, never overwritten | IN_PROGRESS |
+| K-POS-016 | frontend-builder | sonnet | Open ticket kept across screen changes, never overwritten | DONE |
+| K-PLT-032 | backend-builder | sonnet | `DraftStore.saveOpen`: fresh id for a new ticket, `open_ticket_conflict` instead of an overwrite | DONE |
 
 F3 and F4 follow the reviewer's defaults (weight derived from the label price and the snapshot in force; shortfall on the lot of the latest fill, per invariant 6); the human is asked to confirm. 
 
