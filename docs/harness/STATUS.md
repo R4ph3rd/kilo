@@ -12,14 +12,17 @@
 | --- | --- | --- | --- |
 | K-PLT-001 | build-agent | sonnet | DONE (892c7c5) |
 | K-DSY-001 | design-system-agent | sonnet | IN_PROGRESS |
-| K-PLT-002 | backend-builder | sonnet | IN_PROGRESS |
-| K-ANA-001 | analysis-agent | sonnet | IN_PROGRESS |
-| K-PLT-003 | build-agent | sonnet | IN_PROGRESS |
+| K-PLT-002 | backend-builder | sonnet | DONE (5128f27) |
+| K-ANA-001 | analysis-agent | sonnet | DONE (972152b) |
+| K-PLT-003 | build-agent | sonnet | DONE (a1eac51) |
 | K-PLT-004 | frontend-builder | sonnet | TODO |
 
 ## Open escalations
 
-none
+- [human] FISCAL: closure format, signing and archive of day.closed / month.closed are placeholders (K-PLT-002).
+- [human] Scoring rule interpretations chosen by analysis-agent (weekday factor, cold-start rank, eligibility), listed in analytics/README.md (K-ANA-001).
+- [human] Capacitor 9 (latest) needs Node 24 and Java 21 in the mobile CI jobs; pin to 7 if preferred (K-PLT-003).
+- [human] Dependencies added beyond the M0 list: @types/*, @eslint/js; internal link @kilo/core in @kilo/db.
 
 ## Open human decisions
 
