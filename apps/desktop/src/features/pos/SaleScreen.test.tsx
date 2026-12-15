@@ -129,6 +129,7 @@ describe('Vente', () => {
   ] as const)('weighed label scan with the %s layout', async (layout, d12, total) => {
     const user = userEvent.setup();
     const { unmount } = renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.selectOptions(
       await screen.findByLabelText(t('pos.prices.product')),
       rig.seed.tomates,
