@@ -21,3 +21,13 @@ export const Low: Story = {
   },
 };
 export const Full: Story = { args: { ...Low.args, code: 'BAC-007', remaining: 13.5 } };
+export const Pieces: Story = {
+  args: {
+    ...Full.args,
+    code: 'BAC-021',
+    product: 'Œufs vrac',
+    remaining: 12,
+    capacity: 40,
+    unit: 'pièce',
+  },
+};

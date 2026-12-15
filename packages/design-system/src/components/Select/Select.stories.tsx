@@ -15,3 +15,14 @@ export const Supplier: Story = {
     options: ['Biovrac Ouest', 'Maraîchers de l’Erdre', 'Comptoir des épices'],
   },
 };
+export const ValueLabelOptions: Story = {
+  args: {
+    label: 'Fournisseur',
+    value: 's2',
+    onChange: () => {},
+    options: [
+      { value: 's1', label: 'Biovrac Ouest' },
+      { value: 's2', label: 'Maraîchers de l’Erdre' },
+    ],
+  },
+};

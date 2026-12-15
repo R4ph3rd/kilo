@@ -17,4 +17,23 @@ describe('Select', () => {
     render(<Select label="F" options={['A']} hint="Aide" />);
     expect(screen.getByText('Aide')).toBeInTheDocument();
   });
+  it('accepts value/label options and matches value to the option value', async () => {
+    const onChange = vi.fn();
+    render(
+      <Select
+        label="Fournisseur"
+        value="s2"
+        onChange={onChange}
+        options={[
+          { value: 's1', label: 'Biovrac Ouest' },
+          { value: 's2', label: 'Ferme du Pré' },
+        ]}
+      />,
+    );
+    const sel = screen.getByLabelText('Fournisseur');
+    expect(sel).toHaveValue('s2');
+    expect(screen.getByRole('option', { name: 'Ferme du Pré' })).toHaveValue('s2');
+    await userEvent.selectOptions(sel, 's1');
+    expect(onChange).toHaveBeenCalled();
+  });
 });

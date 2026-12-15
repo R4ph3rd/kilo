@@ -173,6 +173,7 @@ small{font-size:14px;line-height:18px;font-weight:500}
 .kl-scan.is-unknown{border-style:solid;border-color:var(--amber-ink);background:var(--amber-soft);color:var(--amber-ink)}
 .kl-recline header>div{display:flex;flex-direction:column}
 .kl-recline__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-4);align-items:start}
+.kl-recline footer{display:flex;justify-content:flex-end;gap:var(--space-3)}
 .kl-bin{max-width:340px}
 .kl-bin__code{display:inline-flex;gap:6px;align-items:center;font-weight:700}
 .kl-meter{height:12px;border-radius:var(--radius-pill);background:var(--surface-sunken);overflow:hidden}
