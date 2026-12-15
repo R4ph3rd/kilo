@@ -73,6 +73,21 @@ describe('first run', () => {
 });
 
 describe('sign-in', () => {
+  it('signs in by user id when two users share a name', async () => {
+    const store = makeStore();
+    await createUser(store, { name: 'Alice', role: 'manager', pin: '1234', actor: 'system' });
+    // The namesake arrives from another device after a sync.
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
+    await createUser(other, { name: 'Alice', role: 'cashier', pin: '9999', actor: 'system' });
+    await store.importRemote(await other.all());
+    render(<App store={store} />);
+    const buttons = await screen.findAllByRole('button', { name: /Alice/ }, waitUi);
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]!);
+    pressPin('9999');
+    fireEvent.click(screen.getByRole('button', { name: t('auth.signin.submit') }));
+    expect(await screen.findByText(t('auth.logout'), undefined, waitUi)).toBeInTheDocument();
+  });
   it('signs in with the right PIN and keeps no session in storage', async () => {
     const store = makeStore();
     await seedUsers(store);
@@ -242,23 +257,6 @@ describe('settings', () => {
     const before = (await store.all()).filter((e) => e.type === 'user.pin_changed');
     expect(before).toHaveLength(1);
     expect(before[0]!.actor).toBe('u-m');
-  });
-
-  it('saves the sync settings in localStorage', async () => {
-    window.location.hash = '#/settings';
-    render(<App store={makeStore()} initialUser={manager} />);
-    fireEvent.change(await screen.findByLabelText(t('settings.sync.url')), {
-      target: { value: 'https://sync.example.test' },
-    });
-    fireEvent.change(screen.getByLabelText(t('settings.sync.token')), {
-      target: { value: 'tok' },
-    });
-    expect(screen.getByLabelText(t('settings.sync.token'))).toHaveAttribute('type', 'password');
-    fireEvent.click(screen.getByRole('button', { name: t('settings.sync.save') }));
-    expect(JSON.parse(localStorage.getItem('kilo.sync')!)).toMatchObject({
-      url: 'https://sync.example.test',
-      token: 'tok',
-    });
   });
 });
 
