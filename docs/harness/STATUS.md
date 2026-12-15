@@ -4,7 +4,8 @@
 - Plan: `docs/plans/m0-foundations.md`
 - Feature branch: `kilo/m0-foundations`
 - Working branch: `claude/vibrant-rubin-wv6b4n`
-- Review round: 2 (in progress; round 1 CHANGES_REQUESTED, fixes K-PLT-008, K-DSY-002, K-PLT-009, K-PLT-010 merged)
+- Review round: 3 (in progress). Round 1 CHANGES_REQUESTED → K-PLT-008, K-DSY-002, K-PLT-009, K-PLT-010. Round 2 CHANGES_REQUESTED (Android release job) → K-PLT-011 (build-agent: F1 F2), K-PLT-012 (backend-builder: F3 F7), K-DSY-003 (design-system-agent: F5 F10 F8 wording).
+- Routing notes are kept here, not in reviewer-owned review files (round 2 F9).
 
 ## Tasks
 
