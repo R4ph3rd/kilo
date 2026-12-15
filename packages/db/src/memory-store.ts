@@ -11,6 +11,7 @@ export class MemoryBackend implements EventBackend {
   readonly events: KiloEvent[] = [];
   private readonly ids = new Set<string>();
   private readonly slots = new Set<string>();
+  private readonly last = new Map<string, KiloEvent>();
 
   async add(event: KiloEvent): Promise<BackendAddResult> {
     if (this.ids.has(event.id)) return 'duplicate';
@@ -19,6 +20,8 @@ export class MemoryBackend implements EventBackend {
     this.ids.add(event.id);
     this.slots.add(slot);
     this.events.push(event);
+    const prev = this.last.get(event.deviceId);
+    if (!prev || event.seq > prev.seq) this.last.set(event.deviceId, event);
     return 'added';
   }
 
@@ -27,11 +30,7 @@ export class MemoryBackend implements EventBackend {
   }
 
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
-    let best: KiloEvent | undefined;
-    for (const e of this.events) {
-      if (e.deviceId === deviceId && (!best || e.seq > best.seq)) best = e;
-    }
-    return best;
+    return this.last.get(deviceId);
   }
 }
 

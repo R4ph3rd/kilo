@@ -25,6 +25,12 @@ export interface EventPayloads {
   'product.created': { product: Product };
   'product.updated': { productId: Id; changes: Partial<Omit<Product, 'id'>> };
   'supplier_product.created': { supplierProduct: SupplierProduct };
+  'supplier_product.price_updated': {
+    supplierProductId: Id;
+    purchasePriceHtMicros: Micros;
+    previousMicros: Micros;
+    deliveryId: Id | null;
+  };
   'code_alias.created': { alias: CodeAlias };
   'delivery.opened': { delivery: Delivery };
   'delivery.line_added': { line: DeliveryLine };
@@ -39,6 +45,8 @@ export interface EventPayloads {
     quantity: Grams | MilliUnits;
     reason: StockReason;
     refId: Id | null;
+    /** Free text, e.g. the reason of a loss. */
+    note?: string | null;
   };
   'price.proposed': {
     proposalId: Id;
