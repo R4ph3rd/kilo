@@ -103,6 +103,10 @@ jobs:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     needs: [checks, e2e]
     runs-on: ubuntu-latest
+    env:
+      # One-line change if the runner's SDK lacks these (see android-sdk-probe.yml).
+      ANDROID_PLATFORM: platforms;android-37.0
+      ANDROID_BUILD_TOOLS: build-tools;37.0.0
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -115,11 +119,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # Explicit packages: the action's default list installs the legacy `tools` package, which fails.
+      # Use the runner's preinstalled cmdline-tools (latest). android-actions/setup-android pins an
+      # older cmdline-tools that cannot see the newest platforms.
       # Capacitor 9 template: compileSdk/targetSdk 37, AGP 9.4.1, Gradle 9.8.2 (wrapper).
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-37 build-tools;37.0.0
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --version
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kilo/desktop build:web
       - name: Generate and sync Android project
