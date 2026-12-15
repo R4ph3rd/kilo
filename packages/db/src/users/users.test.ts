@@ -308,7 +308,7 @@ describe('role guard', () => {
       drawer: true,
       'day.close': false,
       'price.validate': false,
-      'label.print': false,
+      'label.print': true,
       'register.export': false,
       settings: false,
     },

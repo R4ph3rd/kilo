@@ -1,6 +1,6 @@
 import {
   computePrice,
-  costChange,
+  costChangeProposesRounded,
   decodeScan,
   isItemCode,
   type SettingValue,
@@ -316,6 +316,7 @@ export function createKilo(config: KiloConfig) {
       vatBps: product.vatBps,
       stepMicros: micros(rule.stepMicros),
     });
+    // Overflow or invalid values: no proposal for this line, the delivery validation goes on.
     if (!priced.ok) return null;
     const { cost, roundedTtc } = priced.value;
     const already = proposedNow.get(product.id);
@@ -325,8 +326,9 @@ export function createKilo(config: KiloConfig) {
     if (already === undefined && !hasPrice) propose = true;
     else if (reference === null) propose = true;
     else {
-      const change = costChange(micros(reference), cost);
-      propose = change.ok ? change.value.propose : true;
+      // Both costs are rounded to 1 micro: the rounded rule keeps an exact 3 % from proposing.
+      const change = costChangeProposesRounded(micros(reference), cost);
+      propose = change.ok ? change.value : true;
     }
     if (!propose) return null;
     proposedNow.set(product.id, cost);

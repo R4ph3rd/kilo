@@ -281,6 +281,17 @@ describe('proposals at delivery and the review queue', () => {
     });
   });
 
+  it('exactly +3 % on a product with a loss rate does not propose; just above does', async () => {
+    const c = await setup();
+    await rules(c);
+    await deliver(c, [{ sp: c.spL.id, price: 38_000_000 }]);
+    await c.kilo.acceptProposal((await pending(c))[0]!.proposalId);
+    await deliver(c, [{ sp: c.spL.id, price: 39_140_000 }]); // exactly +3 %: costs 3 877 551 -> 3 993 878
+    expect(await pending(c)).toEqual([]);
+    await deliver(c, [{ sp: c.spL.id, price: 39_160_000 }]); // just above 3 %
+    expect(await pending(c)).toHaveLength(1);
+  });
+
   it('never writes price.validated on its own', async () => {
     const c = await setup();
     await deliver(c, [{ sp: c.spL.id, price: 38_000_000 }]);
@@ -415,6 +426,10 @@ describe('floor at every save', () => {
       await expect(
         c.kilo.setManualPrice(c.lentils.id, 6_000_000, { costMicros: bad }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(
+      c.kilo.setManualPrice(c.lentils.id, 6_000_000, { costMicros: Number.MAX_SAFE_INTEGER }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    expect((await c.store.all()).some((e) => e.type === 'price.proposed')).toBe(false);
     const ok = await c.kilo.setManualPrice(c.lentils.id, 5_300_000, { costMicros: 4_000_000 });
     expect(ok.costMicros).toBe(4_000_000);
     expect(ok.priceTtcMicros).toBe(5_300_000);
@@ -438,6 +453,25 @@ describe('floor at every save', () => {
     await expect(c.kilo.acceptProposal(p.proposalId)).rejects.toMatchObject({
       code: 'below_floor',
     });
+  });
+});
+
+describe('whole cents only', () => {
+  it('setManualPrice and adjustProposal refuse sub-cent prices; off-step cents stay accepted', async () => {
+    const c = await setup();
+    await rules(c);
+    await expect(c.kilo.setManualPrice(c.lentils.id, 7_777_777)).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    expect((await c.store.all()).some((e) => e.type === 'price.proposed')).toBe(false);
+    const ok = await c.kilo.setManualPrice(c.lentils.id, 6_310_000); // 6.31, off the 0.05 step
+    expect(ok.priceTtcMicros).toBe(6_310_000);
+    await deliver(c, [{ sp: c.spL.id, price: 45_000_000 }]);
+    const [p] = await pending(c);
+    await expect(c.kilo.adjustProposal(p!.proposalId, 7_777_777)).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    expect((await c.kilo.adjustProposal(p!.proposalId, 7_780_000)).priceTtcMicros).toBe(7_780_000);
   });
 });
 

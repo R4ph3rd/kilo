@@ -111,6 +111,23 @@ export function floorMinimum(s: KiloState, productId: Id, costMicros: number): n
   return r.ok ? r.value : null;
 }
 
+/** True when the floor price of this unit cost cannot be computed because it overflows. */
+export function floorOverflows(s: KiloState, productId: Id, costMicros: number): boolean {
+  const rule = effectiveRule(s, productId);
+  const p = s.products.get(productId);
+  if (!rule || !p || !(costMicros > 0)) return false;
+  const r = floorPriceTtc({
+    parcelPriceHt: costMicros as never,
+    approachBps: 0 as never,
+    netQty: 1000,
+    lossBps: 0 as never,
+    vatBps: p.vatBps,
+    stepMicros: rule.stepMicros,
+    floorMarginBps: rule.floorMarginBps as never,
+  });
+  return !r.ok && r.error === 'OVERFLOW';
+}
+
 export type ProposalStatus = 'pending' | 'validated' | 'ignored' | 'superseded';
 
 export interface ProposalView {

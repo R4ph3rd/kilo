@@ -6,6 +6,7 @@ import {
   computePrice,
   costChange,
   costChangeProposes,
+  costChangeProposesRounded,
   floorPriceTtc,
   isPriceAccepted,
   resolveRule,
@@ -279,5 +280,51 @@ describe('costChangeProposes', () => {
   it('previous cost 0 is an error code', () => {
     expect(p(0 as Micros, eur('1'))).toEqual({ ok: false, error: 'INVALID_PRICE' });
     expect(costChange(0 as Micros, 0 as Micros).ok).toBe(false);
+  });
+});
+
+describe('overflow returns an error result', () => {
+  const huge = {
+    parcelPriceHt: Number.MAX_SAFE_INTEGER as Micros,
+    approachBps: bps(0),
+    netQty: 1,
+    lossBps: bps(0),
+    targetMarginBps: bps(3000),
+    vatBps: bps(550),
+    stepMicros: 50_000 as Micros,
+  };
+  it('unitCost, computePrice and floorPriceTtc do not throw', () => {
+    expect(unitCost(huge)).toEqual({ ok: false, error: 'OVERFLOW' });
+    expect(computePrice(huge)).toEqual({ ok: false, error: 'OVERFLOW' });
+    expect(floorPriceTtc({ ...huge, floorMarginBps: bps(2000) })).toEqual({
+      ok: false,
+      error: 'OVERFLOW',
+    });
+  });
+});
+
+describe('costChangeProposesRounded (costs rounded to 1 micro)', () => {
+  it('exactly +3 % with rounded costs does not propose, just above does', () => {
+    // lentils, loss 2 %: 38.00 -> 39.14 (exactly +3 %) gives 3 877 551 -> 3 993 878
+    expect(costChangeProposesRounded(3_877_551 as Micros, 3_993_878 as Micros)).toEqual({
+      ok: true,
+      value: false,
+    });
+    // 39.16 -> 3 994 898 or so: clearly above
+    expect(costChangeProposesRounded(3_877_551 as Micros, 3_995_000 as Micros)).toEqual({
+      ok: true,
+      value: true,
+    });
+  });
+  it('keeps the exact rule on integer costs away from the rounding band', () => {
+    expect(costChangeProposesRounded(100_000_000 as Micros, 103_000_000 as Micros)).toEqual({
+      ok: true,
+      value: false,
+    });
+    expect(costChangeProposesRounded(100_000_000 as Micros, 103_000_010 as Micros)).toEqual({
+      ok: true,
+      value: true,
+    });
+    expect(costChangeProposesRounded(0 as Micros, 1 as Micros).ok).toBe(false);
   });
 });

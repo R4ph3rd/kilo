@@ -8,6 +8,8 @@ import type { PosDeps } from './pos-commands.js';
 import { approachKey, floorMinimum, proposalStatus } from './pricing.js';
 import type { KiloState } from './state.js';
 
+const MICROS_PER_CENT = 10_000;
+
 function bad(msg: string): never {
   throw new KiloError('invalid_input', msg);
 }
@@ -147,6 +149,7 @@ export function createPriceCommands(deps: PosDeps) {
         need(s, 'price.validate');
         if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
           bad('priceTtcMicros must be a positive integer');
+        if (priceTtcMicros % MICROS_PER_CENT !== 0) bad('priceTtcMicros must be in whole cents');
         const p = openProposal(s, proposalId);
         assertAboveFloor(s, p.productId, p.costMicros, priceTtcMicros);
         const newId = makeId();

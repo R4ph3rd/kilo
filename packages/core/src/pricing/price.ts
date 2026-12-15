@@ -8,10 +8,31 @@
 // The exact rational is kept to the end. Only these roundings happen, like the
 // Python reference: cost and computed TTC to 1 micro (half-even, display only),
 // rounded TTC UP to the step on the exact value, real margin to 1 ppm (half-even).
-import { divRound, fromBigInt, type Micros } from '../money.js';
+import { divRound, fromBigInt as fromBigIntRaw, type Micros } from '../money.js';
 import { BPS_DENOMINATOR, type Bps } from '../quantity.js';
 
-export type PricingError = 'INVALID_PRICE' | 'INVALID_QUANTITY' | 'INVALID_RATE' | 'INVALID_STEP';
+export type PricingError =
+  'INVALID_PRICE' | 'INVALID_QUANTITY' | 'INVALID_RATE' | 'INVALID_STEP' | 'OVERFLOW';
+
+/** Thrown inside this module only, turned into `{ ok: false, error: 'OVERFLOW' }` at the edges. */
+class OverflowSignal extends Error {}
+
+function fromBigInt(n: bigint): Micros {
+  try {
+    return fromBigIntRaw(n);
+  } catch {
+    throw new OverflowSignal('overflow');
+  }
+}
+
+function guard<T>(f: () => PricingResult<T>): PricingResult<T> {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof OverflowSignal) return { ok: false, error: 'OVERFLOW' };
+    throw e;
+  }
+}
 
 export type PricingResult<T> = { ok: true; value: T } | { ok: false; error: PricingError };
 
@@ -91,43 +112,52 @@ function ceilToStep(r: Ratio, step: bigint): bigint {
 
 /** Unit cost from a parcel, micro-EUR per kg or per unit, rounded half-even to 1 micro. */
 export function unitCost(p: ParcelInput): PricingResult<Micros> {
-  const e = checkParcel(p);
-  if (e) return errR(e);
-  const c = costRatio(p);
-  return okR(fromBigInt(divRound(c.n, c.d, 'halfEven')));
+  return guard(() => {
+    const e = checkParcel(p);
+    if (e) return errR(e);
+    const c = costRatio(p);
+    return okR(fromBigInt(divRound(c.n, c.d, 'halfEven')));
+  });
 }
 
 /** Selling price HT and TTC from a parcel, rounded up to the step, with the real margin. */
 export function computePrice(i: PriceInput): PricingResult<PriceResultValue> {
-  const e = checkParcel(i);
-  if (e) return errR(e);
-  if (!validRate(i.targetMarginBps, BPS) || !validRate(i.vatBps, BigInt(Number.MAX_SAFE_INTEGER))) {
-    return errR('INVALID_RATE');
-  }
-  if (!Number.isSafeInteger(i.stepMicros) || i.stepMicros <= 0) return errR('INVALID_STEP');
-  const t = BigInt(i.vatBps);
-  const m = BigInt(i.targetMarginBps);
-  const step = BigInt(i.stepMicros);
-  const c = costRatio(i);
-  const ttc = priceRatio(c, m, t);
-  const rounded = ceilToStep(ttc, step);
-  const marginPpm = realMarginPpmExact(c, t, rounded);
-  const meets = meetsMargin(c, t, rounded, m);
-  return okR({
-    cost: fromBigInt(divRound(c.n, c.d, 'halfEven')),
-    computedHt: fromBigInt(divRound(c.n * BPS, c.d * (BPS - m), 'halfEven')),
-    computedTtc: fromBigInt(divRound(ttc.n, ttc.d, 'halfEven')),
-    roundedTtc: fromBigInt(rounded),
-    realMarginPpm: Number(marginPpm),
-    meetsTarget: meets,
+  return guard(() => {
+    const e = checkParcel(i);
+    if (e) return errR(e);
+    if (
+      !validRate(i.targetMarginBps, BPS) ||
+      !validRate(i.vatBps, BigInt(Number.MAX_SAFE_INTEGER))
+    ) {
+      return errR('INVALID_RATE');
+    }
+    if (!Number.isSafeInteger(i.stepMicros) || i.stepMicros <= 0) return errR('INVALID_STEP');
+    const t = BigInt(i.vatBps);
+    const m = BigInt(i.targetMarginBps);
+    const step = BigInt(i.stepMicros);
+    const c = costRatio(i);
+    const ttc = priceRatio(c, m, t);
+    const rounded = ceilToStep(ttc, step);
+    const marginPpm = realMarginPpmExact(c, t, rounded);
+    const meets = meetsMargin(c, t, rounded, m);
+    return okR({
+      cost: fromBigInt(divRound(c.n, c.d, 'halfEven')),
+      computedHt: fromBigInt(divRound(c.n * BPS, c.d * (BPS - m), 'halfEven')),
+      computedTtc: fromBigInt(divRound(ttc.n, ttc.d, 'halfEven')),
+      roundedTtc: fromBigInt(rounded),
+      realMarginPpm: Number(marginPpm),
+      meetsTarget: meets,
+    });
   });
 }
 
 /** Round a TTC price UP to the step (multiple of the step, >= value). */
 export function roundUpPrice(ttc: Micros, stepMicros: Micros): PricingResult<Micros> {
-  if (!Number.isSafeInteger(stepMicros) || stepMicros <= 0) return errR('INVALID_STEP');
-  if (!Number.isSafeInteger(ttc) || ttc < 0) return errR('INVALID_PRICE');
-  return okR(fromBigInt(divRound(BigInt(ttc), BigInt(stepMicros), 'up') * BigInt(stepMicros)));
+  return guard(() => {
+    if (!Number.isSafeInteger(stepMicros) || stepMicros <= 0) return errR('INVALID_STEP');
+    if (!Number.isSafeInteger(ttc) || ttc < 0) return errR('INVALID_PRICE');
+    return okR(fromBigInt(divRound(BigInt(ttc), BigInt(stepMicros), 'up') * BigInt(stepMicros)));
+  });
 }
 
 function realMarginPpmExact(c: Ratio, t: bigint, roundedTtc: bigint): bigint {
@@ -170,14 +200,16 @@ export function realMarginPpm(
 export function floorPriceTtc(
   i: Omit<PriceInput, 'targetMarginBps'> & { floorMarginBps: Bps },
 ): PricingResult<Micros> {
-  const e = checkParcel(i);
-  if (e) return errR(e);
-  if (!validRate(i.floorMarginBps, BPS) || !Number.isSafeInteger(i.vatBps) || i.vatBps < 0) {
-    return errR('INVALID_RATE');
-  }
-  if (!Number.isSafeInteger(i.stepMicros) || i.stepMicros <= 0) return errR('INVALID_STEP');
-  const r = priceRatio(costRatio(i), BigInt(i.floorMarginBps), BigInt(i.vatBps));
-  return okR(fromBigInt(ceilToStep(r, BigInt(i.stepMicros))));
+  return guard(() => {
+    const e = checkParcel(i);
+    if (e) return errR(e);
+    if (!validRate(i.floorMarginBps, BPS) || !Number.isSafeInteger(i.vatBps) || i.vatBps < 0) {
+      return errR('INVALID_RATE');
+    }
+    if (!Number.isSafeInteger(i.stepMicros) || i.stepMicros <= 0) return errR('INVALID_STEP');
+    const r = priceRatio(costRatio(i), BigInt(i.floorMarginBps), BigInt(i.vatBps));
+    return okR(fromBigInt(ceilToStep(r, BigInt(i.stepMicros))));
+  });
 }
 
 /** A proposed price is accepted iff it is at or above the floor price (no floor: always accepted). */
@@ -249,6 +281,29 @@ export function costChange(
     direction: n > o ? 'up' : n < o ? 'down' : 'none',
     propose: diff * BPS > BigInt(thresholdBps) * o,
   });
+}
+
+/**
+ * Cost change between two unit costs that were each rounded half-even to 1 micro (so each is off
+ * by at most half a micro and the difference by at most 1 micro). Proposes only when the change
+ * is above the threshold even after giving it the benefit of that rounding error: an exact 3 %
+ * rise never proposes, whatever the rounding direction of the two costs. Just above 3 % still
+ * does (a difference of a few micros or more).
+ */
+export function costChangeProposesRounded(
+  oldCost: Micros,
+  newCost: Micros,
+  thresholdBps: number = COST_CHANGE_THRESHOLD_BPS,
+): PricingResult<boolean> {
+  if (!Number.isSafeInteger(oldCost) || oldCost <= 0) return errR('INVALID_PRICE');
+  if (!Number.isSafeInteger(newCost) || newCost < 0) return errR('INVALID_PRICE');
+  if (!Number.isSafeInteger(thresholdBps) || thresholdBps < 0) return errR('INVALID_RATE');
+  const o = BigInt(oldCost);
+  const n = BigInt(newCost);
+  const diff = n > o ? n - o : o - n;
+  const slack = diff > 1n ? diff - 1n : 0n;
+  // slack / (old + 1/2) > threshold, taking the old cost at its largest possible exact value.
+  return okR(slack * BPS * 2n > BigInt(thresholdBps) * (2n * o + 1n));
 }
 
 /** True iff the cost change is strictly above the threshold (exactly 3 % does not propose). */

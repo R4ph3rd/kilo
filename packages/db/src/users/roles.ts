@@ -23,7 +23,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Action[]>> = {
     'register.export',
     'settings',
   ],
-  cashier: ['sell', 'refund', 'drawer'],
+  cashier: ['sell', 'refund', 'drawer', 'label.print'],
   receiver: ['receive', 'label.print'],
 };
 
