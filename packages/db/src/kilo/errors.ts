@@ -1,5 +1,6 @@
 export type KiloErrorCode =
   | 'duplicate_ticket'
+  | 'day_empty'
   | 'invalid_input'
   | 'not_found'
   | 'delivery_not_open'

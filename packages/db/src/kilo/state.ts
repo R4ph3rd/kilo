@@ -138,6 +138,8 @@ export class KiloState {
   readonly refundsBySale = new Map<Id, RefundRecord[]>();
   readonly refundsByDay = new Map<string, RefundRecord[]>();
   readonly abandonedByDay = new Map<string, EventPayloads['sale.abandoned'][]>();
+  /** First `sale.abandoned` event of each ticket id (a ticket has one outcome). */
+  readonly abandonedByTicket = new Map<Id, KiloEvent>();
   /** Current settings (`settings.changed`), last write wins by event order. */
   readonly settings = new Map<string, SettingValue>();
   /** Product id by in-store weighed-label item code (first claim wins). */
@@ -428,6 +430,7 @@ export class KiloState {
         let l = this.abandonedByDay.get(key);
         if (!l) this.abandonedByDay.set(key, (l = []));
         l.push(p);
+        if (!this.abandonedByTicket.has(p.ticketId)) this.abandonedByTicket.set(p.ticketId, event);
         break;
       }
       case 'sale.refunded': {

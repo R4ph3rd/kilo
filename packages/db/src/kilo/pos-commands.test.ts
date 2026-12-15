@@ -485,7 +485,7 @@ describe('drawer, manual price, containers', () => {
 
 describe('closeDay and queries', () => {
   it('closes with Z totals, counted cash, gap and head hash; rejects a second Z', async () => {
-    const { kilo, store } = await setup();
+    const { kilo, store, ctl } = await setup();
     await kilo.completeSale({ lines: [unit(2000)], payments: cash(5_000_000) });
     await kilo.completeSale({
       lines: [unit(1000)],
@@ -513,16 +513,81 @@ describe('closeDay and queries', () => {
       104_000_000,
       -1_000_000,
     ]);
-    await expect(kilo.closeDay(0, 0)).rejects.toMatchObject({ code: 'day_already_closed' });
+    // the default day is now 03-11, which has not started: refused (R2-F1)
+    await expect(kilo.closeDay(0, 0)).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(kilo.closeDay(0, 0, '2026-03-10')).rejects.toMatchObject({
       code: 'day_already_closed',
     });
     // sales after the Z go to the next business day, numbering continues
+    ctl.now = '2026-03-11T09:00:00Z';
     const next = await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
     expect([next.sale.businessDay, next.sale.ticketNumber]).toEqual(['2026-03-11', 3]);
     const r2 = await kilo.closeDay(2_500_000, 0);
     expect(r2.day).toBe('2026-03-11');
     expect(r2.cashGapMicros).toBe(0);
+  });
+
+  describe('closeDay guards (R2-F1, R2-F4)', () => {
+    it('refuses a Z after today even when a late sale moved the business day (P2b)', async () => {
+      const { kilo, ctl } = await setup();
+      ctl.now = '2026-03-10T16:00:00Z';
+      await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      await kilo.closeDay(0, 0);
+      ctl.now = '2026-03-10T17:30:00Z';
+      const late = await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      expect(late.sale.businessDay).toBe('2026-03-11');
+      ctl.now = '2026-03-10T18:00:00Z';
+      await expect(kilo.closeDay(0, 0)).rejects.toMatchObject({ code: 'invalid_input' });
+      await expect(kilo.closeDay(0, 0, '2026-03-11')).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+      // 03-11 sales stay on 03-11 and the Z of 03-11 is done on 03-11
+      ctl.now = '2026-03-11T10:00:00Z';
+      const s2 = await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      expect(s2.sale.businessDay).toBe('2026-03-11');
+      ctl.now = '2026-03-11T19:00:00Z';
+      const z = await kilo.closeDay(5_000_000, 0);
+      expect([z.day, z.z.salesCount]).toEqual(['2026-03-11', 2]);
+    });
+
+    it('refuses the late Z the next morning only when it is not yet its day', async () => {
+      const { kilo, ctl } = await setup();
+      ctl.now = '2026-03-10T16:00:00Z';
+      await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      await kilo.closeDay(0, 0);
+      ctl.now = '2026-03-10T17:30:00Z';
+      await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      ctl.now = '2026-03-11T07:00:00Z';
+      expect((await kilo.closeDay(2_500_000, 0)).day).toBe('2026-03-11');
+    });
+
+    it('refuses impossible dates and empty earlier days; keeps the other codes', async () => {
+      const { kilo, ctl } = await setup();
+      for (const d of ['2026-02-30', '2026-13-01', '9999-99-99', '2026-3-1'])
+        await expect(kilo.closeDay(0, 0, d)).rejects.toMatchObject({ code: 'invalid_input' });
+      ctl.now = '2026-03-12T10:00:00Z';
+      // activity on 03-12 only: 03-10 and 03-11 are empty earlier days
+      await kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });
+      await expect(kilo.closeDay(0, 0, '2026-03-10')).rejects.toMatchObject({ code: 'day_empty' });
+      await expect(kilo.closeDay(0, 0, '2020-01-01')).rejects.toMatchObject({ code: 'day_empty' });
+      await expect(kilo.closeDay(0, 0, '2026-03-13')).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+      ctl.now = '2026-03-14T10:00:00Z';
+      await expect(kilo.closeDay(0, 0, '2026-03-14')).rejects.toMatchObject({
+        code: 'earlier_day_unclosed',
+      });
+      await kilo.closeDay(2_500_000, 0, '2026-03-12');
+      await expect(kilo.closeDay(0, 0, '2026-03-12')).rejects.toMatchObject({
+        code: 'day_already_closed',
+      });
+    });
+
+    it('allows an empty Z of the current business day', async () => {
+      const { kilo } = await setup();
+      const z = await kilo.closeDay(0, 0);
+      expect([z.day, z.z.salesCount]).toEqual(['2026-03-10', 0]);
+    });
   });
 
   it('validates closing inputs and role', async () => {
@@ -597,6 +662,77 @@ describe('closeDay and queries', () => {
     ctl.now = DAY1;
     // stock 100 g, sold 4900 g -> 350 g a day -> low
     expect(await kilo.queries.stockState('tom')).toBe('low');
+  });
+});
+
+describe('one outcome per ticket id (R2-F2 backstop)', () => {
+  it('abandonTicket is idempotent per id and completeSale then refuses the id', async () => {
+    const { kilo, store } = await setup();
+    const first = await kilo.abandonTicket({ id: 'T1', lines: [unit(1000)] }, 'a');
+    const again = await kilo.abandonTicket({ id: 'T1', lines: [unit(2000)] }, 'b');
+    expect(again!.id).toBe(first!.id);
+    expect(await store.byType('sale.abandoned')).toHaveLength(1);
+    await expect(
+      kilo.completeSale({ id: 'T1', lines: [unit(1000)], payments: cash(2_500_000) }),
+    ).rejects.toMatchObject({ code: 'duplicate_ticket' });
+    const sold = await kilo.completeSale({
+      id: 'T2',
+      lines: [unit(1000)],
+      payments: cash(2_500_000),
+    });
+    expect(sold.sale.id).toBe('T2');
+    await expect(
+      kilo.completeSale({ id: 'T2', lines: [unit(1000)], payments: cash(2_500_000) }),
+    ).rejects.toMatchObject({ code: 'duplicate_ticket' });
+  });
+});
+
+describe('recovered ticket dating (R2-F6)', () => {
+  const lost = (id: string, openedAt: string): Pick<DraftStore, 'loadOpen' | 'clearOpen'> => ({
+    loadOpen: async () => ({ id, openedAt, draft: { id, lines: [unit(2000)] } }),
+    clearOpen: async () => undefined,
+  });
+
+  it('counts on the day it was opened, at the prices of that time, while the day is open', async () => {
+    const { kilo, store, ctl } = await setup();
+    ctl.now = '2026-03-10T09:45:00Z';
+    await kilo.setManualPrice('pk', 3_000_000); // price in force at recovery differs
+    ctl.now = '2026-03-11T08:00:00Z';
+    const e = await kilo.recoverOpenTicket(lost('L1', '2026-03-10T09:30:00Z'));
+    const p = e!.payload as { businessDay: string; openedAt: string; totalMicros: number };
+    expect([p.businessDay, p.openedAt, p.totalMicros]).toEqual([
+      '2026-03-10',
+      '2026-03-10T09:30:00Z',
+      5_000_000,
+    ]);
+    expect(e!.at).not.toBe('2026-03-10T09:30:00Z'); // write time stays the append time
+    expect((await store.verify()).ok).toBe(true);
+    const z = await kilo.closeDay(0, 0);
+    expect([z.day, z.z.abandonedCount]).toEqual(['2026-03-10', 1]);
+  });
+
+  it('goes on the current business day when the opening day is already closed', async () => {
+    const { kilo, ctl } = await setup();
+    ctl.now = '2026-03-10T18:00:00Z';
+    await kilo.closeDay(0, 0);
+    ctl.now = '2026-03-11T08:00:00Z';
+    const e = await kilo.recoverOpenTicket(lost('L2', '2026-03-10T09:30:00Z'));
+    const p = e!.payload as { businessDay: string; totalMicros: number };
+    expect(p.businessDay).toBe('2026-03-11');
+    const z = await kilo.closeDay(0, 0);
+    expect([z.day, z.z.abandonedCount]).toEqual(['2026-03-11', 1]);
+  });
+
+  it('an unusable openedAt falls back to the recovery time', async () => {
+    const { kilo, ctl } = await setup();
+    ctl.now = '2026-03-11T08:00:00Z';
+    for (const [id, at] of [
+      ['L3', 'garbage'],
+      ['L4', '2027-01-01T00:00:00Z'],
+    ] as const) {
+      const e = await kilo.recoverOpenTicket(lost(id, at));
+      expect((e!.payload as { businessDay: string }).businessDay).toBe('2026-03-11');
+    }
   });
 });
 

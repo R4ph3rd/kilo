@@ -100,6 +100,8 @@ export interface EventPayloads {
     lines: SaleLine[];
     totalMicros: Micros;
     reason: string | null;
+    /** When the lost ticket was opened (recovered tickets only); absent on older events. */
+    openedAt?: string;
   };
   'cash.drawer_opened': { reason: 'sale' | 'manual' };
   // FISCAL: Z closing. `z` carries the Z totals (absent on events written before M2).
