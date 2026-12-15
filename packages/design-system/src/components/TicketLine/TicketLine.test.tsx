@@ -57,4 +57,61 @@ describe('TicketLine', () => {
     render(<TicketLine name="P" detail="d" total={1_000_000} tare="0,000" net="1,000" />);
     expect(screen.getByText('Tare 0,000 kg · Net 1,000 kg')).toBeInTheDocument();
   });
+  it('selectable: a button reflects and reports selection', async () => {
+    const onSelect = vi.fn();
+    const { container, rerender } = render(
+      <TicketLine name="Riz" detail="1 × 4,00 €" total={4_000_000} onSelect={onSelect} />,
+    );
+    const btn = screen.getByRole('button', { name: /Riz/, pressed: false });
+    await userEvent.click(btn);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(container.firstChild).not.toHaveClass('is-selected');
+    rerender(
+      <TicketLine name="Riz" detail="1 × 4,00 €" total={4_000_000} onSelect={onSelect} selected />,
+    );
+    expect(screen.getByRole('button', { name: /Riz/, pressed: true })).toBeInTheDocument();
+    expect(container.firstChild).toHaveClass('is-selected');
+  });
+  it('selectable: keyboard Enter and Space select', async () => {
+    const onSelect = vi.fn();
+    render(<TicketLine name="Riz" detail="d" total={4_000_000} onSelect={onSelect} />);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: /Riz/, pressed: false })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+  it('actions show only while selected', () => {
+    const { rerender } = render(
+      <TicketLine
+        name="Riz"
+        detail="d"
+        total={1_000_000}
+        onSelect={() => {}}
+        actions={<span>Remise</span>}
+      />,
+    );
+    expect(screen.queryByText('Remise')).not.toBeInTheDocument();
+    rerender(
+      <TicketLine
+        name="Riz"
+        detail="d"
+        total={1_000_000}
+        onSelect={() => {}}
+        selected
+        actions={<span>Remise</span>}
+      />,
+    );
+    expect(screen.getByText('Remise')).toBeInTheDocument();
+  });
+  it('a voided line is not selectable', () => {
+    render(
+      <TicketLine name="Œufs" detail="d" total={1_000_000} voided selected onSelect={() => {}} />,
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+  it('without onSelect nothing changes: no pressed button', () => {
+    render(<TicketLine name="Riz" detail="d" total={1_000_000} />);
+    expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument();
+  });
 });

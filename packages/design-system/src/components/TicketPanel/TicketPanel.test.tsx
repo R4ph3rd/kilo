@@ -137,4 +137,38 @@ describe('TicketPanel', () => {
     expect(screen.getByText('Remise −0,50 €')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Encaisser 4,17\s€$/ })).toBeInTheDocument();
   });
+  it('selects a line by id and shows its actions', async () => {
+    const onSelectLine = vi.fn();
+    render(
+      <TicketPanel
+        number="1"
+        selectedLineId="b"
+        onSelectLine={onSelectLine}
+        lines={[
+          { id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 },
+          {
+            id: 'b',
+            name: 'Lentilles',
+            detail: 'd',
+            total: 2_000_000,
+            actions: <span>Remise ligne</span>,
+          },
+          { name: 'Orpheline', detail: 'd', total: 3_000_000 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Lentilles/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('Remise ligne')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Riz/, pressed: false }));
+    expect(onSelectLine).toHaveBeenCalledWith('a');
+    expect(
+      screen.queryByRole('button', { name: /Orpheline/, pressed: false }),
+    ).not.toBeInTheDocument();
+  });
+  it('without onSelectLine lines are not selectable', () => {
+    render(
+      <TicketPanel number="1" lines={[{ id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 }]} />,
+    );
+    expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument();
+  });
 });

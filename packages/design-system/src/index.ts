@@ -129,6 +129,7 @@ export type { PageLayoutProps } from './components/PageLayout/PageLayout';
 
 export {
   eur,
+  eurPrecise,
   MICROS_PER_EUR,
   MICROS_PER_CENT,
   microsToCents,

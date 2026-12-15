@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useState, type ComponentProps } from 'react';
+import { Button } from '../Button/Button';
 import { TicketPanel } from './TicketPanel';
 
 const meta = {
@@ -45,3 +47,45 @@ export const WithCancelledAndBulkLines: Story = {
     ],
   },
 };
+export const WithLineSelection: Story = {
+  args: { number: '0152' },
+  render: (args) => <SelectionDemo {...args} />,
+};
+
+function SelectionDemo(args: ComponentProps<typeof TicketPanel>) {
+  const [sel, setSel] = useState<string | undefined>('l2');
+  const actions = (
+    <>
+      <Button variant="secondary" icon="percent">
+        Remise ligne
+      </Button>
+      <Button variant="secondary" icon="trash">
+        Annuler la ligne
+      </Button>
+    </>
+  );
+  return (
+    <TicketPanel
+      {...args}
+      selectedLineId={sel}
+      onSelectLine={(id) => setSel((cur) => (cur === id ? undefined : id))}
+      lines={[
+        {
+          id: 'l1',
+          name: 'Lentilles vertes',
+          detail: '0,742 kg × 6,30 €/kg',
+          total: 4_670_000,
+          actions,
+        },
+        {
+          id: 'l2',
+          name: 'Tomates cœur de bœuf',
+          detail: '1,215 kg × 3,95 €/kg',
+          total: 4_800_000,
+          actions,
+        },
+        { id: 'l3', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9_800_000, actions },
+      ]}
+    />
+  );
+}

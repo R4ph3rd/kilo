@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Badge } from '../Badge/Badge';
 import { eur, microsToCents } from '../eur/eur';
+import { Icon } from '../Icon/Icon';
 import { IconButton } from '../IconButton/IconButton';
 
 export interface TicketLineProps extends CommonProps {
@@ -22,6 +24,12 @@ export interface TicketLineProps extends CommonProps {
   /** Origin printed on the weighed label (already translated, for example « France »). */
   origin?: string;
   onRemove?: () => void;
+  /** Selected line (chosen for a line discount or a cancel). Ignored on a cancelled line. */
+  selected?: boolean;
+  /** Makes the line selectable: the name and detail become a button (48 px or more). */
+  onSelect?: () => void;
+  /** Action bar shown under the line while it is selected (for example Remise, Annuler). */
+  actions?: ReactNode;
 }
 
 export function TicketLine({
@@ -34,6 +42,9 @@ export function TicketLine({
   net,
   origin,
   onRemove,
+  selected,
+  onSelect,
+  actions,
   className,
   id,
   'data-testid': testId,
@@ -43,22 +54,46 @@ export function TicketLine({
     net !== undefined && `Net ${net} kg`,
     origin && `Origine : ${origin}`,
   ].filter(Boolean);
+  const selectable = !!onSelect && !voided;
+  const isSelected = selectable && !!selected;
+  const main = (
+    <>
+      <b>
+        {isSelected && <Icon name="check" size={18} />}
+        {name}
+      </b>
+      <small>{detail}</small>
+      {meta.length > 0 && <small className="kl-line__meta">{meta.join(' · ')}</small>}
+      {microsToCents(discount) > 0 && (
+        <small className="kl-line__discount">Remise −{eur(discount)}</small>
+      )}
+    </>
+  );
   return (
-    <div className={cx('kl-line', voided && 'is-void', className)} id={id} data-testid={testId}>
-      <div>
-        <b>{name}</b>
-        <small>{detail}</small>
-        {meta.length > 0 && <small className="kl-line__meta">{meta.join(' · ')}</small>}
-        {microsToCents(discount) > 0 && (
-          <small className="kl-line__discount">Remise −{eur(discount)}</small>
-        )}
-      </div>
+    <div
+      className={cx('kl-line', voided && 'is-void', isSelected && 'is-selected', className)}
+      id={id}
+      data-testid={testId}
+    >
+      {selectable ? (
+        <button
+          type="button"
+          className="kl-line__main kl-line__select"
+          aria-pressed={isSelected}
+          onClick={onSelect}
+        >
+          {main}
+        </button>
+      ) : (
+        <div className="kl-line__main">{main}</div>
+      )}
       <output>{eur(total)}</output>
       {voided ? (
         <Badge>Annulée</Badge>
       ) : (
         <IconButton icon="trash" label={'Annuler la ligne ' + name} onClick={onRemove} />
       )}
+      {isSelected && actions && <div className="kl-line__actions">{actions}</div>}
     </div>
   );
 }

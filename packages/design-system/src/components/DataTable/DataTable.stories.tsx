@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { DlcBadge } from '../DlcBadge/DlcBadge';
+import { eur, eurPrecise } from '../eur/eur';
 import { DataTable } from './DataTable';
 
 const meta = {
@@ -28,6 +29,22 @@ export const Lots: Story = {
         q: '17,8 kg',
       },
       { p: 'Clémentines', l: 'INT-1214-MDE', d: <DlcBadge days={6} date="21/12" />, q: '9,2 kg' },
+    ],
+  },
+};
+
+/** Money cell recipe: `eur()` for amounts, `eurPrecise()` for unit costs and prices below the cent. */
+export const MoneyCells: Story = {
+  args: {
+    caption: 'Prix de revient',
+    columns: [
+      { key: 'p', label: 'Produit' },
+      { key: 'cost', label: 'Coût au kg', num: true },
+      { key: 'price', label: 'Prix de vente', num: true },
+    ],
+    rows: [
+      { p: 'Lentilles vertes', cost: eurPrecise(3_456_700), price: eur(6_300_000) },
+      { p: 'Riz basmati', cost: eurPrecise(2_500_000), price: eur(4_000_000) },
     ],
   },
 };

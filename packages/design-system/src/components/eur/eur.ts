@@ -85,3 +85,31 @@ export const eur = (micros: number): string => {
   const euros = String((abs - rest) / CENTS_PER_EUR).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   return `${cents < 0 ? '-' : ''}${euros},${String(rest).padStart(2, '0')}${NBSP}€`;
 };
+
+const MICRO_DIGITS = 6;
+const MIN_DECIMALS = 2;
+
+/**
+ * Sub-cent display for unit prices and costs: up to `maxDecimals` decimals (2 to 6, default 4),
+ * trailing zeros trimmed but never fewer than 2. `3 456 700` gives `3,4567 €`, `2 500 000`
+ * gives `2,50 €`. Rounded half away from zero at `maxDecimals`, integer arithmetic only.
+ * For totals and tickets keep using `eur()`.
+ */
+export const eurPrecise = (micros: number, maxDecimals = 4): string => {
+  assertMicros(micros);
+  assertMicros(maxDecimals, 'maxDecimals');
+  const places = Math.min(MICRO_DIGITS, Math.max(MIN_DECIMALS, maxDecimals));
+  const unit = 10 ** (MICRO_DIGITS - places);
+  const abs = micros < 0 ? -micros : micros;
+  const rest = abs % unit;
+  const rounded = abs - rest + (rest * 2 >= unit ? unit : 0);
+  const fracMicros = rounded % MICROS_PER_EUR;
+  const euros = String((rounded - fracMicros) / MICROS_PER_EUR).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    NBSP,
+  );
+  let frac = String(fracMicros).padStart(MICRO_DIGITS, '0').slice(0, places);
+  while (frac.length > MIN_DECIMALS && frac.endsWith('0')) frac = frac.slice(0, -1);
+  const negative = micros < 0 && rounded > 0;
+  return `${negative ? '-' : ''}${euros},${frac}${NBSP}€`;
+};
