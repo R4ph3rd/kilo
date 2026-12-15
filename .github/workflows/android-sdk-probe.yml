@@ -4,6 +4,9 @@ name: android-sdk-probe
 on:
   workflow_dispatch:
 
+# The probe needs no token scope: no checkout, no secrets, no uploads.
+permissions: {}
+
 jobs:
   probe:
     runs-on: ubuntu-latest
