@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,6 +23,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prettier --check .
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -56,7 +58,7 @@ jobs:
           if-no-files-found: ignore
 
   build-web:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     needs: [checks, e2e]
     runs-on: ubuntu-latest
     steps:
@@ -74,7 +76,7 @@ jobs:
           path: apps/desktop/dist
 
   build-windows:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     needs: [checks, e2e]
     runs-on: windows-latest
     steps:
@@ -98,7 +100,7 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
 
   build-android:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     needs: [checks, e2e]
     runs-on: ubuntu-latest
     steps:
@@ -130,7 +132,7 @@ jobs:
           path: apps/desktop/android/app/build/outputs/apk/debug/*.apk
 
   build-ios:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     needs: [checks, e2e]
     runs-on: macos-latest
     steps:
