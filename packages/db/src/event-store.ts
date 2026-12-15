@@ -37,6 +37,8 @@ export interface StoreHead {
  * Deliberately exposes no update or delete method.
  */
 export interface EventStore {
+  /** Id of this device's chain (absent on minimal test doubles). */
+  readonly deviceId?: string;
   append(draft: EventDraft): Promise<KiloEvent>;
   appendMany(drafts: EventDraft[]): Promise<KiloEvent[]>;
   all(): Promise<KiloEvent[]>;
@@ -72,6 +74,8 @@ export interface EventBackend {
   add(event: KiloEvent): Promise<BackendAddResult>;
   all(): Promise<KiloEvent[]>;
   lastOf(deviceId: string): Promise<KiloEvent | undefined>;
+  /** Optional: events after the first `cursor` ones, without copying the whole log. */
+  since?(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }>;
   /** Optional durable metadata; the store falls back to memory when absent. */
   getMeta?(key: string): Promise<string | undefined>;
   saveMeta?(key: string, value: string): Promise<void>;
@@ -89,6 +93,10 @@ export class ChainedEventStore implements EventStore {
   ) {
     this.now = config.now ?? (() => new Date().toISOString());
     this.makeId = config.newId ?? newId;
+  }
+
+  get deviceId(): string {
+    return this.config.deviceId;
   }
 
   private readonly listeners = new Set<StoreListener>();
@@ -165,6 +173,7 @@ export class ChainedEventStore implements EventStore {
   }
 
   async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    if (this.backend.since) return this.backend.since(cursor);
     const all = await this.backend.all();
     return { events: all.slice(cursor), cursor: all.length };
   }

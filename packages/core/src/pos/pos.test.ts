@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allocateFefo, drawOrder, type LotStock } from './allocate.js';
 import { computeZ } from './closing.js';
 import { priceLine } from './line.js';
+import { paidLineTotals, refundUnits } from './paid.js';
 import { computeRefund } from './refund.js';
 
 /** Small deterministic PRNG (mulberry32) for property tests, no extra dependency. */
@@ -225,5 +226,41 @@ describe('computeZ', () => {
       { vatBps: 550, baseHtMicros: 27_583_071, vatMicros: 1_516_929, ttcMicros: 29_100_000 },
     ]);
     expect(z.cashExpectedMicros).toBe(100_000_000 + 22_100_000 - 2_000_000);
+  });
+});
+
+describe('paidLineTotals', () => {
+  it('returns line totals when there is no ticket discount', () => {
+    expect(
+      paidLineTotals(
+        [
+          { totalMicros: 1_000_000, vatBps: 550 },
+          { totalMicros: 500_000, vatBps: 2000 },
+        ],
+        [
+          { vatBps: 550, ttcMicros: 1_000_000 },
+          { vatBps: 2000, ttcMicros: 500_000 },
+        ],
+      ),
+    ).toEqual([1_000_000, 500_000]);
+  });
+  it('spreads the rate share pro rata, leftover cents on the largest line (last on ties)', () => {
+    // 3 equal lines, 10 cents of discount: 3 cents each, 1 left over goes to the last line.
+    const r = paidLineTotals(
+      [
+        { totalMicros: 1_000_000, vatBps: 550 },
+        { totalMicros: 1_000_000, vatBps: 550 },
+        { totalMicros: 1_000_000, vatBps: 550 },
+      ],
+      [{ vatBps: 550, ttcMicros: 2_900_000 }],
+    );
+    expect(r).toEqual([970_000, 970_000, 960_000]);
+    expect(r.reduce((a, b) => a + b, 0)).toBe(2_900_000);
+  });
+  it('maps refund units', () => {
+    expect(refundUnits({ kind: 'free', quantity: 1000 })).toBe(1);
+    expect(refundUnits({ kind: 'label_price', quantity: 1000 })).toBe(1);
+    expect(refundUnits({ kind: 'weight', quantity: 525 })).toBe(525);
+    expect(refundUnits({ quantity: 2000 })).toBe(2000);
   });
 });

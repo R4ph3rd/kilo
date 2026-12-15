@@ -1,3 +1,4 @@
+import type { EventDraft, UserRole } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo, type Kilo } from './commands.js';
 
@@ -72,4 +73,123 @@ export async function seedCatalogue(kilo: Kilo) {
     purchasePriceHtMicros: 40_000_000,
   });
   return { supplier, packaged, produce, bulk, spPackaged, spProduce, spBulk };
+}
+
+/** A Kilo with a movable clock, a role and a device id, for POS tests. */
+export function makePos(
+  opts: { role?: UserRole; deviceId?: string; start?: string; store?: MemoryEventStore } = {},
+) {
+  let n = 0;
+  let t = 0;
+  const deviceId = opts.deviceId ?? 'D';
+  const store =
+    opts.store ??
+    new MemoryEventStore({
+      storeId: 'S',
+      deviceId,
+      now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, 0) + t++).toISOString(),
+      newId: () => `${deviceId}-ev${++n}`,
+    });
+  const ctl = { now: opts.start ?? '2026-01-05T09:00:00.000Z' };
+  let k = 0;
+  const kilo = createKilo({
+    store,
+    clock: () => ctl.now,
+    actor: 'u1',
+    role: opts.role ?? 'manager',
+    deviceId,
+    newId: () => `${deviceId}-id${++k}`,
+  });
+  return { kilo, store, ctl };
+}
+
+/** Product, lot and stock written straight as events (ids are caller-chosen). */
+export function catalogueEvents(spec: {
+  products: {
+    id: string;
+    kind: 'packaged' | 'produce' | 'bulk';
+    unit: 'kg' | 'piece';
+    vatBps: number;
+    category?: string;
+    name?: string;
+  }[];
+  lots: { id: string; productId: string; expiry: string | null; receivedAt: string; qty: number }[];
+  prices?: { id: string; productId: string; unitPriceMicros: number; from: string }[];
+}): EventDraft[] {
+  const actor = 'seed';
+  const d: EventDraft[] = [];
+  for (const p of spec.products)
+    d.push({
+      type: 'product.created',
+      actor,
+      payload: {
+        product: {
+          id: p.id,
+          name: p.name ?? p.id,
+          category: p.category ?? 'cat',
+          kind: p.kind,
+          saleUnit: p.unit,
+          vatBps: p.vatBps as never,
+          allergens: [],
+          defaultOrigin: null,
+          dlcKind: 'none',
+        },
+      },
+    });
+  for (const l of spec.lots) {
+    d.push({
+      type: 'lot.created',
+      actor,
+      payload: {
+        lot: {
+          id: l.id,
+          productId: l.productId,
+          supplierProductId: 'sp',
+          lotNumber: l.id,
+          internal: false,
+          expiry: l.expiry,
+          expiryKind: l.expiry ? 'DDM' : 'none',
+          origin: null,
+          receivedAt: l.receivedAt,
+          deliveryId: null,
+        },
+      },
+    });
+    d.push({
+      type: 'stock.moved',
+      actor,
+      payload: {
+        lotId: l.id,
+        productId: l.productId,
+        quantity: l.qty as never,
+        reason: 'reception',
+        refId: null,
+      },
+    });
+  }
+  for (const pr of spec.prices ?? []) {
+    d.push({
+      type: 'price.proposed',
+      actor,
+      payload: {
+        proposalId: `prop-${pr.id}`,
+        productId: pr.productId,
+        costMicros: 0 as never,
+        priceTtcMicros: pr.unitPriceMicros as never,
+        unitPriceMicros: pr.unitPriceMicros as never,
+        origin: 'manual',
+      },
+    });
+    d.push({
+      type: 'price.validated',
+      actor,
+      payload: {
+        proposalId: `prop-${pr.id}`,
+        snapshotId: pr.id,
+        productId: pr.productId,
+        validFrom: pr.from,
+      },
+    });
+  }
+  return d;
 }

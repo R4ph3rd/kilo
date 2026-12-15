@@ -1,10 +1,27 @@
 import type { UserRole } from '@kilo/core';
 
-export type Action = 'receive' | 'sell' | 'price.validate' | 'register.export' | 'settings';
+export type Action =
+  | 'receive'
+  | 'sell'
+  | 'refund'
+  | 'drawer'
+  | 'price.validate'
+  | 'day.close'
+  | 'register.export'
+  | 'settings';
 
 export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Action[]>> = {
-  manager: ['receive', 'sell', 'price.validate', 'register.export', 'settings'],
-  cashier: ['sell'],
+  manager: [
+    'receive',
+    'sell',
+    'refund',
+    'drawer',
+    'price.validate',
+    'day.close',
+    'register.export',
+    'settings',
+  ],
+  cashier: ['sell', 'refund', 'drawer'],
   receiver: ['receive'],
 };
 

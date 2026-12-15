@@ -40,6 +40,10 @@ export class MemoryBackend implements EventBackend {
     return structuredClone(this.events);
   }
 
+  async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    return { events: structuredClone(this.events.slice(cursor)), cursor: this.events.length };
+  }
+
   async lastOf(deviceId: string): Promise<KiloEvent | undefined> {
     const best = this.last.get(deviceId);
     return best && structuredClone(best);
