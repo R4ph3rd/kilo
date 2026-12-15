@@ -13,4 +13,16 @@ describe('CategoryTabs', () => {
     expect(onSelect).toHaveBeenCalledWith('Fruits');
     expect(screen.getByRole('tab', { name: 'Fruits' })).toHaveAttribute('aria-selected', 'true');
   });
+  it('follows the active prop when it changes (controlled)', () => {
+    const { rerender } = render(<CategoryTabs categories={['Tout', 'Fruits']} active="Tout" />);
+    rerender(<CategoryTabs categories={['Tout', 'Fruits']} active="Fruits" />);
+    expect(screen.getByRole('tab', { name: 'Fruits' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Tout' })).toHaveAttribute('aria-selected', 'false');
+  });
+  it('stays uncontrolled when active is undefined', async () => {
+    const { rerender } = render(<CategoryTabs categories={['Tout', 'Fruits']} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Fruits' }));
+    rerender(<CategoryTabs categories={['Tout', 'Fruits']} />);
+    expect(screen.getByRole('tab', { name: 'Fruits' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

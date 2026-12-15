@@ -19,3 +19,4 @@ export const CustomItems: Story = {
     ],
   },
 };
+export const Controlled: Story = { args: { active: 'stock' } };

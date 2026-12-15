@@ -16,6 +16,11 @@ export function CategoryTabs({
   'data-testid': testId,
 }: CategoryTabsProps) {
   const [a, setA] = useState(active ?? categories[0]);
+  const [seen, setSeen] = useState(active);
+  if (active !== seen) {
+    setSeen(active);
+    if (active !== undefined) setA(active);
+  }
   return (
     <div className={cx('kl-tabs', className)} id={id} data-testid={testId} role="tablist">
       {categories.map((c) => (

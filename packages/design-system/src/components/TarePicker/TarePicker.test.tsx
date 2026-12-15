@@ -26,4 +26,25 @@ describe('TarePicker', () => {
       'true',
     );
   });
+  it('follows the value prop when it changes (controlled)', () => {
+    const { rerender } = render(<TarePicker containers={containers} value="a" />);
+    rerender(<TarePicker containers={containers} value="b" />);
+    expect(screen.getByRole('radio', { name: /Bocal 1 L/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: /Sachet kraft/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+  it('stays uncontrolled when value is undefined', async () => {
+    const { rerender } = render(<TarePicker containers={containers} />);
+    await userEvent.click(screen.getByRole('radio', { name: /Bocal 1 L/ }));
+    rerender(<TarePicker containers={containers} />);
+    expect(screen.getByRole('radio', { name: /Bocal 1 L/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
 });

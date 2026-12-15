@@ -22,6 +22,11 @@ export function TarePicker({
   'data-testid': testId,
 }: TarePickerProps) {
   const [v, setV] = useState(value ?? containers[0]?.id);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== undefined) setV(value);
+  }
   return (
     <div
       className={cx('kl-tare', className)}

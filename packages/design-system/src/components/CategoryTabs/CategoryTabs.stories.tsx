@@ -12,3 +12,4 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   args: { categories: ['Tout', 'Vrac sec', 'Légumes', 'Fruits', 'Épices', 'Boissons'] },
 };
+export const Controlled: Story = { args: { ...Default.args, active: 'Fruits' } };

@@ -6,6 +6,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   variant?: 'primary' | 'pay' | 'secondary' | 'ghost' | 'danger';
   size?: 'md' | 'lg' | 'xl';
   icon?: IconName;
+  /** Icon rendered after the label (e.g. `external` for links that leave the app). */
+  iconEnd?: IconName;
   block?: boolean;
   children: ReactNode;
 }
@@ -14,6 +16,7 @@ export function Button({
   variant = 'primary',
   size = 'md',
   icon,
+  iconEnd,
   block,
   children,
   className,
@@ -33,6 +36,7 @@ export function Button({
     >
       {icon && <Icon name={icon} size={size === 'xl' ? 26 : 20} />}
       <span>{children}</span>
+      {iconEnd && <Icon name={iconEnd} size={size === 'xl' ? 26 : 20} />}
     </button>
   );
 }

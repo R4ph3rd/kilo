@@ -15,14 +15,14 @@ Icons, formatting and tokens.
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `Icon` | `name: IconName`, `size?: number` (20), `label?: string` | decorative (aria-hidden) or labelled (role img) | 39 Lucide line icons (ISC), stroke `currentColor`. 20px in buttons, 24px in navigation. Pass `label` only when the icon stands alone. `IconName` and `iconNames` are exported. |
+| `Icon` | `name: IconName`, `size?: number` (20), `label?: string` | decorative (aria-hidden) or labelled (role img) | 42 Lucide line icons (ISC), stroke `currentColor`. 20px in buttons, 24px in navigation. Pass `label` only when the icon stands alone. Includes `external`, `log-out`, `eye`. `IconName` and `iconNames` are exported. |
 | `eur` | `eur(n: number): string` | n/a | Display formatter: `6,30 €` with non-breaking spaces and French grouping. Money is stored as integer micro-euros; convert before display. Use it for every amount shown. |
 
 ## Actions
 
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
-| `Button` | `variant?: primary|pay|secondary|ghost|danger`, `size?: md|lg|xl`, `icon?: IconName`, `block?`, `children`, any button attribute | default, hover, pressed (scale .97), focus ring, disabled | `primary` (ink) is the one main action of a view; `pay` (leaf) only for actions that record money or stock (Encaisser, Valider, Confirmer la ligne). md 48px, lg 56px, xl 72px. Label with a verb, include the amount when money moves. |
+| `Button` | `variant?: primary|pay|secondary|ghost|danger`, `size?: md|lg|xl`, `icon?: IconName`, `iconEnd?: IconName` (after the label, e.g. `external` for links leaving the app), `block?`, `children`, any button attribute | default, hover, pressed (scale .97), focus ring, disabled | `primary` (ink) is the one main action of a view; `pay` (leaf) only for actions that record money or stock (Encaisser, Valider, Confirmer la ligne). md 48px, lg 56px, xl 72px. Label with a verb, include the amount when money moves. |
 | `IconButton` | `icon: IconName`, `label: string` (required accessible name), `variant?: ghost|secondary|primary`, any button attribute | default, hover, pressed, disabled | Round 48px button for a single icon. `label` doubles as tooltip. |
 | `SegmentedControl` | `options: {value,label,icon?}[]`, `value?`, `defaultValue?`, `onChange?(v)`, `label: string`, `block?` | selected (aria-pressed), controlled or uncontrolled | Two to four exclusive choices (sale mode, payment method). More than four: CategoryTabs. |
 | `Chip` | `selected?`, `defaultSelected?`, `count?`, `onChange?(selected)`, `children` | off, on (check icon), controlled or uncontrolled | Toggleable filter for catalogue, register and print queue. The check mark means colour is never the only cue. |
@@ -56,8 +56,8 @@ Icons, formatting and tokens.
 | Component | Props | States | Usage notes |
 | --- | --- | --- | --- |
 | `TopBar` | `title`, `store?`, `user?`, `sync?`, `pending?`, `children?` (centre slot) | sync states | 72px application header with screen title, optional centre content, sync state and user. |
-| `SideNav` | `items?: {id,label,icon}[]`, `active?`, `badges?: Record<id,number>`, `onSelect?(id)` | current (blush pill), badges | Left rail. Default items are the seven till sections; pass `items` with already translated (i18n) labels for the real app. `DEFAULT_NAV` is exported. |
-| `CategoryTabs` | `categories: string[]`, `active?`, `onSelect?(c)` | selected tab | Scrollable pill tabs for catalogue categories. |
+| `SideNav` | `items?: {id,label,icon}[]`, `active?` (controlled: follows the prop; undefined = uncontrolled), `badges?: Record<id,number>`, `onSelect?(id)` | current (blush pill), badges | Left rail. Default items are the seven till sections; pass `items` with already translated (i18n) labels for the real app. `DEFAULT_NAV` is exported. |
+| `CategoryTabs` | `categories: string[]`, `active?` (controlled when set), `onSelect?(c)` | selected tab | Scrollable pill tabs for catalogue categories. |
 | `StepIndicator` | `steps: string[]`, `current?` (0) | done (check), current, upcoming | Progress through a reception. |
 
 ## Checkout
@@ -68,7 +68,7 @@ Icons, formatting and tokens.
 | `TicketLine` | `name`, `detail`, `total: number`, `voided?`, `onRemove?` | active, voided (struck, Annulée badge, no remove) | One ticket line. A voided line stays visible for the anti-fraud trace. |
 | `TicketPanel` | `number`, `lines?: (TicketLineProps & {id?})[]`, `discount?`, `onPay?`, `onHold?`, `onDiscount?`, `onRemove?(index, id?)` | empty (disabled actions), with lines, with discount | Right column of the till (`size-ticket-w`). Totals summed in cents, voided lines excluded. Lines accept an optional `id` used as the React key and handed back by `onRemove`. This covers TicketTotal. |
 | `ScaleReadout` | `product`, `weight: string`, `tare?: string`, `pricePerKg`, `total`, `stable?` (true), `onAdd?` | stable, settling (add disabled, total hidden) | Inverse panel for the certified scale. Pass `weight` and `tare` as the exact strings read: the UI never rounds or recomputes them. This is the WeightReadout of the MVP list. |
-| `TarePicker` | `containers: {id,label,tare}[]`, `value?`, `onChange?(id)` | selected (radio) | Saved containers for bulk sales, plus free tare entry. |
+| `TarePicker` | `containers: {id,label,tare}[]`, `value?` (controlled when set), `onChange?(id)` | selected (radio) | Saved containers for bulk sales, plus free tare entry. |
 | `PaymentPanel` | `total`, `defaultMethod?: cash|card`, `defaultReceived?`, `onValidate?(method)` | cash short (validate disabled), cash change, card | Cash: quick amounts, keypad, change due. Card: amount to type on the stand-alone terminal. Validation stays disabled while cash is missing. |
 | `DayClose` | `date`, `sales: number`, `lines: [string, number][]`, `expected`, `counted`, `onClose?` | no gap (success), gap (warning) | Daily Z closing. Once closed, the period is immutable. |
 

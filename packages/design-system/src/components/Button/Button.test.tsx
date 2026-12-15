@@ -37,4 +37,10 @@ describe('Button', () => {
     render(<Button>Ok</Button>);
     expect(screen.getByRole('button')).toHaveAttribute('type', 'button');
   });
+  it('renders iconEnd after the label', () => {
+    const { container } = render(<Button iconEnd="external">Ouvrir le design system</Button>);
+    const b = screen.getByRole('button', { name: 'Ouvrir le design system' });
+    expect(b.lastElementChild).toBe(container.querySelector('svg.kl-icon'));
+    expect(b.firstElementChild?.tagName).toBe('SPAN');
+  });
 });
