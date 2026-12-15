@@ -5,8 +5,9 @@ import {
 } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { isoFromFr } from '../../lib/format';
-import type { LineInit, LineValues } from './model';
+import { isoFromFr, parsePriceMicros } from '../../lib/format';
+import { priceErrorMessage } from './priceError';
+import type { LineConfirm, LineInit } from './model';
 
 export type LineMatch = 'alias' | 'gtin' | 'off' | 'new' | 'edit';
 
@@ -18,7 +19,7 @@ export interface LineEditorProps {
   /** Field errors from the last validation (invariant 9). */
   errors?: { lot?: string; dlc?: string };
   confirmLabel?: string;
-  onConfirm: (values: LineValues) => void;
+  onConfirm: (values: LineConfirm) => void;
   onCancel?: () => void;
 }
 
@@ -39,6 +40,7 @@ function labels(): Partial<ReceptionLineLabels> {
     kindDdm: t('receiving.kind.ddm'),
     origin: t('receiving.line.origin'),
     price: t('receiving.line.price'),
+    priceSuffix: t('receiving.line.priceSuffix'),
     fromCode: t('receiving.line.fromCode'),
     cancel: t('common.cancel'),
     confirm: t('receiving.line.confirm'),
@@ -68,14 +70,20 @@ export function LineEditor({
     price: init.price,
   });
   const [dlcFormat, setDlcFormat] = useState<string | undefined>();
+  const [priceError, setPriceError] = useState<string | undefined>();
 
   const submit = (v: ReceptionLineValues) => {
-    if (isoFromFr(v.dlc) === null) {
-      setDlcFormat(t('receiving.line.dlcFormat'));
-      return;
-    }
-    setDlcFormat(undefined);
+    const dlcBad = isoFromFr(v.dlc) === null;
+    // A price shown and confirmed unchanged keeps its exact value, so no price update is emitted.
+    const price =
+      v.price === init.price
+        ? ({ ok: true, micros: init.priceMicros } as const)
+        : parsePriceMicros(v.price);
+    setDlcFormat(dlcBad ? t('receiving.line.dlcFormat') : undefined);
+    setPriceError(price.ok ? undefined : priceErrorMessage(price.error));
+    if (dlcBad || !price.ok) return;
     onConfirm({
+      priceMicros: price.micros,
       packs: v.packs,
       lot: v.lot.trim(),
       dlc: v.dlc.trim(),
@@ -95,9 +103,10 @@ export function LineEditor({
       onChange={(v) => {
         setValues(v);
         if (dlcFormat) setDlcFormat(undefined);
+        if (priceError) setPriceError(undefined);
       }}
       prefilled={init.prefilled}
-      errors={{ lot: errors.lot, dlc: dlcFormat ?? errors.dlc }}
+      errors={{ lot: errors.lot, dlc: dlcFormat ?? errors.dlc, price: priceError }}
       labels={labels()}
       confirmLabel={confirmLabel ?? t('receiving.line.confirm')}
       onConfirm={submit}

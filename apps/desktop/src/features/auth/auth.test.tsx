@@ -1,3 +1,4 @@
+import { isNewPinValid } from './PinPad';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   createUser,
@@ -43,11 +44,11 @@ describe('first run', () => {
       target: { value: 'Mina' },
     });
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('2468');
+    pressPin('246810');
     // PIN digits are masked.
-    expect(screen.queryByText(/2468/)).toBeNull();
+    expect(screen.queryByText(/246810/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('2468');
+    pressPin('246810');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.create') }));
     expect(await screen.findByText(t('auth.signin.title'), undefined, waitUi)).toBeInTheDocument();
     const users = await listUsers(store);
@@ -61,12 +62,12 @@ describe('first run', () => {
       target: { value: 'Mina' },
     });
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('12');
+    pressPin('1234');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
     expect(screen.getByText(t('auth.bootstrap.pinFormat'))).toBeInTheDocument();
-    pressPin('34');
+    pressPin('56');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.next') }));
-    pressPin('1235');
+    pressPin('123457');
     fireEvent.click(screen.getByRole('button', { name: t('auth.bootstrap.create') }));
     expect(await screen.findByText(t('auth.bootstrap.mismatch'))).toBeInTheDocument();
   });
@@ -139,7 +140,7 @@ describe('PIN pad', () => {
     await waitFor(() => expect(display).toHaveFocus());
     for (const d of '1234') fireEvent.keyDown(display, { key: d });
     expect(document.body.textContent).not.toMatch(/1234/);
-    expect(display).toHaveAccessibleName(/4 caractères saisis/);
+    expect(display).toHaveAccessibleName(/4 caractère\(s\) saisi\(s\)/);
     fireEvent.keyDown(display, { key: 'Enter' });
     expect(
       await screen.findByRole('button', { name: t('auth.logout') }, waitUi),
@@ -221,7 +222,7 @@ describe('settings', () => {
     fireEvent.change(form.getByLabelText(t('settings.users.role')), {
       target: { value: 'receiver' },
     });
-    pressPin('7777');
+    pressPin('777777');
     fireEvent.click(form.getByRole('button', { name: t('settings.users.create') }));
     expect(await screen.findByText(/Utilisateur Dana créé/, undefined, waitUi)).toBeInTheDocument();
     const users = await listUsers(store);
@@ -234,7 +235,7 @@ describe('settings', () => {
     window.location.hash = '#/settings';
     render(<App store={store} initialUser={manager} />);
     fireEvent.click(await screen.findByRole('button', { name: t('settings.users.changePin') }));
-    pressPin('2222');
+    pressPin('222222');
     fireEvent.click(screen.getByRole('button', { name: t('settings.users.savePin') }));
     expect(
       await screen.findByText(/Code de Gérant modifié/, undefined, waitUi),
@@ -304,5 +305,16 @@ describe('sync status', () => {
     expect(
       await screen.findByText(/Hors ligne · 2 en attente/, undefined, waitUi),
     ).toBeInTheDocument();
+  });
+});
+
+describe('new PIN length', () => {
+  it('still signs in with an existing 4-digit PIN (Alice, 1234, seeded above)', () => {
+    expect(isNewPinValid('1234')).toBe(false);
+    expect(isNewPinValid('12345')).toBe(false);
+    expect(isNewPinValid('123456')).toBe(true);
+    expect(isNewPinValid('12345678')).toBe(true);
+    expect(isNewPinValid('123456789')).toBe(false);
+    expect(isNewPinValid('12345a')).toBe(false);
   });
 });

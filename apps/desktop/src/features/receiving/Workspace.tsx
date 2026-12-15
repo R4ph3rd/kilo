@@ -16,19 +16,21 @@ import {
 } from '@kilo/design-system';
 import type { DecodedScan, MatchResult, Product, SupplierProduct } from '@kilo/core';
 import type { Kilo, ProductLookup, ScanResult } from '@kilo/db';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { fmtQty, frDate, inputToMicros, isoFromFr, microsToInput } from '../../lib/format';
+import { errorMessage, scanErrorMessage } from '../../lib/errors';
+import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
 import { LineEditor, type LineMatch } from './LineEditor';
+import { NameSearch, type NameHit } from './NameSearch';
 import {
   initFromLine,
   kindOf,
   packLabel,
   uniqueLabels,
   type DeliveryInfo,
+  type LineConfirm,
   type LineInit,
-  type LineValues,
   type ReceivingData,
 } from './model';
 import { ALLERGENS, ProductForm, type ProductDefaults, type ProductValues } from './ProductForm';
@@ -56,10 +58,11 @@ type Pending =
       raw: string;
     }
   | { kind: 'search'; gtin: string }
+  | { kind: 'name' }
   | {
       kind: 'create';
       source: 'off' | 'new';
-      decoded: DecodedScan;
+      decoded: DecodedScan | null;
       raw: string;
       gtin?: string;
       defaults: ProductDefaults;
@@ -80,35 +83,36 @@ export interface WorkspaceProps {
 }
 
 function initFromScan(
-  decoded: DecodedScan,
+  decoded: DecodedScan | null,
   product: Product,
   sp: SupplierProduct,
   origin: string,
 ): LineInit {
   const prefilled: ('lot' | 'dlc')[] = [];
-  if (decoded.lot) prefilled.push('lot');
-  if (decoded.expiry) prefilled.push('dlc');
+  if (decoded?.lot) prefilled.push('lot');
+  if (decoded?.expiry) prefilled.push('dlc');
   return {
     packs: 1,
-    lot: decoded.lot ?? '',
-    dlc: decoded.expiry ? frDate(decoded.expiry.date) : '',
-    kind: kindOf(decoded.expiry?.kind, product.dlcKind),
+    lot: decoded?.lot ?? '',
+    dlc: decoded?.expiry ? frDate(decoded.expiry.date) : '',
+    kind: kindOf(decoded?.expiry?.kind, product.dlcKind),
     origin,
     price: microsToInput(sp.purchasePriceHtMicros),
+    priceMicros: sp.purchasePriceHtMicros,
     prefilled,
-    weightGrams: decoded.netWeightGrams ?? null,
+    weightGrams: decoded?.netWeightGrams ?? null,
   };
 }
 
-function defaultsFor(decoded: DecodedScan): ProductDefaults {
+function defaultsFor(decoded: DecodedScan | null, name = ''): ProductDefaults {
   return {
-    name: '',
+    name,
     category: t('receiving.product.category.default'),
     kind: 'packaged',
-    saleUnit: decoded.netWeightGrams ? 'kg' : 'piece',
+    saleUnit: decoded?.netWeightGrams ? 'kg' : 'piece',
     allergens: [],
     origin: '',
-    packSize: decoded.netWeightGrams ? String(decoded.netWeightGrams) : '',
+    packSize: decoded?.netWeightGrams ? String(decoded.netWeightGrams) : '',
     price: '',
   };
 }
@@ -126,13 +130,19 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const [fault, setFault] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const token = useRef(0);
+  const scanInput = useRef<HTMLInputElement>(null);
+  // Focus before the first paint so a scan typed right after the screen appears never splits
+  // between the global scanner hook and the field.
+  useLayoutEffect(() => {
+    scanInput.current?.focus();
+  }, []);
 
   const guard = useCallback(async (work: () => Promise<void>) => {
     try {
       setFault(null);
       await work();
     } catch (e) {
-      setFault(e instanceof Error ? e.message : String(e));
+      setFault(errorMessage(e));
     }
   }, []);
 
@@ -263,7 +273,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   useScanner(onScan, true);
 
   // ---- line actions ----
-  const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineValues) =>
+  const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineConfirm) =>
     guard(async () => {
       const s = await kilo.state();
       const sp = s.supplierProducts.get(p.spId);
@@ -275,24 +285,25 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         packCount: v.packs,
         netWeightGrams:
           p.init.weightGrams && product.saleUnit === 'kg' ? p.init.weightGrams * v.packs : null,
-        priceMicros: inputToMicros(v.price),
+        priceMicros: v.priceMicros,
         lotNumber: v.lot || null,
         expiry: expiry || null,
         expiryKind: expiry ? v.kind : null,
         origin: v.origin || null,
-        scannedCode: p.raw,
+        // Found by name: no code was read, so no alias is ever recorded.
+        scannedCode: p.raw || null,
       });
       setPending(null);
       setScan({ state: 'idle' });
     });
 
-  const confirmEdit = (lineId: string, packsBefore: number, v: LineValues) =>
+  const confirmEdit = (lineId: string, packsBefore: number, v: LineConfirm) =>
     guard(async () => {
       const expiry = isoFromFr(v.dlc) ?? '';
       await kilo.updateDraftLine(deliveryId, lineId, {
         packCount: v.packs,
         ...(v.packs !== packsBefore ? { netWeightGrams: null } : {}),
-        priceMicros: inputToMicros(v.price),
+        priceMicros: v.priceMicros,
         lotNumber: v.lot || null,
         expiry: expiry || null,
         expiryKind: expiry ? v.kind : null,
@@ -377,7 +388,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         gtin: p.gtin ?? null,
         packSizeGrams: v.saleUnit === 'kg' ? v.packSizeAmount : null,
         packSizeUnits: v.saleUnit === 'piece' ? v.packSizeAmount : null,
-        purchasePriceHtMicros: inputToMicros(v.price),
+        purchasePriceHtMicros: v.priceMicros,
       });
       setPending({
         kind: 'line',
@@ -390,6 +401,51 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         n: ++token.current,
       });
     });
+
+  const pickByName = (hit: NameHit) =>
+    guard(async () => {
+      const s = await kilo.state();
+      let sp = hit.sp;
+      if (!sp) {
+        // Product known from another supplier: add this supplier's reference, no code involved.
+        const source = [...s.supplierProducts.values()].find((x) => x.productId === hit.product.id);
+        sp = await kilo.createSupplierProduct({
+          supplierId,
+          productId: hit.product.id,
+          gtin: null,
+          packSizeGrams: source?.packSizeGrams ?? null,
+          packSizeUnits: source?.packSizeUnits ?? null,
+          purchasePriceHtMicros: source?.purchasePriceHtMicros ?? 0,
+        });
+      }
+      setScan({ state: 'matched', message: hit.product.name });
+      setPending({
+        kind: 'line',
+        spId: sp.id,
+        product: hit.product.name,
+        packaging: packLabel(sp, hit.product),
+        match: hit.sp ? 'edit' : 'gtin',
+        init: initFromScan(
+          null,
+          hit.product,
+          sp,
+          s.lastOriginByProduct.get(hit.product.id) ?? hit.product.defaultOrigin ?? '',
+        ),
+        raw: '',
+        n: ++token.current,
+      });
+    });
+
+  const createByName = (name: string) => {
+    setScan({ state: 'idle' });
+    setPending({
+      kind: 'create',
+      source: 'new',
+      decoded: null,
+      raw: '',
+      defaults: defaultsFor(null, name),
+    });
+  };
 
   const [pourLine, setPourLine] = useState('');
   const pour = (containerId: string, lineId: string) =>
@@ -509,10 +565,27 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         current={step}
       />
       <ScanField
+        inputRef={scanInput}
         state={scan.state}
         message={scan.message}
+        labels={{
+          idleTitle: t('receiving.scanfield.idleTitle'),
+          idleHint: t('receiving.scanfield.idleHint'),
+          matchedTitle: t('receiving.scanfield.matchedTitle'),
+          unknownTitle: t('receiving.scanfield.unknownTitle'),
+          unknownHint: t('receiving.scanfield.unknownHint'),
+          inputLabel: t('receiving.scanfield.inputLabel'),
+          placeholder: t('receiving.scanfield.placeholder'),
+        }}
         onScan={(code) => code.trim().length > 0 && onScan(code.trim())}
       />
+      {pending?.kind !== 'name' && pending?.kind !== 'rejected' && (
+        <Inline justify="end">
+          <Button variant="secondary" icon="search" onClick={() => setPending({ kind: 'name' })}>
+            {t('receiving.search.open')}
+          </Button>
+        </Inline>
+      )}
       {fault && (
         <Banner tone="danger" title={t('receiving.fault')}>
           {fault}
@@ -521,9 +594,28 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
 
       {pending?.kind === 'search' && <Banner tone="info" title={t('receiving.off.searching')} />}
       {pending?.kind === 'rejected' && (
-        <Banner tone="warning" title={t('receiving.scan.rejectedTitle')}>
-          {pending.errors.join(', ')}
+        <Banner
+          tone="warning"
+          title={t('receiving.scan.rejectedTitle')}
+          action={
+            <Button icon="search" onClick={() => setPending({ kind: 'name' })}>
+              {t('receiving.search.open')}
+            </Button>
+          }
+        >
+          {pending.errors.map(scanErrorMessage).join(' ')}
         </Banner>
+      )}
+      {pending?.kind === 'name' && (
+        <NameSearch
+          products={data.products}
+          supplierProducts={data.supplierProducts}
+          supplierId={supplierId}
+          supplierName={info.supplierName}
+          onPick={(h) => void pickByName(h)}
+          onCreate={createByName}
+          onClose={() => setPending(null)}
+        />
       )}
       {pending?.kind === 'choose' && (
         <Panel raised>
@@ -560,7 +652,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       )}
       {pending?.kind === 'create' && (
         <ProductForm
-          key={pending.raw}
+          key={pending.raw || 'manual'}
           source={pending.source}
           defaults={pending.defaults}
           notice={pending.notice}
