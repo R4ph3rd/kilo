@@ -1,0 +1,29 @@
+import type { Meta, StoryObj } from '@storybook/react';
+import { Dialog } from './Dialog';
+
+const meta = {
+  title: 'Feedback/Dialog',
+  component: Dialog,
+  tags: ['autodocs'],
+} satisfies Meta<typeof Dialog>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Inline: Story = {
+  args: {
+    inline: true,
+    title: 'Vendre un produit en rupture ?',
+    confirmLabel: 'Vendre',
+    children: 'Le stock théorique de Tomates cœur de bœuf est à zéro. La vente sera enregistrée.',
+  },
+};
+export const Danger: Story = {
+  args: {
+    inline: true,
+    danger: true,
+    title: 'Annuler le ticket ?',
+    confirmLabel: 'Annuler le ticket',
+    cancelLabel: 'Garder',
+    children: 'Les lignes seront marquées annulées.',
+  },
+};

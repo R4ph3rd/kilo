@@ -1,1 +1,119 @@
-export const VERSION = '0.0.0';
+// Public API of @kilo/design-system. Keep in sync with docs/design-system/INDEX.md (index.test.ts enforces it).
+
+export { Icon } from './components/Icon/Icon';
+export type { IconName, IconProps } from './components/Icon/Icon';
+export { Button } from './components/Button/Button';
+export type { ButtonProps } from './components/Button/Button';
+export { IconButton } from './components/IconButton/IconButton';
+export type { IconButtonProps } from './components/IconButton/IconButton';
+export { SegmentedControl } from './components/SegmentedControl/SegmentedControl';
+export type {
+  SegmentedOption,
+  SegmentedControlProps,
+} from './components/SegmentedControl/SegmentedControl';
+export { Chip } from './components/Chip/Chip';
+export type { ChipProps } from './components/Chip/Chip';
+export { TextField } from './components/TextField/TextField';
+export type { TextFieldProps } from './components/TextField/TextField';
+export { SearchField } from './components/SearchField/SearchField';
+export type { SearchFieldProps } from './components/SearchField/SearchField';
+export { Select } from './components/Select/Select';
+export type { SelectProps } from './components/Select/Select';
+export { QuantityStepper } from './components/QuantityStepper/QuantityStepper';
+export type { QuantityStepperProps } from './components/QuantityStepper/QuantityStepper';
+export { Toggle } from './components/Toggle/Toggle';
+export type { ToggleProps } from './components/Toggle/Toggle';
+export { Checkbox } from './components/Checkbox/Checkbox';
+export type { CheckboxProps } from './components/Checkbox/Checkbox';
+export { Numpad } from './components/Numpad/Numpad';
+export type { NumpadProps } from './components/Numpad/Numpad';
+export { Badge } from './components/Badge/Badge';
+export type { Tone, BadgeProps } from './components/Badge/Badge';
+export { ReasonTag } from './components/ReasonTag/ReasonTag';
+export type { Reason, ReasonTagProps } from './components/ReasonTag/ReasonTag';
+export { Banner } from './components/Banner/Banner';
+export type { BannerTone, BannerProps } from './components/Banner/Banner';
+export { Toast } from './components/Toast/Toast';
+export type { ToastProps } from './components/Toast/Toast';
+export { Dialog } from './components/Dialog/Dialog';
+export type { DialogProps } from './components/Dialog/Dialog';
+export { EmptyState } from './components/EmptyState/EmptyState';
+export type { EmptyStateProps } from './components/EmptyState/EmptyState';
+export { SyncStatus } from './components/SyncStatus/SyncStatus';
+export type { SyncState, SyncStatusProps } from './components/SyncStatus/SyncStatus';
+export { TopBar } from './components/TopBar/TopBar';
+export type { TopBarProps } from './components/TopBar/TopBar';
+export { SideNav } from './components/SideNav/SideNav';
+export type { SideNavItem, SideNavProps } from './components/SideNav/SideNav';
+export { CategoryTabs } from './components/CategoryTabs/CategoryTabs';
+export type { CategoryTabsProps } from './components/CategoryTabs/CategoryTabs';
+export { StepIndicator } from './components/StepIndicator/StepIndicator';
+export type { StepIndicatorProps } from './components/StepIndicator/StepIndicator';
+export { ProductTile } from './components/ProductTile/ProductTile';
+export type {
+  ProductCategory,
+  StockLevel,
+  ProductTileProps,
+} from './components/ProductTile/ProductTile';
+export { TicketLine } from './components/TicketLine/TicketLine';
+export type { TicketLineProps } from './components/TicketLine/TicketLine';
+export { TicketPanel } from './components/TicketPanel/TicketPanel';
+export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel/TicketPanel';
+export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
+export type { ScaleReadoutProps } from './components/ScaleReadout/ScaleReadout';
+export { TarePicker } from './components/TarePicker/TarePicker';
+export type { TareContainer, TarePickerProps } from './components/TarePicker/TarePicker';
+export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
+export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
+export { DayClose } from './components/DayClose/DayClose';
+export type { DayCloseProps } from './components/DayClose/DayClose';
+export { ScanField } from './components/ScanField/ScanField';
+export type { ScanState, ScanFieldProps } from './components/ScanField/ScanField';
+export { ReceptionLine } from './components/ReceptionLine/ReceptionLine';
+export type { ReceptionMatch, ReceptionLineProps } from './components/ReceptionLine/ReceptionLine';
+export { BinCard } from './components/BinCard/BinCard';
+export type { BinCardProps } from './components/BinCard/BinCard';
+export { DataTable } from './components/DataTable/DataTable';
+export type {
+  DataTableColumn,
+  DataTableRow,
+  DataTableProps,
+} from './components/DataTable/DataTable';
+export { DlcBadge } from './components/DlcBadge/DlcBadge';
+export type { DlcBadgeProps } from './components/DlcBadge/DlcBadge';
+export { LotTrace } from './components/LotTrace/LotTrace';
+export type { LotEventType, LotTraceEvent, LotTraceProps } from './components/LotTrace/LotTrace';
+export { StatCard } from './components/StatCard/StatCard';
+export type { StatCardProps } from './components/StatCard/StatCard';
+export { PriceBreakdown } from './components/PriceBreakdown/PriceBreakdown';
+export type { PriceBreakdownProps } from './components/PriceBreakdown/PriceBreakdown';
+export { PriceReviewCard } from './components/PriceReviewCard/PriceReviewCard';
+export type { PriceReviewCardProps } from './components/PriceReviewCard/PriceReviewCard';
+export { ShelfLabel } from './components/ShelfLabel/ShelfLabel';
+export type { ShelfLabelProps } from './components/ShelfLabel/ShelfLabel';
+export { WeighingLabel } from './components/WeighingLabel/WeighingLabel';
+export type { WeighingLabelProps } from './components/WeighingLabel/WeighingLabel';
+export { RepackLabel } from './components/RepackLabel/RepackLabel';
+export type { RepackLabelProps } from './components/RepackLabel/RepackLabel';
+export { PrintQueueItem } from './components/PrintQueueItem/PrintQueueItem';
+export type { PrintStatus, PrintQueueItemProps } from './components/PrintQueueItem/PrintQueueItem';
+
+// App layout primitives
+export { Stack } from './components/Stack/Stack';
+export type { StackProps } from './components/Stack/Stack';
+export { Inline } from './components/Inline/Inline';
+export type { InlineProps } from './components/Inline/Inline';
+export { Grid } from './components/Grid/Grid';
+export type { GridProps } from './components/Grid/Grid';
+export { Panel } from './components/Panel/Panel';
+export type { PanelProps } from './components/Panel/Panel';
+export { PageLayout } from './components/PageLayout/PageLayout';
+export type { PageLayoutProps } from './components/PageLayout/PageLayout';
+
+export { eur } from './components/eur/eur';
+
+export { DEFAULT_NAV } from './components/SideNav/SideNav';
+export type { SpaceStep } from './internal/space';
+export type { CommonProps } from './internal/cx';
+export { iconNames } from './components/Icon/icons';
+export * from './tokens/tokens';
