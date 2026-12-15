@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { newId, type TicketDraft } from '@kilo/core';
+import { KiloError } from './kilo/errors.js';
 
 /** A held ticket. Drafts are not business writes: they live outside the event log. */
 export interface HeldDraft {
@@ -24,8 +25,16 @@ export interface OpenTicket {
 
 export interface DraftStore {
   /**
-   * Saves the open ticket (deep copy). The id is `draft.id` when set, otherwise a new one;
-   * `openedAt` is kept across saves of the same id.
+   * Saves the open ticket (deep copy). The id is `draft.id` when set, otherwise always a fresh
+   * one (an id-less draft is a new ticket and never inherits the slot's id: the id is the
+   * idempotency key of recovery and `completeSale`). `openedAt` is kept only when the id equals
+   * the slot's id.
+   *
+   * Conflict contract: when the slot holds a ticket with lines under a different id (including
+   * any id-less draft), nothing is written and this rejects with
+   * `KiloError('open_ticket_conflict')`. The caller must settle the slot ticket first (record
+   * it as abandoned, hold it, ...) and call `clearOpen()`, after which the save succeeds. A
+   * slot ticket without lines holds nothing and is replaced.
    */
   saveOpen(draft: TicketDraft): Promise<OpenTicket>;
   /** The persisted open ticket, or null. */
@@ -46,7 +55,12 @@ export interface DraftStoreOptions {
 }
 
 function openEntry(draft: TicketDraft, prev: OpenTicket | null, o: DraftStoreOptions): OpenTicket {
-  const id = draft.id ?? prev?.id ?? (o.newId ?? newId)();
+  const id = draft.id ?? (o.newId ?? newId)();
+  if (prev && prev.id !== id && prev.draft.lines.length > 0)
+    throw new KiloError(
+      'open_ticket_conflict',
+      'The open slot holds another ticket with lines: abandon or hold it, then clearOpen().',
+    );
   const openedAt =
     prev && prev.id === id ? prev.openedAt : (o.now ?? (() => new Date().toISOString()))();
   return { id, openedAt, draft: structuredClone({ ...draft, id }) };

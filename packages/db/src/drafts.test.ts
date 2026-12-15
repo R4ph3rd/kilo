@@ -27,6 +27,43 @@ function contract(name: string, make: () => Promise<DraftStore>) {
       d.lines.push({ kind: 'unit', productId: 'x', quantityMilli: 1 });
       expect((await s.resume(h.id))!.lines).toHaveLength(1);
     });
+
+    it('gives an id-less draft a fresh id, never the slot ticket id', async () => {
+      const s = await make();
+      const a = await s.saveOpen(draft(1000));
+      await s.clearOpen();
+      const b = await s.saveOpen(draft(2000));
+      expect(b.id).not.toBe(a.id);
+      expect(b.draft.id).toBe(b.id);
+      // an id-less save over an empty-lines slot ticket replaces it with a fresh id
+      await s.saveOpen({ id: b.id, lines: [] });
+      const c = await s.saveOpen(draft(3000));
+      expect(c.id).not.toBe(b.id);
+      expect((await s.loadOpen())!.id).toBe(c.id);
+    });
+    it('keeps openedAt across saves of the same id only', async () => {
+      const s = await make();
+      const a = await s.saveOpen(draft(1000));
+      const a2 = await s.saveOpen({ ...draft(2000), id: a.id });
+      expect(a2.id).toBe(a.id);
+      expect(a2.openedAt).toBe(a.openedAt);
+      await s.clearOpen();
+      const b = await s.saveOpen({ ...draft(1000), id: 'other' });
+      expect(b.openedAt).not.toBe(a.openedAt);
+    });
+    it('rejects a save that would drop another ticket with lines, then succeeds after clearOpen', async () => {
+      const s = await make();
+      const a = await s.saveOpen(draft(1000));
+      for (const next of [draft(2000), { ...draft(2000), id: 'other' }])
+        await expect(s.saveOpen(next)).rejects.toMatchObject({
+          name: 'KiloError',
+          code: 'open_ticket_conflict',
+        });
+      expect(await s.loadOpen()).toEqual(a);
+      await s.clearOpen();
+      const b = await s.saveOpen(draft(2000));
+      expect(b.id).not.toBe(a.id);
+    });
   });
 }
 
