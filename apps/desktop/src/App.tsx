@@ -11,6 +11,7 @@ import type { DraftStore, EventStore, ProductLookup, SyncFetch, SyncTransport } 
 import type { User } from '@kilo/core';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
+import type { IdentityStore } from './app/identity';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
 import { PrintProvider, usePrint } from './app/print';
 import { ASIDE_ID } from './app/aside';
@@ -121,6 +122,7 @@ export function App({
   drafts,
   fetch,
   requireIdentityChoice,
+  identityStore,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
@@ -138,6 +140,8 @@ export function App({
   fetch?: SyncFetch;
   /** Test hook: show the first-run choice even with an injected store. */
   requireIdentityChoice?: boolean;
+  /** Test hook: replaces the IndexedDB meta store holding the paired identity. */
+  identityStore?: IdentityStore;
 }) {
   return (
     <ServicesProvider
@@ -151,6 +155,7 @@ export function App({
       drafts={drafts}
       fetch={fetch}
       requireIdentityChoice={requireIdentityChoice}
+      identityStore={identityStore}
     >
       <PrintProvider>
         <AuthGate>

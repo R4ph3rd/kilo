@@ -12,7 +12,7 @@ export function StorageError() {
       title={t('storage.error.title')}
       action={<Button onClick={retry}>{t('storage.error.retry')}</Button>}
     >
-      {t('storage.error.body', { reason: error })}
+      {t('storage.error.body')}
     </Banner>
   );
 }

@@ -41,10 +41,13 @@ import {
   loadIdentity,
   loadSync,
   normalizePairingCode,
+  idbIdentityStore,
   PAIRING_CODE_LENGTH,
+  reconcileIdentity,
   saveIdentity,
   saveSync,
   type DeviceIdentity,
+  type IdentityStore,
   type SyncSettings,
 } from './identity';
 
@@ -110,8 +113,6 @@ export interface Services {
   pair: (url: string, code: string) => Promise<PairOutcome>;
   /** Forgets the credentials. The identity and every event stay. */
   unpair: () => void;
-  /** First run: keep a generated identity and never contact a server (pairing stays possible later). */
-  chooseOffline: () => void;
   /** True when a valid server URL and a token are set (or a transport is injected). */
   syncConfigured: boolean;
   /** Runs one push and pull cycle now. Never throws. */
@@ -148,7 +149,6 @@ const ServicesContext = createContext<Services>({
   paired: false,
   pair: async () => ({ ok: false, reason: 'unreachable' }),
   unpair: () => {},
-  chooseOffline: () => {},
   syncConfigured: false,
   syncNow: async () => {},
 });
@@ -191,6 +191,7 @@ export function ServicesProvider({
   transport: injectedTransport,
   fetch: pairFetch,
   requireIdentityChoice = false,
+  identityStore: injectedIdentityStore,
   syncIntervalMs = SYNC_INTERVAL_MS,
   clock,
   devices: injectedDevices,
@@ -209,6 +210,8 @@ export function ServicesProvider({
   fetch?: SyncFetch;
   /** Tests: show the first-run choice even with an injected store. */
   requireIdentityChoice?: boolean;
+  /** Replaces the IndexedDB `meta` store that keeps the paired identity (tests). */
+  identityStore?: IdentityStore;
   syncIntervalMs?: number;
   clock?: () => string;
   /** Replaces the simulated scale, drawer and printer (tests). */
@@ -222,7 +225,7 @@ export function ServicesProvider({
   const [attempt, setAttempt] = useState(0);
   const [version, setVersion] = useState(0);
   const [user, setUser] = useState<User | null>(initialUser);
-  // Not persisted until the user chooses: a device that never chose has no identity yet.
+  // Only opens the store before pairing; never persisted. A new device takes its identity from the server.
   const [provisional] = useState<DeviceIdentity>(generateIdentity);
   const [identity, setIdentity] = useState<DeviceIdentity | null>(() => {
     const stored = loadIdentity();
@@ -238,6 +241,18 @@ export function ServicesProvider({
   const [settings, setSettings] = useState<SyncSettings>(() => loadSync() ?? EMPTY_SYNC);
   const [status, setStatus] = useState<SyncStatus>({ state: 'synced', pending: 0 });
   const engineRef = useRef<SyncEngine | null>(null);
+  const identityStoreRef = useRef<IdentityStore | null>(injectedIdentityStore ?? null);
+  // Injected store with an injected identity store (tests): same reconciliation as a real open.
+  useEffect(() => {
+    if (!injected || !injectedIdentityStore) return;
+    let cancelled = false;
+    void reconcileIdentity(loadIdentity(), injectedIdentityStore).then((restored) => {
+      if (!cancelled && restored) setIdentity((now) => now ?? restored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [injected, injectedIdentityStore]);
   const retry = useCallback(() => {
     setError(null);
     setAttempt((n) => n + 1);
@@ -250,15 +265,13 @@ export function ServicesProvider({
     openKiloDb()
       .then(async (db) => {
         const next = new IndexedDbEventStore(db, { storeId, deviceId });
-        if (identity === null) {
-          // Storage was cleared but the database was not: keep the identity the events carry.
-          const first = (await next.all())[0];
-          if (first && !cancelled) {
-            const adopted = { storeId: first.storeId, deviceId: first.deviceId };
-            saveIdentity(adopted);
-            setIdentity(adopted);
-            return;
-          }
+        const idStore = injectedIdentityStore ?? idbIdentityStore(db);
+        identityStoreRef.current = idStore;
+        // The identity is read from the database itself, never from the first stored event.
+        const settled = await reconcileIdentity(loadIdentity(), idStore);
+        if (identity === null && settled && !cancelled) {
+          setIdentity(device ? { ...settled, deviceId: device } : settled);
+          return;
         }
         if (!cancelled) setOpened({ store: next, key: `${storeId}/${deviceId}` });
       })
@@ -397,6 +410,7 @@ export function ServicesProvider({
       const own = { storeId: granted.storeId, deviceId: granted.deviceId };
       saveSync(next);
       saveIdentity(own);
+      await identityStoreRef.current?.save(own).catch(() => undefined);
       setIdentity(own);
       setSettings(next);
       return { ok: true };
@@ -409,10 +423,6 @@ export function ServicesProvider({
     clearSync();
     setSettings(EMPTY_SYNC);
   }, [identity]);
-  const chooseOffline = useCallback(() => {
-    saveIdentity(provisional);
-    setIdentity(provisional);
-  }, [provisional]);
   const syncNow = useCallback(async () => {
     await engineRef.current?.syncNow();
   }, []);
@@ -448,7 +458,6 @@ export function ServicesProvider({
         paired,
         pair,
         unpair,
-        chooseOffline,
         syncConfigured: configured,
         syncNow,
       }}
