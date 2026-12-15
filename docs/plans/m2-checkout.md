@@ -86,6 +86,8 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 | K-POS-006 | frontend-builder | sonnet | DONE | POS screens use synced settings, item codes, received cash, line actions, business day |
 | K-PLT-027 | build-agent | sonnet | DONE | `pg` dependency, PostgreSQL service in CI, dev script |
 | K-PLT-028 | backend-builder | sonnet | DONE | PostgreSQL repository: events (append-only triggers), device registry, pairing; schema migrations; R2-3 (trustProxy, device revoke). Open: production needs a `kilo_app` role before first boot (human gate, deployment) |
+| K-POS-007 | frontend-builder | sonnet | DONE | Price-embedded label scans without a catalogue price (spec line 196), found by K-POS-004 |
+| K-PLT-029 | build-agent | haiku | DONE | CI.md points at the PostgreSQL setup |
 | K-PLT-017 | backend-builder | sonnet | SUPERSEDED | Covered by K-PLT-019 (incremental import) and K-PLT-023 (payload guards) |
 
 ## Human decisions (2026-12-15, after the M1 approval)
@@ -93,3 +95,7 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 - **Online only for now.** No offline-only store: a register must pair with a server before its first use. Once paired, it sells and receives offline as before (invariant 2). Standalone registers are deferred to a later MVP stage.
 - **PostgreSQL moves forward from M5.** The server gets its PostgreSQL adapter now. This approves the `pg` dependency.
 - **M3 labels.** A label queued with a `pending` price snapshot is blocked in the print queue until the price is validated, then bound to that snapshot (invariant 3).
+
+## Open question for the human review
+
+- **Fractional pieces.** The fixture sells some items in half pieces (1.5 potiron); the quantity stepper accepts whole pieces only and the spec is silent. Default kept: whole pieces, a half item is sold by weight.

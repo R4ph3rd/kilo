@@ -2,7 +2,7 @@
 
 - M1 Platform and receiving: DONE. Round 2 APPROVE; merged to `main` 2026-12-15 (CI run 49540781496 green, human packet `docs/reviews/m1-receiving-human-packet.md`).
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
-- M2 Checkout: all build tasks merged on `kilo/m2-checkout` (120c725) except K-POS-004 (acceptance e2e, in progress), then review. Task table and decisions: `docs/plans/m2-checkout.md`.
+- M2 Checkout: all build tasks merged on `kilo/m2-checkout` (1dfff03), checks green. In review. Task table and decisions: `docs/plans/m2-checkout.md`.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
@@ -74,7 +74,7 @@ M0 fix tasks after round 3: K-PLT-014a/b/c (Android probe, runner sdkmanager, `p
 | K-POS-002 | backend-builder | sonnet | 2 | DONE |
 | K-PLT-017 | backend-builder | sonnet | 2 | SUPERSEDED |
 | K-POS-003 | frontend-builder | sonnet | 3 | DONE |
-| K-POS-004 | frontend-builder | sonnet | 4 | IN_PROGRESS |
+| K-POS-004 | frontend-builder | sonnet | 4 | DONE |
 
 M2 human decisions with defaults are listed in the plan (FISCAL Z content, cancelled lines recorded, ticket numbering, line rounding, discount split, zero-stock allocation, payment methods).
 Question from K-RCV-004: may the receiver role access Étiquettes? Default: manager-only.
