@@ -1,0 +1,1 @@
+Right-hand column of the till, `size-ticket-w` wide: lines, total in `display-lg`, hold and discount, Encaisser. Totals are summed in cents. The lot (FEFO) is allocated by the app and is not shown to the cashier.

@@ -1,0 +1,6 @@
+<!-- @dsCard group="Stock and traceability" height=300 -->
+<div id="r"></div>
+<script>
+const E = window.Kilo;
+ReactDOM.createRoot(document.getElementById("r")).render(/* @__PURE__ */ React.createElement(E.DataTable, { caption: "Lots en stock", columns: [{ key: "p", label: "Produit" }, { key: "l", label: "Lot" }, { key: "d", label: "DLC / DDM" }, { key: "q", label: "Restant", num: true }], rows: [{ p: "Yaourt fermier", l: "Y-1204", d: /* @__PURE__ */ React.createElement(E.DlcBadge, { days: 2, date: "17/12" }), q: "14 pots" }, { p: "Lentilles vertes", l: "L2411-07", d: /* @__PURE__ */ React.createElement(E.DlcBadge, { days: 350, date: "30/11/27" }), q: "17,8 kg" }, { p: "Clémentines", l: "INT-1214-MDE", d: /* @__PURE__ */ React.createElement(E.DlcBadge, { days: 6, date: "21/12" }), q: "9,2 kg" }] }));
+</script>

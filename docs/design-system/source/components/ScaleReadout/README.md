@@ -1,0 +1,1 @@
+Inverse panel showing the certified scale. Pass `weight` and `tare` as the exact strings read from the scale: the interface never rounds or recomputes them. Add is disabled until the weight is stable.

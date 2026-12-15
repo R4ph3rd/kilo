@@ -1,0 +1,6 @@
+<!-- @dsCard group="Actions" height=110 -->
+<div id="r"></div>
+<script>
+const E = window.Kilo;
+ReactDOM.createRoot(document.getElementById("r")).render(/* @__PURE__ */ React.createElement(E.SegmentedControl, { label: "Mode de vente", options: [{ value: "u", label: "Unité" }, { value: "w", label: "Poids", icon: "scale" }, { value: "t", label: "Vrac avec tare" }, { value: "m", label: "Montant" }] }));
+</script>

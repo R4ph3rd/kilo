@@ -1,0 +1,189 @@
+/* Kilo — generated from tokens.json */
+:root, [data-theme="light"] {
+  --bg: #faf8f3; /* App background. Warm cream behind every screen. */
+  --surface: #ffffff; /* Cards, tiles, ticket panel, inputs. */
+  --surface-sunken: #f1ede4; /* Segmented tracks, table headers, keypad keys, disabled fills. */
+  --surface-inverse: #0b051d; /* Toasts, scale readout, inverse bars. Text on it uses ink-inverse. */
+  --ink: #0b051d; /* Primary text and primary button fill. Reads on bg, surface, surface-sunken. */
+  --ink-muted: #55515f; /* Secondary text. Reads on bg, surface, surface-sunken. */
+  --ink-inverse: #faf8f3; /* Text and icons on ink or surface-inverse fills. */
+  --line: #e4ded1; /* Decorative dividers and card edges. Never the only boundary of a control. */
+  --line-strong: #827d8c; /* Borders of inputs, checkboxes, outlined controls (3:1). */
+  --leaf: #067a46; /* Money and validation: Encaisser, Valider, in-stock. Also success icons. */
+  --on-leaf: #ffffff; /* Text on leaf. */
+  --leaf-soft: #dff1e6; /* Success banners, Nouvel arrivage tag, produce tile fill. */
+  --leaf-ink: #05603a; /* Text on leaf-soft. */
+  --blush: #ffa8cd; /* Highlight accent: Top ventes tag, active navigation marker, selected tile. */
+  --on-blush: #0b051d; /* Text on blush. */
+  --blush-soft: #ffe3ee; /* Soft highlight ground, fruit tile fill. */
+  --blush-ink: #8a1c4e; /* Text on blush-soft. */
+  --lilac-soft: #eeebff; /* Catalogue and bulk tile fill, pinned zone, neutral emphasis. */
+  --lilac-ink: #3b2c99; /* Text on lilac-soft. */
+  --citrus: #c24100; /* A ecouler (expiring lot) tag and DLC countdown. */
+  --on-citrus: #ffffff; /* Text on citrus. */
+  --citrus-soft: #ffeada; /* Expiring lot ground. */
+  --citrus-ink: #933300; /* Text on citrus-soft. */
+  --amber-soft: #fff0c2; /* Low stock and price-to-review ground. */
+  --amber-ink: #6b4f00; /* Text on amber-soft. */
+  --info-soft: #e3edfb; /* Information banners. */
+  --info-ink: #124890; /* Text on info-soft. */
+  --danger: #b3261e; /* Destructive actions, refused price, blocking errors. */
+  --on-danger: #ffffff; /* Text on danger. */
+  --danger-soft: #fce6e4; /* Error ground. */
+  --danger-ink: #8c1d18; /* Text on danger-soft. */
+  --focus: #5a41e0; /* Focus ring, 3px solid, on any surface. */
+  --scrim: rgba(11,5,29,0.55); /* Backdrop behind dialogs. */
+  --label-paper: #ffffff; /* Printed label stock. Same in both themes. */
+  --label-ink: #000000; /* Printed label ink (thermal printers print one colour). */
+  --shadow-card: 0 1px 2px rgba(11,5,29,0.06), 0 1px 3px rgba(11,5,29,0.08); /* Resting tiles and cards. */
+  --shadow-raised: 0 6px 16px rgba(11,5,29,0.12); /* Toasts, popovers, pressed-up panels. */
+  --shadow-overlay: 0 24px 56px rgba(11,5,29,0.28); /* Dialogs. */
+}
+[data-theme="dark"] {
+  --bg: #100c1a;
+  --surface: #1b1628;
+  --surface-sunken: #241e34;
+  --surface-inverse: #f7f5f0;
+  --ink: #f7f5f0;
+  --ink-muted: #bfbacb;
+  --ink-inverse: #0b051d;
+  --line: #352e48;
+  --line-strong: #7f789a;
+  --leaf: #4fd093;
+  --on-leaf: #06210f;
+  --leaf-soft: #133626;
+  --leaf-ink: #8fe5b9;
+  --blush: #ffa8cd;
+  --on-blush: #0b051d;
+  --blush-soft: #47213c;
+  --blush-ink: #ffc4dc;
+  --lilac-soft: #2c2652;
+  --lilac-ink: #cdc6ff;
+  --citrus: #ff8c4b;
+  --on-citrus: #2a0e00;
+  --citrus-soft: #47240f;
+  --citrus-ink: #ffba8f;
+  --amber-soft: #3f3209;
+  --amber-ink: #f6d473;
+  --info-soft: #152d4d;
+  --info-ink: #aecbfa;
+  --danger: #ff8a80;
+  --on-danger: #330503;
+  --danger-soft: #47171b;
+  --danger-ink: #ffb6ae;
+  --focus: #b8abff;
+  --scrim: rgba(0,0,0,0.65);
+  --label-paper: #ffffff;
+  --label-ink: #000000;
+}
+:root {
+  --space-1: 4px; /* Icon to text inside badges. */
+  --space-2: 8px; /* Gap inside controls, between chips. */
+  --space-3: 12px; /* Gap between tiles, compact card padding. */
+  --space-4: 16px; /* Card padding, field stacks. */
+  --space-5: 20px; /* Button side padding. */
+  --space-6: 24px; /* Panel padding, screen gutters. */
+  --space-8: 32px; /* Between sections. */
+  --space-10: 40px; /* Dialog padding on large screens. */
+  --space-12: 48px; /* Empty states. */
+  --space-16: 64px; /* Page breathing room. */
+  --radius-xs: 4px; /* Badges and printed labels. */
+  --radius-sm: 10px; /* Inputs, keypad keys. */
+  --radius-md: 16px; /* Product tiles, cards. */
+  --radius-lg: 24px; /* Panels, dialogs. */
+  --radius-xl: 32px; /* Scale readout, hero blocks. */
+  --radius-pill: 999px; /* Buttons, chips, segmented controls. */
+  --size-touch: 48px; /* Minimum touch target (spec). */
+  --size-touch-lg: 56px; /* Default till buttons, keypad keys. */
+  --size-touch-xl: 72px; /* Encaisser. */
+  --size-tile-h: 136px; /* Product tile height. */
+  --size-ticket-w: 400px; /* Ticket panel width on a 15 inch screen. */
+  --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
+  --text-display-xl: 800 64px/64px var(--font-display); /* Weighed total on the checkout screen. */
+  --text-display-lg: 800 44px/46px var(--font-display); /* Ticket total, amount to pay. */
+  --text-title: 700 30px/34px var(--font-display); /* Screen titles. */
+  --text-heading: 700 22px/26px var(--font-display); /* Card and section headings, tile prices. */
+  --text-body-lg: 500 18px/26px var(--font-sans); /* Ticket lines, product names in lists. */
+  --text-body: 400 16px/24px var(--font-sans); /* Default text. */
+  --text-label: 600 15px/20px var(--font-sans); /* Buttons, field labels, tile names. */
+  --text-caption: 500 14px/18px var(--font-sans); /* Metadata: lot, supplier, unit price. Smallest running text at the till. */
+  --text-overline: 700 12px/16px var(--font-sans); /* Uppercase badges only. */
+}
+.display-xl {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 64px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.display-lg {
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 46px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.heading {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.overline {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/BricolageGrotesque-SemiCondensed.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/Figtree-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}

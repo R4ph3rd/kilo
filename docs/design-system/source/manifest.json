@@ -1,0 +1,286 @@
+{
+  "manifestVersion": 3,
+  "name": "Kilo",
+  "namespace": "Kilo",
+  "files": [
+    "components/Badge/README.md",
+    "components/Banner/README.md",
+    "components/BinCard/README.md",
+    "components/Button/README.md",
+    "components/CategoryTabs/README.md",
+    "components/Checkbox/README.md",
+    "components/Chip/README.md",
+    "components/DataTable/README.md",
+    "components/DayClose/README.md",
+    "components/Dialog/README.md",
+    "components/DlcBadge/README.md",
+    "components/EmptyState/README.md",
+    "components/Icon/README.md",
+    "components/IconButton/README.md",
+    "components/LotTrace/README.md",
+    "components/Numpad/README.md",
+    "components/PaymentPanel/README.md",
+    "components/PriceBreakdown/README.md",
+    "components/PriceReviewCard/README.md",
+    "components/PrintQueueItem/README.md",
+    "components/ProductTile/README.md",
+    "components/QuantityStepper/README.md",
+    "components/ReasonTag/README.md",
+    "components/ReceptionLine/README.md",
+    "components/RepackLabel/README.md",
+    "components/ScaleReadout/README.md",
+    "components/ScanField/README.md",
+    "components/SearchField/README.md",
+    "components/SegmentedControl/README.md",
+    "components/Select/README.md",
+    "components/ShelfLabel/README.md",
+    "components/SideNav/README.md",
+    "components/StatCard/README.md",
+    "components/StepIndicator/README.md",
+    "components/SyncStatus/README.md",
+    "components/TarePicker/README.md",
+    "components/TextField/README.md",
+    "components/TicketLine/README.md",
+    "components/TicketPanel/README.md",
+    "components/Toast/README.md",
+    "components/Toggle/README.md",
+    "components/TopBar/README.md",
+    "components/WeighingLabel/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "fonts/BricolageGrotesque-SemiCondensed.woff2",
+    "fonts/Figtree-Variable.woff2",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18",
+      "global": "React"
+    },
+    {
+      "name": "react-dom",
+      "version": "18",
+      "global": "ReactDOM"
+    }
+  ],
+  "components": [
+    {
+      "name": "Icon",
+      "group": "Foundations",
+      "summary": "Line icon from the bundled Lucide subset (ISC licence), stroked in currentColor."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Pill button. primary (ink) is the one main action of a view; pay (leaf) is reserved for actions that record money or stock: Encaisser, Valider, Confirmer la li…"
+    },
+    {
+      "name": "IconButton",
+      "group": "Actions",
+      "summary": "Round 48px button for a single icon. label is required and becomes the accessible name."
+    },
+    {
+      "name": "SegmentedControl",
+      "group": "Actions",
+      "summary": "Two to four exclusive choices in one track, with the selected one filled in ink."
+    },
+    {
+      "name": "Chip",
+      "group": "Actions",
+      "summary": "Toggleable filter for catalogue, register and print queue."
+    },
+    {
+      "name": "TextField",
+      "group": "Forms",
+      "summary": "Labelled input, 48px high."
+    },
+    {
+      "name": "SearchField",
+      "group": "Forms",
+      "summary": "Pill search input for the catalogue."
+    },
+    {
+      "name": "Select",
+      "group": "Forms",
+      "summary": "Native select with the system's field styling."
+    },
+    {
+      "name": "QuantityStepper",
+      "group": "Forms",
+      "summary": "Minus and plus at 48px around a count."
+    },
+    {
+      "name": "Toggle",
+      "group": "Forms",
+      "summary": "Immediate on/off setting."
+    },
+    {
+      "name": "Checkbox",
+      "group": "Forms",
+      "summary": "Multiple selection inside a form that is validated afterwards."
+    },
+    {
+      "name": "Numpad",
+      "group": "Forms",
+      "summary": "Touch keypad with 56px keys and French decimal comma."
+    },
+    {
+      "name": "Badge",
+      "group": "Feedback",
+      "summary": "Short uppercase status, squared corners (radius-xs)."
+    },
+    {
+      "name": "ReasonTag",
+      "group": "Feedback",
+      "summary": "Why a tile sits in the dynamic zone: Top ventes (blush), Nouvel arrivage (leaf), À écouler (citrus)."
+    },
+    {
+      "name": "Banner",
+      "group": "Feedback",
+      "summary": "Persistent message inside the page."
+    },
+    {
+      "name": "Toast",
+      "group": "Feedback",
+      "summary": "Brief confirmation on an inverse pill."
+    },
+    {
+      "name": "Dialog",
+      "group": "Feedback",
+      "summary": "Blocking confirmation for rupture sales, voids and closing the day."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Feedback",
+      "summary": "Blush disc, one line on what is empty, one on how it fills, at most one action."
+    },
+    {
+      "name": "SyncStatus",
+      "group": "Feedback",
+      "summary": "Cloud sync state in the top bar."
+    },
+    {
+      "name": "TopBar",
+      "group": "Navigation",
+      "summary": "72px application header with screen title, optional centre content (search), sync state and signed-in user."
+    },
+    {
+      "name": "SideNav",
+      "group": "Navigation",
+      "summary": "Left rail with icon and label."
+    },
+    {
+      "name": "CategoryTabs",
+      "group": "Navigation",
+      "summary": "Scrollable pill tabs for catalogue categories."
+    },
+    {
+      "name": "StepIndicator",
+      "group": "Navigation",
+      "summary": "Progress through a reception."
+    },
+    {
+      "name": "ProductTile",
+      "group": "Checkout",
+      "summary": "One-tap product, 176px wide."
+    },
+    {
+      "name": "TicketLine",
+      "group": "Checkout",
+      "summary": "One line of the ticket."
+    },
+    {
+      "name": "TicketPanel",
+      "group": "Checkout",
+      "summary": "Right-hand column of the till, size-ticket-w wide: lines, total in display-lg, hold and discount, Encaisser."
+    },
+    {
+      "name": "ScaleReadout",
+      "group": "Checkout",
+      "summary": "Inverse panel showing the certified scale."
+    },
+    {
+      "name": "TarePicker",
+      "group": "Checkout",
+      "summary": "Saved containers for bulk sales, plus a free tare entry."
+    },
+    {
+      "name": "PaymentPanel",
+      "group": "Checkout",
+      "summary": "Cash shows quick amounts, keypad and change due; validation stays disabled while money is missing."
+    },
+    {
+      "name": "DayClose",
+      "group": "Checkout",
+      "summary": "Daily Z closing with totals per payment method and the cash gap."
+    },
+    {
+      "name": "ScanField",
+      "group": "Receiving",
+      "summary": "Scan target for receiving with its three outcomes."
+    },
+    {
+      "name": "ReceptionLine",
+      "group": "Receiving",
+      "summary": "Prefilled line after a scan."
+    },
+    {
+      "name": "BinCard",
+      "group": "Receiving",
+      "summary": "A bulk bin with its current lot and theoretical fill."
+    },
+    {
+      "name": "DataTable",
+      "group": "Stock and traceability",
+      "summary": "Register, stock and price history."
+    },
+    {
+      "name": "DlcBadge",
+      "group": "Stock and traceability",
+      "summary": "Expiry date that escalates: neutral, then citrus with J-n under the category threshold (3 days fresh, 10 dry), then danger once passed."
+    },
+    {
+      "name": "LotTrace",
+      "group": "Stock and traceability",
+      "summary": "Downstream history of a lot for recalls: reception, bin fills, sales, losses."
+    },
+    {
+      "name": "StatCard",
+      "group": "Stock and traceability",
+      "summary": "One figure for the manager's overview."
+    },
+    {
+      "name": "PriceBreakdown",
+      "group": "Pricing and labels",
+      "summary": "Shows how a shelf price derives from the supplier parcel."
+    },
+    {
+      "name": "PriceReviewCard",
+      "group": "Pricing and labels",
+      "summary": "Entry of the « prix à valider » queue, created when cost moves by more than 3%."
+    },
+    {
+      "name": "ShelfLabel",
+      "group": "Pricing and labels",
+      "summary": "Shelf or bin label."
+    },
+    {
+      "name": "WeighingLabel",
+      "group": "Pricing and labels",
+      "summary": "Weighing label with an EAN-13 carrying the price: prefix 21, 5-digit item code, 5-digit price in cents, check digit."
+    },
+    {
+      "name": "RepackLabel",
+      "group": "Pricing and labels",
+      "summary": "Full label for products repacked in store: net weight, both prices, DLC, lot, ingredients and allergens."
+    },
+    {
+      "name": "PrintQueueItem",
+      "group": "Pricing and labels",
+      "summary": "Row of the single print queue."
+    }
+  ],
+  "assetGroups": []
+}

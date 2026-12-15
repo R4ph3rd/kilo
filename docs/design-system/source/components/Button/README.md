@@ -1,0 +1,1 @@
+Pill button. `primary` (ink) is the one main action of a view; `pay` (leaf) is reserved for actions that record money or stock: Encaisser, Valider, Confirmer la ligne. `md` is 48px, `lg` 56px for the till, `xl` 72px for Encaisser. Label with a verb and include the amount when money moves.

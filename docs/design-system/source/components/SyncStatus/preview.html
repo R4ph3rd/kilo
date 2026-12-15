@@ -1,0 +1,6 @@
+<!-- @dsCard group="Feedback" height=96 -->
+<div id="r"></div>
+<script>
+const E = window.Kilo;
+ReactDOM.createRoot(document.getElementById("r")).render(/* @__PURE__ */ React.createElement("div", { className: "kl-row" }, /* @__PURE__ */ React.createElement(E.SyncStatus, null), /* @__PURE__ */ React.createElement(E.SyncStatus, { state: "syncing" }), /* @__PURE__ */ React.createElement(E.SyncStatus, { state: "offline", pending: 7 })));
+</script>
