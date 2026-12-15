@@ -190,6 +190,21 @@ describe('completeSale', () => {
     expect(r.sale.lines[0]!.allocations).toEqual([{ lotId: 'riz2', quantity: 1000 }]);
   });
 
+  it('bin shortfall is booked to the lot of the latest fill, flagged oversold', async () => {
+    const { kilo, ctl } = await setup();
+    const c = await kilo.createContainer({ code: 'BIN1' });
+    await kilo.fillContainer({ containerId: c.id, lotId: 'riz1', qty: 1000 });
+    ctl.now = '2026-03-10T10:00:00Z';
+    await kilo.fillContainer({ containerId: c.id, lotId: 'riz2', qty: 1000 });
+    const r = await kilo.completeSale({
+      lines: [{ kind: 'weight', productId: 'riz', grossGrams: 11_000 }],
+      payments: cash(100_000_000),
+    });
+    const al = r.sale.lines[0]!.allocations;
+    expect(al.find((a) => a.oversold)?.lotId).toBe('riz2');
+    expect(al.filter((a) => a.lotId === 'riz1').every((a) => !a.oversold)).toBe(true);
+  });
+
   it('two lines of one product do not draw the same stock twice', async () => {
     const { kilo } = await setup();
     const r = await kilo.completeSale({

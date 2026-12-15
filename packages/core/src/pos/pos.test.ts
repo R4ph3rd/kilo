@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allocateFefo, drawOrder, type LotStock } from './allocate.js';
 import { computeZ } from './closing.js';
+import { computeTicket } from './ticket.js';
 import { priceLine } from './line.js';
 import { paidLineTotals, refundUnits } from './paid.js';
 import { computeRefund } from './refund.js';
@@ -114,6 +115,21 @@ describe('allocateFefo', () => {
         { lotId: 'b', quantity: 9, oversold: true },
       ],
       oversoldQuantity: 4,
+      oversold: true,
+    });
+  });
+  it('bulk bin shortfall goes to the lot of the latest fill, flagged oversold (F4)', () => {
+    const lots = [
+      lot('riz1', '2026-02-01', '2026-01-01', 1000, '2026-01-05T08:00:00Z'),
+      lot('riz2', '2026-06-01', '2026-01-10', 1000, '2026-01-12T08:00:00Z'),
+    ];
+    const r = allocateFefo({ quantity: 3000, lots, fromBulkBin: true });
+    expect(r.ok && r.value).toEqual({
+      allocations: [
+        { lotId: 'riz2', quantity: 2000, oversold: true },
+        { lotId: 'riz1', quantity: 1000 },
+      ],
+      oversoldQuantity: 1000,
       oversold: true,
     });
   });
@@ -262,5 +278,30 @@ describe('paidLineTotals', () => {
     expect(refundUnits({ kind: 'label_price', quantity: 1000 })).toBe(1);
     expect(refundUnits({ kind: 'weight', quantity: 525 })).toBe(525);
     expect(refundUnits({ quantity: 2000 })).toBe(2000);
+  });
+});
+
+describe('F7 guards', () => {
+  const base = { kind: 'free', categoryId: 'c', vatBps: 550, amountMicros: 1_000_000 } as const;
+  it('rejects sub-cent amounts, VAT above 100 percent', () => {
+    expect(priceLine({ ...base, amountMicros: 1_005_000 })).toEqual({
+      ok: false,
+      error: 'invalid_amount',
+    });
+    expect(priceLine({ ...base, vatBps: 99_999 })).toEqual({ ok: false, error: 'invalid_vat' });
+    expect(priceLine({ ...base, discount: { type: 'amount', amountMicros: 5_000 } })).toEqual({
+      ok: false,
+      error: 'invalid_discount',
+    });
+  });
+  it('rejects a sub-cent ticket discount', () => {
+    const l = priceLine({ ...base, amountMicros: 9_990_000 });
+    if (!l.ok) throw new Error('line');
+    const r = computeTicket({
+      lines: [l.value],
+      discount: { type: 'amount', amountMicros: 1_005_000 },
+      payments: [{ method: 'cash', amountMicros: 1_000_000 }],
+    } as never);
+    expect(r).toEqual({ ok: false, error: 'invalid_discount' });
   });
 });
