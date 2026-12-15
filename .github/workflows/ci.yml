@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -115,7 +115,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # Explicit packages: the action's default list installs the legacy `tools` package, which fails.
+      # Capacitor 9 template: compileSdk/targetSdk 37, AGP 9.4.1, Gradle 9.8.2 (wrapper).
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37 build-tools;37.0.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kilo/desktop build:web
       - name: Generate and sync Android project
