@@ -2,7 +2,8 @@ import { DataTable, Stack, eur } from '@kilo/design-system';
 import { useEffect } from 'react';
 import { usePrint } from '../../app/print';
 import { t } from '../../i18n';
-import { fmtQty } from '../../lib/format';
+import { fmtQty, frDateTime } from '../../lib/format';
+import { fmtBps } from './model';
 
 /** The paper ticket: only the frozen snapshot of the validated sale. */
 export function TicketPrintView() {
@@ -13,10 +14,25 @@ export function TicketPrintView() {
     ticketPrinted();
   }, [ticket, ticketPrinted]);
   if (!ticket) return null;
+  const { header } = ticket;
   return (
     <Stack gap={3} data-testid="ticket-print">
-      <h1 className="display-lg">{ticket.header.name}</h1>
+      <h1 className="display-lg">{header.name}</h1>
+      {header.addressLines.map((line, i) => (
+        <small className="caption" key={i}>
+          {line}
+        </small>
+      ))}
+      {header.siret && (
+        <small className="caption">{t('pos.print.siret', { siret: header.siret })}</small>
+      )}
+      {header.vatNumber && (
+        <small className="caption">{t('pos.print.vatNumber', { vat: header.vatNumber })}</small>
+      )}
       <small className="caption">{t('pos.print.number', { number: ticket.ticketNumber })}</small>
+      <small className="caption">
+        {t('pos.print.date', { date: frDateTime(ticket.issuedAt) })}
+      </small>
       <DataTable
         columns={[
           { key: 'label', label: t('pos.print.col.label') },
@@ -29,9 +45,24 @@ export function TicketPrintView() {
           total: eur(l.total),
         }))}
       />
+      <DataTable
+        caption={t('pos.print.vat.title')}
+        columns={[
+          { key: 'rate', label: t('pos.print.vat.rate') },
+          { key: 'base', label: t('pos.print.vat.base'), num: true },
+          { key: 'vat', label: t('pos.print.vat.amount'), num: true },
+          { key: 'ttc', label: t('pos.print.vat.ttc'), num: true },
+        ]}
+        rows={ticket.vat.map((v) => ({
+          rate: fmtBps(v.vatBps),
+          base: eur(v.base),
+          vat: eur(v.vat),
+          ttc: eur(v.ttc),
+        }))}
+      />
       <b className="heading">{t('pos.print.total', { total: eur(ticket.totalInclVat) })}</b>
-      {ticket.payments.map((p) => (
-        <small className="caption" key={p.method}>
+      {ticket.payments.map((p, i) => (
+        <small className="caption" key={`${p.method}-${i}`}>
           {ticket.changeGiven > 0
             ? t('pos.print.received', { method: p.method, amount: eur(p.amount) })
             : t('pos.print.paid', { method: p.method, amount: eur(p.amount) })}
@@ -42,6 +73,7 @@ export function TicketPrintView() {
           {t('pos.print.change', { change: eur(ticket.changeGiven) })}
         </small>
       )}
+      {ticket.footer && <small className="caption">{ticket.footer}</small>}
     </Stack>
   );
 }

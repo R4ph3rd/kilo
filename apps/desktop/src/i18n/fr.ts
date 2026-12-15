@@ -544,6 +544,30 @@ export const fr = {
   'pos.tile.piece': 'pièce',
   'pos.weigh.noTare': '0,000 kg',
   'pos.weigh.tareValue': '{value} kg',
+  // K-POS-012: receipt content and store mentions
+  'pos.print.siret': 'SIRET : {siret}',
+  'pos.print.vatNumber': 'N° TVA intracommunautaire : {vat}',
+  'pos.print.date': 'Le {date}',
+  'pos.print.vat.title': 'TVA par taux',
+  'pos.print.vat.rate': 'Taux',
+  'pos.print.vat.base': 'Base HT',
+  'pos.print.vat.amount': 'TVA',
+  'pos.print.vat.ttc': 'TTC',
+  'settings.store.title': 'Mentions légales du ticket',
+  'settings.store.name': 'Nom du magasin',
+  'settings.store.address': 'Adresse (séparez les lignes par un point-virgule)',
+  'settings.store.siret': 'SIRET',
+  'settings.store.vatNumber': 'N° TVA intracommunautaire',
+  'settings.store.footer': 'Pied de ticket (message libre)',
+  'settings.store.save': 'Enregistrer les mentions',
+  'settings.store.saved': 'Mentions enregistrées.',
+  'settings.store.fault': 'Enregistrement impossible. Réessayez.',
+  'settings.store.missing':
+    'Mentions manquantes sur le ticket : {list}. Le ticket s’imprime quand même.',
+  'settings.store.field.name': 'nom',
+  'settings.store.field.address': 'adresse',
+  'settings.store.field.siret': 'SIRET',
+  'settings.store.field.vatNumber': 'N° TVA',
 } as const;
 
 export type MessageKey = keyof typeof fr;

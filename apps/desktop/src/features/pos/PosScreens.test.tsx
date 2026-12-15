@@ -177,3 +177,24 @@ describe('Prix', () => {
     expect([...s.containers.values()].map((c) => c.container.tareGrams)).toContain(300);
   });
 });
+
+describe('Réglages, mentions légales', () => {
+  it('warns when mentions are missing and saves them as settings', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'settings');
+    expect(await screen.findByText(/Mentions manquantes sur le ticket/)).toBeInTheDocument();
+    await user.type(await screen.findByLabelText(t('settings.store.name')), 'Vrac du Marché');
+    await user.type(screen.getByLabelText(t('settings.store.address')), '12 rue des Halles');
+    await user.type(screen.getByLabelText(t('settings.store.siret')), '12345678900012');
+    await user.type(screen.getByLabelText(t('settings.store.vatNumber')), 'FR12123456789');
+    await user.type(screen.getByLabelText(t('settings.store.footer')), 'Merci');
+    await user.click(screen.getByRole('button', { name: t('settings.store.save') }));
+    expect(await screen.findByText(t('settings.store.saved'))).toBeInTheDocument();
+    const s = await rig.kilo.queries.settings();
+    expect(s['store.name']).toBe('Vrac du Marché');
+    expect(s['store.siret']).toBe('12345678900012');
+    expect(s['store.vatNumber']).toBe('FR12123456789');
+    expect(s['store.receiptFooter']).toBe('Merci');
+    await waitFor(() => expect(screen.queryByText(/Mentions manquantes sur le ticket/)).toBeNull());
+  });
+});

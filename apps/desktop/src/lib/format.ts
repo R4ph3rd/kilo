@@ -100,3 +100,21 @@ export function microsToInput(micros: number): string {
 
 /** Euro amount typed at the till (payments, discounts, free amount) to micro-euros. */
 export const inputToMicros = (text: string): number => centsToMicros(parseCents(text));
+
+const PARIS_DATE_TIME = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** UTC ISO timestamp to `JJ/MM/AAAA HH:MM` in Europe/Paris (summer and winter time). */
+export function frDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = Object.fromEntries(PARIS_DATE_TIME.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}

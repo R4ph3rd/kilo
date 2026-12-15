@@ -14,7 +14,6 @@ import {
   type PricedLine,
   type Sale,
   type SettingValue,
-  type TicketDocument,
   type TicketDraft,
   type TicketTotals,
   bps,
@@ -23,6 +22,7 @@ import {
   milliUnits,
 } from '@kilo/core';
 import { type CatalogueItem, type Kilo } from '@kilo/db';
+import { type ReceiptDocument, type StoreProfile } from './receipt';
 
 export interface PosContainer {
   id: string;
@@ -287,18 +287,32 @@ export async function resolveScan(
   return { kind: 'unknown' };
 }
 
-/** Frozen snapshot of a validated sale for printing (invariant 3). */
+/**
+ * Frozen snapshot of a validated sale for printing (invariant 3). The VAT rows are the ones
+ * core computed for the sale (the same figures as the Z); nothing is recomputed here.
+ */
 export function buildTicketDocument(
   sale: Sale,
   names: Map<string, string>,
-  storeName: string,
+  store: StoreProfile,
   methodLabel: (m: string) => string,
-): TicketDocument {
+): ReceiptDocument {
   const vat = sale.vat ?? [];
   return {
     ticketNumber: String(sale.ticketNumber ?? ''),
     issuedAt: sale.at,
-    header: { name: storeName, addressLines: [] },
+    header: {
+      name: store.name,
+      addressLines:
+        store.address === ''
+          ? []
+          : store.address
+              .split(/\r?\n|;/)
+              .map((l) => l.trim())
+              .filter((l) => l !== ''),
+      ...(store.siret !== '' ? { siret: store.siret } : {}),
+      ...(store.vatNumber !== '' ? { vatNumber: store.vatNumber } : {}),
+    },
     lines: sale.lines.map((l) => ({
       label: names.get(l.productId) ?? l.productId.replace(/^category:/, ''),
       ...(l.unit === 'kg' ? { grams: grams(l.quantity) } : { milliUnits: milliUnits(l.quantity) }),
@@ -306,11 +320,17 @@ export function buildTicketDocument(
       total: l.totalMicros,
       vatBps: bps(l.vatBps),
     })),
-    vat: vat.map((v) => ({ vatBps: v.vatBps, base: v.baseHtMicros, vat: v.vatMicros })),
+    vat: vat.map((v) => ({
+      vatBps: v.vatBps,
+      base: v.baseHtMicros,
+      vat: v.vatMicros,
+      ttc: v.ttcMicros,
+    })),
     totalExclVat: micros(vat.reduce((a, v) => a + v.baseHtMicros, 0)),
     totalInclVat: sale.totalMicros,
     payments: sale.payments.map((p) => ({ method: methodLabel(p.method), amount: p.amountMicros })),
     changeGiven: sale.changeMicros ?? micros(0),
+    ...(store.footer !== '' ? { footer: store.footer } : {}),
   };
 }
 

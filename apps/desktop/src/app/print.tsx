@@ -1,4 +1,4 @@
-import type { TicketDocument } from '@kilo/core';
+import type { ReceiptDocument } from '../features/pos/receipt';
 import {
   createContext,
   useCallback,
@@ -14,9 +14,9 @@ interface PrintInfo {
   printing: boolean;
   setPrinting: (on: boolean) => void;
   /** A ticket waiting for the browser print dialog (the shell shows only this document). */
-  ticket: TicketDocument | null;
+  ticket: ReceiptDocument | null;
   /** Prints a ticket through the browser. `notice` is shown once the till is back. */
-  printTicket: (doc: TicketDocument, notice?: string) => void;
+  printTicket: (doc: ReceiptDocument, notice?: string) => void;
   /** Called by the ticket print view once the dialog has been requested. */
   ticketPrinted: () => void;
   /** A message kept across the print view, read once by the screen that comes back. */
@@ -34,9 +34,9 @@ const PrintContext = createContext<PrintInfo>({
 
 export function PrintProvider({ children }: { children: ReactNode }) {
   const [printing, setPrinting] = useState(false);
-  const [ticket, setTicket] = useState<TicketDocument | null>(null);
+  const [ticket, setTicket] = useState<ReceiptDocument | null>(null);
   const notice = useRef<string | null>(null);
-  const printTicket = useCallback((doc: TicketDocument, message?: string) => {
+  const printTicket = useCallback((doc: ReceiptDocument, message?: string) => {
     notice.current = message ?? null;
     setTicket(doc);
   }, []);
