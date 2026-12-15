@@ -243,12 +243,22 @@ describe('print queue and blocked labels', () => {
 
   it('the role must be allowed to print', async () => {
     const c = await setup('cashier');
-    await c.kilo.setManualPrice('tom', 1).catch(() => undefined);
+    // Cashiers print, reprint and weigh at the shelf (spec: "pesée, impression d'étiquettes")...
     const id = await queueM1Job(c, 'tom', 'tom1');
-    expect(await code(c.kilo.printLabels([id]))).toBe('forbidden');
-    expect(
-      await code(c.kilo.queueWeighedLabel({ productId: 'tom', lotId: 'tom1', netGrams: 500 })),
-    ).toBe('forbidden');
+    await c.store.appendMany([
+      { type: 'label.bound', actor: 'u1', payload: { jobId: id, snapshotId: 'snap-tom' } },
+    ]);
+    const [printed] = await c.kilo.printLabels([id]);
+    expect(printed).toBeTruthy();
+    expect((await c.kilo.reprint(id)).template).toBeTruthy();
+    const weighed = await c.kilo.queueWeighedLabel({
+      productId: 'tom',
+      lotId: 'tom1',
+      netGrams: 500,
+    });
+    expect(weighed).toBeTruthy();
+    // ...but only managers save templates.
+    expect(await code(c.kilo.saveLabelTemplate(DEFAULT_TEMPLATES.shelf))).toBe('forbidden');
     const r = await setup('receiver');
     const rid = await queueM1Job(r, 'tom', 'tom1');
     await r.store.appendMany([

@@ -35,7 +35,7 @@ import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { labelDraftsForPrice } from './label-queue.js';
 import { assertAboveFloor } from './price-commands.js';
-import { referenceCost } from './pricing.js';
+import { floorOverflows, referenceCost } from './pricing.js';
 import { dayKey, type KiloState } from './state.js';
 
 export interface PosDeps {
@@ -609,12 +609,14 @@ export function createPosCommands(deps: PosDeps) {
         if (!s.products.has(productId)) throw new KiloError('not_found', `product ${productId}`);
         if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
           bad('priceTtcMicros must be a positive integer');
+        if (priceTtcMicros % 10_000 !== 0) bad('priceTtcMicros must be in whole cents');
         // Same floor as every other save. The cost is the parcel cost when the caller passes one
         // (per sale unit, loss and approach included), else the last known cost of the product.
         if (opts?.costMicros !== undefined) {
           const c = opts.costMicros;
           if (typeof c !== 'number' || !Number.isSafeInteger(c) || c <= 0)
             bad('costMicros must be a positive integer');
+          if (floorOverflows(s, productId, c)) bad('costMicros is too large');
         }
         const knownCost = opts?.costMicros ?? referenceCost(s, productId) ?? 0;
         assertAboveFloor(s, productId, knownCost, priceTtcMicros);
