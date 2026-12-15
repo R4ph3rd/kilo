@@ -82,6 +82,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'product.created': true,
   'product.updated': true,
   'supplier_product.created': true,
+  'supplier_product.price_updated': true,
   'code_alias.created': true,
   'delivery.opened': true,
   'delivery.line_added': true,
