@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { POS_PINNED_KEY, POS_WEIGHED_LAYOUT_KEY, decodePinned, encodePinned } from '@kilo/core';
+import { navigate } from '../../app/router';
 import { patternOf } from './model';
 import { t } from '../../i18n';
 import { burst, GTIN_A } from '../../test/helpers';
@@ -446,6 +447,44 @@ describe('Vente', () => {
     expect(abandoned).toHaveLength(1);
     expect(abandoned[0]!.payload.reason).toBe('interrupted');
     expect(await rig.drafts.loadOpen()).toBeNull();
+  });
+
+  it('navigating away and back keeps the same open ticket, then completing it clears the slot', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect((await rig.drafts.loadOpen())?.draft.lines).toHaveLength(1));
+    const id = (await rig.drafts.loadOpen())!.id;
+    void first;
+    act(() => navigate('returns')); // SaleScreen unmounts, the session goes on
+    await waitFor(() => expect(screen.queryByTestId('ticket-panel')).toBeNull());
+    act(() => navigate('sale'));
+    const panel = await screen.findByTestId('ticket-panel');
+    expect(await within(panel).findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(within(panel).getAllByText(/5,00/).length).toBeGreaterThan(0);
+    expect((await rig.drafts.loadOpen())!.id).toBe(id);
+    expect(await rig.store.byType('sale.abandoned')).toHaveLength(0);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).toBeNull());
+    expect((await sales())[0]!.sale.id).toBe(id);
+  });
+
+  it('a new ticket never silently overwrites another persisted open ticket', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    const other = await rig.drafts.saveOpen({
+      lines: [{ kind: 'free', categoryId: 'x', amountMicros: 1_000_000, vatBps: 550 }],
+    });
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect((await rig.drafts.loadOpen())!.id).not.toBe(other.id));
+    const abandoned = await rig.store.byType('sale.abandoned');
+    expect(abandoned).toHaveLength(1);
+    expect(abandoned[0]!.payload.reason).toBe('interrupted');
   });
 
   it('a completed ticket leaves nothing to recover', async () => {

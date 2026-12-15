@@ -109,8 +109,28 @@ export function SaleScreen() {
   const wasOpen = useRef(false);
   // Bumped whenever the ticket is replaced, so a late save never stamps its id on the next one.
   const generation = useRef(0);
+  // Navigating to another section unmounts this screen: on mount, the ticket persisted by the
+  // previous mount is resumed (same id, same lines), so it stays open as before. Never blocks
+  // the input path: the cashier can already add lines while the slot is being read.
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     if (!recovered) return;
+    let live = true;
+    void drafts
+      .loadOpen()
+      .catch(() => null)
+      .then((o) => {
+        if (!live) return;
+        if (o && o.draft.lines.length > 0)
+          setDraft((d) => (d.lines.length === 0 ? { ...o.draft, id: o.id } : d));
+        setHydrated(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [recovered, drafts]);
+  useEffect(() => {
+    if (!recovered || !hydrated) return;
     if (!open) {
       if (wasOpen.current) {
         wasOpen.current = false;
@@ -122,12 +142,21 @@ export function SaleScreen() {
     const snapshot = draft;
     const gen = generation.current;
     void enqueue(async () => {
+      // A new ticket never overwrites another persisted open ticket silently: that one is
+      // recorded as abandoned (interrupted) first.
+      const slot = await drafts.loadOpen();
+      if (slot && slot.id !== snapshot.id) {
+        if (slot.draft.lines.length > 0 && kilo)
+          await kilo.abandonTicket({ ...slot.draft, id: slot.id }, 'interrupted');
+        // An id-less draft would otherwise inherit the id of the ticket in the slot.
+        await drafts.clearOpen();
+      }
       const saved = await drafts.saveOpen(snapshot);
       // Keep the id on the draft: completeSale uses it as the idempotency key.
       if (!snapshot.id && gen === generation.current)
         setDraft((d) => (d.id ? d : { ...d, id: saved.id }));
     }).catch(() => undefined);
-  }, [draft, open, drafts, enqueue, recovered]);
+  }, [draft, open, drafts, enqueue, recovered, hydrated, kilo]);
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
   const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
