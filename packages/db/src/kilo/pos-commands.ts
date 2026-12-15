@@ -1,0 +1,597 @@
+import {
+  allocateFefo,
+  bps,
+  computeRefund,
+  computeTicket,
+  extractVat,
+  fromBigInt,
+  micros,
+  paidLineTotals,
+  priceLine,
+  refundUnits,
+  type EventDraft,
+  type Id,
+  type KiloEvent,
+  type LineInput,
+  type LotStock,
+  type PaymentMethod,
+  type PriceSnapshot,
+  type PricedLine,
+  type Sale,
+  type SaleDiscount,
+  type SaleLine,
+  type TicketDraft,
+  type TicketTotals,
+  type UserRole,
+  type VatBreakdownLine,
+  type ZTotals,
+} from '@kilo/core';
+import { can, type Action } from '../users/roles.js';
+import type { EventStore } from '../event-store.js';
+import { businessDayAt, computeDayZ } from './day.js';
+import { parisDay } from './dates.js';
+import { KiloError } from './errors.js';
+import { dayKey, type KiloState } from './state.js';
+
+export interface PosDeps {
+  command<T>(fn: (s: KiloState) => Promise<T>): Promise<T>;
+  emit(drafts: EventDraft[]): Promise<KiloEvent[]>;
+  store: EventStore;
+  makeId: () => Id;
+  actor: string;
+  clock: () => string;
+  deviceId: string;
+  role: (s: KiloState) => UserRole | null;
+}
+
+export interface RefundRequest {
+  saleLineId: Id;
+  /** Milli-units (unit lines), net grams (weighed lines), 1 (free and label price lines). */
+  quantity: number;
+  /** Put the goods back to the lots they were drawn from. Default false (no restock). */
+  restock?: boolean;
+}
+
+export interface CompleteSaleResult {
+  sale: Sale;
+  events: KiloEvent[];
+  /** Sale line id per draft line index, `null` for cancelled lines. */
+  lineIds: (Id | null)[];
+}
+
+export interface CloseDayResult {
+  event: KiloEvent;
+  day: string;
+  z: ZTotals;
+  countedCashMicros: number;
+  /** Counted minus expected cash. */
+  cashGapMicros: number;
+}
+
+const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'cheque'];
+
+interface PricedDraft {
+  lines: SaleLine[];
+  priced: PricedLine[];
+  cancelled: Set<number>;
+  totals: TicketTotals;
+  discounts: SaleDiscount[];
+}
+
+function bad(msg: string): never {
+  throw new KiloError('invalid_input', msg);
+}
+
+function nonNegInt(v: unknown, name: string): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0)
+    bad(`${name} must be a non-negative integer`);
+  return v;
+}
+
+/** Prices every line of a draft from frozen snapshots and computes the ticket totals. */
+export function priceDraft(
+  state: KiloState,
+  draft: TicketDraft,
+  nowIso: string,
+  checkPayments = true,
+): PricedDraft {
+  if (!draft || !Array.isArray(draft.lines)) bad('draft.lines is required');
+  const cancelled = new Set(draft.cancelledLineIndexes ?? []);
+  const snapshotFor = (productId: string, pinned: string | undefined): PriceSnapshot => {
+    const snap = pinned ? state.snapshots.get(pinned) : state.currentSnapshot(productId, nowIso);
+    if (!snap || snap.productId !== productId)
+      throw new KiloError('no_price', `no price snapshot for product ${productId}`);
+    return snap;
+  };
+  const product = (id: string) => {
+    const p = state.products.get(id);
+    if (!p) throw new KiloError('not_found', `product ${id}`);
+    return p;
+  };
+  const lines: SaleLine[] = [];
+  const priced: PricedLine[] = [];
+  draft.lines.forEach((l, i) => {
+    if (!l || typeof l !== 'object') bad(`line ${i} is invalid`);
+    const disc = l.discount ? { discount: l.discount } : {};
+    let input: LineInput;
+    let snapshotId: string;
+    let productId: string;
+    switch (l.kind) {
+      case 'unit': {
+        const p = product(l.productId);
+        const snap = snapshotFor(p.id, l.snapshotId);
+        input = {
+          kind: 'unit',
+          productId: p.id,
+          quantityMilli: l.quantityMilli,
+          unitPriceMicros: snap.unitPriceMicros,
+          vatBps: p.vatBps,
+          ...disc,
+        };
+        snapshotId = snap.id;
+        productId = p.id;
+        break;
+      }
+      case 'weight': {
+        const p = product(l.productId);
+        const snap = snapshotFor(p.id, l.snapshotId);
+        let tare = l.tareGrams;
+        if (tare === undefined && l.containerId) {
+          const c = state.containers.get(l.containerId);
+          if (!c) throw new KiloError('not_found', `container ${l.containerId}`);
+          tare = c.container.tareGrams ?? 0;
+        }
+        input = {
+          kind: 'weight',
+          productId: p.id,
+          grossGrams: l.grossGrams,
+          tareGrams: tare ?? 0,
+          pricePerKgMicros: snap.unitPriceMicros,
+          vatBps: p.vatBps,
+          ...disc,
+        };
+        snapshotId = snap.id;
+        productId = p.id;
+        break;
+      }
+      case 'label_weight': {
+        const p = product(l.productId);
+        const snap = snapshotFor(p.id, l.snapshotId);
+        input = {
+          kind: 'label_weight',
+          productId: p.id,
+          grams: l.grams,
+          pricePerKgMicros: snap.unitPriceMicros,
+          vatBps: p.vatBps,
+          ...disc,
+        };
+        snapshotId = snap.id;
+        productId = p.id;
+        break;
+      }
+      case 'label_price': {
+        const p = product(l.productId);
+        input = {
+          kind: 'label_price',
+          productId: p.id,
+          amountMicros: l.amountMicros,
+          vatBps: p.vatBps,
+          ...disc,
+        };
+        snapshotId = state.currentSnapshot(p.id, nowIso)?.id ?? 'label';
+        productId = p.id;
+        break;
+      }
+      case 'free': {
+        if (typeof l.categoryId !== 'string' || l.categoryId === '') bad('categoryId is required');
+        input = {
+          kind: 'free',
+          categoryId: l.categoryId,
+          amountMicros: l.amountMicros,
+          vatBps: l.vatBps,
+          ...disc,
+        };
+        snapshotId = 'free';
+        productId = `category:${l.categoryId}`;
+        break;
+      }
+      default:
+        return bad(`line ${i}: unknown kind`);
+    }
+    const r = priceLine(input);
+    if (!r.ok) throw new KiloError('ticket_error', `line ${i}: ${r.error}`, r.error);
+    const pl = r.value;
+    priced.push(pl);
+    const weighed = pl.kind === 'weight' || pl.kind === 'label_weight';
+    const amountOnly = pl.kind === 'free' || pl.kind === 'label_price';
+    const line: SaleLine = {
+      id: '',
+      productId,
+      unit: weighed ? 'kg' : 'piece',
+      quantity: (amountOnly ? 1000 : (pl.quantity as number)) as SaleLine['quantity'],
+      unitPriceMicros: amountOnly ? pl.grossTotalMicros : (pl.unitPriceMicros as never),
+      priceSnapshotId: snapshotId,
+      vatBps: pl.vatBps,
+      totalMicros: pl.totalMicros,
+      allocations: [],
+      kind: pl.kind,
+    };
+    if (weighed) {
+      line.grossGrams = pl.grossGrams as never;
+      line.tareGrams = pl.tareGrams as never;
+    }
+    if (pl.discountMicros > 0) line.discountMicros = pl.discountMicros;
+    if (pl.kind === 'free') line.categoryId = pl.categoryId as string;
+    lines.push(line);
+  });
+  const t = computeTicket({
+    lines: priced,
+    cancelledLineIndexes: [...cancelled],
+    ...(draft.discount ? { discount: draft.discount } : {}),
+    ...(checkPayments ? { payments: draft.payments ?? [] } : {}),
+  });
+  if (!t.ok) throw new KiloError('ticket_error', t.error, t.error);
+  const discounts: SaleDiscount[] = [];
+  draft.lines.forEach((l, i) => {
+    const d = l.discount;
+    const pl = priced[i] as PricedLine;
+    if (cancelled.has(i) || !d || pl.discountMicros <= 0) return;
+    discounts.push({
+      scope: 'line',
+      lineId: String(i),
+      type: d.type,
+      ...(d.type === 'percent' ? { bps: bps(d.bps) } : {}),
+      amountMicros: pl.discountMicros,
+    });
+  });
+  if (draft.discount && t.value.discountMicros > 0) {
+    discounts.push({
+      scope: 'ticket',
+      type: draft.discount.type,
+      ...(draft.discount.type === 'percent' ? { bps: bps(draft.discount.bps) } : {}),
+      amountMicros: t.value.discountMicros,
+    });
+  }
+  return { lines, priced, cancelled, totals: t.value, discounts };
+}
+
+/** Lots of a product with their theoretical stock, minus what the ticket already drew. */
+function lotStocks(state: KiloState, productId: Id, consumed: Map<Id, number>): LotStock[] {
+  const out: LotStock[] = [];
+  for (const lotId of state.lotsByProduct.get(productId) ?? []) {
+    const lot = state.lots.get(lotId);
+    if (!lot) continue;
+    out.push({
+      lotId,
+      expiry: lot.expiry,
+      receivedAt: lot.receivedAt,
+      available: (state.stockByLot.get(lotId) ?? 0) - (consumed.get(lotId) ?? 0),
+      lastFilledAt: state.lastFillByLot.get(lotId) ?? null,
+    });
+  }
+  return out;
+}
+
+export function createPosCommands(deps: PosDeps) {
+  const { command, emit, store, makeId, actor, clock, deviceId } = deps;
+
+  function need(s: KiloState, action: Action): void {
+    const role = deps.role(s);
+    if (!role || !can(role, action))
+      throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
+  }
+
+  return {
+    /**
+     * Prices the draft from frozen snapshots, allocates stock (FEFO, bin: latest fill first)
+     * and appends `sale.completed` plus one `stock.moved` per allocation, in one appendMany.
+     */
+    completeSale(draft: TicketDraft): Promise<CompleteSaleResult> {
+      return command(async (s) => {
+        need(s, 'sell');
+        const now = clock();
+        const pd = priceDraft(s, draft, now);
+        if (pd.priced.length === pd.cancelled.size) throw new KiloError('empty_ticket', 'no line');
+        const saleId = makeId();
+        const consumed = new Map<Id, number>();
+        const moves: EventDraft[] = [];
+        const active: SaleLine[] = [];
+        const cancelledLines: SaleLine[] = [];
+        const lineIds: (Id | null)[] = [];
+        pd.lines.forEach((line, i) => {
+          line.id = makeId();
+          if (pd.cancelled.has(i)) {
+            cancelledLines.push(line);
+            lineIds.push(null);
+            return;
+          }
+          lineIds.push(line.id);
+          active.push(line);
+          if (line.kind === 'free') return;
+          const product = s.products.get(line.productId);
+          if (!product || line.quantity <= 0) return;
+          const lots = lotStocks(s, product.id, consumed);
+          const a = allocateFefo({
+            quantity: line.quantity,
+            lots,
+            fromBulkBin: product.kind === 'bulk',
+          });
+          if (!a.ok) return; // product without any lot: sold unallocated
+          line.allocations = a.value.allocations;
+          for (const al of a.value.allocations) {
+            consumed.set(al.lotId, (consumed.get(al.lotId) ?? 0) + al.quantity);
+            moves.push({
+              type: 'stock.moved',
+              actor,
+              payload: {
+                lotId: al.lotId,
+                productId: product.id,
+                quantity: -al.quantity as never,
+                reason: 'sale',
+                refId: saleId,
+              },
+            });
+          }
+        });
+        // line discounts refer to the sale line id rather than the draft index
+        const discounts = pd.discounts.map((d) =>
+          d.scope === 'line' ? { ...d, lineId: pd.lines[Number(d.lineId)]!.id } : d,
+        );
+        const businessDay = businessDayAt(s, deviceId, now);
+        const key = dayKey(deviceId, businessDay);
+        const sale: Sale = {
+          id: saleId,
+          at: now,
+          lines: active,
+          totalMicros: pd.totals.totalMicros,
+          payments: (draft.payments ?? []).map((p) => ({
+            method: p.method,
+            amountMicros: micros(p.amountMicros),
+          })),
+          ticketNumber: (s.ticketCounter.get(key) ?? 0) + 1,
+          deviceId,
+          businessDay,
+          cancelledLines,
+          discounts,
+          vat: pd.totals.vat,
+          changeMicros: pd.totals.changeMicros,
+          cashierId: draft.cashierId ?? actor,
+        };
+        for (const p of sale.payments)
+          if (!PAYMENT_METHODS.includes(p.method)) bad(`payment method ${p.method} not offered`);
+        const events = await emit([{ type: 'sale.completed', actor, payload: { sale } }, ...moves]);
+        return { sale, events, lineIds };
+      });
+    },
+
+    /** FISCAL: a ticket abandoned with lines is recorded. Returns null when it has no line. */
+    abandonTicket(draft: TicketDraft, reason: string | null = null): Promise<KiloEvent | null> {
+      return command(async (s) => {
+        need(s, 'sell');
+        if (!draft || !Array.isArray(draft.lines) || draft.lines.length === 0) return null;
+        const now = clock();
+        const pd = priceDraft(s, draft, now, false);
+        pd.lines.forEach((l) => (l.id = makeId()));
+        const [e] = await emit([
+          {
+            type: 'sale.abandoned',
+            actor,
+            payload: {
+              ticketId: makeId(),
+              deviceId,
+              businessDay: businessDayAt(s, deviceId, now),
+              cashierId: draft.cashierId ?? actor,
+              lines: pd.lines,
+              totalMicros: pd.totals.totalMicros,
+              reason,
+            },
+          },
+        ]);
+        return e as KiloEvent;
+      });
+    },
+
+    /**
+     * Refund of earlier sale lines. Validated by core against sold quantities and earlier
+     * refunds. No restock unless a line asks for it (`restock: true`): then `stock.moved`
+     * (reason `return`) goes back to the lots the goods were drawn from.
+     */
+    refund(
+      saleId: Id,
+      lines: RefundRequest[],
+      method: PaymentMethod,
+    ): Promise<{ event: KiloEvent; events: KiloEvent[] }> {
+      return command(async (s) => {
+        need(s, 'refund');
+        if (!PAYMENT_METHODS.includes(method)) bad('refund method must be cash, card or cheque');
+        const rec = s.salesById.get(saleId);
+        if (!rec) throw new KiloError('not_found', `sale ${saleId}`);
+        const sale = rec.sale;
+        const paid = paidLineTotals(sale.lines, sale.vat ?? []);
+        const sold = sale.lines.map((l, i) => ({
+          saleLineId: l.id,
+          quantity: refundUnits(l),
+          paidTotalMicros: paid[i] as number,
+        }));
+        const earlierRecs = s.refundsBySale.get(saleId) ?? [];
+        const earlier = earlierRecs.flatMap((r) => r.lines);
+        const r = computeRefund(sold, earlier, lines);
+        if (!r.ok) throw new KiloError('refund_error', r.error, r.error);
+        const refundId = makeId();
+        // VAT: group line amounts per rate, then extract.
+        const perRate = new Map<number, bigint>();
+        for (const rl of r.value.lines) {
+          const sl = sale.lines.find((l) => l.id === rl.saleLineId) as SaleLine;
+          perRate.set(sl.vatBps, (perRate.get(sl.vatBps) ?? 0n) + BigInt(rl.amountMicros));
+        }
+        const vat: VatBreakdownLine[] = [...perRate.keys()]
+          .sort((a, b) => a - b)
+          .map((rate) => {
+            const ttc = perRate.get(rate) as bigint;
+            const x = extractVat(ttc, rate);
+            return {
+              vatBps: bps(rate),
+              baseHtMicros: fromBigInt(x.ht),
+              vatMicros: fromBigInt(x.vat),
+              ttcMicros: fromBigInt(ttc),
+            };
+          });
+        const moves: EventDraft[] = [];
+        const restocked: Id[] = [];
+        for (const req of lines) {
+          if (!req.restock) continue;
+          const sl = sale.lines.find((l) => l.id === req.saleLineId) as SaleLine;
+          if (sl.allocations.length === 0) continue;
+          restocked.push(sl.id);
+          const total = sl.allocations.reduce((a, x) => a + x.quantity, 0);
+          const units = refundUnits(sl);
+          const toAlloc = (u: number) => Math.floor((u * total) / units);
+          const earlierUnits = earlierRecs
+            .filter((e) => e.restocked?.includes(sl.id))
+            .flatMap((e) => e.lines)
+            .filter((x) => x.saleLineId === sl.id)
+            .reduce((a, x) => a + x.quantity, 0);
+          // The goods returned are the last ones drawn: a window at the end of the allocations.
+          const end = total - toAlloc(earlierUnits);
+          const start = total - toAlloc(earlierUnits + req.quantity);
+          let cursor = 0;
+          for (const al of sl.allocations) {
+            const lo = Math.max(start, cursor);
+            const hi = Math.min(end, cursor + al.quantity);
+            cursor += al.quantity;
+            if (hi > lo)
+              moves.push({
+                type: 'stock.moved',
+                actor,
+                payload: {
+                  lotId: al.lotId,
+                  productId: sl.productId,
+                  quantity: (hi - lo) as never,
+                  reason: 'return',
+                  refId: refundId,
+                },
+              });
+          }
+        }
+        const events = await emit([
+          {
+            type: 'sale.refunded',
+            actor,
+            payload: {
+              refundId,
+              saleId,
+              lines: r.value.lines as never,
+              totalMicros: r.value.totalMicros,
+              method,
+              vat,
+              businessDay: businessDayAt(s, deviceId, clock()),
+              deviceId,
+              ...(restocked.length ? { restocked } : {}),
+            },
+          },
+          ...moves,
+        ]);
+        return { event: events[0] as KiloEvent, events };
+      });
+    },
+
+    openDrawer(reason: 'sale' | 'manual'): Promise<KiloEvent> {
+      return command(async (s) => {
+        need(s, 'drawer');
+        if (reason !== 'sale' && reason !== 'manual') bad('invalid reason');
+        const [e] = await emit([{ type: 'cash.drawer_opened', actor, payload: { reason } }]);
+        return e as KiloEvent;
+      });
+    },
+
+    /** Manager only: a manual price, as `price.proposed` then `price.validated` (origin manual). */
+    setManualPrice(productId: Id, priceTtcMicros: number): Promise<PriceSnapshot> {
+      return command(async (s) => {
+        need(s, 'price.validate');
+        if (!s.products.has(productId)) throw new KiloError('not_found', `product ${productId}`);
+        if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
+          bad('priceTtcMicros must be a positive integer');
+        const proposalId = makeId();
+        const snapshotId = makeId();
+        const at = clock();
+        await emit([
+          {
+            type: 'price.proposed',
+            actor,
+            payload: {
+              proposalId,
+              productId,
+              costMicros: micros(0),
+              priceTtcMicros: micros(priceTtcMicros),
+              unitPriceMicros: micros(priceTtcMicros),
+              origin: 'manual',
+            },
+          },
+          {
+            type: 'price.validated',
+            actor,
+            payload: { proposalId, snapshotId, productId, validFrom: at },
+          },
+        ]);
+        return s.snapshots.get(snapshotId) as PriceSnapshot;
+      });
+    },
+
+    /**
+     * FISCAL: Z closing. One `day.closed` per device and business day, with the core Z totals,
+     * the counted cash, the gap and the chain head hash. `day` defaults to the current business
+     * day; a second Z for the same day is rejected.
+     */
+    closeDay(
+      countedCashMicros: number,
+      openingFloatMicros: number,
+      day?: string,
+    ): Promise<CloseDayResult> {
+      return command(async (s) => {
+        need(s, 'day.close');
+        nonNegInt(countedCashMicros, 'countedCashMicros');
+        nonNegInt(openingFloatMicros, 'openingFloatMicros');
+        const now = clock();
+        const target = day ?? businessDayAt(s, deviceId, now);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) bad('day must be YYYY-MM-DD');
+        if (s.closures.has(dayKey(deviceId, target)))
+          throw new KiloError('day_already_closed', `day ${target} already closed`);
+        const key = dayKey(deviceId, target);
+        const last = s.lastClosedDay.get(deviceId);
+        const active =
+          (s.salesByDay.get(key)?.length ?? 0) +
+          (s.refundsByDay.get(key)?.length ?? 0) +
+          (s.abandonedByDay.get(key)?.length ?? 0);
+        // Nothing happened since the Z of today: this would be a second Z for the same day.
+        if (day === undefined && active === 0 && last !== undefined && last >= parisDay(now))
+          throw new KiloError('day_already_closed', `day ${last} already closed`);
+        const z = computeDayZ(s, deviceId, target, openingFloatMicros);
+        const gap = countedCashMicros - z.cashExpectedMicros;
+        const head = await store.head();
+        const [event] = await emit([
+          {
+            type: 'day.closed',
+            actor,
+            payload: {
+              day: target,
+              salesCount: z.salesCount,
+              totalMicros: z.salesTotalMicros,
+              headHash: head.hash,
+              z,
+              countedCashMicros: micros(countedCashMicros),
+              cashGapMicros: micros(gap),
+              deviceId,
+            },
+          },
+        ]);
+        return {
+          event: event as KiloEvent,
+          day: target,
+          z,
+          countedCashMicros,
+          cashGapMicros: gap,
+        };
+      });
+    },
+  };
+}

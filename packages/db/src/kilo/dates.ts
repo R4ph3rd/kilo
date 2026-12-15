@@ -25,3 +25,9 @@ export function daysBetween(from: string, to: string): number {
   const b = Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10));
   return Math.round((b - a) / 86_400_000);
 }
+
+/** YYYY-MM-DD plus `n` days. */
+export function addDays(day: string, n: number): string {
+  const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + n * 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}

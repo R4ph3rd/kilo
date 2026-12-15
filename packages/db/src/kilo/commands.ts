@@ -23,10 +23,13 @@ import {
   type Product,
   type ProductKind,
   type SaleUnit,
+  type UserRole,
   type Supplier,
   type SupplierProduct,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
+import { KiloError } from './errors.js';
+import { createPosCommands } from './pos-commands.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState } from './state.js';
 
@@ -34,24 +37,7 @@ import { KiloState } from './state.js';
 export const NO_SNAPSHOT = 'pending';
 export const DEFAULT_SHELF_TEMPLATE = 'shelf-default';
 
-export type KiloErrorCode =
-  | 'invalid_input'
-  | 'not_found'
-  | 'delivery_not_open'
-  | 'line_not_found'
-  | 'wrong_supplier'
-  | 'insufficient_stock'
-  | 'no_stock';
-
-export class KiloError extends Error {
-  constructor(
-    readonly code: KiloErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'KiloError';
-  }
-}
+export { KiloError, type KiloErrorCode } from './errors.js';
 
 export type DeliveryIssueCode = LineIssue['code'] | 'no_lines' | 'bin_unknown' | 'quantity_unknown';
 
@@ -72,6 +58,13 @@ export interface KiloConfig {
   clock: () => string;
   /** User id recorded on every event. */
   actor: string;
+  /**
+   * Role of the actor, for the checks of the POS commands. When absent it is read from the
+   * `user.created` event of `actor`; with neither, POS commands are refused (`forbidden`).
+   */
+  role?: UserRole;
+  /** Chain id of this device. Defaults to `store.deviceId`, then 'local'. */
+  deviceId?: string;
   newId?: () => Id;
 }
 
@@ -791,7 +784,8 @@ export function createKilo(config: KiloConfig) {
     },
   };
 
-  const pure = () => createQueries(state);
+  const pure = () =>
+    createQueries(state, { deviceId: config.deviceId ?? store.deviceId ?? 'local', now: clock });
   const queries = new Proxy({} as AsyncOf<KiloQueries>, {
     get(_t, name: string) {
       return (...args: unknown[]) =>
@@ -805,8 +799,21 @@ export function createKilo(config: KiloConfig) {
     },
   });
 
+  const deviceId = config.deviceId ?? store.deviceId ?? 'local';
+  const pos = createPosCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   return {
     ...commands,
+    ...pos,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),

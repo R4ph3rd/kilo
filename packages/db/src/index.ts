@@ -2,6 +2,7 @@ export const VERSION = '0.0.0';
 export * from './event-store.js';
 export * from './memory-store.js';
 export * from './indexeddb-store.js';
+export * from './drafts.js';
 export * from './projections.js';
 export * from './integrations/index.js';
 export * from './kilo/index.js';

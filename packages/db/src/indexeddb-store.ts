@@ -54,6 +54,21 @@ export class IndexedDbBackend implements EventBackend {
     return this.db.getAll('events');
   }
 
+  async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
+    const store = this.db.transaction('events').store;
+    const total = await store.count();
+    const events: KiloEvent[] = [];
+    if (cursor < total) {
+      let c = await store.openCursor();
+      if (c && cursor > 0) c = await c.advance(cursor);
+      while (c) {
+        events.push(c.value);
+        c = await c.continue();
+      }
+    }
+    return { events, cursor: total };
+  }
+
   getMeta(key: string): Promise<string | undefined> {
     return this.db.get('meta', key);
   }

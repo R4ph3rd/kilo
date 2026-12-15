@@ -177,8 +177,18 @@ export interface SaleLine {
   unitPriceMicros: Micros;
   priceSnapshotId: Id;
   vatBps: Bps;
+  /** TTC total after the line discount. */
   totalMicros: Micros;
   allocations: LotAllocation[];
+  /** Sales mode of the line. Optional for events written before M2. */
+  kind?: 'unit' | 'weight' | 'free' | 'label_price' | 'label_weight';
+  /** Weighed lines: gross scale weight as read, and tare (invariant 4: never altered). */
+  grossGrams?: Grams;
+  tareGrams?: Grams;
+  /** Line-level discount applied, micros. */
+  discountMicros?: Micros;
+  /** Free-amount lines: the category sold on (productId is then `category:<id>`). */
+  categoryId?: string;
 }
 
 export interface Sale {

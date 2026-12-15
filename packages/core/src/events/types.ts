@@ -82,6 +82,11 @@ export interface EventPayloads {
     method?: PaymentMethod;
     /** VAT included in the refund, per rate. */
     vat?: VatBreakdownLine[];
+    /** Business day (Europe/Paris, after the last Z) and device of the refund. */
+    businessDay?: string;
+    deviceId?: string;
+    /** Per refunded line: true when the goods went back to stock. */
+    restocked?: Id[];
   };
   // FISCAL: abandoned tickets with lines are recorded, never dropped.
   'sale.abandoned': {
@@ -101,6 +106,10 @@ export interface EventPayloads {
     totalMicros: Micros;
     headHash: string;
     z?: ZTotals;
+    /** FISCAL: cash counted at closing and the gap (counted minus expected). Absent before M2. */
+    countedCashMicros?: Micros;
+    cashGapMicros?: Micros;
+    deviceId?: string;
   };
   'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
   'label.queued': { job: PrintJob };

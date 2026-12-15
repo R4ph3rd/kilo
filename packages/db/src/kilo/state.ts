@@ -7,13 +7,38 @@ import type {
   Id,
   KiloEvent,
   Lot,
+  PriceSnapshot,
   PrintJob,
   Product,
+  Sale,
   Supplier,
   SupplierProduct,
   User,
 } from '@kilo/core';
+import type { EventPayloads } from '@kilo/core';
 import { parisDay } from './dates.js';
+
+export type RefundRecord = EventPayloads['sale.refunded'] & {
+  at: string;
+  deviceId: string;
+  businessDay: string;
+};
+
+export interface SaleRecord {
+  sale: Sale;
+  deviceId: string;
+  businessDay: string;
+  /** Position in the event stream, for stable ordering. */
+  pos: number;
+}
+
+export interface ClosureRecord {
+  at: string;
+  deviceId: string;
+  payload: EventPayloads['day.closed'];
+}
+
+export const dayKey = (deviceId: string, day: string): string => `${deviceId}|${day}`;
 
 export interface DeliveryState {
   delivery: Delivery;
@@ -88,6 +113,28 @@ export class KiloState {
   readonly lotIndex = new Map<Id, LotEntry[]>();
   /** Index `${productId}|${day}` -> sale allocations (Europe/Paris day). */
   readonly salesByProductDay = new Map<string, SaleEntry[]>();
+  /** Lots per product, in creation order. */
+  readonly lotsByProduct = new Map<Id, Id[]>();
+  /** Latest container fill time per lot. */
+  readonly lastFillByLot = new Map<Id, string>();
+  /** Price snapshots by id, built from price.proposed + price.validated (either order). */
+  readonly snapshots = new Map<Id, PriceSnapshot>();
+  /** Snapshots per product, sorted by validity start. */
+  readonly snapshotsByProduct = new Map<Id, PriceSnapshot[]>();
+  private readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
+  private readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  readonly salesById = new Map<Id, SaleRecord>();
+  /** `${deviceId}|${day}` -> sales, in event order. */
+  readonly salesByDay = new Map<string, SaleRecord[]>();
+  readonly ticketCounter = new Map<string, number>();
+  readonly refundsBySale = new Map<Id, RefundRecord[]>();
+  readonly refundsByDay = new Map<string, RefundRecord[]>();
+  readonly abandonedByDay = new Map<string, EventPayloads['sale.abandoned'][]>();
+  /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
+  readonly lowStockThreshold = new Map<Id, number>();
+  readonly closures = new Map<string, ClosureRecord>();
+  /** Latest closed business day per device. */
+  readonly lastClosedDay = new Map<string, string>();
   private readonly seen = new Set<Id>();
   private position = 0;
 
@@ -185,6 +232,11 @@ export class KiloState {
       case 'lot.created': {
         const lot = event.payload.lot;
         this.lots.set(lot.id, lot);
+        {
+          let l = this.lotsByProduct.get(lot.productId);
+          if (!l) this.lotsByProduct.set(lot.productId, (l = []));
+          l.push(lot.id);
+        }
         if (lot.origin) this.lastOriginByProduct.set(lot.productId, lot.origin);
         break;
       }
@@ -207,6 +259,8 @@ export class KiloState {
           c.currentFill = fill;
           c.fillCount++;
         }
+        if ((this.lastFillByLot.get(fill.lotId) ?? '') < fill.filledAt)
+          this.lastFillByLot.set(fill.lotId, fill.filledAt);
         this.entries(fill.lotId).push({ kind: 'fill', pos, at: fill.filledAt, fill });
         break;
       }
@@ -228,11 +282,68 @@ export class KiloState {
         });
         break;
       }
+      case 'settings.changed': {
+        const { key, value } = event.payload;
+        if (key.startsWith('lowStock:') && typeof value === 'number')
+          this.lowStockThreshold.set(key.slice(9), value);
+        break;
+      }
+      case 'price.proposed':
+        this.proposals.set(event.payload.proposalId, event.payload);
+        this.resolveSnapshot(event.payload.proposalId);
+        break;
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
+        this.validations.set(event.payload.proposalId, event.payload);
+        this.resolveSnapshot(event.payload.proposalId);
         break;
+      case 'sale.abandoned': {
+        const p = event.payload;
+        const key = dayKey(p.deviceId || event.deviceId, p.businessDay);
+        let l = this.abandonedByDay.get(key);
+        if (!l) this.abandonedByDay.set(key, (l = []));
+        l.push(p);
+        break;
+      }
+      case 'sale.refunded': {
+        const p = event.payload;
+        const rec: RefundRecord = {
+          ...p,
+          at: event.at,
+          deviceId: p.deviceId ?? event.deviceId,
+          businessDay: p.businessDay ?? parisDay(event.at),
+        };
+        let a = this.refundsBySale.get(p.saleId);
+        if (!a) this.refundsBySale.set(p.saleId, (a = []));
+        a.push(rec);
+        const key = dayKey(rec.deviceId, rec.businessDay);
+        let b = this.refundsByDay.get(key);
+        if (!b) this.refundsByDay.set(key, (b = []));
+        b.push(rec);
+        break;
+      }
+      case 'day.closed': {
+        const p = event.payload;
+        const deviceId = p.deviceId ?? event.deviceId;
+        this.closures.set(dayKey(deviceId, p.day), { at: event.at, deviceId, payload: p });
+        const prev = this.lastClosedDay.get(deviceId);
+        if (!prev || prev < p.day) this.lastClosedDay.set(deviceId, p.day);
+        break;
+      }
       case 'sale.completed': {
         const sale = event.payload.sale;
+        {
+          const deviceId = sale.deviceId ?? event.deviceId;
+          const businessDay = sale.businessDay ?? parisDay(sale.at);
+          const rec: SaleRecord = { sale, deviceId, businessDay, pos };
+          this.salesById.set(sale.id, rec);
+          const key = dayKey(deviceId, businessDay);
+          let l = this.salesByDay.get(key);
+          if (!l) this.salesByDay.set(key, (l = []));
+          l.push(rec);
+          if ((this.ticketCounter.get(key) ?? 0) < (sale.ticketNumber ?? 0))
+            this.ticketCounter.set(key, sale.ticketNumber ?? 0);
+        }
         const day = parisDay(sale.at);
         for (const line of sale.lines) {
           const key = `${line.productId}|${day}`;
@@ -287,6 +398,35 @@ export class KiloState {
       default:
         break;
     }
+  }
+
+  private resolveSnapshot(proposalId: Id): void {
+    const p = this.proposals.get(proposalId);
+    const v = this.validations.get(proposalId);
+    if (!p || !v || this.snapshots.has(v.snapshotId)) return;
+    const snap: PriceSnapshot = {
+      id: v.snapshotId,
+      productId: p.productId,
+      costMicros: p.costMicros,
+      priceTtcMicros: p.priceTtcMicros,
+      unitPriceMicros: p.unitPriceMicros,
+      at: v.validFrom,
+      origin: p.origin,
+    };
+    this.snapshots.set(snap.id, snap);
+    let l = this.snapshotsByProduct.get(snap.productId);
+    if (!l) this.snapshotsByProduct.set(snap.productId, (l = []));
+    l.push(snap);
+    l.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+
+  /** Snapshot in force at `at`: latest one starting at or before it (else the earliest one). */
+  currentSnapshot(productId: Id, at: string): PriceSnapshot | null {
+    const l = this.snapshotsByProduct.get(productId);
+    if (!l || l.length === 0) return null;
+    let best: PriceSnapshot | null = null;
+    for (const s of l) if (s.at <= at) best = s;
+    return best ?? l[0] ?? null;
   }
 
   /** Canonical plain-object form (sorted keys), used to compare projections. */
