@@ -24,7 +24,10 @@ export interface ScaleReadoutProps extends CommonProps {
   state?: ScaleState;
   /** Legacy switch: `false` means `settling`. */
   stable?: boolean;
+  /** Action button (validation). Absent: no button is rendered. */
   onAdd?: () => void;
+  /** Action button text (French default). */
+  actionLabel?: string;
 }
 
 const GRAMS_PER_KG = 1000;
@@ -66,6 +69,7 @@ export function ScaleReadout({
   state,
   stable = true,
   onAdd,
+  actionLabel = 'Ajouter au ticket',
   className,
   id,
   'data-testid': testId,
@@ -114,9 +118,11 @@ export function ScaleReadout({
           {view.hint}
         </p>
       )}
-      <Button variant="pay" size="lg" block disabled={st !== 'stable'} onClick={onAdd}>
-        Ajouter au ticket
-      </Button>
+      {onAdd && (
+        <Button variant="pay" size="lg" block disabled={st !== 'stable'} onClick={onAdd}>
+          {actionLabel}
+        </Button>
+      )}
     </section>
   );
 }

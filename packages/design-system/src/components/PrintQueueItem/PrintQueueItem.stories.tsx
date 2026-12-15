@@ -32,3 +32,7 @@ export const Blocked: Story = {
     blocked: 'Prix à valider',
   },
 };
+
+export const CopiesReadOnly: Story = {
+  args: { ...Pending.args, copies: 4, copiesReadOnly: true, status: 'printed' },
+};

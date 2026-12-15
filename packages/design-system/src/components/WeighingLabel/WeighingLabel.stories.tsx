@@ -23,3 +23,15 @@ export const Default: Story = {
 export const NarrowNoBarcodeFields: Story = {
   args: { ...Default.args, widthMm: 58, fontScale: 0.9, fields: { lot: false, pricePerKg: false } },
 };
+
+/** Code built by core `encodeEmbeddedEan13` (layout 2IIIIIPPPPPPC, 6-digit price). */
+export const CoreEan13HighPrice: Story = {
+  args: {
+    ...Default.args,
+    name: 'Safran',
+    weight: '0,100',
+    pricePerKg: 12_345_000_000,
+    total: 1_234_500_000,
+    ean13: '2001231234507',
+  },
+};
