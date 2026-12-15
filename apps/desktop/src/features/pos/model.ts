@@ -6,6 +6,7 @@ import {
   decodePinned,
   decodeScan,
   decodeWeighedLayout,
+  labelPriceGrams,
   discountAmount,
   computeTicket,
   priceLine,
@@ -142,6 +143,8 @@ export interface PreviewLine {
   cancelled: boolean;
   priced: PricedLine | null;
   origin: string | null;
+  /** Label-price line on a kg product with no price to estimate the stock draw (stockFlag). */
+  stockCheck: boolean;
 }
 
 export interface Preview {
@@ -160,6 +163,7 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
     const disc = l.discount ? { discount: l.discount } : {};
     let name = '';
     let origin: string | null = null;
+    let stockCheck = false;
     let r: ReturnType<typeof priceLine> | null = null;
     if (l.kind === 'free') {
       name = l.categoryId;
@@ -181,6 +185,9 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
             : item.price?.unitPriceMicros;
         const vat = item.product.vatBps;
         if (l.kind === 'label_price') {
+          stockCheck =
+            item.product.saleUnit === 'kg' &&
+            labelPriceGrams(l.amountMicros, item.price?.unitPriceMicros ?? null) === null;
           r = priceLine({
             kind: 'label_price',
             productId: l.productId,
@@ -224,7 +231,7 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
     }
     const pl = r && r.ok ? r.value : null;
     if (!pl) failed = true;
-    lines.push({ index: i, name, cancelled: cancelled.has(i), priced: pl, origin });
+    lines.push({ index: i, name, cancelled: cancelled.has(i), priced: pl, origin, stockCheck });
     priced.push(pl as PricedLine);
   });
   if (failed) return { lines, totals: null };

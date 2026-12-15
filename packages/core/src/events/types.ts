@@ -1,3 +1,5 @@
+import type { LabelDocument } from '../labels/document.js';
+import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
 import type { ZTotals } from '../pos/closing.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
@@ -136,7 +138,28 @@ export interface EventPayloads {
   };
   'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
   'label.queued': { job: PrintJob };
-  'label.printed': { jobId: Id };
+  /**
+   * Binds a queued job to a validated price snapshot (a `NO_SNAPSHOT` job whose price was pending).
+   * The job's effective snapshot is the binding when there is one. Written by the price validation
+   * commands, in the same append as `price.validated`.
+   */
+  'label.bound': { jobId: Id; snapshotId: Id };
+  /**
+   * A label job went to the printer. `document` and `template` freeze exactly what was printed
+   * (invariant 3); `snapshotId` is the price snapshot it came from. A reprint carries
+   * `reprint: true` and repeats the original values. All new fields are absent on older events.
+   */
+  'label.printed': {
+    jobId: Id;
+    snapshotId?: Id;
+    templateId?: Id;
+    template?: LabelTemplateConfig;
+    document?: LabelDocument;
+    copies?: number;
+    reprint?: boolean;
+  };
+  /** Stored label template. The latest save per kind is the active one (defaults otherwise). */
+  'label_template.saved': { template: LabelTemplateConfig };
   'user.created': { user: User; credential?: PinCredential };
   'user.pin_changed': { userId: Id; credential: PinCredential };
   'settings.changed': { key: string; value: string | number | boolean | null };
@@ -170,7 +193,9 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'day.closed': true,
   'month.closed': true,
   'label.queued': true,
+  'label.bound': true,
   'label.printed': true,
+  'label_template.saved': true,
   'user.created': true,
   'user.pin_changed': true,
   'settings.changed': true,

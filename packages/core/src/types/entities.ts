@@ -248,6 +248,14 @@ export interface PrintJob {
   priceSnapshotId: Id;
   lotId: Id | null;
   status: PrintStatus;
+  /** Label kind. Absent on jobs queued before M3: read as `shelf`. */
+  kind?: 'shelf' | 'weighed' | 'repack';
+  /** Number of copies. Absent: 1. */
+  copies?: number;
+  /** Net weight in grams as read from the scale (weighed and repack jobs). Never altered. */
+  netGrams?: number;
+  /** Ingredients text (repack jobs). */
+  ingredients?: string;
 }
 
 export interface User {
