@@ -55,4 +55,87 @@ describe('Numpad', () => {
     await press('5');
     expect(onChange).toHaveBeenLastCalledWith('123456789,5');
   });
+
+  describe('mask', () => {
+    it('shows bullets, never the digits, and labels the count', async () => {
+      const { container } = render(<Numpad mask allowDecimal={false} label="Code PIN" />);
+      await press('1');
+      await press('2');
+      await press('3');
+      const out = screen.getByLabelText('Code PIN, 3 caractères saisis');
+      expect(out).toHaveTextContent('•••');
+      expect(out).not.toHaveTextContent(/\d/);
+      expect(container.querySelector('.kl-pad__out')?.textContent).not.toMatch(/[0-9]/);
+      expect(out).not.toHaveTextContent('€');
+    });
+    it('still reports the real value through onChange', async () => {
+      const onChange = vi.fn();
+      render(<Numpad mask onChange={onChange} />);
+      await press('4');
+      await press('2');
+      expect(onChange).toHaveBeenLastCalledWith('42');
+    });
+  });
+
+  describe('integer mode', () => {
+    it('hides the comma key and keeps 12 grid cells', () => {
+      const { container } = render(<Numpad allowDecimal={false} />);
+      expect(screen.queryByRole('button', { name: ',' })).toBeNull();
+      expect(container.querySelector('.kl-pad__keys')?.children).toHaveLength(12);
+    });
+    it('ignores comma and period from the keyboard', async () => {
+      const onChange = vi.fn();
+      render(<Numpad allowDecimal={false} onChange={onChange} />);
+      screen.getByLabelText('Montant').focus();
+      await userEvent.keyboard(',.');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('maxLength', () => {
+    it('stops at maxLength', async () => {
+      const onChange = vi.fn();
+      render(<Numpad maxLength={4} allowDecimal={false} onChange={onChange} />);
+      for (const k of ['1', '2', '3', '4', '5']) await press(k);
+      expect(onChange).toHaveBeenLastCalledWith('1234');
+      expect(onChange).toHaveBeenCalledTimes(4);
+    });
+  });
+
+  describe('physical keyboard', () => {
+    it('types digits, comma, period and Backspace when the display has focus', async () => {
+      const onChange = vi.fn();
+      render(<Numpad onChange={onChange} />);
+      screen.getByLabelText('Montant').focus();
+      await userEvent.keyboard('4,5');
+      expect(onChange).toHaveBeenLastCalledWith('4,5');
+      await userEvent.keyboard('{Backspace}');
+      expect(onChange).toHaveBeenLastCalledWith('4,');
+    });
+    it('accepts the period as a comma', async () => {
+      const onChange = vi.fn();
+      render(<Numpad onChange={onChange} />);
+      screen.getByLabelText('Montant').focus();
+      await userEvent.keyboard('1.5');
+      expect(onChange).toHaveBeenLastCalledWith('1,5');
+    });
+    it('submits on Enter only when onSubmit is given', async () => {
+      const onSubmit = vi.fn();
+      const { rerender } = render(<Numpad defaultValue="1234" mask />);
+      screen.getByLabelText(/Montant/).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onSubmit).not.toHaveBeenCalled();
+      rerender(<Numpad defaultValue="1234" mask onSubmit={onSubmit} />);
+      screen.getByLabelText(/Montant/).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenCalledWith('1234');
+    });
+    it('does not submit twice when a key button has focus', async () => {
+      const onSubmit = vi.fn();
+      render(<Numpad onSubmit={onSubmit} />);
+      screen.getByRole('button', { name: '5' }).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+  });
 });
