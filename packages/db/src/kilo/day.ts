@@ -14,18 +14,6 @@ export function businessDayAt(state: KiloState, deviceId: string, nowIso: string
   return day;
 }
 
-/** Latest closed business day of the device, or null when it has never closed one. */
-export function lastClosedDay(state: KiloState, deviceId: string): string | null {
-  const prefix = dayKey(deviceId, '');
-  let last: string | null = null;
-  for (const key of state.closures.keys()) {
-    if (!key.startsWith(prefix)) continue;
-    const day = key.slice(prefix.length);
-    if (last === null || day > last) last = day;
-  }
-  return last;
-}
-
 /**
  * Oldest unclosed business day of the device that has activity (sale, refund or abandoned
  * ticket), or the current business day when there is none.

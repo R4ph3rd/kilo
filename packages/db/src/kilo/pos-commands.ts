@@ -30,7 +30,7 @@ import {
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
 import type { DraftStore } from '../drafts.js';
-import { businessDayAt, computeDayZ, lastClosedDay, oldestUnclosedDay } from './day.js';
+import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { dayKey, type KiloState } from './state.js';
@@ -315,8 +315,6 @@ export function createPosCommands(deps: PosDeps) {
     if (draft.id !== undefined) {
       const prior = s.abandonedByTicket.get(draft.id);
       if (prior) return prior;
-      // R3-F1: an id that was already sold has its outcome; writing nothing, returns null.
-      if (s.salesById.has(draft.id)) return null;
     }
     const now = clock();
     // FISCAL: a recovered ticket is priced and dated at the time it was opened, while that day
@@ -324,17 +322,10 @@ export function createPosCommands(deps: PosDeps) {
     // The event's own write time stays the append time (hash chain order is untouched).
     let pricedAt = now;
     let businessDay = businessDayAt(s, deviceId, now);
-    // R3-F6: instants are compared as parsed values, never as strings. An empty or
-    // unparsable openedAt is not recorded and the ticket falls back to the recovery time.
-    const openedMs = openedAt === undefined ? Number.NaN : Date.parse(openedAt);
-    const usableOpenedAt = Number.isFinite(openedMs) && openedAt !== undefined && openedAt !== '';
-    if (usableOpenedAt && openedMs <= Date.parse(now)) {
-      const iso = new Date(openedMs).toISOString();
-      const day = parisDay(iso);
-      // R3-F2: never before the last closed day of the device (closures stay in order).
-      const last = lastClosedDay(s, deviceId);
-      if (!s.closures.has(dayKey(deviceId, day)) && (last === null || day > last)) {
-        pricedAt = iso;
+    if (openedAt !== undefined && !Number.isNaN(new Date(openedAt).getTime()) && openedAt <= now) {
+      const day = parisDay(openedAt);
+      if (!s.closures.has(dayKey(deviceId, day))) {
+        pricedAt = openedAt;
         businessDay = day;
       }
     }
@@ -360,7 +351,7 @@ export function createPosCommands(deps: PosDeps) {
           lines: pd.lines,
           totalMicros: pd.totals.totalMicros,
           reason,
-          ...(usableOpenedAt ? { openedAt } : {}),
+          ...(openedAt !== undefined ? { openedAt } : {}),
         },
       },
     ]);

@@ -11,3 +11,4 @@ export * from './devices/index.js';
 export * from './pos/index.js';
 export * from './events/payload.js';
 export * from './labels/index.js';
+export * from './pricing/index.js';
