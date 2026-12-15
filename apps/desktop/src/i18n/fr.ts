@@ -287,6 +287,42 @@ export const fr = {
   'register.upward.none.title': 'Aucune vente ce jour',
   'register.upward.none.body': 'Aucun lot n’est lié à ce produit pour la date choisie.',
   'register.upward.unallocated': '{qty} vendus sans lot identifié',
+  'error.bin_code_taken': 'Ce code de bac est déjà utilisé. Choisissez un autre code.',
+  // K-RCV-006: device pairing
+  'settings.sync.pair.intro':
+    'Associez cet appareil au serveur avec le code à usage unique remis par l’administrateur.',
+  'settings.sync.pair.code': 'Code d’association',
+  'settings.sync.pair.codeHint': '8 caractères ; espaces et tirets acceptés.',
+  'settings.sync.pair.submit': 'Associer cet appareil',
+  'settings.sync.pair.busy': 'Association en cours…',
+  'settings.sync.pair.done': 'Appareil associé au serveur.',
+  'settings.sync.pair.error.invalid': 'Code d’association invalide ou expiré.',
+  'settings.sync.pair.error.locked': 'Trop de tentatives. Réessayez dans quelques minutes.',
+  'settings.sync.pair.error.unreachable':
+    'Serveur injoignable. Vérifiez l’adresse et la connexion.',
+  'settings.sync.pair.error.insecure':
+    'Adresse non sécurisée : utilisez https (http n’est admis que pour localhost).',
+  'settings.sync.pair.error.badUrl': 'Adresse du serveur invalide.',
+  'settings.sync.pair.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin',
+  'settings.sync.pair.error.foreignBody':
+    'Rien n’a été modifié ni supprimé. Demandez à l’administrateur un code émis pour l’identifiant d’appareil affiché ici.',
+  'settings.sync.paired': 'Cet appareil est associé au serveur.',
+  'settings.sync.serverUrl': 'Serveur',
+  'settings.sync.storeIdShown': 'Identifiant du magasin',
+  'settings.sync.deviceIdShown': 'Identifiant de l’appareil',
+  'settings.sync.deviceIdHint':
+    'L’administrateur peut émettre un code d’association pour cet identifiant d’appareil et ce magasin.',
+  'settings.sync.unpair': 'Dissocier',
+  'settings.sync.unpaired': 'Appareil dissocié. Les données locales sont conservées.',
+  'settings.sync.tokenScope':
+    'Le jeton de cet appareil est conservé localement ; il permet d’envoyer et de lire les événements de ce magasin uniquement.',
+  'auth.firstRun.title': 'Premier démarrage',
+  'auth.firstRun.intro': 'Cet appareil peut être associé à un serveur ou rester hors ligne.',
+  'auth.firstRun.pair': 'Associer à un serveur',
+  'auth.firstRun.offline': 'Utiliser hors ligne seulement',
+  'auth.firstRun.offlineHint':
+    'Vous pourrez associer cet appareil plus tard avec un code émis pour son identifiant.',
+  'auth.firstRun.back': 'Retour',
   'unit.kg': 'kg',
   'stock.bincard.lot': 'Lot',
   'stock.bincard.dlc': 'DDM',

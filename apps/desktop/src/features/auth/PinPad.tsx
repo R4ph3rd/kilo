@@ -2,13 +2,8 @@ import { Numpad } from '@kilo/design-system';
 import { useEffect, useId } from 'react';
 import { t } from '../../i18n';
 
-export const PIN_MIN = 6;
+/** Longest PIN the db accepts; the rule itself is `isValidNewPinFormat` in @kilo/db. */
 export const PIN_MAX = 8;
-
-/** New and changed PINs: 6 to 8 digits. Existing shorter PINs still sign in. */
-export function isNewPinValid(pin: string): boolean {
-  return new RegExp(`^\\d{${PIN_MIN},${PIN_MAX}}$`).test(pin);
-}
 
 /**
  * PIN entry on the masked design-system Numpad. The display takes focus on mount so a physical

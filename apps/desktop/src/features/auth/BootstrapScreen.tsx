@@ -1,9 +1,9 @@
 import { Banner, Button, Inline, Panel, Stack, TextField } from '@kilo/design-system';
-import { ensureBootstrapManager, type EventStore } from '@kilo/db';
+import { ensureBootstrapManager, isValidNewPinFormat, type EventStore } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { PinPad, isNewPinValid } from './PinPad';
+import { PinPad } from './PinPad';
 
 /** First run, no user yet: creates the manager account (name and a PIN typed twice). */
 export function BootstrapScreen({
@@ -26,7 +26,7 @@ export function BootstrapScreen({
       setError(undefined);
       setStep('pin');
     } else if (step === 'pin') {
-      if (!isNewPinValid(pin)) return setError(t('auth.bootstrap.pinFormat'));
+      if (!isValidNewPinFormat(pin)) return setError(t('auth.bootstrap.pinFormat'));
       setError(undefined);
       setStep('confirm');
     }

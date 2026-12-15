@@ -89,8 +89,14 @@ export async function signInAsManager(page: Page) {
   const bootstrap = page.getByLabel('Nom du gérant');
   const signOut = page.getByRole('button', { name: 'Se déconnecter' });
   const userList = page.getByTestId('user-list');
-  await expect(bootstrap.or(userList).or(signOut)).toBeVisible();
+  const offlineOnly = page.getByRole('button', { name: 'Utiliser hors ligne seulement' });
+  await expect(offlineOnly.or(bootstrap).or(userList).or(signOut)).toBeVisible();
   if (await signOut.isVisible()) return;
+  // First run: this device keeps a generated identity and works offline.
+  if (await offlineOnly.isVisible()) {
+    await offlineOnly.click();
+    await expect(bootstrap).toBeVisible();
+  }
   if (await bootstrap.isVisible()) {
     await bootstrap.fill(MANAGER_NAME);
     await page.getByRole('button', { name: 'Continuer' }).click();
@@ -111,4 +117,62 @@ export async function createSupplier(page: Page, name = 'Terres du Sud') {
   await page.getByRole('button', { name: 'Nouveau fournisseur' }).click();
   await page.getByLabel('Nom du fournisseur').fill(name);
   await page.getByRole('button', { name: 'Créer le fournisseur' }).click();
+}
+
+export const SYNC_ORIGIN = 'https://sync.e2e.test';
+
+interface RecordedEvent {
+  deviceId: string;
+  seq: number;
+}
+
+/**
+ * In-memory stand-in for the sync server: /pair hands back the identity of this device (as an
+ * admin-issued code for its own device id would), /push records every event it receives and
+ * /pull returns them. Every push attempt is kept so a test can prove each event arrived once.
+ */
+export async function mockSyncServer(
+  context: import('@playwright/test').BrowserContext,
+  identity: () => Promise<{ storeId: string; deviceId: string }>,
+) {
+  const received: RecordedEvent[] = [];
+  const state = { reachable: true };
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'authorization, content-type',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+  };
+  await context.route(`${SYNC_ORIGIN}/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({
+        status,
+        headers: { ...cors, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    // Playwright answers routed requests before the offline emulation applies: cut them here.
+    if (!state.reachable) return route.abort('internetdisconnected');
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (url.pathname === '/pair') {
+      return json({ ...(await identity()), token: 'e2e-device-token' });
+    }
+    if (url.pathname.endsWith('/events') && req.method() === 'POST') {
+      const body = req.postDataJSON() as { events: RecordedEvent[] };
+      received.push(...body.events);
+      return json({ accepted: body.events.length, duplicates: 0, cursor: received.length });
+    }
+    if (url.pathname.endsWith('/events') && req.method() === 'GET') {
+      return json({ events: [], cursor: received.length, more: false });
+    }
+    return json({ error: 'not_found' }, 404);
+  });
+  return {
+    received,
+    /** Makes the mock server reachable or not, together with the browser's offline mode. */
+    setReachable: async (reachable: boolean) => {
+      state.reachable = reachable;
+      await context.setOffline(!reachable);
+    },
+  };
 }

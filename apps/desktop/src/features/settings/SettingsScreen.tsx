@@ -9,14 +9,22 @@ import {
   TextField,
   Toggle,
 } from '@kilo/design-system';
-import { changePin, createUser, listUsers, USER_ROLES, type UserRecord } from '@kilo/db';
+import {
+  changePin,
+  createUser,
+  isValidNewPinFormat,
+  listUsers,
+  USER_ROLES,
+  type UserRecord,
+} from '@kilo/db';
 import type { UserRole } from '@kilo/core';
 import { useCallback, useEffect, useState } from 'react';
-import { useServices, type SyncSettings } from '../../app/services';
+import { useServices } from '../../app/services';
 import { storybookUrl } from '../../app/storybook';
 import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
-import { PinPad, isNewPinValid } from '../auth/PinPad';
+import { PinPad } from '../auth/PinPad';
+import { SyncPanel } from '../sync/SyncPanel';
 
 type PinForm = { mode: 'create' } | { mode: 'change'; user: UserRecord } | null;
 
@@ -49,7 +57,7 @@ function Users() {
     if (!store || !form) return;
     if (form.mode === 'create' && name.trim() === '')
       return setError(t('settings.users.nameRequired'));
-    if (!isNewPinValid(pin)) return setError(t('settings.users.pinFormat'));
+    if (!isValidNewPinFormat(pin)) return setError(t('settings.users.pinFormat'));
     try {
       if (form.mode === 'create') {
         await createUser(store, { name, role, pin, actor });
@@ -147,66 +155,6 @@ function Users() {
             </Stack>
           </Panel>
         )}
-      </Stack>
-    </Panel>
-  );
-}
-
-function SyncPanel() {
-  const { syncSettings, saveSyncSettings, syncConfigured, syncNow, sync } = useServices();
-  const [draft, setDraft] = useState<SyncSettings>(syncSettings);
-  const [saved, setSaved] = useState(false);
-  const stateText = t(`sync.state.${sync.state}`);
-  return (
-    <Panel raised title={t('settings.sync.title')}>
-      <Stack gap={4}>
-        {!syncConfigured && <Banner tone="info" title={t('settings.sync.notConfigured')} />}
-        {saved && <Banner tone="success" title={t('settings.sync.saved')} />}
-        <TextField
-          label={t('settings.sync.url')}
-          type="url"
-          value={draft.url}
-          onChange={(e) => setDraft({ ...draft, url: e.target.value })}
-        />
-        <TextField
-          label={t('settings.sync.token')}
-          type="password"
-          hint={t('settings.sync.tokenHint')}
-          value={draft.token}
-          onChange={(e) => setDraft({ ...draft, token: e.target.value })}
-        />
-        <TextField
-          label={t('settings.sync.storeId')}
-          value={draft.storeId}
-          onChange={(e) => setDraft({ ...draft, storeId: e.target.value })}
-        />
-        <small className="caption">
-          {t('settings.sync.state', { state: stateText, pending: sync.pending })}
-        </small>
-        <Inline justify="end">
-          <Button
-            variant="secondary"
-            icon="sync"
-            disabled={!syncConfigured}
-            onClick={() => void syncNow()}
-          >
-            {t('settings.sync.now')}
-          </Button>
-          <Button
-            variant="primary"
-            icon="check"
-            onClick={() => {
-              saveSyncSettings({
-                url: draft.url.trim(),
-                token: draft.token.trim(),
-                storeId: draft.storeId.trim() || syncSettings.storeId,
-              });
-              setSaved(true);
-            }}
-          >
-            {t('settings.sync.save')}
-          </Button>
-        </Inline>
       </Stack>
     </Panel>
   );

@@ -41,7 +41,8 @@ export type KiloErrorCode =
   | 'line_not_found'
   | 'wrong_supplier'
   | 'insufficient_stock'
-  | 'no_stock';
+  | 'no_stock'
+  | 'bin_code_taken';
 
 export class KiloError extends Error {
   constructor(
@@ -661,7 +662,9 @@ export function createKilo(config: KiloConfig) {
         const code = nonEmpty(input.code, 'code');
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(code)) bad('code must match [A-Za-z0-9_-]{1,64}');
         for (const c of s.containers.values()) {
-          if (c.container.qrCode === code) bad(`container code ${code} already exists`);
+          if (c.container.qrCode === code) {
+            throw new KiloError('bin_code_taken', `bin code ${code} already exists`);
+          }
         }
         const container: Container = {
           id: makeId(),

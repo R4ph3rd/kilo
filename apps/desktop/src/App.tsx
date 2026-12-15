@@ -7,7 +7,7 @@ import {
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { EventStore, ProductLookup, SyncTransport } from '@kilo/db';
+import type { EventStore, ProductLookup, SyncFetch, SyncTransport } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
@@ -102,6 +102,8 @@ export function App({
   initialUser,
   transport,
   device,
+  fetch,
+  requireIdentityChoice,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
@@ -111,6 +113,10 @@ export function App({
   /** Test hook: replaces the HTTP sync transport. */
   transport?: SyncTransport;
   device?: string;
+  /** Test hook: fetch used for pairing and sync. */
+  fetch?: SyncFetch;
+  /** Test hook: show the first-run choice even with an injected store. */
+  requireIdentityChoice?: boolean;
 }) {
   return (
     <ServicesProvider
@@ -120,6 +126,8 @@ export function App({
       initialUser={initialUser}
       transport={transport}
       device={device}
+      fetch={fetch}
+      requireIdentityChoice={requireIdentityChoice}
     >
       <PrintProvider>
         <AuthGate>

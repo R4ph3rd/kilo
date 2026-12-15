@@ -1,5 +1,5 @@
 import { Banner, Button, Grid, Inline, Panel, Stack } from '@kilo/design-system';
-import { signInWith, type UserRecord } from '@kilo/db';
+import { signInById, type UserRecord } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n';
@@ -36,7 +36,7 @@ export function SignInScreen({
   const submit = async () => {
     if (!user || locked || busy || pin === '') return;
     setBusy(true);
-    const result = await signInWith(users, user.name, pin);
+    const result = await signInById(users, user.id, pin);
     setBusy(false);
     setPin('');
     if (result.ok) return onSignedIn(result.user);
