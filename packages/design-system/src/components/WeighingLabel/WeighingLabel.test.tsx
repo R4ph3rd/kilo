@@ -39,4 +39,34 @@ describe('WeighingLabel', () => {
   it('refuses a total that does not fit the 5-digit price field', () => {
     expect(() => render(<WeighingLabel {...props} total={1_000_000_000} />)).toThrow(RangeError);
   });
+  it('template options and hidden fields', () => {
+    const { container } = render(
+      <WeighingLabel
+        {...props}
+        widthMm={58}
+        fontScale={0.9}
+        fields={{ barcode: false, lot: false, pricePerKg: false }}
+      />,
+    );
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.style.getPropertyValue('--kl-label-w')).toBe('58mm');
+    expect(el.style.getPropertyValue('--kl-label-scale')).toBe('0.9');
+    expect(screen.queryByText('6,30 €')).not.toBeInTheDocument();
+    expect(screen.getByText('DLC / DDM 30/11/2027')).toBeInTheDocument();
+    expect(container.querySelector('.kl-barcode')).toBeNull();
+    expect(screen.getByText('4,67 €')).toBeInTheDocument();
+  });
+  it('labels and logo', () => {
+    const { container } = render(
+      <WeighingLabel
+        {...props}
+        labels={{ weight: 'Net', total: 'Total' }}
+        logoSrc="/l.svg"
+        logoAlt="Logo"
+      />,
+    );
+    expect(screen.getByText('Net')).toBeInTheDocument();
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(container.querySelector('img')).toHaveAttribute('alt', 'Logo');
+  });
 });

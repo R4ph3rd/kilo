@@ -20,3 +20,6 @@ export const Default: Story = {
     itemCode: '00123',
   },
 };
+export const NarrowNoBarcodeFields: Story = {
+  args: { ...Default.args, widthMm: 58, fontScale: 0.9, fields: { lot: false, pricePerKg: false } },
+};

@@ -30,4 +30,21 @@ describe('PrintQueueItem', () => {
     render(<PrintQueueItem {...props} copies={1} />);
     expect(screen.getByRole('button', { name: 'Diminuer' })).toBeDisabled();
   });
+  it('blocked: shows the reason, an amber badge and no print action', () => {
+    render(<PrintQueueItem {...props} blocked="Prix à valider" />);
+    expect(screen.getByText('Prix à valider')).toBeInTheDocument();
+    expect(screen.getByText('Bloquée')).toHaveClass('kl-tone-amber');
+    for (const n of ['Imprimer', 'Réimprimer', 'Réessayer']) {
+      expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument();
+    }
+  });
+  it('blocked wins over status', () => {
+    render(<PrintQueueItem {...props} status="error" blocked="Prix à valider" />);
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument();
+  });
+  it('labels override the visible text', () => {
+    render(<PrintQueueItem {...props} labels={{ pending: 'To print', print: 'Print' }} />);
+    expect(screen.getByText('To print')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
+  });
 });

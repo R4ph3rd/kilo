@@ -1,8 +1,33 @@
+import { useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
-import { eur } from '../eur/eur';
+import {
+  centsToInput,
+  centsToMicros,
+  clampInput,
+  eur,
+  microsToCents,
+  parseCents,
+} from '../eur/eur';
 import { Icon } from '../Icon/Icon';
+import { TextField } from '../TextField/TextField';
+
+export interface PriceReviewCardTexts {
+  cost?: string;
+  current?: string;
+  proposed?: string;
+  accept?: string;
+  adjust?: string;
+  ignore?: string;
+  /** Label of the amount input. */
+  newPrice?: string;
+  /** Confirm button of the adjust form. */
+  apply?: string;
+  cancel?: string;
+  /** Floor refusal sentence, receives the formatted minimum (default « Prix minimal : 5,70 €/kg »). */
+  floor?: (min: string) => string;
+}
 
 export interface PriceReviewCardProps extends CommonProps {
   product: string;
@@ -13,9 +38,23 @@ export interface PriceReviewCardProps extends CommonProps {
   /** Integer micro-euros. */
   newPrice: number;
   unit?: string;
+  /**
+   * Floor (minimal price allowed by the margin rule), integer micro-euros. An adjusted price
+   * under it is refused in the form and `onAdjust` is not called.
+   */
+  minPrice?: number;
+  /** Force the floor refusal state (for example a refusal returned by the rules). Needs `minPrice`. */
+  refused?: boolean;
+  /** Opens the adjust form at first render. */
+  defaultAdjusting?: boolean;
+  /** Initial text of the amount input, French comma (for example `3,90`). Defaults to the proposed price. */
+  defaultAdjustValue?: string;
   onAccept?: () => void;
-  onAdjust?: () => void;
+  /** Called with the adjusted price in integer micro-euros, only when it passes the floor. */
+  onAdjust?: (price: number) => void;
   onIgnore?: () => void;
+  /** Visible text overrides (French defaults). */
+  labels?: PriceReviewCardTexts;
 }
 
 export function PriceReviewCard({
@@ -25,42 +64,98 @@ export function PriceReviewCard({
   newPrice,
   unit = 'kg',
   costChange,
+  minPrice,
+  refused,
+  defaultAdjusting = false,
+  defaultAdjustValue,
   onAccept,
   onAdjust,
   onIgnore,
+  labels,
   className,
   id,
   'data-testid': testId,
 }: PriceReviewCardProps) {
+  const [adjusting, setAdjusting] = useState(defaultAdjusting);
+  const [text, setText] = useState(defaultAdjustValue ?? centsToInput(microsToCents(newPrice)));
+  const [submitted, setSubmitted] = useState(false);
+  const entered = centsToMicros(parseCents(text));
+  const belowFloor = minPrice !== undefined && entered < minPrice;
+  const showFloor = minPrice !== undefined && (!!refused || (submitted && belowFloor));
+  const floorText = (labels?.floor ?? ((min: string) => `Prix minimal : ${min}/${unit}`))(
+    minPrice === undefined ? '' : eur(minPrice),
+  );
+  const apply = () => {
+    setSubmitted(true);
+    if (entered <= 0 || belowFloor) return;
+    onAdjust?.(entered);
+  };
   return (
     <article className={cx('kl-card kl-review', className)} id={id} data-testid={testId}>
       <header>
         <b className="heading">{product}</b>
-        <Badge tone="amber">Coût {costChange}</Badge>
+        <Badge tone="amber">
+          {labels?.cost ?? 'Coût'} {costChange}
+        </Badge>
       </header>
       <p className="caption">{cause}</p>
       <div className="kl-review__prices">
         <span>
-          <small>Actuel</small>
+          <small>{labels?.current ?? 'Actuel'}</small>
           <s>{eur(oldPrice)}</s>
         </span>
         <Icon name="chevron-right" />
         <span>
-          <small>Proposé</small>
+          <small>{labels?.proposed ?? 'Proposé'}</small>
           <b className="title">
             {eur(newPrice)}/{unit}
           </b>
         </span>
       </div>
+      {showFloor && !adjusting && (
+        <p className="kl-review__floor caption" role="alert">
+          <Icon name="alert" size={16} />
+          {floorText}
+        </p>
+      )}
+      {adjusting && (
+        <div className="kl-review__adjust">
+          <TextField
+            label={labels?.newPrice ?? 'Nouveau prix'}
+            suffix={`€/${unit}`}
+            inputMode="decimal"
+            value={text}
+            error={showFloor ? floorText : undefined}
+            onChange={(e) => {
+              setSubmitted(false);
+              setText(clampInput(e.target.value));
+            }}
+          />
+          <Button icon="check" onClick={apply}>
+            {labels?.apply ?? 'Appliquer'}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setAdjusting(false);
+              setSubmitted(false);
+            }}
+          >
+            {labels?.cancel ?? 'Annuler'}
+          </Button>
+        </div>
+      )}
       <footer>
-        <Button icon="check" onClick={onAccept}>
-          Accepter
+        <Button icon="check" onClick={onAccept} disabled={!!refused && minPrice !== undefined}>
+          {labels?.accept ?? 'Accepter'}
         </Button>
-        <Button variant="secondary" onClick={onAdjust}>
-          Ajuster
-        </Button>
+        {!adjusting && (
+          <Button variant="secondary" onClick={() => setAdjusting(true)}>
+            {labels?.adjust ?? 'Ajuster'}
+          </Button>
+        )}
         <Button variant="ghost" onClick={onIgnore}>
-          Ignorer
+          {labels?.ignore ?? 'Ignorer'}
         </Button>
       </footer>
     </article>

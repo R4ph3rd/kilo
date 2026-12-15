@@ -22,4 +22,27 @@ describe('RepackLabel', () => {
     expect(screen.getByText('gluten, fruits à coque').tagName).toBe('STRONG');
     expect(screen.getByText('DLC / DDM 15/03/2027 · Lot INT-1215')).toBeInTheDocument();
   });
+  it('template options and hidden fields', () => {
+    const { container } = render(
+      <RepackLabel
+        {...props}
+        widthMm={80}
+        heightMm={50}
+        fontScale={1.1}
+        logoSrc="/l.svg"
+        fields={{ ingredients: false, lot: false }}
+      />,
+    );
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.style.getPropertyValue('--kl-label-w')).toBe('80mm');
+    expect(el.style.getPropertyValue('--kl-label-h')).toBe('50mm');
+    expect(container.querySelector('img.kl-label__logo')).not.toBeNull();
+    expect(screen.queryByText(/Ingrédients/)).not.toBeInTheDocument();
+    expect(screen.getByText('DLC / DDM 15/03/2027')).toBeInTheDocument();
+  });
+  it('labels override the visible text', () => {
+    render(<RepackLabel {...props} labels={{ ingredients: 'Ingredients:', price: 'Price' }} />);
+    expect(screen.getByText(/Ingredients:/)).toBeInTheDocument();
+    expect(screen.getByText('Price')).toBeInTheDocument();
+  });
 });

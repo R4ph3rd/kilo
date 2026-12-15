@@ -21,3 +21,6 @@ export const Default: Story = {
     allergens: 'gluten, fruits à coque',
   },
 };
+export const WideWithFewFields: Story = {
+  args: { ...Default.args, widthMm: 90, fontScale: 1.1, fields: { ingredients: false } },
+};
