@@ -317,6 +317,11 @@ function decimalComma(n: number): string {
   return `${n < 0 ? '-' : ''}${Math.floor(abs / 1000)},${String(abs % 1000).padStart(3, '0')}`;
 }
 
+/**
+ * A cell starting with = + - @ tab or CR would be read as a formula by a spreadsheet.
+ * Neutralise it with a leading apostrophe, then apply CSV quoting.
+ */
 function csvField(v: string): string {
-  return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[;"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

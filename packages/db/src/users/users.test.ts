@@ -11,6 +11,9 @@ import {
   PIN_ITERATIONS,
   ROLE_PERMISSIONS,
   signIn,
+  signInById,
+  signInUserById,
+  signInWith,
   timingSafeEqualBytes,
   verifyPin,
   type Action,
@@ -63,6 +66,21 @@ describe('PIN hashing', () => {
     expect(timingSafeEqualBytes(a, new Uint8Array([1, 2]))).toBe(false);
     expect(timingSafeEqualBytes(a, new Uint8Array([1, 2, 3, 0]))).toBe(false);
     expect(timingSafeEqualBytes(new Uint8Array(), new Uint8Array())).toBe(true);
+  });
+
+  it('does not exit early: every byte is read even after a mismatch', () => {
+    const reads: number[] = [];
+    const probe = (bytes: number[]) =>
+      new Proxy(new Uint8Array(bytes), {
+        get(target, prop) {
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) reads.push(Number(prop));
+          return Reflect.get(target, prop, target);
+        },
+      });
+    const a = probe([0, 1, 2, 3, 4, 5, 6, 7]);
+    const b = new Uint8Array([9, 1, 2, 3, 4, 5, 6, 7]);
+    expect(timingSafeEqualBytes(a, b)).toBe(false);
+    expect(new Set(reads)).toEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7]));
   });
 });
 
@@ -138,6 +156,65 @@ describe('users', () => {
     await b.importRemote([events[1]!]);
     await b.importRemote([events[0]!]);
     expect((await signIn(b, 'Awa', '2222')).ok).toBe(true);
+  });
+});
+
+describe('PIN iteration bound', () => {
+  it('rejects a credential whose iterations differ from PIN_ITERATIONS, even with a correct PIN', async () => {
+    const salt = new Uint8Array(16).fill(7);
+    const { pbkdf2Sync } = await import('node:crypto');
+    // The correct hash for the claimed count, so only the iteration bound can reject it.
+    for (const iterations of [1, 1_000, PIN_ITERATIONS - 1, PIN_ITERATIONS + 1]) {
+      const hash = pbkdf2Sync('4321', Buffer.from(salt), iterations, 32, 'sha256').toString('hex');
+      const credential = {
+        algo: 'PBKDF2-SHA256' as const,
+        iterations,
+        salt: Buffer.from(salt).toString('hex'),
+        hash,
+      };
+      expect(await verifyPin('4321', credential)).toBe(false);
+    }
+    // Huge counts are refused before any derivation, so a synced event cannot freeze sign-in.
+    const huge = {
+      algo: 'PBKDF2-SHA256' as const,
+      iterations: 2_000_000_000,
+      salt: '00'.repeat(16),
+      hash: '00'.repeat(32),
+    };
+    expect(await verifyPin('4321', huge)).toBe(false);
+    const good = await hashPin('4321');
+    expect(await verifyPin('4321', good)).toBe(true);
+  });
+});
+
+describe('sign-in by id', () => {
+  it('two users with the same name each sign in only with their own PIN', async () => {
+    const a = mk('A');
+    const first = await createUser(a, { name: 'Awa', role: 'cashier', pin: '1111', actor: 's' });
+    // Simulate a duplicate name arriving from another device through sync.
+    const b = mk('B');
+    const second = await createUser(b, { name: 'Awa', role: 'receiver', pin: '2222', actor: 's' });
+    await a.importRemote(await b.all());
+    const users = await listUsers(a);
+    expect(users.filter((u) => u.name === 'Awa')).toHaveLength(2);
+
+    expect(await signInById(users, second.id, '2222')).toEqual({ ok: true, user: second });
+    expect(await signInById(users, second.id, '1111')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await signInById(users, first.id, '1111')).toEqual({ ok: true, user: first });
+    expect(await signInById(users, first.id, '2222')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await signInById(users, 'ghost', '1111')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await signInUserById(a, second.id, '2222')).toEqual({ ok: true, user: second });
+  });
+
+  it('refuses a name shared by several users rather than checking the wrong credential', async () => {
+    const a = mk('A');
+    await createUser(a, { name: 'Awa', role: 'cashier', pin: '1111', actor: 's' });
+    const b = mk('B');
+    await createUser(b, { name: 'Awa', role: 'receiver', pin: '2222', actor: 's' });
+    await a.importRemote(await b.all());
+    const users = await listUsers(a);
+    expect(await signInWith(users, 'Awa', '1111')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await signInWith(users, 'Awa', '2222')).toEqual({ ok: false, reason: 'invalid' });
   });
 });
 

@@ -50,6 +50,8 @@ export async function hashPin(pin: string, salt?: Uint8Array): Promise<PinCreden
 
 export async function verifyPin(pin: string, credential: PinCredential): Promise<boolean> {
   if (typeof pin !== 'string' || credential.algo !== 'PBKDF2-SHA256') return false;
+  // Synced events are untrusted: a credential must carry exactly the local iteration count.
+  if (credential.iterations !== PIN_ITERATIONS) return false;
   if (!/^([0-9a-f]{2})+$/.test(credential.salt) || !/^([0-9a-f]{2})+$/.test(credential.hash)) {
     return false;
   }
