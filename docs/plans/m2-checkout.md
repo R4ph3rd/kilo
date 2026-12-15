@@ -104,15 +104,18 @@ All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet writ
 
 | ID | Owner | Model | Closes | State |
 | --- | --- | --- | --- | --- |
-| K-PLT-030 | backend-builder | sonnet | F1 server build | TODO |
-| K-PLT-031 | build-agent | haiku | F1 guard: build in CI | TODO |
-| K-POS-008 | backend-builder | sonnet | F3 price label on kg product | TODO |
-| K-POS-009 | backend-builder | sonnet | F4 bin shortfall lot, F7 engine guards | TODO |
-| K-POS-011 | frontend-builder | sonnet | F5 grid-freeze test, F6, F8, F11 | TODO |
-| K-DSY-009 | design-system-agent | haiku | F9 type tokens | TODO |
-| K-POS-010 | backend-builder, frontend-builder | sonnet | F2 late Z, plus unbroken ticket numbering per register | TODO |
-| K-POS-012 | frontend-builder | sonnet | F10 receipt content | TODO |
-| K-POS-014 | backend-builder, frontend-builder | sonnet | F12 lost open tickets recorded | TODO |
+| K-PLT-030 | backend-builder | sonnet | F1 server build | DONE |
+| K-PLT-031 | build-agent | haiku | F1 guard: build in CI | DONE |
+| K-POS-008 | backend-builder | sonnet | F3 price label on kg product | DONE |
+| K-POS-009 | backend-builder | sonnet | F4 bin shortfall lot, F7 engine guards | DONE |
+| K-POS-011 | frontend-builder | sonnet | F5 grid-freeze test, F6, F8, F11 | DONE |
+| K-DSY-009 | design-system-agent | haiku | F9 type tokens | DONE |
+| K-POS-010 | backend-builder, frontend-builder | sonnet | F2 late Z, plus unbroken ticket numbering per register | DONE |
+| K-POS-012 | frontend-builder | sonnet | F10 receipt content | DONE |
+| K-POS-014 | backend-builder, frontend-builder | sonnet | F12 lost open tickets recorded | DONE |
+| K-DSY-010 | design-system-agent | sonnet | F6 RefundSelector `amountOf` and labels | DONE |
+| K-POS-015 | frontend-builder | sonnet | Screens for K-POS-010, K-POS-014, K-DSY-010, receipt core fields | DONE |
+| K-POS-016 | frontend-builder | sonnet | Open ticket kept across screen changes, never overwritten | IN_PROGRESS |
 
 F3 and F4 follow the reviewer's defaults (weight derived from the label price and the snapshot in force; shortfall on the lot of the latest fill, per invariant 6); the human is asked to confirm. 
 
@@ -122,3 +125,9 @@ F3 and F4 follow the reviewer's defaults (weight derived from the label price an
 - **Receipt content now.** The printed ticket shows date and time (Europe/Paris), VAT per rate and the store's legal mentions from settings.
 - **Ticket numbering: unbroken per register.** One continuous sequence per device, never reset at the Z.
 - **Lost open tickets are recorded.** The open ticket is persisted as it is built; at the next start it is written as `sale.abandoned`.
+
+## Orchestrator decisions during the round 1 fixes
+
+- **Zero-total lines stay valid** (F7): the golden vectors define them (free item, tare equal to gross). Sub-cent amounts and VAT above 100 % are rejected.
+- **Deferred to M3:** a "contrôle de stock" marker on sale lines flagged `no_price_snapshot` needs a `TicketLine` marker slot in the design system; the flag is already recorded in the event.
+- **Deferred:** pre-M2 raw type sizes left in `kilo.css` (found by K-DSY-009), to be cleaned up with the M3 design-system work.
