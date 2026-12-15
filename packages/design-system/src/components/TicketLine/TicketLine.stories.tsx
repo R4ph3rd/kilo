@@ -51,3 +51,6 @@ export const Selected: Story = {
 export const Selectable: Story = {
   args: { ...Selected.args, selected: false },
 };
+export const WithStockCheckMarker: Story = {
+  args: { ...Active.args, marker: 'Contrôle de stock' },
+};

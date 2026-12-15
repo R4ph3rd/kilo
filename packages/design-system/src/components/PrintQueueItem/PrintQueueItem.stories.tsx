@@ -24,3 +24,15 @@ export const Printed: Story = {
 export const Failed: Story = {
   args: { product: 'Lentilles vertes', type: 'Bac', reason: 'nouveau prix', status: 'error' },
 };
+export const Blocked: Story = {
+  args: {
+    product: 'Tomates cœur de bœuf',
+    type: 'Bac',
+    reason: 'nouveau prix',
+    blocked: 'Prix à valider',
+  },
+};
+
+export const CopiesReadOnly: Story = {
+  args: { ...Pending.args, copies: 4, copiesReadOnly: true, status: 'printed' },
+};

@@ -17,7 +17,13 @@ export type KiloErrorCode =
   | 'refund_error'
   | 'day_already_closed'
   | 'earlier_day_unclosed'
-  | 'open_ticket_conflict';
+  | 'open_ticket_conflict'
+  | 'below_floor'
+  | 'proposal_closed'
+  | 'label_blocked'
+  | 'label_not_printed'
+  | 'template_invalid'
+  | 'label_build_failed';
 
 export class KiloError extends Error {
   constructor(
@@ -25,6 +31,15 @@ export class KiloError extends Error {
     message: string,
     /** Underlying rule code from core (e.g. `insufficient_payment`), when there is one. */
     readonly detail?: string,
+    /** Structured data, e.g. `{ minimumMicros }` for `below_floor`. */
+    readonly data?: {
+      minimumMicros?: number;
+      /** `label_blocked`: the jobs waiting for a validated price. */
+      jobIds?: string[];
+      /** `template_invalid`: mandatory fields the template lacks (other problems in `problems`). */
+      missing?: string[];
+      problems?: string[];
+    },
   ) {
     super(message);
     this.name = 'KiloError';

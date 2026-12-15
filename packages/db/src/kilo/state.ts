@@ -1,4 +1,6 @@
 import type {
+  Bps,
+  Micros,
   CodeAlias,
   Container,
   ContainerFill,
@@ -6,6 +8,9 @@ import type {
   DeliveryLine,
   Id,
   KiloEvent,
+  LabelDocument,
+  LabelKind,
+  LabelTemplateConfig,
   Lot,
   PriceSnapshot,
   PrintJob,
@@ -15,7 +20,7 @@ import type {
   SupplierProduct,
   User,
 } from '@kilo/core';
-import type { EventPayloads } from '@kilo/core';
+import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
 import { LOW_STOCK_PREFIX, validateEventPayload, type SettingValue } from '@kilo/core';
 import { parisDay } from './dates.js';
 
@@ -38,6 +43,38 @@ export interface ClosureRecord {
   deviceId: string;
   payload: EventPayloads['day.closed'];
 }
+
+export interface PriceRuleRecord {
+  level: PriceRuleLevel;
+  targetId: string | null;
+  targetMarginBps: Bps;
+  floorMarginBps: Bps;
+  stepMicros: Micros | null;
+  at: string;
+  eventId: Id;
+}
+
+/** What one `label.printed` event froze. The first non-reprint record is the original print. */
+export interface PrintRecord {
+  eventId: Id;
+  at: string;
+  jobId: Id;
+  snapshotId: Id | null;
+  templateId: Id | null;
+  template: LabelTemplateConfig | null;
+  document: LabelDocument | null;
+  copies: number;
+  reprint: boolean;
+}
+
+export interface LabelBinding {
+  snapshotId: Id;
+  at: string;
+  eventId: Id;
+}
+
+export const priceRuleKey = (level: PriceRuleLevel, targetId: string | null): string =>
+  `${level}|${targetId ?? ''}`;
 
 export const dayKey = (deviceId: string, day: string): string => `${deviceId}|${day}`;
 
@@ -109,6 +146,17 @@ export class KiloState {
   readonly containers = new Map<Id, ContainerState>();
   readonly users = new Map<Id, User>();
   readonly printJobs = new Map<Id, PrintJob>();
+  /** Event time and id of each `label.queued`, in queue order of arrival. */
+  readonly printJobAt = new Map<Id, { at: string; eventId: Id }>();
+  /** `label.bound`: effective snapshot of a job queued before its price was validated. */
+  readonly labelBindings = new Map<Id, LabelBinding>();
+  /** `label.printed` records per job, ordered by (at, event id). */
+  readonly printRecords = new Map<Id, PrintRecord[]>();
+  /** Active stored template per kind, latest save by (time, event id). */
+  readonly labelTemplates = new Map<
+    LabelKind,
+    { template: LabelTemplateConfig; at: string; eventId: Id }
+  >();
   /** Remaining quantity per lot (sum of signed stock.moved). */
   readonly stockByLot = new Map<Id, number>();
   readonly stockByProduct = new Map<Id, number>();
@@ -128,8 +176,16 @@ export class KiloState {
   readonly snapshots = new Map<Id, PriceSnapshot>();
   /** Snapshots per product, sorted by validity start. */
   readonly snapshotsByProduct = new Map<Id, PriceSnapshot[]>();
-  private readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
-  private readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
+  readonly validations = new Map<Id, EventPayloads['price.validated']>();
+  /** Event time of each proposal. */
+  readonly proposalAt = new Map<Id, string>();
+  /** Proposal ids per product, in event order. */
+  readonly proposalsByProduct = new Map<Id, Id[]>();
+  /** Proposals ignored by the manager (`price.rejected`). */
+  readonly rejections = new Map<Id, { reason: string | null; at: string }>();
+  /** Current margin rules by `level|targetId`; the latest write by (time, event id) wins. */
+  readonly priceRules = new Map<string, PriceRuleRecord>();
   readonly salesById = new Map<Id, SaleRecord>();
   /** `${deviceId}|${day}` -> sales, in event order. */
   readonly salesByDay = new Map<string, SaleRecord[]>();
@@ -415,10 +471,41 @@ export class KiloState {
           this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
         break;
       }
-      case 'price.proposed':
-        this.proposals.set(event.payload.proposalId, event.payload);
-        this.resolveSnapshot(event.payload.proposalId);
+      case 'price.proposed': {
+        const p = event.payload;
+        if (!this.proposals.has(p.proposalId)) {
+          this.proposalAt.set(p.proposalId, event.at);
+          let l = this.proposalsByProduct.get(p.productId);
+          if (!l) this.proposalsByProduct.set(p.productId, (l = []));
+          l.push(p.proposalId);
+        }
+        this.proposals.set(p.proposalId, p);
+        this.resolveSnapshot(p.proposalId);
         break;
+      }
+      case 'price.rejected':
+        if (!this.rejections.has(event.payload.proposalId))
+          this.rejections.set(event.payload.proposalId, {
+            reason: event.payload.reason,
+            at: event.at,
+          });
+        break;
+      case 'price_rule.set': {
+        const p = event.payload;
+        const key = priceRuleKey(p.level, p.targetId ?? null);
+        const cur = this.priceRules.get(key);
+        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
+          this.priceRules.set(key, {
+            level: p.level,
+            targetId: p.targetId ?? null,
+            targetMarginBps: p.targetMarginBps,
+            floorMarginBps: p.floorMarginBps,
+            stepMicros: p.stepMicros ?? null,
+            at: event.at,
+            eventId: event.id,
+          });
+        break;
+      }
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
         this.validations.set(event.payload.proposalId, event.payload);
@@ -514,11 +601,49 @@ export class KiloState {
         break;
       }
       case 'label.queued':
-        this.printJobs.set(event.payload.job.id, event.payload.job);
+        if (!this.printJobs.has(event.payload.job.id)) {
+          this.printJobAt.set(event.payload.job.id, { at: event.at, eventId: event.id });
+          const printed = (this.printRecords.get(event.payload.job.id)?.length ?? 0) > 0;
+          this.printJobs.set(
+            event.payload.job.id,
+            printed ? { ...event.payload.job, status: 'printed' } : event.payload.job,
+          );
+        }
         break;
+      case 'label.bound': {
+        const { jobId, snapshotId } = event.payload;
+        const cur = this.labelBindings.get(jobId);
+        // The latest binding by (time, event id) wins on every device, whatever the arrival order.
+        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
+          this.labelBindings.set(jobId, { snapshotId, at: event.at, eventId: event.id });
+        break;
+      }
       case 'label.printed': {
-        const j = this.printJobs.get(event.payload.jobId);
+        const p = event.payload;
+        const rec: PrintRecord = {
+          eventId: event.id,
+          at: event.at,
+          jobId: p.jobId,
+          snapshotId: p.snapshotId ?? p.document?.priceSnapshotId ?? null,
+          templateId: p.templateId ?? null,
+          template: p.template ?? null,
+          document: p.document ?? null,
+          copies: p.copies ?? 1,
+          reprint: p.reprint === true,
+        };
+        let l = this.printRecords.get(p.jobId);
+        if (!l) this.printRecords.set(p.jobId, (l = []));
+        l.push(rec);
+        l.sort((a, b) => (a.at === b.at ? (a.eventId < b.eventId ? -1 : 1) : a.at < b.at ? -1 : 1));
+        const j = this.printJobs.get(p.jobId);
         if (j) this.printJobs.set(j.id, { ...j, status: 'printed' });
+        break;
+      }
+      case 'label_template.saved': {
+        const t = event.payload.template;
+        const cur = this.labelTemplates.get(t.kind);
+        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
+          this.labelTemplates.set(t.kind, { template: t, at: event.at, eventId: event.id });
         break;
       }
       case 'user.created':
@@ -583,6 +708,12 @@ export class KiloState {
       users: sorted(this.users),
       settings: sorted(this.settings),
       printJobs: sorted(this.printJobs),
+      labelBindings: sorted(this.labelBindings),
+      printRecords: sorted(this.printRecords),
+      labelTemplates: [...this.labelTemplates.entries()].sort(),
+      priceRules: sorted(this.priceRules),
+      proposals: sorted(this.proposals),
+      rejections: sorted(this.rejections),
       stockByLot: sorted(this.stockByLot),
       stockByProduct: sorted(this.stockByProduct),
       receivedByLot: sorted(this.receivedByLot),

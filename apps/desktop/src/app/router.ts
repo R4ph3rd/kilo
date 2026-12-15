@@ -16,12 +16,18 @@ export type Route = (typeof ROUTES)[number];
 export const DEFAULT_ROUTE: Route = 'sale';
 
 export function parseHash(hash: string): Route {
-  const id = hash.replace(/^#\/?/, '');
+  const id = hash.replace(/^#\/?/, '').split('/')[0] ?? '';
   return (ROUTES as readonly string[]).includes(id) ? (id as Route) : DEFAULT_ROUTE;
 }
 
-export function navigate(route: Route): void {
-  window.location.hash = `/${route}`;
+/** Part of the hash after the route (`#/prices/review` gives `review`), or null. */
+export function parseSubRoute(hash: string): string | null {
+  const [, ...rest] = hash.replace(/^#\/?/, '').split('/');
+  return rest.length > 0 && rest[0] ? rest.join('/') : null;
+}
+
+export function navigate(route: Route, sub?: string): void {
+  window.location.hash = sub ? `/${route}/${sub}` : `/${route}`;
   // Notify synchronously so the UI does not wait for the browser's async hashchange.
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }

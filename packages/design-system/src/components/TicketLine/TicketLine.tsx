@@ -23,6 +23,11 @@ export interface TicketLineProps extends CommonProps {
   net?: string;
   /** Origin printed on the weighed label (already translated, for example « France »). */
   origin?: string;
+  /**
+   * Short note printed under the line as a small amber badge with an icon (already translated,
+   * for example « Contrôle de stock »). Hidden on a cancelled line.
+   */
+  marker?: string;
   onRemove?: () => void;
   /** Selected line (chosen for a line discount or a cancel). Ignored on a cancelled line. */
   selected?: boolean;
@@ -41,6 +46,7 @@ export function TicketLine({
   tare,
   net,
   origin,
+  marker,
   onRemove,
   selected,
   onSelect,
@@ -66,6 +72,11 @@ export function TicketLine({
       {meta.length > 0 && <small className="kl-line__meta">{meta.join(' · ')}</small>}
       {microsToCents(discount) > 0 && (
         <small className="kl-line__discount">Remise −{eur(discount)}</small>
+      )}
+      {marker && !voided && (
+        <Badge tone="amber" icon="alert" className="kl-line__marker">
+          {marker}
+        </Badge>
       )}
     </>
   );

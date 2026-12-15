@@ -6,6 +6,7 @@ export type Action =
   | 'refund'
   | 'drawer'
   | 'price.validate'
+  | 'label.print'
   | 'day.close'
   | 'register.export'
   | 'settings';
@@ -17,12 +18,13 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Action[]>> = {
     'refund',
     'drawer',
     'price.validate',
+    'label.print',
     'day.close',
     'register.export',
     'settings',
   ],
-  cashier: ['sell', 'refund', 'drawer'],
-  receiver: ['receive'],
+  cashier: ['sell', 'refund', 'drawer', 'label.print'],
+  receiver: ['receive', 'label.print'],
 };
 
 /**

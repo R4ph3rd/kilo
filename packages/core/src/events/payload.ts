@@ -66,6 +66,13 @@ const partial =
     return undefined;
   };
 
+const bpsBelow100: Check = (v) =>
+  Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) < 10000
+    ? undefined
+    : 'bps in [0, 10000)';
+const oneOf50_100: Check = (v) =>
+  v === 50_000 || v === 100_000 ? undefined : 'step 50000 or 100000 micro-EUR';
+
 const dlcKind = oneOf('DLC', 'DDM', 'none');
 const qty = int;
 
@@ -80,6 +87,11 @@ const productFields: Shape = {
   allergens: arrayOf(anyStr),
   defaultOrigin: optional(anyStr),
   dlcKind,
+  lossBps: optional((v) =>
+    Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) < 10000
+      ? undefined
+      : 'loss bps in [0, 10000)',
+  ),
   itemCode: optional((v) =>
     typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
   ),
@@ -203,6 +215,38 @@ const printJob = obj({
   priceSnapshotId: str,
   lotId: optional(str),
   status: oneOf('queued', 'printed', 'failed'),
+  kind: optional(oneOf('shelf', 'weighed', 'repack')),
+  copies: optional(posInt),
+  netGrams: optional(posInt),
+  ingredients: optional(anyStr),
+});
+const finiteNum: Check = (v) =>
+  typeof v === 'number' && Number.isFinite(v) ? undefined : 'number';
+const labelTemplate = obj({
+  id: str,
+  kind: oneOf('shelf', 'weighed', 'repack'),
+  paper: obj({ widthMm: finiteNum, heightMm: finiteNum }),
+  fontScalePermille: int,
+  logo: optional(anyStr),
+  fields: arrayOf(anyStr),
+});
+const labelDocument = obj({
+  kind: oneOf('shelf', 'weighed', 'repack'),
+  priceSnapshotId: str,
+  productId: str,
+  lotId: nullable(str),
+  name: anyStr,
+  origin: nullable(anyStr),
+  allergens: arrayOf(anyStr),
+  ingredients: nullable(anyStr),
+  unitPriceMicros: int,
+  unit: oneOf('kg', 'piece'),
+  netGrams: nullable(int),
+  priceToPayMicros: nullable(int),
+  expiry: nullable(obj({ date: str, kind: oneOf('DLC', 'DDM') })),
+  lotNumber: nullable(anyStr),
+  ean13: nullable(anyStr),
+  binQr: nullable(anyStr),
 });
 
 const GUARDS: { [T in KiloEventType]: Check } = {
@@ -263,7 +307,27 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     priceTtcMicros: nonNegInt,
     unitPriceMicros: nonNegInt,
     origin: anyStr,
+    deliveryId: optional(str),
+    adjustsProposalId: optional(str),
   }),
+  'price_rule.set': (v) => {
+    const p = obj({
+      level: oneOf('product', 'category', 'store'),
+      targetMarginBps: bpsBelow100,
+      floorMarginBps: bpsBelow100,
+      stepMicros: optional(oneOf50_100),
+    })(v);
+    if (p) return p;
+    const r = v as Record<string, unknown>;
+    if (r.level === 'store') {
+      if (r.targetId !== null && r.targetId !== undefined)
+        return 'targetId: must be null for store';
+    } else if (typeof r.targetId !== 'string' || r.targetId === '')
+      return 'targetId: non-empty string';
+    if ((r.floorMarginBps as number) > (r.targetMarginBps as number))
+      return 'floorMarginBps: above target';
+    return undefined;
+  },
   'price.validated': obj({ proposalId: str, snapshotId: str, productId: str, validFrom: str }),
   'price.rejected': obj({ proposalId: str, reason: nullable(anyStr) }),
   'sale.completed': obj({ sale }),
@@ -301,7 +365,17 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   }),
   'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
   'label.queued': obj({ job: printJob }),
-  'label.printed': obj({ jobId: str }),
+  'label.bound': obj({ jobId: str, snapshotId: str }),
+  'label.printed': obj({
+    jobId: str,
+    snapshotId: optional(str),
+    templateId: optional(str),
+    template: optional(labelTemplate),
+    document: optional(labelDocument),
+    copies: optional(posInt),
+    reprint: optional(bool),
+  }),
+  'label_template.saved': obj({ template: labelTemplate }),
   'user.created': obj({ user, credential: optional(credential) }),
   'user.pin_changed': obj({ userId: str, credential }),
   'settings.changed': obj({

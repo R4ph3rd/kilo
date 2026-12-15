@@ -191,6 +191,7 @@ describe('Prix, réglages synchronisés', () => {
   it('stores the label layout as a synced setting', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.click(await screen.findByRole('button', { name: t('pos.labels.layout.weight') }));
     await waitFor(async () =>
       expect(decodeWeighedLayout((await rig.kilo.queries.settings())['pos.weighedLayout'])).toBe(
@@ -203,6 +204,7 @@ describe('Prix, réglages synchronisés', () => {
   it('stores the item code on the product and resolves it by code', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.selectOptions(
       await screen.findByLabelText(t('pos.prices.product')),
       rig.seed.tomates,
@@ -217,6 +219,7 @@ describe('Prix, réglages synchronisés', () => {
     await rig.kilo.assignItemCode(rig.seed.tomates, '12345');
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.type(await screen.findByLabelText(/Code article/), '12345');
     await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
     expect(await screen.findByText(t('error.item_code_taken'))).toBeInTheDocument();
@@ -226,6 +229,7 @@ describe('Prix, réglages synchronisés', () => {
   it('stores a low-stock threshold that drives the stock state', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.selectOptions(
       await screen.findByLabelText(t('pos.prices.product')),
       rig.seed.tomates,
@@ -242,6 +246,7 @@ describe('Prix', () => {
   it('lets the manager set a manual price', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.selectOptions(
       await screen.findByLabelText(t('pos.prices.product')),
       rig.seed.lentilles,
@@ -260,6 +265,7 @@ describe('Prix', () => {
   it('creates a container with its tare', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     await user.type(await screen.findByLabelText(t('pos.containers.code')), 'BOC2');
     await user.type(screen.getByLabelText(t('pos.containers.tare')), '0,300');
     await user.click(screen.getByRole('button', { name: t('pos.containers.save') }));

@@ -192,19 +192,21 @@ describe('roles', () => {
     }
   });
 
-  it('cashier sees only Vente', async () => {
+  it('cashier sees Vente, Retours and Étiquettes', async () => {
     const nav = await open('Bob', '567890');
     expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
       t('nav.sale'),
       t('nav.returns'),
+      t('nav.labels'),
     ]);
   });
 
-  it('receiver sees Réception and Stock and lands on one of them', async () => {
+  it('receiver sees Réception, Stock and Étiquettes and lands on one of them', async () => {
     const nav = await open('Chlo', '432109');
     expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
       t('nav.reception'),
       t('nav.stock'),
+      t('nav.labels'),
     ]);
     expect(window.location.hash).toBe('#/reception');
   });

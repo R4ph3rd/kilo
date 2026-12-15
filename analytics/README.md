@@ -10,7 +10,7 @@ uv run pytest                          # tests, incl. 10 000-case property loop 
 uv run python -m kilo_analytics.vectors  # regenerate fixtures/pricing_vectors.json and scoring_vectors.json
 ```
 
-Fixtures: `fixtures/pricing_vectors.json` (60 cases), `fixtures/scoring_vectors.json` (50 cases). Each case has `id`, `inputs`, `expected`, `rationale`. Decimals are JSON strings.
+Fixtures: `fixtures/pricing_vectors.json` (116 cases), `fixtures/scoring_vectors.json` (50 cases). Each case has `id`, `inputs`, `expected`, `rationale`. Decimals are JSON strings.
 When TypeScript disagrees with a vector, report it; do not edit the vector to match the code.
 
 ## Pricing: quantisation rules
@@ -21,6 +21,17 @@ When TypeScript disagrees with a vector, report it; do not edit the vector to ma
 - `real_margin_rate = 1 - C / (rounded_ttc / (1 + t))`, computed from the exact C and exact rounded price.
 - `floor_price_ttc = ceil_step(C / (1 - floor) * (1 + t))`. `accepted = proposed >= floor_price_ttc`.
 - A TypeScript implementation must not use binary floats for the ceiling, or a value exactly on a step (e.g. 2.40) may be pushed up (see `exact-on-step-*`). Use integer or rational arithmetic.
+
+## Pricing vector format (K-ANA-004)
+
+Each case: `id`, `inputs`, `expected`, `rationale`, plus an optional top-level `kind`:
+
+- absent or `"price"` (original 60 cases and most new ones): flat inputs `parcel_price_ht, approach_rate, net_qty, loss_rate, target_margin_rate, vat_rate, step` and optional `floor_margin_rate`, `proposed_price_ttc`. Expected: `cost, computed_ttc, rounded_ttc, real_margin_rate, floor_price_ttc`, and `accepted` when a proposal is given. New floor cases also carry `minimum_price_ttc` (= `floor_price_ttc` when refused, else null). The floor price is the minimum price: a proposal below it is refused and the minimum is shown.
+- `"rules"`: same inputs without `target_margin_rate`/`floor_margin_rate`, plus `rules: {product, category, store}` (each `{target_margin_rate, floor_margin_rate}`, product and category may be null). Effective rule = product, else category, else store. Expected: the price fields, `rule_level`, `rule_target_margin_rate`, `rule_floor_margin_rate`, and `accepted`/`minimum_price_ttc` if a proposal is given.
+- `"cost_change"`: inputs `previous_cost`, `new_cost`, optional `threshold` (default `0.03`). Expected: `change_rate` = |new - old| / old (1e-6 display), `direction`, `propose` = exact rate strictly greater than the threshold (exactly 3 % is not proposed; decreases count). A previous cost of 0 is not covered (spec silent).
+
+Defaults used by the store rule cases (plan decision): target 30 %, floor 20 %, step 0.05, approach rate 0.
+The case `zero-cost` was deliberately not included: margin on a zero price is undefined.
 
 ## Rule interpretations (spec for the TS implementation)
 

@@ -1,7 +1,12 @@
 import {
+  divRound,
   paidLineTotals,
+  realMarginPpm,
   refundUnits,
+  type EffectiveRule,
   type ContainerFill,
+  type LabelKind,
+  type LabelTemplateConfig,
   type DlcKind,
   type Id,
   type Lot,
@@ -12,9 +17,56 @@ import {
   type SettingValue,
   type ZTotals,
 } from '@kilo/core';
-import { addDays, daysBetween, parisDay } from './dates.js';
+import { addDays, daysBetween, isoWeek, parisDay } from './dates.js';
+import {
+  approachBps,
+  effectiveRule as effectiveRuleOf,
+  floorMinimum,
+  latestProposalId,
+  proposalStatus,
+  proposalView,
+  referenceCost,
+  type ProposalStatus,
+  type ProposalView,
+} from './pricing.js';
+import { KiloError } from './errors.js';
 import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
-import { dayKey, type KiloState, type RefundRecord, type SaleRecord } from './state.js';
+import {
+  activeTemplate,
+  effectiveSnapshotId,
+  jobKind,
+  jobStatus,
+  orderedJobs,
+  PENDING_PRICE_REASON,
+  type LabelJobStatus,
+} from './label-queue.js';
+import {
+  dayKey,
+  type KiloState,
+  type PrintRecord,
+  type RefundRecord,
+  type SaleRecord,
+} from './state.js';
+
+/** One row of the print queue. */
+export interface PrintQueueItem {
+  id: Id;
+  kind: LabelKind;
+  productId: Id;
+  productName: string;
+  lotId: Id | null;
+  templateId: Id;
+  /** Snapshot the label prints with (binding, else the job's own). `pending` while unpriced. */
+  priceSnapshotId: Id;
+  copies: number;
+  netGrams: number | null;
+  status: LabelJobStatus;
+  /** "prix à valider" for a blocked job, else null. */
+  reason: string | null;
+  queuedAt: string | null;
+  /** Number of prints and reprints so far. */
+  printCount: number;
+}
 
 export interface RegisterFilter {
   productId?: Id;
@@ -140,6 +192,42 @@ export interface CatalogueItem {
   /** Theoretical stock: grams or milli-units. */
   stockQuantity: number;
   stockState: ProductStockState;
+}
+
+export interface CostPoint {
+  at: string;
+  proposalId: Id;
+  /** Unit cost, micro-EUR per kg or unit (0 never appears: unknown costs are left out). */
+  costMicros: number;
+  status: ProposalStatus;
+  origin: string;
+  deliveryId: Id | null;
+}
+
+export interface PricePoint {
+  snapshotId: Id;
+  /** Start of validity (`price.validated` validFrom). */
+  at: string;
+  priceTtcMicros: number;
+  costMicros: number;
+  origin: string;
+  /** Real margin of the price on its cost, ppm; null when the cost is unknown. */
+  realMarginPpm: number | null;
+}
+
+export interface WeekMargin {
+  /** ISO week, Europe/Paris: `YYYY-Www`. */
+  week: string;
+  /** Net of refunds, excl. VAT, micro-EUR. */
+  revenueHtMicros: number;
+  costMicros: number;
+  marginMicros: number;
+  /** Real margin = margin / revenue excl. VAT, in ppm (half-even); null without revenue. */
+  marginPpm: number | null;
+  /** Net quantity sold: grams or milli-units. */
+  quantity: number;
+  /** Lines left out: no snapshot in force, no known cost, or a free or label-price line. */
+  skippedLines: number;
 }
 
 const fold = (s: string): string =>
@@ -494,7 +582,217 @@ export function createQueries(
     return (state.ticketCounter.get(deviceId) ?? 0) + 1;
   }
 
+  const productOrThrow = (productId: Id): Product => {
+    const p = state.products.get(productId);
+    if (!p) throw new KiloError('not_found', `product ${productId}`);
+    return p;
+  };
+
+  /** Proposals still waiting for the manager: the latest per product, not settled. */
+  function pendingProposals(): ProposalView[] {
+    const out: ProposalView[] = [];
+    for (const productId of state.proposalsByProduct.keys()) {
+      const id = latestProposalId(state, productId);
+      if (id === null || proposalStatus(state, id) !== 'pending') continue;
+      const v = proposalView(state, id, priceOf(productId));
+      if (v) out.push(v);
+    }
+    return out.sort(
+      (a, b) =>
+        cmp(a.proposedAt, b.proposedAt) ||
+        cmp(fold(a.productName), fold(b.productName)) ||
+        cmp(a.proposalId, b.proposalId),
+    );
+  }
+
+  function proposal(proposalId: Id): ProposalView | null {
+    const p = state.proposals.get(proposalId);
+    return p ? proposalView(state, proposalId, priceOf(p.productId)) : null;
+  }
+
+  /** Effective margin rule of a product (null if unknown), with the level of each field. */
+  function effectiveRule(productId: Id): EffectiveRule | null {
+    return effectiveRuleOf(state, productId);
+  }
+
+  /** Approach costs rate of a supplier, bps (default 0). */
+  function approachRate(supplierId: Id): number {
+    return approachBps(state, supplierId);
+  }
+
+  /** Minimum price TTC allowed by the floor for a cost (default: the last known cost). */
+  function minimumPrice(productId: Id, costMicros?: number): number | null {
+    productOrThrow(productId);
+    const cost = costMicros ?? referenceCost(state, productId) ?? 0;
+    return floorMinimum(state, productId, cost);
+  }
+
+  /** Unit costs seen at receiving (proposals, whatever their outcome), oldest first. */
+  function costHistory(productId: Id): CostPoint[] {
+    productOrThrow(productId);
+    const out: CostPoint[] = [];
+    for (const id of state.proposalsByProduct.get(productId) ?? []) {
+      const p = state.proposals.get(id)!;
+      if (p.costMicros <= 0) continue;
+      out.push({
+        at: state.proposalAt.get(id) ?? '',
+        proposalId: id,
+        costMicros: p.costMicros,
+        status: proposalStatus(state, id)!,
+        origin: p.origin,
+        deliveryId: p.deliveryId ?? null,
+      });
+    }
+    return out.sort((a, b) => cmp(a.at, b.at) || cmp(a.proposalId, b.proposalId));
+  }
+
+  /** Validated prices (snapshots) of a product with their real margin, oldest first. */
+  function priceHistory(productId: Id): PricePoint[] {
+    const p = productOrThrow(productId);
+    return (state.snapshotsByProduct.get(productId) ?? []).map((snap) => {
+      const m =
+        snap.costMicros > 0 ? realMarginPpm(snap.costMicros, snap.priceTtcMicros, p.vatBps) : null;
+      return {
+        snapshotId: snap.id,
+        at: snap.at,
+        priceTtcMicros: snap.priceTtcMicros,
+        costMicros: snap.costMicros,
+        origin: snap.origin,
+        realMarginPpm: m && m.ok ? m.value : null,
+      };
+    });
+  }
+
+  /**
+   * Real margin per ISO week (Europe/Paris) from sales and refunds, each line at the snapshot it
+   * was sold under (frozen price and cost). Revenue is excl. VAT.
+   */
+  function marginByWeek(productId: Id): WeekMargin[] {
+    productOrThrow(productId);
+    const weeks = new Map<string, WeekMargin>();
+    const at = (week: string): WeekMargin => {
+      let w = weeks.get(week);
+      if (!w)
+        weeks.set(
+          week,
+          (w = {
+            week,
+            revenueHtMicros: 0,
+            costMicros: 0,
+            marginMicros: 0,
+            marginPpm: null,
+            quantity: 0,
+            skippedLines: 0,
+          }),
+        );
+      return w;
+    };
+    const ht = (ttc: number, vatBps: number): number =>
+      Number(divRound(BigInt(ttc) * 10_000n, BigInt(10_000 + vatBps), 'halfEven'));
+    const costOf = (unitCost: number, quantity: number): number =>
+      Number(divRound(BigInt(unitCost) * BigInt(quantity), 1000n, 'halfEven'));
+    const usable = (line: Sale['lines'][number]) => {
+      if (line.kind === 'free' || line.kind === 'label_price' || line.kind === 'label_weight')
+        return null;
+      const snap = state.snapshots.get(line.priceSnapshotId);
+      return snap && snap.costMicros > 0 ? snap : null;
+    };
+    for (const rec of state.salesById.values()) {
+      for (const line of rec.sale.lines) {
+        if (line.productId !== productId) continue;
+        const w = at(isoWeek(parisDay(rec.sale.at)));
+        const snap = usable(line);
+        if (!snap) {
+          w.skippedLines++;
+          continue;
+        }
+        w.revenueHtMicros += ht(line.totalMicros, line.vatBps);
+        w.costMicros += costOf(snap.costMicros, line.quantity);
+        w.quantity += line.quantity;
+      }
+    }
+    for (const refunds of state.refundsBySale.values()) {
+      for (const r of refunds) {
+        const sale = state.salesById.get(r.saleId)?.sale;
+        if (!sale) continue;
+        for (const rl of r.lines) {
+          const line = sale.lines.find((l) => l.id === rl.saleLineId);
+          if (!line || line.productId !== productId) continue;
+          const snap = usable(line);
+          if (!snap) continue;
+          const w = at(isoWeek(r.businessDay));
+          w.revenueHtMicros -= ht(rl.amountMicros, line.vatBps);
+          w.costMicros -= costOf(snap.costMicros, rl.quantity);
+          w.quantity -= rl.quantity;
+        }
+      }
+    }
+    return [...weeks.values()]
+      .sort((a, b) => cmp(a.week, b.week))
+      .map((w) => {
+        const margin = w.revenueHtMicros - w.costMicros;
+        return {
+          ...w,
+          marginMicros: margin,
+          marginPpm:
+            w.revenueHtMicros > 0
+              ? Number(divRound(BigInt(margin) * 1_000_000n, BigInt(w.revenueHtMicros), 'halfEven'))
+              : null,
+        };
+      });
+  }
+
+  /** The print queue, in queue order. Optionally only the jobs of one status. */
+  function printQueue(filter: { status?: LabelJobStatus } = {}): PrintQueueItem[] {
+    const out: PrintQueueItem[] = [];
+    for (const j of orderedJobs(state)) {
+      const status = jobStatus(state, j);
+      if (filter.status && filter.status !== status) continue;
+      out.push({
+        id: j.id,
+        kind: jobKind(j),
+        productId: j.productId,
+        productName: state.products.get(j.productId)?.name ?? '',
+        lotId: j.lotId,
+        templateId: j.templateId,
+        priceSnapshotId: effectiveSnapshotId(state, j),
+        copies: j.copies ?? 1,
+        netGrams: j.netGrams ?? null,
+        status,
+        reason: status === 'blocked' ? PENDING_PRICE_REASON : null,
+        queuedAt: state.printJobAt.get(j.id)?.at ?? null,
+        printCount: state.printRecords.get(j.id)?.length ?? 0,
+      });
+    }
+    return out;
+  }
+
+  /** Every print and reprint of a job with the snapshot, template and values frozen at the time. */
+  function printRecords(jobId: Id): PrintRecord[] {
+    return [...(state.printRecords.get(jobId) ?? [])];
+  }
+
+  /** Active template of each kind (stored, else the shipped default). */
+  function labelTemplates(): Record<LabelKind, LabelTemplateConfig> {
+    return {
+      shelf: activeTemplate(state, 'shelf'),
+      weighed: activeTemplate(state, 'weighed'),
+      repack: activeTemplate(state, 'repack'),
+    };
+  }
+
   return {
+    printQueue,
+    printRecords,
+    labelTemplates,
+    pendingProposals,
+    proposal,
+    effectiveRule,
+    approachRate,
+    minimumPrice,
+    costHistory,
+    priceHistory,
+    marginByWeek,
     register,
     traceLot,
     traceSale,

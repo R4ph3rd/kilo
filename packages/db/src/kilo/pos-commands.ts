@@ -30,9 +30,12 @@ import {
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
 import type { DraftStore } from '../drafts.js';
-import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
+import { businessDayAt, computeDayZ, lastClosedDay, oldestUnclosedDay } from './day.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
+import { labelDraftsForPrice } from './label-queue.js';
+import { assertAboveFloor } from './price-commands.js';
+import { floorOverflows, referenceCost } from './pricing.js';
 import { dayKey, type KiloState } from './state.js';
 
 export interface PosDeps {
@@ -315,6 +318,8 @@ export function createPosCommands(deps: PosDeps) {
     if (draft.id !== undefined) {
       const prior = s.abandonedByTicket.get(draft.id);
       if (prior) return prior;
+      // R3-F1: an id that was already sold has its outcome; writing nothing, returns null.
+      if (s.salesById.has(draft.id)) return null;
     }
     const now = clock();
     // FISCAL: a recovered ticket is priced and dated at the time it was opened, while that day
@@ -322,10 +327,17 @@ export function createPosCommands(deps: PosDeps) {
     // The event's own write time stays the append time (hash chain order is untouched).
     let pricedAt = now;
     let businessDay = businessDayAt(s, deviceId, now);
-    if (openedAt !== undefined && !Number.isNaN(new Date(openedAt).getTime()) && openedAt <= now) {
-      const day = parisDay(openedAt);
-      if (!s.closures.has(dayKey(deviceId, day))) {
-        pricedAt = openedAt;
+    // R3-F6: instants are compared as parsed values, never as strings. An empty or
+    // unparsable openedAt is not recorded and the ticket falls back to the recovery time.
+    const openedMs = openedAt === undefined ? Number.NaN : Date.parse(openedAt);
+    const usableOpenedAt = Number.isFinite(openedMs) && openedAt !== undefined && openedAt !== '';
+    if (usableOpenedAt && openedMs <= Date.parse(now)) {
+      const iso = new Date(openedMs).toISOString();
+      const day = parisDay(iso);
+      // R3-F2: never before the last closed day of the device (closures stay in order).
+      const last = lastClosedDay(s, deviceId);
+      if (!s.closures.has(dayKey(deviceId, day)) && (last === null || day > last)) {
+        pricedAt = iso;
         businessDay = day;
       }
     }
@@ -351,7 +363,7 @@ export function createPosCommands(deps: PosDeps) {
           lines: pd.lines,
           totalMicros: pd.totals.totalMicros,
           reason,
-          ...(openedAt !== undefined ? { openedAt } : {}),
+          ...(usableOpenedAt ? { openedAt } : {}),
         },
       },
     ]);
@@ -587,12 +599,27 @@ export function createPosCommands(deps: PosDeps) {
     },
 
     /** Manager only: a manual price, as `price.proposed` then `price.validated` (origin manual). */
-    setManualPrice(productId: Id, priceTtcMicros: number): Promise<PriceSnapshot> {
+    setManualPrice(
+      productId: Id,
+      priceTtcMicros: number,
+      opts?: { costMicros?: number },
+    ): Promise<PriceSnapshot> {
       return command(async (s) => {
         need(s, 'price.validate');
         if (!s.products.has(productId)) throw new KiloError('not_found', `product ${productId}`);
         if (!Number.isSafeInteger(priceTtcMicros) || priceTtcMicros <= 0)
           bad('priceTtcMicros must be a positive integer');
+        if (priceTtcMicros % 10_000 !== 0) bad('priceTtcMicros must be in whole cents');
+        // Same floor as every other save. The cost is the parcel cost when the caller passes one
+        // (per sale unit, loss and approach included), else the last known cost of the product.
+        if (opts?.costMicros !== undefined) {
+          const c = opts.costMicros;
+          if (typeof c !== 'number' || !Number.isSafeInteger(c) || c <= 0)
+            bad('costMicros must be a positive integer');
+          if (floorOverflows(s, productId, c)) bad('costMicros is too large');
+        }
+        const knownCost = opts?.costMicros ?? referenceCost(s, productId) ?? 0;
+        assertAboveFloor(s, productId, knownCost, priceTtcMicros);
         const proposalId = makeId();
         const snapshotId = makeId();
         const at = clock();
@@ -603,7 +630,7 @@ export function createPosCommands(deps: PosDeps) {
             payload: {
               proposalId,
               productId,
-              costMicros: micros(0),
+              costMicros: micros(knownCost),
               priceTtcMicros: micros(priceTtcMicros),
               unitPriceMicros: micros(priceTtcMicros),
               origin: 'manual',
@@ -614,6 +641,7 @@ export function createPosCommands(deps: PosDeps) {
             actor,
             payload: { proposalId, snapshotId, productId, validFrom: at },
           },
+          ...labelDraftsForPrice(s, productId, snapshotId, actor, makeId),
         ]);
         return s.snapshots.get(snapshotId) as PriceSnapshot;
       });

@@ -450,8 +450,9 @@ describe('drawer, manual price, containers', () => {
     const snap = await m.kilo.setManualPrice('pk', 2_800_000);
     expect(snap).toMatchObject({ productId: 'pk', priceTtcMicros: 2_800_000, origin: 'manual' });
     expect((await m.kilo.queries.priceOf('pk'))!.id).toBe(snap.id);
-    const types = (await m.store.all()).slice(-2).map((e) => e.type);
-    expect(types).toEqual(['price.proposed', 'price.validated']);
+    const types = (await m.store.all()).slice(-3).map((e) => e.type);
+    // The validation also queues the shelf label to redo (K-PRC-004).
+    expect(types).toEqual(['price.proposed', 'price.validated', 'label.queued']);
     await expect(m.kilo.setManualPrice('zzz', 1)).rejects.toMatchObject({ code: 'not_found' });
     await expect(m.kilo.setManualPrice('pk', 0)).rejects.toMatchObject({ code: 'invalid_input' });
     const c = await setup('cashier');
@@ -687,6 +688,15 @@ describe('one outcome per ticket id (R2-F2 backstop)', () => {
   });
 });
 
+describe('abandon of a sold id (R3-F1)', () => {
+  it('writes nothing and returns null for an id already sold', async () => {
+    const { kilo, store } = await setup();
+    await kilo.completeSale({ id: 'S1', lines: [unit(1000)], payments: cash(2_500_000) });
+    expect(await kilo.abandonTicket({ id: 'S1', lines: [unit(1000)] }, 'late')).toBeNull();
+    expect(await store.byType('sale.abandoned')).toHaveLength(0);
+  });
+});
+
 describe('recovered ticket dating (R2-F6)', () => {
   const lost = (id: string, openedAt: string): Pick<DraftStore, 'loadOpen' | 'clearOpen'> => ({
     loadOpen: async () => ({ id, openedAt, draft: { id, lines: [unit(2000)] } }),
@@ -721,6 +731,37 @@ describe('recovered ticket dating (R2-F6)', () => {
     expect(p.businessDay).toBe('2026-03-11');
     const z = await kilo.closeDay(0, 0);
     expect([z.day, z.z.abandonedCount]).toEqual(['2026-03-11', 1]);
+  });
+
+  it('never dates a ticket before the last closed day (R3-F2, probe Q1)', async () => {
+    const { kilo, store, ctl } = await setup();
+    ctl.now = '2026-03-11T10:00:00Z';
+    await kilo.completeSale({ id: 'S11', lines: [unit(1000)], payments: cash(2_500_000) });
+    await kilo.closeDay(0, 0);
+    ctl.now = '2026-03-12T08:00:00Z';
+    const e = await kilo.recoverOpenTicket(lost('L5', '2026-03-10T09:30:00Z'));
+    expect((e!.payload as { businessDay: string }).businessDay).toBe('2026-03-12');
+    await kilo.closeDay(0, 0);
+    const days = (await store.byType('day.closed')).map((c) => (c.payload as { day: string }).day);
+    expect(days).toEqual([...days].sort());
+  });
+
+  it('compares openedAt as an instant, not a string (R3-F6)', async () => {
+    const { kilo, ctl } = await setup();
+    ctl.now = '2026-03-11T21:45:00Z';
+    await kilo.setManualPrice('pk', 3_000_000);
+    ctl.now = '2026-03-11T22:00:00Z';
+    // 21:30Z written with an offset: a string compare puts it after "22:00" and rejects it
+    const e = await kilo.recoverOpenTicket(lost('L6', '2026-03-11T23:30:00+02:00'));
+    expect((e!.payload as { totalMicros: number }).totalMicros).toBe(5_000_000);
+  });
+
+  it('an empty openedAt is recorded at the recovery time', async () => {
+    const { kilo, ctl } = await setup();
+    ctl.now = '2026-03-11T08:00:00Z';
+    const e = await kilo.recoverOpenTicket(lost('L7', ''));
+    const p = e!.payload as { businessDay: string; openedAt?: string };
+    expect([p.businessDay, p.openedAt]).toEqual(['2026-03-11', undefined]);
   });
 
   it('an unusable openedAt falls back to the recovery time', async () => {

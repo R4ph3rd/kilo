@@ -34,6 +34,8 @@ export interface Product {
   dlcKind: DlcKind;
   /** In-store weighed-label item code (1 to 13 digits), unique per store. */
   itemCode?: string;
+  /** Expected loss (freinte), bps in [0, 10000). Absent means 0. Feeds the cost of the product. */
+  lossBps?: Bps;
 }
 
 export interface SupplierProduct {
@@ -237,14 +239,6 @@ export interface PosTile {
   reason: string | null;
 }
 
-export interface LabelTemplate {
-  id: Id;
-  name: string;
-  widthMm: number;
-  heightMm: number;
-  body: string;
-}
-
 export type PrintStatus = 'queued' | 'printed' | 'failed';
 
 export interface PrintJob {
@@ -254,6 +248,14 @@ export interface PrintJob {
   priceSnapshotId: Id;
   lotId: Id | null;
   status: PrintStatus;
+  /** Label kind. Absent on jobs queued before M3: read as `shelf`. */
+  kind?: 'shelf' | 'weighed' | 'repack';
+  /** Number of copies. Absent: 1. */
+  copies?: number;
+  /** Net weight in grams as read from the scale (weighed and repack jobs). Never altered. */
+  netGrams?: number;
+  /** Ingredients text (repack jobs). */
+  ingredients?: string;
 }
 
 export interface User {

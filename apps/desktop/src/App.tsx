@@ -19,7 +19,7 @@ import { RecoveryContext } from './app/recovery';
 import { PrintProvider, usePrint } from './app/print';
 import { ASIDE_ID } from './app/aside';
 import type { Devices } from './app/services';
-import { ServicesProvider, useServices } from './app/services';
+import { ServicesProvider, useKiloQuery, useServices } from './app/services';
 import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
 import { canOpen } from './app/access';
@@ -29,11 +29,12 @@ import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
 import { RegisterScreen } from './features/register/RegisterScreen';
 import { ClosingScreen } from './features/pos/ClosingScreen';
-import { PricesScreen } from './features/pos/PricesScreen';
+import { PricingScreen } from './features/pricing/PricingScreen';
 import { ReturnsScreen } from './features/pos/ReturnsScreen';
 import { SaleScreen } from './features/pos/SaleScreen';
 import { TicketPrintView } from './features/pos/TicketPrintView';
 import { StockScreen } from './features/stock/StockScreen';
+import { LabelsScreen } from './features/labels/LabelsScreen';
 
 const ICONS: Record<Route, IconName> = {
   sale: 'grid',
@@ -64,7 +65,8 @@ function Section({ route }: { route: Route }) {
   if (route === 'sale') return <SaleScreen />;
   if (route === 'returns') return <ReturnsScreen />;
   if (route === 'closing') return <ClosingScreen />;
-  if (route === 'prices') return <PricesScreen />;
+  if (route === 'prices') return <PricingScreen />;
+  if (route === 'labels') return <LabelsScreen />;
   return (
     <EmptyState icon={ICONS[route]} title={t(`empty.${route}.title` as MessageKey)}>
       {t(`empty.${route}.body` as MessageKey)}
@@ -79,6 +81,7 @@ function Shell() {
   const { session, kilo, drafts } = useServices();
   const { printing, ticket } = usePrint();
   useTheme();
+  const pendingPrices = useKiloQuery(async (k) => (await k.queries.pendingProposals()).length);
   // Once after sign-in: an open ticket left by a crash or a reload is recorded as abandoned.
   // The sections wait for it (a local read, never the network) so it cannot meet a new ticket.
   const [recovered, setRecovered] = useState(false);
@@ -108,7 +111,14 @@ function Shell() {
   return (
     <RecoveryContext.Provider value={ready}>
       <PageLayout
-        nav={<SideNav items={items} active={route} onSelect={(id) => navigate(id as Route)} />}
+        nav={
+          <SideNav
+            items={items}
+            active={route}
+            badges={pendingPrices ? { prices: pendingPrices } : undefined}
+            onSelect={(id) => navigate(id as Route)}
+          />
+        }
         aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
         top={
           <TopBar

@@ -1,4 +1,6 @@
 import {
+  computePrice,
+  costChangeProposesRounded,
   decodeScan,
   isItemCode,
   type SettingValue,
@@ -32,12 +34,15 @@ import {
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
+import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
+import { createLabelCommands } from './label-commands.js';
 import { createPosCommands } from './pos-commands.js';
+import { createPriceCommands } from './price-commands.js';
+import { approachBps, effectiveRule, referenceCost } from './pricing.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState, projectionVersion } from './state.js';
 
-/** Placeholder until pricing (M2) produces snapshots; labels reference the latest one when any. */
-export const NO_SNAPSHOT = 'pending';
+export { NO_SNAPSHOT } from './label-queue.js';
 export const DEFAULT_SHELF_TEMPLATE = 'shelf-default';
 
 export { KiloError, type KiloErrorCode } from './errors.js';
@@ -76,7 +81,12 @@ export interface CreateSupplierInput {
   siret?: string | null;
   leadTimeDays?: number | null;
 }
-export type CreateProductInput = Omit<Product, 'id' | 'defaultOrigin' | 'dlcKind' | 'vatBps'> & {
+export type CreateProductInput = Omit<
+  Product,
+  'id' | 'defaultOrigin' | 'dlcKind' | 'vatBps' | 'lossBps'
+> & {
+  /** Expected loss in bps, [0, 10000). Default 0. */
+  lossBps?: number;
   /** Basis points, e.g. 550. */
   vatBps: number;
   defaultOrigin?: string | null;
@@ -184,6 +194,12 @@ function optInt(v: unknown, name: string): number | null {
   return v;
 }
 
+function lossRate(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0 || v >= 10_000)
+    bad('lossBps must be an integer in [0, 10000)');
+  return v;
+}
+
 function itemCodeFree(s: KiloState, code: string, self: Id | null): void {
   const owner = s.productByItemCode.get(code);
   if (owner !== undefined && owner !== self)
@@ -274,6 +290,63 @@ export function createKilo(config: KiloConfig) {
       throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
   }
 
+  /**
+   * Price proposal of one delivery line (never a validation): when the product has no validated
+   * price, or its unit cost moved by more than 3 % from the reference cost.
+   */
+  function proposeFor(
+    s: KiloState,
+    supplierId: Id,
+    deliveryId: Id,
+    product: Product,
+    line: DeliveryLine,
+    quantity: number,
+    proposedNow: Map<Id, number>,
+  ): EventDraft | null {
+    const rule = effectiveRule(s, product.id);
+    if (!rule) return null;
+    const parcelPriceHt = line.priceMicros * line.packCount;
+    if (!Number.isSafeInteger(parcelPriceHt)) return null;
+    const priced = computePrice({
+      parcelPriceHt: micros(parcelPriceHt),
+      approachBps: bps(approachBps(s, supplierId)),
+      netQty: quantity,
+      lossBps: bps(product.lossBps ?? 0),
+      targetMarginBps: bps(rule.targetMarginBps),
+      vatBps: product.vatBps,
+      stepMicros: micros(rule.stepMicros),
+    });
+    // Overflow or invalid values: no proposal for this line, the delivery validation goes on.
+    if (!priced.ok) return null;
+    const { cost, roundedTtc } = priced.value;
+    const already = proposedNow.get(product.id);
+    const reference = already ?? referenceCost(s, product.id);
+    const hasPrice = s.latestSnapshotByProduct.has(product.id);
+    let propose: boolean;
+    if (already === undefined && !hasPrice) propose = true;
+    else if (reference === null) propose = true;
+    else {
+      // Both costs are rounded to 1 micro: the rounded rule keeps an exact 3 % from proposing.
+      const change = costChangeProposesRounded(micros(reference), cost);
+      propose = change.ok ? change.value : true;
+    }
+    if (!propose) return null;
+    proposedNow.set(product.id, cost);
+    return {
+      type: 'price.proposed',
+      actor,
+      payload: {
+        proposalId: makeId(),
+        productId: product.id,
+        costMicros: cost,
+        priceTtcMicros: roundedTtc,
+        unitPriceMicros: roundedTtc,
+        origin: 'delivery',
+        deliveryId,
+      },
+    };
+  }
+
   function openDeliveryOf(s: KiloState, id: Id) {
     const d = s.deliveries.get(id);
     if (!d) throw new KiloError('not_found', `delivery ${id}`);
@@ -362,6 +435,7 @@ export function createKilo(config: KiloConfig) {
           if (!isItemCode(input.itemCode)) bad('itemCode must be 1 to 13 digits');
           itemCodeFree(s, input.itemCode, null);
         }
+        if (input.lossBps !== undefined) lossRate(input.lossBps);
         const product: Product = {
           id: makeId(),
           name: nonEmpty(input.name, 'name'),
@@ -373,9 +447,29 @@ export function createKilo(config: KiloConfig) {
           defaultOrigin: input.defaultOrigin ?? null,
           dlcKind,
           ...(input.itemCode !== undefined ? { itemCode: input.itemCode } : {}),
+          ...(input.lossBps !== undefined ? { lossBps: bps(input.lossBps) } : {}),
         };
         await emit([{ type: 'product.created', actor, payload: { product } }]);
         return product;
+      });
+    },
+
+    /** Manager only. Expected loss (freinte) of a product in bps, [0, 10000), via `product.updated`. */
+    saveProductLoss(productId: Id, lossBps: number): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        lossRate(lossBps);
+        if ((p.lossBps ?? 0) === lossBps) return p;
+        await emit([
+          {
+            type: 'product.updated',
+            actor,
+            payload: { productId, changes: { lossBps: bps(lossBps) } },
+          },
+        ]);
+        return s.products.get(productId)!;
       });
     },
 
@@ -636,6 +730,8 @@ export function createKilo(config: KiloConfig) {
         for (const a of s.aliasContext())
           if (a.supplierId === delivery.supplierId) knownAliases.add(a.code);
         const pricedNow = new Map<Id, number>();
+        /** Unit cost proposed on in this delivery, per product. */
+        const proposedNow = new Map<Id, number>();
 
         for (const { line, sp, product, needsInternalLot, quantity } of plans) {
           const lotId = makeId();
@@ -730,6 +826,16 @@ export function createKilo(config: KiloConfig) {
               },
             });
           }
+          const proposal = proposeFor(
+            s,
+            delivery.supplierId,
+            deliveryId,
+            product,
+            line,
+            quantity,
+            proposedNow,
+          );
+          if (proposal) drafts.push(proposal);
           drafts.push({
             type: 'label.queued',
             actor,
@@ -741,6 +847,8 @@ export function createKilo(config: KiloConfig) {
                 priceSnapshotId: s.latestSnapshotByProduct.get(product.id) ?? NO_SNAPSHOT,
                 lotId,
                 status: 'queued',
+                kind: 'shelf',
+                copies: 1,
               },
             },
           });
@@ -781,6 +889,7 @@ export function createKilo(config: KiloConfig) {
         const lot = s.lots.get(input.lotId);
         if (!lot) throw new KiloError('not_found', `lot ${input.lotId}`);
         const qty = posInt(input.qty, 'qty');
+        const refill = labelDraftForRefill(s, lot.productId, lot.id, actor, makeId);
         const [e] = await emit([
           {
             type: 'container.filled',
@@ -795,6 +904,7 @@ export function createKilo(config: KiloConfig) {
               },
             },
           },
+          ...(refill ? [refill] : []),
         ]);
         return e!;
       });
@@ -920,9 +1030,33 @@ export function createKilo(config: KiloConfig) {
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
   });
 
+  const price = createPriceCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
+  const labels = createLabelCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   return {
     ...commands,
     ...pos,
+    ...price,
+    ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),

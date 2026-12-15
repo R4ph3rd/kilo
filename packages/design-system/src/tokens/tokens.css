@@ -109,6 +109,24 @@
   --text-label: 600 15px/20px var(--font-sans); /* Buttons, field labels, tile names. */
   --text-caption: 500 14px/18px var(--font-sans); /* Metadata: lot, supplier, unit price. Smallest running text at the till. */
   --text-overline: 700 12px/16px var(--font-sans); /* Uppercase badges only. */
+  /* Font sizes alone, same values as the --text-* shorthands, for rules that set size without the full shorthand. */
+  --text-size-display-xl: 64px;
+  --text-size-display-lg: 44px;
+  --text-size-title: 30px;
+  --text-size-heading: 22px;
+  --text-size-body-lg: 18px;
+  --text-size-body: 16px;
+  --text-size-label: 15px;
+  --text-size-caption: 14px;
+  --text-size-overline: 12px;
+  /* Legacy sizes of the hand-off that are not on the scale. Kept only to reproduce its visual output (R-M1). Do not use in new code. */
+  --text-size-legacy-13: 13px;
+  --text-size-legacy-17: 17px;
+  --text-size-legacy-20: 20px;
+  --text-size-legacy-24: 24px;
+  --text-size-legacy-26: 26px;
+  --text-size-legacy-52: 52px; /* Shelf label price. */
+  --text-size-legacy-88: 88px; /* Tile art letter. */
 }
 .display-xl {
   font-family: var(--font-display);

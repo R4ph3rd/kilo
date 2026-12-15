@@ -1,6 +1,8 @@
+import type { LabelDocument } from '../labels/document.js';
+import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
 import type { ZTotals } from '../pos/closing.js';
-import type { Grams, MilliUnits } from '../quantity.js';
+import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
   CodeAlias,
   Container,
@@ -30,6 +32,8 @@ export interface PinCredential {
   /** Hex, 32 bytes. */
   hash: string;
 }
+
+export type PriceRuleLevel = 'product' | 'category' | 'store';
 
 export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
 
@@ -72,6 +76,22 @@ export interface EventPayloads {
     priceTtcMicros: Micros;
     unitPriceMicros: Micros;
     origin: string;
+    /** Delivery that triggered the proposal (origin `delivery`). Absent on older events. */
+    deliveryId?: Id | null;
+    /** Proposal this one replaces when the manager adjusted the price. Absent otherwise. */
+    adjustsProposalId?: Id | null;
+  };
+  /**
+   * A margin rule at one level. `targetId` is the product id (level product), the category name
+   * (level category) or null (level store). The latest write per (level, targetId) wins.
+   */
+  'price_rule.set': {
+    level: PriceRuleLevel;
+    targetId: string | null;
+    targetMarginBps: Bps;
+    floorMarginBps: Bps;
+    /** Rounding step, micro-EUR (50 000 or 100 000). Absent: inherit from the next level. */
+    stepMicros?: Micros | null;
   };
   'price.validated': { proposalId: Id; snapshotId: Id; productId: Id; validFrom: IsoDate };
   'price.rejected': { proposalId: Id; reason: string | null };
@@ -118,7 +138,28 @@ export interface EventPayloads {
   };
   'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
   'label.queued': { job: PrintJob };
-  'label.printed': { jobId: Id };
+  /**
+   * Binds a queued job to a validated price snapshot (a `NO_SNAPSHOT` job whose price was pending).
+   * The job's effective snapshot is the binding when there is one. Written by the price validation
+   * commands, in the same append as `price.validated`.
+   */
+  'label.bound': { jobId: Id; snapshotId: Id };
+  /**
+   * A label job went to the printer. `document` and `template` freeze exactly what was printed
+   * (invariant 3); `snapshotId` is the price snapshot it came from. A reprint carries
+   * `reprint: true` and repeats the original values. All new fields are absent on older events.
+   */
+  'label.printed': {
+    jobId: Id;
+    snapshotId?: Id;
+    templateId?: Id;
+    template?: LabelTemplateConfig;
+    document?: LabelDocument;
+    copies?: number;
+    reprint?: boolean;
+  };
+  /** Stored label template. The latest save per kind is the active one (defaults otherwise). */
+  'label_template.saved': { template: LabelTemplateConfig };
   'user.created': { user: User; credential?: PinCredential };
   'user.pin_changed': { userId: Id; credential: PinCredential };
   'settings.changed': { key: string; value: string | number | boolean | null };
@@ -142,6 +183,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'container.filled': true,
   'stock.moved': true,
   'price.proposed': true,
+  'price_rule.set': true,
   'price.validated': true,
   'price.rejected': true,
   'sale.completed': true,
@@ -151,7 +193,9 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'day.closed': true,
   'month.closed': true,
   'label.queued': true,
+  'label.bound': true,
   'label.printed': true,
+  'label_template.saved': true,
   'user.created': true,
   'user.pin_changed': true,
   'settings.changed': true,

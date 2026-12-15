@@ -13,6 +13,7 @@ import {
   eur,
 } from '@kilo/design-system';
 import { LOW_STOCK_PREFIX, POS_WEIGHED_LAYOUT_KEY, decodeLowStock, lowStockKey } from '@kilo/core';
+import { KiloError } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -55,7 +56,15 @@ export function PricesScreen() {
       setError(null);
       setToast(done);
     } catch (e) {
-      setError(errorMessage(e));
+      const min = e instanceof KiloError ? e.data?.minimumMicros : undefined;
+      setError(
+        e instanceof KiloError && e.code === 'below_floor' && min !== undefined
+          ? t('pricing.floor', {
+              min: eur(min),
+              unit: selected.product.saleUnit === 'kg' ? t('pos.unit.kg') : t('pos.unit.piece'),
+            })
+          : errorMessage(e),
+      );
     }
   };
   const tare = parseMilli(cTare);

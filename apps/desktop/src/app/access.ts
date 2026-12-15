@@ -10,7 +10,7 @@ const SECTION_ACTION: Record<Route, Action> = {
   reception: 'receive',
   stock: 'receive',
   prices: 'price.validate',
-  labels: 'price.validate',
+  labels: 'label.print',
   register: 'register.export',
   settings: 'settings',
 };

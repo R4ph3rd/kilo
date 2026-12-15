@@ -3,6 +3,7 @@
 - M1 Platform and receiving: DONE. Round 2 APPROVE; merged to `main` 2026-12-15 (CI run 49540781496 green, human packet `docs/reviews/m1-receiving-human-packet.md`).
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
+- M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main. Next: M4.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
@@ -82,3 +83,26 @@ Question from K-RCV-004: may the receiver role access Étiquettes? Default: mana
 ## Resume notes
 
 - 2026-12-15 ~06:00 UTC: 5-hour usage limit reached; resumed 07:03 UTC. Restart reminders scheduled every 5 h while work remains.
+
+## M3 tasks
+
+| ID | Owner | Model | State |
+| --- | --- | --- | --- |
+| K-ANA-004 | analysis-agent | sonnet | DONE (71d6344) |
+| K-PLT-034 | backend-builder | sonnet | DONE (031ee92, restored 345329b) |
+| K-PRC-002 | backend-builder | sonnet | DONE (c93d27e) |
+| K-PRC-001 | backend-builder | sonnet | DONE (7bc5cc2) |
+| K-DSY-012 | design-system-agent | sonnet | DONE (1f78706) |
+| K-PRC-003 | backend-builder | sonnet | DONE (8f45c42) |
+| K-POS-020 | frontend-builder | sonnet | DONE (7e87984) |
+| K-PRC-004 | backend-builder | sonnet | DONE (690fdc8) |
+| K-PRC-005 | frontend-builder | sonnet | DONE (f3bc8cd) |
+| K-PRC-006 | frontend-builder | sonnet | DONE (c4f8cdb) |
+| K-PRC-008 | backend-builder | sonnet | DONE (b4128b0) |
+| K-DSY-013 | design-system-agent | sonnet | DONE (307072e) |
+| K-PRC-009 | frontend-builder | sonnet | DONE (a8b6d22) |
+| K-PRC-007 | frontend-builder | sonnet | DONE (05b3221) |
+| K-PRC-010 | frontend-builder | sonnet | DONE (39fd194) |
+
+M3 notes: a stale preview server from a finished agent's worktree held port 4173, so e2e runs between the K-PRC-005 and K-PRC-007 merges reused an old build; stopped, and the full e2e reran green on a fresh build. Briefs now tell agents to stop preview servers they start.
+
