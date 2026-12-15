@@ -40,6 +40,7 @@ import {
   cancelLine,
   discountPreview,
   emptyDraft,
+  layoutKind,
   pinnedOf,
   previewDraft,
   readPos,
@@ -532,7 +533,10 @@ export function SaleScreen() {
               <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
                 <small className="caption">{t('pos.zone.dynamic.later')}</small>
               </Panel>
-              <Panel title={t('pos.zone.catalogue')}>
+              <Panel
+                title={t('pos.zone.catalogue')}
+                data-testid={`catalogue-${layoutKind(data)}-labels`}
+              >
                 <Stack gap={3}>
                   <CategoryTabs
                     categories={[t('pos.category.all'), ...data.categories]}

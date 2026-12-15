@@ -50,6 +50,7 @@ import {
   type IdentityStore,
   type SyncSettings,
 } from './identity';
+import { publishTestHook } from './testHook';
 
 export type { DeviceIdentity, SyncSettings };
 
@@ -320,6 +321,9 @@ export function ServicesProvider({
         : null,
     [current, user, actor, deviceId, clock],
   );
+  useEffect(() => {
+    if (current) publishTestHook({ store: current, kilo, scale: devices.scale });
+  }, [current, kilo, devices.scale]);
   const lookupValue = useMemo(() => lookup ?? defaultLookup(), [lookup]);
 
   const paired = settings.token !== '' && settings.url !== '';
