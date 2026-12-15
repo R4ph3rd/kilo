@@ -1,24 +1,25 @@
 import {
   Button,
-  Banner,
   EmptyState,
-  Inline,
   PageLayout,
   SideNav,
   Stack,
-  Toggle,
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { EventStore, ProductLookup } from '@kilo/db';
+import type { EventStore, ProductLookup, SyncTransport } from '@kilo/db';
+import type { User } from '@kilo/core';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
 import { PrintProvider, usePrint } from './app/print';
 import { ServicesProvider, useServices } from './app/services';
-import { storybookUrl } from './app/storybook';
-import { SyncProvider, useSync } from './app/sync';
+import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
+import { canOpen } from './app/access';
+import { AuthGate } from './features/auth/AuthGate';
+import { StorageError } from './features/auth/StorageError';
+import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
 import { RegisterScreen } from './features/register/RegisterScreen';
 import { StockScreen } from './features/stock/StockScreen';
@@ -33,35 +34,17 @@ const ICONS: Record<Route, IconName> = {
   settings: 'settings',
 };
 
-function Settings() {
-  const t = useT();
-  const { theme, setTheme } = useTheme();
-  const storybook = storybookUrl();
-  return (
-    <Stack gap={6}>
-      <Toggle
-        label={t('settings.theme.dark')}
-        checked={theme === 'dark'}
-        onChange={(on) => setTheme(on ? 'dark' : 'light')}
-      />
-      {storybook && (
-        <Inline align="start">
-          <Button
-            variant="secondary"
-            iconEnd="external"
-            onClick={() => window.open(storybook, '_blank', 'noopener')}
-          >
-            {t('settings.storybook')}
-          </Button>
-        </Inline>
-      )}
-    </Stack>
-  );
-}
-
 function Section({ route }: { route: Route }) {
   const t = useT();
-  if (route === 'settings') return <Settings />;
+  const { session } = useServices();
+  if (!session.user || !canOpen(session.user.role, route)) {
+    return (
+      <EmptyState icon="lock" title={t('auth.denied.title')}>
+        {t('auth.denied.body')}
+      </EmptyState>
+    );
+  }
+  if (route === 'settings') return <SettingsScreen />;
   if (route === 'reception') return <ReceivingScreen />;
   if (route === 'stock') return <StockScreen />;
   if (route === 'register') return <RegisterScreen />;
@@ -76,10 +59,11 @@ function Shell() {
   const t = useT();
   const route = useRoute();
   const sync = useSync();
-  const { error, retry } = useServices();
+  const { session } = useServices();
   const { printing } = usePrint();
   useTheme();
-  const items = ROUTES.map((id) => ({
+  const role = session.user?.role;
+  const items = ROUTES.filter((id) => role !== undefined && canOpen(role, id)).map((id) => ({
     id,
     label: t(`nav.${id}` as MessageKey),
     icon: ICONS[id],
@@ -93,22 +77,18 @@ function Shell() {
         <TopBar
           title={t(`nav.${route}` as MessageKey)}
           store={t('app.store')}
-          user={t('app.user')}
+          user={session.user?.name}
           sync={sync.state}
           pending={sync.pending}
-        />
+        >
+          <Button variant="ghost" icon="log-out" onClick={session.signOut}>
+            {t('auth.logout')}
+          </Button>
+        </TopBar>
       }
     >
       <Stack gap={4}>
-        {error && (
-          <Banner
-            tone="danger"
-            title={t('storage.error.title')}
-            action={<Button onClick={retry}>{t('storage.error.retry')}</Button>}
-          >
-            {t('storage.error.body', { reason: error })}
-          </Banner>
-        )}
+        <StorageError />
         <Section route={route} />
       </Stack>
     </PageLayout>
@@ -119,18 +99,33 @@ export function App({
   store,
   lookup,
   clock,
+  initialUser,
+  transport,
+  device,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
   clock?: () => string;
+  /** Test hook: start with this user signed in. */
+  initialUser?: User;
+  /** Test hook: replaces the HTTP sync transport. */
+  transport?: SyncTransport;
+  device?: string;
 }) {
   return (
-    <ServicesProvider store={store} lookup={lookup} clock={clock}>
-      <SyncProvider>
-        <PrintProvider>
+    <ServicesProvider
+      store={store}
+      lookup={lookup}
+      clock={clock}
+      initialUser={initialUser}
+      transport={transport}
+      device={device}
+    >
+      <PrintProvider>
+        <AuthGate>
           <Shell />
-        </PrintProvider>
-      </SyncProvider>
+        </AuthGate>
+      </PrintProvider>
     </ServicesProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { createKilo, MemoryEventStore, type Kilo, type ProductLookup } from '@kilo/db';
+import type { User } from '@kilo/core';
 import { App } from '../App';
 
 export const CLOCK = () => '2026-01-05T09:00:00.000Z';
@@ -18,9 +19,17 @@ const OFFLINE: ProductLookup = {
   lookup: async () => ({ status: 'unavailable', reason: 'offline' }),
 };
 
-export function renderApp(store: MemoryEventStore, route: string, lookup: ProductLookup = OFFLINE) {
+export const MANAGER: User = { id: 'u-manager', name: 'Gérant', role: 'manager' };
+
+/** Renders the app with a user already signed in (defaults to a manager). */
+export function renderApp(
+  store: MemoryEventStore,
+  route: string,
+  lookup: ProductLookup = OFFLINE,
+  user: User | undefined = MANAGER,
+) {
   window.location.hash = `#/${route}`;
-  return render(<App store={store} lookup={lookup} clock={CLOCK} />);
+  return render(<App store={store} lookup={lookup} clock={CLOCK} initialUser={user} />);
 }
 
 const GS = '\x1d';
