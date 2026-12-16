@@ -1,4 +1,11 @@
-import type { CashDrawer, LabelPrinter, ScaleReader, TicketPrinter, User } from '@kilo/core';
+import type {
+  CashDrawer,
+  LabelPrinter,
+  ScaleReader,
+  Signer,
+  TicketPrinter,
+  User,
+} from '@kilo/core';
 import {
   CachedLookup,
   createKilo,
@@ -50,6 +57,12 @@ import {
   type IdentityStore,
   type SyncSettings,
 } from './identity';
+import {
+  createArchiveClient,
+  type ArchiveClient,
+  type ArchiveFetch,
+} from '../features/compliance/archives';
+import { loadOrCreateSigner, type KeyPairStore } from './signer';
 import { publishTestHook } from './testHook';
 
 export type { DeviceIdentity, SyncSettings };
@@ -120,6 +133,14 @@ export interface Services {
   syncConfigured: boolean;
   /** Runs one push and pull cycle now. Never throws. */
   syncNow: () => Promise<void>;
+  /** FISCAL: state of the register signing key. `unavailable`: closures stay unsigned. */
+  signerState: 'loading' | 'ready' | 'unavailable';
+  /** Server archive client; null while the device is not paired. */
+  archives: ArchiveClient | null;
+  /** JET: a wrong PIN, recorded before any user is signed in. Never carries the PIN. Never throws. */
+  recordFailedPin: (userId: string | null) => Promise<void>;
+  /** JET: an application error (kind and short detail). Best effort, never throws. */
+  reportError: (kind: string, detail: string) => Promise<void>;
 }
 
 const offlineLookup: ProductLookup = {
@@ -155,6 +176,10 @@ const ServicesContext = createContext<Services>({
   unpair: () => {},
   syncConfigured: false,
   syncNow: async () => {},
+  signerState: 'unavailable',
+  archives: null,
+  recordFailedPin: async () => {},
+  reportError: async () => {},
 });
 
 const SYNC_INTERVAL_MS = 15_000;
@@ -200,6 +225,9 @@ export function ServicesProvider({
   clock,
   devices: injectedDevices,
   drafts: injectedDrafts,
+  signer: injectedSigner,
+  keyStore,
+  archiveFetch,
   children,
 }: {
   store?: EventStore;
@@ -222,6 +250,12 @@ export function ServicesProvider({
   devices?: Partial<Devices>;
   /** Replaces the IndexedDB draft store (tests). */
   drafts?: DraftStore;
+  /** Tests: the register signer. Without it (and without `keyStore`) an injected store runs unsigned. */
+  signer?: Signer | null;
+  /** Tests: runs the production signer path (generate once, keep) over this key store. */
+  keyStore?: KeyPairStore;
+  /** Fetch used for the archive endpoints (tests); defaults to the window fetch. */
+  archiveFetch?: ArchiveFetch;
   children: ReactNode;
 }) {
   const [opened, setOpened] = useState<{ store: EventStore; key: string } | null>(null);
@@ -292,6 +326,29 @@ export function ServicesProvider({
   // A store opened under another identity is never handed out while the new one opens.
   const current = injected ?? (opened?.key === `${storeId}/${deviceId}` ? opened.store : null);
   const actor = user?.id ?? 'system';
+  // FISCAL: the signing key is generated once and kept; commands wait for it so no ticket or Z is
+  // ever written unsigned by a race (the wait is local, never the network).
+  const productionSigner = injectedSigner === undefined && (!injected || keyStore !== undefined);
+  const [loadedSigner, setLoadedSigner] = useState<Signer | null | undefined>(undefined);
+  useEffect(() => {
+    if (!productionSigner) return;
+    let cancelled = false;
+    void loadOrCreateSigner(keyStore).then((s) => {
+      if (!cancelled) setLoadedSigner(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [productionSigner, keyStore]);
+  const signer: Signer | null = productionSigner
+    ? (loadedSigner ?? null)
+    : (injectedSigner ?? null);
+  const signerResolved = !productionSigner || loadedSigner !== undefined;
+  const signerState: Services['signerState'] = !signerResolved
+    ? 'loading'
+    : signer
+      ? 'ready'
+      : 'unavailable';
   const devices = useMemo<Devices>(
     () => ({ ...defaultDevices, ...injectedDevices }),
     [injectedDevices],
@@ -313,16 +370,17 @@ export function ServicesProvider({
   const drafts = injectedDrafts ?? openedDrafts ?? fallbackDrafts;
   const kilo = useMemo(
     () =>
-      current && user
+      current && user && signerResolved
         ? createKilo({
             store: current,
             clock: clock ?? (() => new Date().toISOString()),
             actor,
             deviceId,
             role: user.role,
+            ...(signer ? { signer } : {}),
           })
         : null,
-    [current, user, actor, deviceId, clock],
+    [current, user, actor, deviceId, clock, signer, signerResolved],
   );
   useEffect(() => {
     if (current) publishTestHook({ store: current, kilo, scale: devices.scale });
@@ -433,9 +491,73 @@ export function ServicesProvider({
   const syncNow = useCallback(async () => {
     await engineRef.current?.syncNow();
   }, []);
+  // JET: a sign-in is recorded once its Kilo exists (it needs the signed-in actor).
+  const pendingSignIn = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingSignIn.current;
+    if (!kilo || id === null || id !== user?.id) return;
+    pendingSignIn.current = null;
+    void kilo.recordSignIn(id).catch(() => undefined);
+  }, [kilo, user]);
+  // JET: the software version, once per app start (a restart on the same version writes nothing).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!kilo || started.current) return;
+    started.current = true;
+    void kilo.recordStart().catch(() => undefined);
+  }, [kilo]);
+  const kiloRef = useRef<Kilo | null>(null);
+  useEffect(() => {
+    kiloRef.current = kilo;
+  }, [kilo]);
   const session = useMemo<Session>(
-    () => ({ user, signIn: setUser, signOut: () => setUser(null) }),
+    () => ({
+      user,
+      signIn: (next) => {
+        pendingSignIn.current = next.id;
+        setUser(next);
+      },
+      signOut: () => {
+        if (user) void kiloRef.current?.recordSignOut(user.id).catch(() => undefined);
+        setUser(null);
+      },
+    }),
     [user],
+  );
+  const recordFailedPin = useCallback(
+    async (userId: string | null) => {
+      if (!current) return;
+      try {
+        await createKilo({
+          store: current,
+          clock: clock ?? (() => new Date().toISOString()),
+          actor: userId ?? 'system',
+          deviceId,
+        }).recordFailedPin(userId);
+      } catch {
+        // the journal never blocks a sign-in attempt
+      }
+    },
+    [current, clock, deviceId],
+  );
+  const reportError = useCallback(async (kind: string, detail: string) => {
+    try {
+      await kiloRef.current?.reportError(kind, detail);
+    } catch {
+      // an error report never raises another one
+    }
+  }, []);
+  const archives = useMemo<ArchiveClient | null>(
+    () =>
+      paired && usableUrl(settings.url)
+        ? createArchiveClient({
+            url: settings.url,
+            token: settings.token,
+            storeId: settings.storeId,
+            ...(archiveFetch ? { fetch: archiveFetch } : {}),
+          })
+        : null,
+    [paired, settings, archiveFetch],
   );
   const sync = useMemo<SyncInfo>(
     () => ({
@@ -467,6 +589,10 @@ export function ServicesProvider({
         unpair,
         syncConfigured: configured,
         syncNow,
+        signerState,
+        archives,
+        recordFailedPin,
+        reportError,
       }}
     >
       {children}

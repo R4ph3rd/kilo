@@ -139,7 +139,7 @@ export function RegisterScreen() {
   }
 
   const exportCsv = async () => {
-    const csv = await kilo.queries.registerCsv(filter);
+    const csv = await kilo.exportRegisterCsv(filter);
     downloadText(`registre-${todayParis()}.csv`, csv);
   };
 
@@ -311,8 +311,8 @@ function TracePanel({
         received={frDate(trace.lot.receivedAt)}
         events={events.map(({ type, label, when, qty }) => ({ type, label, when, qty }))}
         onExport={() =>
-          void kilo.queries
-            .registerCsv({ lotNumber: trace.lot.lotNumber })
+          void kilo
+            .exportRegisterCsv({ lotNumber: trace.lot.lotNumber })
             .then((csv) => downloadText(`lot-${trace.lot.lotNumber}.csv`, csv))
         }
       />

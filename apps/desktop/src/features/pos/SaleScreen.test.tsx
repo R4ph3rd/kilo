@@ -39,16 +39,20 @@ describe('Vente', () => {
     expect(rig.drawer.opens).toEqual(['sale']);
   });
 
-  it('refuses the sale with a clear message while the store name is not set', async () => {
+  it('keeps the till closed for a cashier while the store name is not set', async () => {
     rig = await makeRig('');
-    const user = userEvent.setup();
-    renderPos(rig, 'sale');
-    await user.click(await tile(rig.seed.lentilles));
-    await user.click(pay());
-    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
-    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
-    expect(await screen.findByText(t('error.store_not_configured'))).toBeInTheDocument();
+    renderPos(rig, 'sale', { id: 'u-cashier', name: 'Caissier', role: 'cashier' });
+    expect(await screen.findByTestId('setup-incomplete')).toBeInTheDocument();
+    expect(screen.getByText(t('setup.incomplete.title'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Encaisser/ })).toBeNull();
     expect(await sales()).toHaveLength(0);
+  });
+
+  it('guides a manager to the store setup instead of opening the till', async () => {
+    rig = await makeRig('');
+    renderPos(rig, 'sale');
+    expect(await screen.findByTestId('store-setup')).toBeInTheDocument();
+    expect(screen.queryByTestId('catalogue-grid')).toBeNull();
   });
 
   it('adds a quantity chosen with the stepper', async () => {
