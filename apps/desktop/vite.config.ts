@@ -13,5 +13,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Heavy UI tests (outdatedLabel, LabelsScreen, weighed label scan) can exceed the
+    // 5 s vitest default when the CPU is loaded and then pass on rerun. 15 s removes that
+    // flake without touching any test body. See K-PLT-044.
+    testTimeout: 15000,
   },
 });
