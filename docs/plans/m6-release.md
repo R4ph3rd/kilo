@@ -40,7 +40,7 @@ The M5 review leftovers and the design-system polish ship with it.
 1. Wave 1: K-DSY-017, K-PLT-072, K-PLT-073
 2. Wave 2: K-PLT-074, K-PLT-075
 3. Wave 3: K-PLT-076, then `/test`, `/review` until APPROVE
-4. Release (orchestrator, after APPROVE, merge to main and main CI green): annotated tag `v0.6.0` on main under the human's GitHub profile, push the tag, watch the release workflow, check the release page and every asset (download, checksum, server package starts), record the URL in STATUS.
+4. Release (orchestrator, after APPROVE, merge to main and main CI green): annotated tag `v0.0.1` on main under the human's GitHub profile, push the tag, watch the release workflow, check the release page and every asset (download, checksum, server package starts), record the URL in STATUS.
 
 ## Risks and assumptions
 
@@ -51,11 +51,11 @@ The M5 review leftovers and the design-system polish ship with it.
 
 ## Deferred, non-blocking (human rule 2026-12-16)
 
-Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certificate, Tauri updater keys, Android keystore and AAB, iOS signing and TestFlight); M6-2 automatic updates; F8 version scheme (0.6.0 used). The app shows M6-1 as « Décision provisoire » in « À propos ».
+Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certificate, Tauri updater keys, Android keystore and AAB, iOS signing and TestFlight); M6-2 automatic updates; F8 version scheme (first release 0.0.1). The app shows M6-1 as « Décision provisoire » in « À propos ».
 
 ## Decisions needed from the human
 
-- None blocking. Defaults: version and tag `0.6.0` / `v0.6.0`, release title « Kilo 0.6.0 (pilote) », published as a normal release (not a draft) with « pilote, builds non signés » in the notes.
+- None blocking. Defaults: version and tag `0.0.1` / `v0.0.1` (human decision 2026-12-16, replacing 0.6.0), release title « Kilo 0.0.1 (pilote) », published as a normal release (not a draft) with « pilote, builds non signés » in the notes.
 
 ## Definition of done
 
@@ -83,3 +83,8 @@ Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certific
 | K-DSY-018 | design-system-agent | sonnet | F5 (KeyValueList) |
 | K-PLT-080 | frontend-builder | sonnet | F5 (AboutPanel uses KeyValueList), after K-DSY-018 |
 | orchestrator | | | F7 (checklist M5-7 DONE) |
+
+## Human test of the dry-run release, and review round 3
+
+- The human installed the 0.6.0 dry-run Windows app and server: the installer could not reach `http://<LAN IP>:3000` (Tauri CSP allowed only https). K-PLT-082 fixed the CSP, Android cleartext and iOS ATS.
+- Round 3 (CHANGES_REQUESTED): pairing and sync still refused http to a LAN address. Provisional decision under the human rule on deferred security (2026-12-16): option A, http allowed to LAN hosts only, UI hint « Décision provisoire (M6-6) ». Fixes: K-PLT-083 (backend, URL rule and banner), K-PLT-084 (frontend, pairing errors and hint), K-PLT-085 (iOS ATS, firewall and docs).

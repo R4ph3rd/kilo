@@ -234,6 +234,20 @@ jobs:
         run: |
           if [ ! -d ios ]; then pnpm exec cap add ios; fi
           pnpm exec cap sync ios
+          # Allow the plain-HTTP store server (ATS), idempotent Add-or-Set.
+          # Only NSAllowsArbitraryLoads: iOS ignores it when NSAllowsLocalNetworking is also present.
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" 2>/dev/null \
+            || { /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" \
+                 && /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"; }
+          # Print the ATS dict for the job log, then fail the job unless the key is true.
+          /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$PLIST"
+          ATS=$(/usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$PLIST")
+          if [ "$ATS" != "true" ]; then
+            echo "::error::NSAllowsArbitraryLoads is '$ATS' in $PLIST, expected true"
+            exit 1
+          fi
       - name: Build for simulator
         working-directory: apps/desktop
         run: |
