@@ -7,6 +7,7 @@
 - M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
 - M5 Pilot readiness: IN_PROGRESS. Plan `docs/plans/m5-pilot.md` (approved: "Go for next milestone"), branch `kilo/m5-pilot`.
 - Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
+- Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
 - Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
