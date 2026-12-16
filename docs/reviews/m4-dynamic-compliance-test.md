@@ -58,3 +58,23 @@ Golden vectors: pricing (116), scoring (134), closing (22) and checkout (87) reg
 - ENV: the db synthetic test skip (`store_year_bulk.jsonl.gz` not generated in CI), unchanged since M2.
 - The verify-archive CI smoke step checks only the runtime path; a fixture archive check could be added later.
 - FISCAL choices from the agent reports are listed for the human packet in the plan (orchestrator decisions paragraph).
+
+## Rerun after review round 1 fixes (a217c20)
+
+| Stage | Exit | Result |
+| --- | --- | --- |
+| install, lint, typecheck, format | 0 | clean |
+| core | 0 | 645 passed |
+| db | 0 | 444 passed, 1 skipped (same ENV skip) |
+| server (memory and PostgreSQL) | 0 | 258 passed |
+| desktop | 0 | 287 passed |
+| design-system | 0 | 372 passed |
+| build, desktop bundle carries `0.4.0` | 0 | OK |
+| `node apps/server/dist/verify-archive.js` | 2 | usage, as expected |
+| analytics pytest | 0 | 147 passed |
+| `cargo check` | 0 | OK |
+| e2e | 0 | 25 passed |
+
+Audit timing: the simulated month (6,000 tickets) audits in 3.3 s alone against a 5 s budget; it exceeded 5 s while several agents ran test suites in parallel. Watch it in CI.
+
+Fix tasks merged: K-POS-026, K-POS-027, K-PLT-048, K-PLT-049, K-PLT-050, K-PLT-050b (Retours and Clôture also locked without a signing key), K-PLT-051, K-PLT-052, K-PLT-053; module docs updated (F10).
