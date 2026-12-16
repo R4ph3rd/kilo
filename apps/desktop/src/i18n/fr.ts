@@ -250,6 +250,8 @@ export const fr = {
     'Seul le nom du magasin bloque les ventes ; SIRET, adresse et numéro de TVA sont conseillés.',
   'provisional.m54':
     'Un jeu d’essai n’est chargé que sur un magasin vide ; l’opération est journalisée et le magasin reste marqué « magasin d’essai ».',
+  'provisional.m58':
+    'Les PIN de démonstration sont publics (dépôt du code) : changez-les avant tout usage réel.',
   'trial.badge': 'Magasin d’essai',
   'trial.title': 'Jeu d’essai',
   'trial.load': 'Charger un jeu d’essai',
@@ -263,6 +265,12 @@ export const fr = {
     'Le magasin sera marqué « magasin d’essai ». Cette opération ne peut pas être annulée.',
   'trial.confirm.action': 'Charger le jeu d’essai',
   'trial.progress': 'Chargement en cours : {done} sur {total}. Ne fermez pas l’application.',
+  'trial.progress.title': 'Chargement du jeu d’essai',
+  'trial.progress.wait': 'Patientez',
+  'trial.accounts.title': 'Comptes d’essai créés',
+  'trial.accounts.name': 'Nom',
+  'trial.accounts.role': 'Rôle',
+  'trial.accounts.pin': 'PIN',
   'trial.progress.setup': 'Chargement en cours : préparation du magasin…',
   'trial.done':
     'Jeu d’essai chargé : {tickets} tickets, {deliveries} livraisons, {closures} clôtures.',
