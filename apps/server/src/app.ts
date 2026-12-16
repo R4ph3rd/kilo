@@ -1,5 +1,6 @@
 import { auditEvents } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
 import { ingestEvents } from './ingest.js';
@@ -40,6 +41,11 @@ export interface AppOptions {
   softwareVersion?: string;
   /** Guided installer (`/setup/*`). Its generated admin token is used when none is configured. */
   setup?: SetupController;
+  /**
+   * Extra CORS origins beyond the app shells (`*` allows all). Defaults to `KILO_ALLOWED_ORIGINS`
+   * (comma-separated); `kilo-server.json` `allowedOrigins` is merged in by `main.ts`.
+   */
+  allowedOrigins?: string[];
 }
 
 /**
@@ -64,6 +70,10 @@ export function buildApp(options: AppOptions = {}) {
     trustProxy: (options.trustProxy ?? parseTrustProxy(process.env.KILO_TRUST_PROXY)) as
       boolean | string | string[],
   });
+  registerCors(app, [
+    ...parseAllowedOrigins(process.env.KILO_ALLOWED_ORIGINS),
+    ...(options.allowedOrigins ?? []),
+  ]);
   const repo = options.repository ?? new MemoryServerEventRepository();
   const tokens = options.tokens ?? DeviceTokens.fromEnv(process.env.KILO_DEVICE_TOKENS);
 

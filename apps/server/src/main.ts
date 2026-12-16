@@ -54,7 +54,12 @@ const setup = new SetupController({
   ...(process.env.KILO_ADMIN_TOKEN ? { envAdminToken: process.env.KILO_ADMIN_TOKEN } : {}),
 });
 
-const app = buildApp({ repository, setup, ...(adminToken ? { adminToken } : {}) });
+const app = buildApp({
+  repository,
+  setup,
+  allowedOrigins: fileConfig?.allowedOrigins ?? [],
+  ...(adminToken ? { adminToken } : {}),
+});
 await app.listen({ port, host: '0.0.0.0' });
 if (!url && setup.token) {
   // One-time setup token: printed to the console only, never stored.

@@ -137,27 +137,17 @@ export async function storeLog(server: RunningServer, storeId: string): Promise<
   }
 }
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, content-type, x-kilo-setup-token',
-  'access-control-allow-methods': 'GET, POST, OPTIONS',
-};
-
 /**
- * Lets the browser reach the real server. The server sends no CORS headers (it is meant to be
- * called from the desktop shell), so the page's cross-origin calls are forwarded to it unchanged
- * and only the CORS headers are added to the answer. `setReachable(false)` cuts the network.
+ * Lets the test cut the network. The page's cross-origin calls are forwarded to the real server
+ * and its answer is returned unchanged (CORS headers come from the server itself).
+ * `setReachable(false)` cuts the network.
  */
 export async function exposeServer(context: BrowserContext, url: string) {
   const state = { reachable: true };
   await context.route(`${url}/**`, async (route) => {
     // Routed requests are answered before the offline emulation applies: cut them here too.
     if (!state.reachable) return route.abort('internetdisconnected');
-    if (route.request().method() === 'OPTIONS') {
-      return route.fulfill({ status: 204, headers: CORS });
-    }
-    const response = await route.fetch();
-    return route.fulfill({ response, headers: { ...response.headers(), ...CORS } });
+    await route.continue();
   });
   return {
     setReachable: async (reachable: boolean) => {

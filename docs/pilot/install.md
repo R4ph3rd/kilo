@@ -168,6 +168,11 @@ Le serveur lit d'abord l'environnement, puis `kilo-server.json`. **L'environneme
 | Port | `PORT` | `port` | 3000 |
 | Emplacement du fichier | `KILO_CONFIG` | | `apps/server/kilo-server.json` |
 | Derrière un reverse proxy | `KILO_TRUST_PROXY` | | désactivé |
+| Origines web autorisées en plus | `KILO_ALLOWED_ORIGINS` (séparées par des virgules) | `allowedOrigins` (liste) | aucune en plus |
+
+Les applications des caisses (Tauri, Capacitor, web servi en local) sont toujours autorisées à appeler le serveur (CORS). Si la
+caisse web est servie depuis une autre adresse, ajoutez son origine (par exemple `https://caisse.exemple.fr`) dans
+`KILO_ALLOWED_ORIGINS`. L'accès reste protégé par les jetons, pas par les cookies.
 
 Quand `KILO_DATABASE_URL` est défini dans l'environnement, `migrationDatabaseUrl` du fichier est ignoré (seule
 `KILO_MIGRATION_DATABASE_URL` compte). Le fichier ne contient jamais le mot de passe administrateur de PostgreSQL.
