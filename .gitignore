@@ -18,3 +18,8 @@ test-results/
 # Capacitor projects are generated in CI
 /apps/desktop/android/
 /apps/desktop/ios/
+
+# Installer output (K-PLT-063): the server config holds the database URLs and the admin token.
+# Backups written by the runbook (`kilo-YYYY-MM-DD.jsonl`, `kilo-backup-*.jsonl`) hold every event.
+kilo-server.json
+kilo-*.jsonl

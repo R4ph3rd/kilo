@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Idempotent local PostgreSQL for server tests (Debian/Ubuntu). Installs, starts, and creates
-# the kilo_test role and database. Prints the KILO_TEST_DATABASE_URL to use.
+# the kilo_test role and database, plus the kilo_setup_admin superuser used by the installer
+# integration test (throwaway cluster only). Prints the KILO_TEST_DATABASE_URL and
+# KILO_TEST_ADMIN_DATABASE_URL to use.
 # Needs root (or sudo). CI uses a postgres:17 service container instead.
 set -euo pipefail
 
@@ -8,6 +10,8 @@ DB_NAME="${KILO_PG_DB:-kilo_test}"
 DB_USER="${KILO_PG_USER:-kilo_test}"
 DB_PASS="${KILO_PG_PASSWORD:-kilo_test}"
 DB_PORT="${KILO_PG_PORT:-5432}"
+ADMIN_ROLE="${KILO_PG_ADMIN_ROLE:-kilo_setup_admin}"
+ADMIN_PASS="${KILO_PG_ADMIN_PASSWORD:-kilo_setup_admin}"
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
@@ -45,7 +49,18 @@ if [ "$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'")" != 
   psql_admin -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\""
 fi
 
+# Installer test superuser (throwaway cluster only). Created with CREATE or ALTER so re-runs
+# reset the password to the documented value and keep the role superuser.
+if [ "$(psql_admin -c "SELECT 1 FROM pg_roles WHERE rolname='$ADMIN_ROLE'")" != "1" ]; then
+  psql_admin -c "CREATE ROLE \"$ADMIN_ROLE\" SUPERUSER LOGIN PASSWORD '$ADMIN_PASS'"
+else
+  psql_admin -c "ALTER ROLE \"$ADMIN_ROLE\" SUPERUSER LOGIN PASSWORD '$ADMIN_PASS'"
+fi
+
 URL="postgres://$DB_USER:$DB_PASS@localhost:$DB_PORT/$DB_NAME"
+ADMIN_URL="postgres://$ADMIN_ROLE:$ADMIN_PASS@localhost:$DB_PORT/postgres"
 PGPASSWORD="$DB_PASS" psql "$URL" -tAc "SELECT 'ok'" >/dev/null
+PGPASSWORD="$ADMIN_PASS" psql "$ADMIN_URL" -tAc "SELECT 'ok'" >/dev/null
 echo "PostgreSQL ready. Export:"
 echo "export KILO_TEST_DATABASE_URL=$URL"
+echo "export KILO_TEST_ADMIN_DATABASE_URL=$ADMIN_URL"

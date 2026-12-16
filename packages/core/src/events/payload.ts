@@ -448,7 +448,9 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     const reason = optional(anyStr)(p.reason);
     if (reason) return `reason: ${reason}`;
     if (p.kind === 'register.replaced') return obj({ replacedDeviceId: str })(v);
-    return p.replacedDeviceId === undefined ? undefined : 'replacedDeviceId: only for register.replaced';
+    return p.replacedDeviceId === undefined
+      ? undefined
+      : 'replacedDeviceId: only for register.replaced';
   },
   'label.queued': obj({ job: printJob }),
   'label.bound': obj({ jobId: str, snapshotId: str }),
