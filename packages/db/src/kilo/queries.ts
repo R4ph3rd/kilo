@@ -1,4 +1,5 @@
 import {
+  priceLine,
   divRound,
   paidLineTotals,
   realMarginPpm,
@@ -76,6 +77,27 @@ export interface PrintQueueItem {
   queuedAt: string | null;
   /** Number of prints and reprints so far. */
   printCount: number;
+  /** Source job of a reprint queued after a price change, else null. */
+  reprintOf: Id | null;
+}
+
+/** The print record of a scanned price-embedded label (K-PRC-017). */
+export interface PrintedLabelInfo {
+  ean13: string;
+  jobId: Id;
+  /** Snapshot the label was printed with, null when unknown. */
+  snapshotId: Id | null;
+  /** Price per kg TTC printed on the label, null when unknown. */
+  unitPriceMicros: number | null;
+  netGrams: number;
+  /** Price to pay TTC printed on the label. */
+  priceToPayMicros: number;
+  /** When the label was first printed (ISO UTC). */
+  printedAt: string;
+  /** Price to pay today for the same net weight, null when the product has no current price. */
+  currentPriceToPayMicros: number | null;
+  /** True when the printed price differs from the current one (what `labelPriceOutdated` flags). */
+  outdated: boolean;
 }
 
 export interface RegisterFilter {
@@ -796,9 +818,44 @@ export function createQueries(
         reason: status === 'blocked' ? PENDING_PRICE_REASON : null,
         queuedAt: state.printJobAt.get(j.id)?.at ?? null,
         printCount: state.printRecords.get(j.id)?.length ?? 0,
+        reprintOf: j.reprintOf ?? null,
       });
     }
     return out;
+  }
+
+  /**
+   * Print record of a scanned label by EAN-13, only when printed for this product. O(1) on
+   * `state.printedByEan`. `outdated` matches `completeSale`: the printed price to pay differs from
+   * the current price for the same net weight.
+   */
+  function printedLabel(ean13: string, productId: Id): PrintedLabelInfo | null {
+    const rec = state.printedByEan.get(ean13);
+    if (!rec || state.printJobs.get(rec.jobId)?.productId !== productId) return null;
+    const product = state.products.get(productId);
+    const snap = state.currentSnapshot(productId, ctx.now());
+    let current: number | null = null;
+    if (product && snap) {
+      const r = priceLine({
+        kind: 'label_weight',
+        productId,
+        grams: rec.netGrams,
+        pricePerKgMicros: snap.unitPriceMicros,
+        vatBps: product.vatBps,
+      } as never);
+      if (r.ok) current = r.value.grossTotalMicros as number;
+    }
+    return {
+      ean13,
+      jobId: rec.jobId,
+      snapshotId: rec.snapshotId,
+      unitPriceMicros: rec.unitPriceMicros,
+      netGrams: rec.netGrams,
+      priceToPayMicros: rec.priceToPayMicros,
+      printedAt: rec.at,
+      currentPriceToPayMicros: current,
+      outdated: current !== null && current !== rec.priceToPayMicros,
+    };
   }
 
   /** Every print and reprint of a job with the snapshot, template and values frozen at the time. */
@@ -817,6 +874,7 @@ export function createQueries(
 
   return {
     printQueue,
+    printedLabel,
     printRecords,
     labelTemplates,
     pendingProposals,

@@ -189,7 +189,14 @@ export class KiloState {
   /** Printed price-embedded labels by EAN-13 (first print wins): what the till compares against. */
   readonly printedByEan = new Map<
     string,
-    { jobId: Id; netGrams: number; priceToPayMicros: number }
+    {
+      jobId: Id;
+      netGrams: number;
+      priceToPayMicros: number;
+      snapshotId: Id | null;
+      unitPriceMicros: number | null;
+      at: string;
+    }
   >();
   /** EAN-13 codes of labels a sale line carried: those labels are sold. */
   readonly soldEans = new Set<string>();
@@ -735,6 +742,9 @@ export class KiloState {
               jobId: p.jobId,
               netGrams: doc.netGrams,
               priceToPayMicros: doc.priceToPayMicros,
+              snapshotId: rec.snapshotId,
+              unitPriceMicros: doc.unitPriceMicros ?? null,
+              at: event.at,
             });
         }
         let l = this.printRecords.get(p.jobId);
