@@ -1,6 +1,7 @@
 import { auditEvents } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
+import { ensureMonthArchive, loadServerSigner, type MonthClosedEvent } from './archive.js';
 import { ingestEvents } from './ingest.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
@@ -34,6 +35,8 @@ export interface AppOptions {
    * lockout key) is the real client and not the proxy. Defaults to `KILO_TRUST_PROXY`, else off.
    */
   trustProxy?: boolean | number | string | string[];
+  /** Written in the archive manifests. Defaults to `KILO_SOFTWARE_VERSION`, else `dev`. */
+  softwareVersion?: string;
 }
 
 /**
@@ -65,6 +68,36 @@ export function buildApp(options: AppOptions = {}) {
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
+  const softwareVersion = options.softwareVersion ?? process.env.KILO_SOFTWARE_VERSION ?? 'dev';
+  const storeIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+  const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+  /** FISCAL: audit of the store's ingested events, shared by the admin and device routes. */
+  async function auditStore(storeId: string) {
+    const byDevice = await repo.byDevice(storeId);
+    const events = [...byDevice.values()].flat();
+    const result = await auditEvents(events);
+    return { storeId, eventCount: events.length, ...result };
+  }
+
+  async function sendArchive(storeId: string, month: string, reply: FastifyReply) {
+    if (!monthPattern.test(month)) return reply.code(400).send({ error: 'invalid_month' });
+    const rec = await repo.findArchive(storeId, month);
+    if (!rec) return reply.code(404).send({ error: 'no_archive' });
+    return reply
+      .header('content-type', 'application/x-ndjson')
+      .header('content-disposition', `attachment; filename="kilo-${storeId}-${month}.jsonl"`)
+      .send(rec.file);
+  }
+
+  const archiveList = async (storeId: string) => ({
+    archives: (await repo.listArchives(storeId)).map((a) => ({
+      month: a.month,
+      eventCount: a.eventCount,
+      createdAt: a.createdAt,
+      manifestSignature: a.manifestSignature,
+    })),
+  });
 
   app.get('/health', async () => ({ status: 'ok' }));
 
@@ -178,10 +211,56 @@ export function buildApp(options: AppOptions = {}) {
     if (!/^[A-Za-z0-9._-]{1,64}$/.test(req.params.storeId)) {
       return reply.code(400).send({ error: 'invalid_store' });
     }
-    const byDevice = await repo.byDevice(req.params.storeId);
-    const events = [...byDevice.values()].flat();
-    const result = await auditEvents(events);
-    return { storeId: req.params.storeId, eventCount: events.length, ...result };
+    return auditStore(req.params.storeId);
+  });
+
+  /** FISCAL: signed monthly archives, admin side. */
+  app.get<{ Params: { storeId: string } }>(
+    '/admin/stores/:storeId/archives',
+    async (req, reply) => {
+      if (!adminAuthorized(req, reply)) return reply;
+      if (!storeIdPattern.test(req.params.storeId)) {
+        return reply.code(400).send({ error: 'invalid_store' });
+      }
+      return archiveList(req.params.storeId);
+    },
+  );
+
+  app.get<{ Params: { storeId: string; month: string } }>(
+    '/admin/stores/:storeId/archives/:month',
+    async (req, reply) => {
+      if (!adminAuthorized(req, reply)) return reply;
+      if (!storeIdPattern.test(req.params.storeId)) {
+        return reply.code(400).send({ error: 'invalid_store' });
+      }
+      return sendArchive(req.params.storeId, req.params.month, reply);
+    },
+  );
+
+  /** Public key of the archive signing key. No auth: it is public, and needed to verify offline. */
+  app.get('/v1/server-key', async () => ({
+    publicKeyJwk: (await loadServerSigner(repo, now)).publicKeyJwk,
+  }));
+
+  app.get<{ Params: { storeId: string } }>('/v1/stores/:storeId/archives', async (req, reply) => {
+    const identity = await authenticate(req, reply);
+    if (!identity) return reply;
+    return archiveList(identity.storeId);
+  });
+
+  app.get<{ Params: { storeId: string; month: string } }>(
+    '/v1/stores/:storeId/archives/:month',
+    async (req, reply) => {
+      const identity = await authenticate(req, reply);
+      if (!identity) return reply;
+      return sendArchive(identity.storeId, req.params.month, reply);
+    },
+  );
+
+  app.get<{ Params: { storeId: string } }>('/v1/stores/:storeId/audit', async (req, reply) => {
+    const identity = await authenticate(req, reply);
+    if (!identity) return reply;
+    return auditStore(identity.storeId);
   });
 
   app.post<{ Body: unknown }>('/pair', async (req, reply) => {
@@ -249,6 +328,21 @@ export function buildApp(options: AppOptions = {}) {
       if (!result.ok) {
         const { status, ...rest } = result;
         return reply.code(status).send(rest);
+      }
+      // FISCAL: a month closure triggers the signed archive. Also on duplicates, so a push retried
+      // after a failed build still produces it. The events are already stored: a failure here must
+      // not fail the push (a sale never waits on this), it is logged and retried on the next push.
+      for (const e of events) {
+        const ev = e as { type?: unknown };
+        if (ev.type !== 'month.closed') continue;
+        try {
+          await ensureMonthArchive(repo, identity.storeId, e as MonthClosedEvent, {
+            now,
+            softwareVersion,
+          });
+        } catch (err) {
+          req.log.error({ err }, 'archive build failed');
+        }
       }
       return { accepted: result.accepted, duplicates: result.duplicates, cursor: result.cursor };
     },
