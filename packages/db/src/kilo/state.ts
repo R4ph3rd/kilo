@@ -73,6 +73,13 @@ export interface LabelBinding {
   eventId: Id;
 }
 
+/** One `grid.computed` event, kept as the current grid when it is the latest by (at, event id). */
+export interface GridRecord {
+  at: string;
+  eventId: Id;
+  payload: EventPayloads['grid.computed'];
+}
+
 export const priceRuleKey = (level: PriceRuleLevel, targetId: string | null): string =>
   `${level}|${targetId ?? ''}`;
 
@@ -209,6 +216,8 @@ export class KiloState {
   readonly productByItemCode = new Map<string, Id>();
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
   readonly lowStockThreshold = new Map<Id, number>();
+  /** Latest dynamic grid computation by (payload.at, event id): same on every device. */
+  readonly gridState: { current: GridRecord | null } = { current: null };
   readonly closures = new Map<string, ClosureRecord>();
   /** Latest closed business day per device. */
   readonly lastClosedDay = new Map<string, string>();
@@ -373,8 +382,10 @@ export class KiloState {
       case 'product.updated': {
         const p = this.products.get(event.payload.productId);
         if (p) {
-          const { itemCode, ...rest } = event.payload.changes;
+          const { itemCode, lowStockThreshold, ...rest } = event.payload.changes;
           const next: Product = { ...p, ...rest };
+          if (lowStockThreshold === null) delete next.lowStockThreshold;
+          else if (lowStockThreshold !== undefined) next.lowStockThreshold = lowStockThreshold;
           if (itemCode !== undefined) {
             if (p.itemCode !== undefined && this.productByItemCode.get(p.itemCode) === p.id)
               this.productByItemCode.delete(p.itemCode);
@@ -608,6 +619,13 @@ export class KiloState {
         }
         break;
       }
+      case 'grid.computed': {
+        const cur = this.gridState.current;
+        const at = event.payload.at;
+        if (!cur || cur.at < at || (cur.at === at && cur.eventId < event.id))
+          this.gridState.current = { at, eventId: event.id, payload: event.payload };
+        break;
+      }
       case 'label.queued':
         if (!this.printJobs.has(event.payload.job.id)) {
           this.printJobAt.set(event.payload.job.id, { at: event.at, eventId: event.id });
@@ -738,6 +756,7 @@ export class KiloState {
       latestSnapshotByProduct: sorted(this.latestSnapshotByProduct),
       lotIndex: sorted(this.lotIndex),
       salesByProductDay: sorted(this.salesByProductDay),
+      grid: this.gridState.current,
     };
   }
 }

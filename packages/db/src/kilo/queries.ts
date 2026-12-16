@@ -20,7 +20,7 @@ import {
   defaultLegalMentions,
   type ZTotals,
 } from '@kilo/core';
-import { addDays, daysBetween, isoWeek, parisDay } from './dates.js';
+import { daysBetween, isoWeek, parisDay } from './dates.js';
 import {
   approachBps,
   effectiveRule as effectiveRuleOf,
@@ -33,6 +33,13 @@ import {
   type ProposalView,
 } from './pricing.js';
 import { KiloError } from './errors.js';
+import {
+  computeGrid,
+  dynamicParamsOf,
+  stockFlagOf,
+  type GridResult,
+  type StockFlag,
+} from './grid.js';
 import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
 import {
   activeTemplate,
@@ -187,6 +194,8 @@ export interface RefundableLine {
   /** Paid for the line after line and ticket discounts. */
   paidTotalMicros: number;
   remainingPaidMicros: number;
+  /** The sold line had no price snapshot (label-price line left unallocated): shown as a marker. */
+  stockFlag?: 'no_price_snapshot';
 }
 
 export interface CatalogueItem {
@@ -518,6 +527,7 @@ export function createQueries(
         remainingQuantity: sold - qty,
         paidTotalMicros: paid[i] as number,
         remainingPaidMicros: (paid[i] as number) - amt,
+        ...(l.stockFlag ? { stockFlag: l.stockFlag } : {}),
       };
     });
   }
@@ -532,17 +542,34 @@ export function createQueries(
    * one day of average sales over the 14 previous days, else `ok`.
    */
   function stockState(productId: Id): ProductStockState {
-    const qty = state.stockByProduct.get(productId) ?? 0;
-    if (qty <= 0) return 'out';
-    const threshold = state.lowStockThreshold.get(productId) ?? 0;
-    if (threshold > 0 && qty < threshold) return 'low';
-    const today = parisDay(ctx.now());
-    let sold = 0;
-    for (let d = 1; d <= 14; d++) {
-      for (const e of state.salesByProductDay.get(`${productId}|${addDays(today, -d)}`) ?? [])
-        sold += e.quantity;
-    }
-    return sold > 0 && qty * 14 < sold ? 'low' : 'ok';
+    const p = state.products.get(productId);
+    if (!p) return (state.stockByProduct.get(productId) ?? 0) <= 0 ? 'out' : 'ok';
+    return stockFlagOf(state, p, ctx.now());
+  }
+
+  /** Stock flag of every product (`out`, `low` by the core rule, or `ok`). */
+  function stockFlags(): Record<Id, StockFlag> {
+    const at = ctx.now();
+    const params = dynamicParamsOf(state);
+    const out: Record<Id, StockFlag> = {};
+    for (const p of state.products.values()) out[p.id] = stockFlagOf(state, p, at, params);
+    return out;
+  }
+
+  /** Grid the store would show now, computed from the projection (no event). */
+  function dynamicGrid(at: string = ctx.now()): GridResult {
+    return computeGrid(state, at, 'opening');
+  }
+
+  /** The latest recorded `grid.computed`: what the till shows. Replaying the log gives the same. */
+  function currentGrid(): GridResult | null {
+    return state.gridState.current?.payload ?? null;
+  }
+
+  /** True when no grid was computed yet today (Europe/Paris): the nightly recompute is due. */
+  function needsNightlyRecompute(at: string = ctx.now()): boolean {
+    const cur = state.gridState.current;
+    return cur === null || parisDay(cur.at) < parisDay(at);
   }
 
   /** Products of a category (name) matching a search (accent and case insensitive), with price and stock state. */
@@ -813,6 +840,10 @@ export function createQueries(
     refundableLines,
     priceOf,
     stockState,
+    stockFlags,
+    dynamicGrid,
+    currentGrid,
+    needsNightlyRecompute,
     catalogue,
     settings,
     storeSetup,

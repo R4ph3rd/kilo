@@ -1,3 +1,4 @@
+import { validateDynamicParams } from '../pos/score.js';
 import { isKiloEventType, TECH_EVENT_KINDS, type KiloEventType } from './types.js';
 
 /**
@@ -95,6 +96,7 @@ const productFields: Shape = {
   itemCode: optional((v) =>
     typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
   ),
+  lowStockThreshold: optional(nonNegInt),
 };
 const { id: _pid, ...productChangeFields } = productFields;
 void _pid;
@@ -460,6 +462,26 @@ const GUARDS: { [T in KiloEventType]: Check } = {
       v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isSafeInteger(v)
         ? undefined
         : 'string|integer|boolean|null',
+  }),
+  'grid.computed': obj({
+    trigger: oneOf('opening', 'delivery', 'nightly'),
+    at: str,
+    params: (v) => {
+      if (!isObj(v)) return 'object';
+      try {
+        const errs = validateDynamicParams(v as never);
+        return errs.length ? `params: ${errs[0]!.field}: ${errs[0]!.message}` : undefined;
+      } catch {
+        return 'params: malformed';
+      }
+    },
+    tiles: arrayOf(
+      obj({
+        productId: str,
+        reason: oneOf('top', 'new', 'expiring'),
+        score: (v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? undefined : 'decimal'),
+      }),
+    ),
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
 };
