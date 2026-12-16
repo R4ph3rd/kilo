@@ -33,6 +33,17 @@ export interface TicketDocumentHeader {
   vatNumber?: string;
 }
 
+/** FISCAL: signature fingerprint (null when unsigned) and software version printed on the ticket. */
+export interface TicketDocumentFiscal {
+  fingerprint: string | null;
+  softwareVersion: string;
+}
+
+/** Marks the document as a duplicate (DUPLICATA) of an already issued ticket. */
+export interface TicketDocumentDuplicate {
+  copyNumber: number;
+}
+
 export interface TicketDocument {
   ticketNumber: string;
   /** UTC ISO 8601. */
@@ -46,4 +57,10 @@ export interface TicketDocument {
   changeGiven: Micros;
   /** Free legal or courtesy mention printed at the bottom. */
   footer?: string;
+  /** FISCAL: signature fingerprint and software version. Optional, additive. */
+  fiscal?: TicketDocumentFiscal;
+  /** Set when reprinting an already issued ticket. Optional, additive. */
+  duplicate?: TicketDocumentDuplicate;
+  /** Legal mentions, one per line, printed after the totals. Optional, additive. */
+  legalMentions?: string[];
 }
