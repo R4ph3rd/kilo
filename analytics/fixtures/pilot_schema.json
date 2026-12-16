@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kilo pilot dataset (K-ANA-008)",
+  "type": "object",
+  "required": ["schema_version", "kind", "seed", "conventions", "store", "users", "categories", "price_rules", "suppliers", "products", "supplier_products", "containers", "deliveries", "bin_fills", "prices", "losses", "sales", "refunds", "closes"],
+  "$defs": {
+    "ref": {"type": "string"},
+    "day": {"type": "integer", "minimum": -60, "maximum": -1, "description": "Day offset from base day 0 (a Monday)"},
+    "time": {"type": "string", "pattern": "^\\d\\d:\\d\\d:\\d\\d$"},
+    "micros": {"type": "integer", "minimum": 0},
+    "microsStr": {"type": "string", "pattern": "^\\d+$"},
+    "payment": {"type": "object", "required": ["method", "amount_micros"], "properties": {"method": {"enum": ["cash", "card", "cheque"]}, "amount_micros": {"$ref": "#/$defs/micros"}}}
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"enum": ["bulk", "greengrocer"]},
+    "seed": {"type": "integer"},
+    "conventions": {"type": "object"},
+    "store": {"type": "object", "required": ["name", "address", "siret", "vat_number", "receipt_footer", "vat_mention", "returns_notice", "software_mention", "step_micros", "opening_hours", "opening_float_micros"], "properties": {"step_micros": {"enum": [50000, 100000]}, "opening_hours": {"type": "object", "description": "weekday 0 (Monday) to 6 -> [open, close] HH:MM or null"}}},
+    "users": {"type": "array", "items": {"type": "object", "required": ["ref", "name", "role", "pin"], "properties": {"role": {"enum": ["manager", "cashier"]}, "pin": {"type": "string", "pattern": "^\\d{6,8}$"}}}},
+    "categories": {"type": "array", "items": {"type": "object", "required": ["name", "dlc_class"], "properties": {"dlc_class": {"enum": ["fresh", "dry"]}}}},
+    "price_rules": {"type": "object", "required": ["store", "categories"], "description": "target_margin_bps, floor_margin_bps, step_micros per level (store, category name)"},
+    "suppliers": {"type": "array", "items": {"type": "object", "required": ["ref", "name", "siret", "lead_time_days"]}},
+    "products": {"type": "array", "items": {"type": "object", "required": ["ref", "name", "category", "kind", "sale_unit", "vat_bps", "allergens", "default_origin", "dlc_kind", "loss_bps", "item_code", "gtin"], "properties": {"kind": {"enum": ["packaged", "produce", "bulk"]}, "sale_unit": {"enum": ["kg", "piece"]}, "dlc_kind": {"enum": ["DLC", "DDM", "none"]}, "vat_bps": {"type": "integer"}, "allergens": {"type": "array", "items": {"type": "string"}}, "gtin": {"type": ["string", "null"], "pattern": "^\\d{13}$"}}}},
+    "supplier_products": {"type": "array", "items": {"type": "object", "required": ["ref", "supplier", "product", "supplier_code", "gtin", "pack_size_grams", "pack_size_units", "purchase_price_ht_micros"], "properties": {"purchase_price_ht_micros": {"$ref": "#/$defs/microsStr", "description": "per pack"}, "pack_size_units": {"type": ["integer", "null"], "description": "milli-units"}}}},
+    "containers": {"type": "array", "items": {"type": "object", "required": ["ref", "code", "product", "label", "tare_grams"]}},
+    "deliveries": {"type": "array", "items": {"type": "object", "required": ["ref", "supplier", "number", "day", "time", "lines"], "properties": {"day": {"$ref": "#/$defs/day"}, "lines": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["ref", "supplier_product", "product", "pack_count", "net_weight_grams", "net_units", "price_micros", "lot_number", "expiry_day", "expiry_kind", "origin", "to_bin", "bin"], "properties": {"price_micros": {"$ref": "#/$defs/microsStr", "description": "per pack"}, "expiry_day": {"type": ["integer", "null"], "description": "offset, may be after day 0"}}}}}}},
+    "bin_fills": {"type": "array", "items": {"type": "object", "required": ["day", "time", "container", "lot_line", "quantity_grams"], "description": "lot_line is a delivery line ref"}},
+    "prices": {"type": "array", "items": {"type": "object", "required": ["day", "time", "product", "price_ttc_micros", "reason"], "properties": {"reason": {"enum": ["initial", "cost_change"]}}}},
+    "losses": {"type": "array", "items": {"type": "object", "required": ["day", "time", "lot_line", "product", "quantity", "reason"]}},
+    "sales": {"type": "array", "items": {"type": "object", "required": ["ref", "day", "time", "cashier", "lines", "payments", "expected_total_micros", "expected_change_micros"], "properties": {"lines": {"type": "array", "minItems": 1, "items": {"oneOf": [{"type": "object", "required": ["product", "kind", "gross_grams", "tare_grams"], "properties": {"kind": {"const": "weight"}}}, {"type": "object", "required": ["product", "kind", "quantity_milli"], "properties": {"kind": {"const": "unit"}}}]}}, "payments": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/payment"}}}}},
+    "refunds": {"type": "array", "items": {"type": "object", "required": ["ref", "ticket", "day", "time", "cashier", "method", "lines", "expected_amount_micros"], "description": "lines: [{line_index, quantity}] against the ticket's lines; quantity in milli-units (unit) or net grams (weight)"}},
+    "closes": {"type": "array", "items": {"type": "object", "required": ["day", "time", "opening_float_micros", "counted_cash_micros"]}}
+  }
+}

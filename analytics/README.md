@@ -114,6 +114,41 @@ Same seed gives the same bytes (gzip written with mtime 0). The year files (abou
 - Checks in `tests/test_synthetic.py`: no sale before reception or after expiry, never more than the lot holds, FEFO on fills and sales, stock-outs only when nothing is available, ticket and line volumes within range.
 - Month sample `fixtures/store_month_bulk.json`: the first 30 days (bulk, seed 42) including the opening stock build, about 0.6 MB.
 
+## Pilot datasets (K-ANA-008)
+
+```
+cd analytics
+uv run python -m kilo_analytics.pilot    # writes fixtures/pilot_bulk.json and fixtures/pilot_greengrocer.json (seed 20261218)
+```
+
+Input of K-PLT-057 (loader into a pilot store). Schema: `fixtures/pilot_schema.json` (JSON Schema, informal, not enforced by a library). Tests: `tests/test_pilot.py`. Same seed gives identical bytes. All synthetic, with assumptions listed below; not evidence about real stores.
+
+Sizes: bulk 300 products (60 bins with `kind: bulk`, 240 packaged with GTIN-13), 2 129 tickets, 5 686 lines; greengrocer 120 products (96 weighed or bunched produce, 24 packaged), 2 843 tickets, 8 716 lines. 28 days of sales (offsets -28 to -1), 24 Z per store, 31 and 32 refunds.
+
+Conventions: dates are integer day offsets from a base day 0 which must be a Monday (anchor the loader on a Monday, or shift by multiples of 7); times are store-local `HH:MM:SS`; every list is in time order, replay by (day, time) with ties in file order (a bin fill precedes its ticket by at least a second). Money: integer micro-euros; `purchase_price_ht_micros` and delivery `price_micros` are decimal strings and are per pack (core multiplies by `pack_count`). Quantities: integer grams (kg products) or milli-units (piece products, `pack_size_units` is in milli-units). No floats.
+
+Mapping to `packages/db/src/kilo` commands (top-level keys in loading order):
+
+| Key | Command |
+| --- | --- |
+| `store` | `setSetting` with `STORE_SETTING_KEYS` (name, address, siret, vatNumber, receiptFooter, vatMention, returnsNotice, softwareMention) |
+| `users` | `createUser` (manager, two cashiers; PINs 6 digits, demo only) |
+| `price_rules` | `savePriceRule` (store level and per category, `stepMicros`) |
+| `suppliers`, `products`, `supplier_products`, `containers` | `createSupplier`, `createProduct` (`lossBps`, `dlcKind`, `allergens`), `createSupplierProduct`, `createContainer`; `categories` documents `dlc_class` (derived by the app: produce or DLC is fresh) |
+| `deliveries` | `openDelivery`, `addLine` (`packCount`, `netWeightGrams` or `netUnits`, `priceMicros`, `lotNumber`, `expiry`, `expiryKind`), `validateDelivery`. Produce lines have no lot number (internal lot) |
+| `bin_fills` | `fillContainer` with the lot created by the delivery line `lot_line` (`to_bin` is false on every line: bins are filled explicitly) |
+| `prices` | accept the proposal made at delivery validation, or `adjustProposal` to `price_ttc_micros`; the value equals the pricing reference result for the latest purchase price |
+| `losses` | `recordLoss` (expired remainder, day after expiry) |
+| `sales` | `completeSale` with `unit` (`quantityMilli`) or `weight` (`grossGrams`, `tareGrams`) lines and payments |
+| `refunds` | `refund(sale, lines, method)`; `line_index` is the ticket line index |
+| `closes` | `closeDay(countedCash, openingFloat, day)` |
+
+Each ticket carries `expected_total_micros` and `expected_change_micros` (from `ticket.py`), each refund `expected_amount_micros`, each close the counted cash (opening float + cash sales - change - cash refunds), so the loader can assert the app agrees.
+
+Assumptions (choices, not measurements): bulk store open Monday 14:00-19:00, Tuesday to Saturday 09:30-19:30, closed Sunday, 85 tickets on an average day; greengrocer closed Monday, Tuesday to Saturday 08:00-19:30, Sunday 08:00-13:00, 110 tickets. Weekday factors bulk 0.6, 0.9, 1.0, 1.0, 1.2, 1.5 (Mon to Sat), greengrocer 1.0, 0.9, 1.0, 1.1, 1.6, 0.8 (Tue to Sun), noise 6 %. Lines per ticket 1 + Poisson(1.8) bulk, 1 + Poisson(2.4) greengrocer; Zipf popularity (exponent 0.8) over a seeded shuffle; lognormal weights (sigma 0.5, 10 g steps, 50 to 3 000 g) around a per-category median; pieces 1 (80 %), 2 (15 %), 3 (5 %). Payments: cash with change (rounded up to 1 or 5 EUR), card, 6 % split cash and card, 4 % cheque on tickets of 20 EUR or more. About 1.5 % of tickets get a refund of one line (full or half) one to two hours later, by the original method (cash when any cash). Margin rules: store 30 % target, 20 % floor; categories override (35 to 40 %); steps 0.05 EUR bulk, 0.10 EUR greengrocer; VAT 5.5 %, droguerie 20 %. About 6 % of products have a purchase price rise (4 to 12 %) from the second week, with a new price the same morning. Replenishment is order-up-to on expected demand (bulk: Tuesday and Friday; greengrocer: Tuesday, Thursday, Saturday; opening stock on day -28), so some perishable remainders are written off. Sales never exceed live stock (a line is skipped when stock is out), never draw an expired lot, and bin products refill from the earliest-expiry lot (up to 15 kg) whenever the bin runs short. A weighed bin sale is gross = net + the bin tare.
+
+Placeholders applied (docs/plans/post-mvp-checklist.md): none needed; store name is the only blocking setup item (F12) and the dataset fills the others. PINs are demo values and the store is named "magasin d'essai" (M5-4).
+
 ## Checkout vectors and sales day (K-ANA-003)
 
 ```
