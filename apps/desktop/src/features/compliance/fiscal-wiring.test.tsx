@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { ServicesProvider, useServices } from '../../app/services';
 import type { KeyPairStore } from '../../app/signer';
+import { SOFTWARE_VERSION } from '../../app/version';
 import { t } from '../../i18n';
 import { makeStore, MANAGER } from '../../test/helpers';
 import { CASHIER, makeRig, renderPos, type Rig } from '../../test/pos';
@@ -213,8 +214,8 @@ describe('receipt: signature, version, mentions, duplicate', () => {
     await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
     await waitFor(() => expect(printed).toHaveLength(1), waitUi);
     expect(printed[0]).toMatch(/Signature : [0-9A-F]{8}/);
-    expect(printed[0]).toContain('Kilo version 0.0.0');
-    expect(printed[0]).toContain('Logiciel de caisse Kilo, version 0.0.0');
+    expect(printed[0]).toContain(`Kilo version ${SOFTWARE_VERSION}`);
+    expect(printed[0]).toContain(`Logiciel de caisse Kilo, version ${SOFTWARE_VERSION}`);
     expect(printed[0]).toContain('Prix TTC, TVA incluse');
     expect(printed[0]).not.toContain('DUPLICATA');
   });
