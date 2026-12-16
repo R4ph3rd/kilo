@@ -86,3 +86,7 @@ Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
 - Tests: `backup.test.ts` (format, corruption, exit codes), `backup.integration.test.ts` (memory and PostgreSQL: two registers, sales, closures, archive; restore; audit; identical pull; a fresh register's projections equal the source).
 
 - Sync status: `SyncStatus.received` (remote events imported in the last cycle, duplicates and rejects excluded) and `receivedTotal` (since engine start), for the restore progress display.
+
+## CORS (K-PLT-066)
+
+`apps/server/src/cors.ts`: an `onRequest` hook, no dependency. Preflight `OPTIONS` answers 204 on every route; the origin is echoed (never `*`, no credentials header) for the app shells (Tauri, Capacitor, local web on any port) plus `KILO_ALLOWED_ORIGINS` / `allowedOrigins` in `kilo-server.json`. A disallowed origin gets no CORS headers. `Retry-After` and `Content-Disposition` are exposed. Auth stays bearer-only, so CORS does not weaken it.

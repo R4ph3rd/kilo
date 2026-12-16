@@ -15,6 +15,13 @@ Other env: `PORT` (3000), `KILO_ADMIN_TOKEN` (enables `/admin/*`), `KILO_DEVICE_
 Set it behind a reverse proxy, otherwise the pairing lockout keys on the proxy address. Leave it off when the
 server is reachable directly: with it on, a client can forge `X-Forwarded-For`.
 
+CORS: the app shells (`tauri://localhost`, `http(s)://tauri.localhost`, `capacitor://localhost`, `http(s)://localhost`, and
+`http://localhost:<port>` / `http://127.0.0.1:<port>` for a locally served web build) may call the server from their
+webview. Add other origins with `KILO_ALLOWED_ORIGINS` (comma-separated) or `allowedOrigins` in `kilo-server.json`; `*`
+only when written explicitly. A disallowed origin gets no CORS headers, so the browser blocks it. Auth is by bearer token
+in `Authorization` only, never by cookie, and the server never sends `Access-Control-Allow-Credentials`, so CORS does not
+weaken it: a page from an allowed origin still needs a valid token.
+
 ## PostgreSQL
 
 - Migrations are plain SQL in `migrations/NNNN_name.sql`, applied in order, each in a transaction, and recorded

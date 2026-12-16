@@ -9,6 +9,8 @@ export interface ServerConfig {
   adminToken?: string;
   storeId?: string;
   port?: number;
+  /** Extra CORS origins (the app shells are always allowed). */
+  allowedOrigins?: string[];
 }
 
 /** `KILO_CONFIG`, else `kilo-server.json` in the server package directory. */
@@ -44,6 +46,13 @@ export function parseConfig(raw: unknown): ServerConfig {
   const s = str('storeId');
   if (s) out.storeId = s;
   if (port !== undefined) out.port = port as number;
+  const ao = c.allowedOrigins;
+  if (ao !== undefined) {
+    if (!Array.isArray(ao) || ao.some((x) => typeof x !== 'string')) {
+      throw new Error('config: allowedOrigins must be an array of strings');
+    }
+    if (ao.length > 0) out.allowedOrigins = ao as string[];
+  }
   return out;
 }
 
