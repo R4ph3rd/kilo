@@ -36,6 +36,8 @@ export type {
   AuditCheckRowProps,
   AuditCheckStatus,
 } from './components/AuditCheckRow/AuditCheckRow';
+export { AuditList } from './components/AuditCheckRow/AuditList';
+export type { AuditListProps } from './components/AuditCheckRow/AuditList';
 export { Banner } from './components/Banner/Banner';
 export type { BannerTone, BannerProps } from './components/Banner/Banner';
 export { Toast } from './components/Toast/Toast';
