@@ -41,7 +41,37 @@ export interface DeviceRegistry {
   revokeDevice(deviceId: string, now: number, storeId?: string): Promise<number>;
 }
 
-export interface ServerEventRepository extends DeviceRegistry {
+/** The server signing key pair, as JWK. The private part never leaves the server. */
+export interface ServerKeyRecord {
+  publicKeyJwk: JsonWebKey;
+  privateKeyJwk: JsonWebKey;
+  createdAt: number;
+}
+
+export interface ArchiveRecord {
+  storeId: string;
+  /** YYYY-MM. */
+  month: string;
+  eventCount: number;
+  /** UTC ISO 8601. */
+  createdAt: string;
+  manifestSignature: string;
+  /** The whole archive text: manifest line, then one event per line. */
+  file: string;
+}
+
+/** FISCAL: archive and signing-key storage. Insert-only: no update, no delete. */
+export interface ArchiveStore {
+  /** Returns the stored key pair, or stores `candidate` when none exists (first writer wins). */
+  getOrCreateServerKey(candidate: ServerKeyRecord): Promise<ServerKeyRecord>;
+  /** Stores the archive unless one exists for (store, month). True when stored, false if it existed. */
+  saveArchive(record: ArchiveRecord): Promise<boolean>;
+  findArchive(storeId: string, month: string): Promise<ArchiveRecord | undefined>;
+  /** Archives of a store, oldest month first, without the file body. */
+  listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]>;
+}
+
+export interface ServerEventRepository extends DeviceRegistry, ArchiveStore {
   byId(storeId: string, id: string): Promise<KiloEvent | undefined>;
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
@@ -103,6 +133,39 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       n++;
     }
     return n;
+  }
+
+  private serverKey: ServerKeyRecord | undefined;
+  private readonly archives = new Map<string, ArchiveRecord>();
+
+  async getOrCreateServerKey(candidate: ServerKeyRecord): Promise<ServerKeyRecord> {
+    this.serverKey ??= structuredClone(candidate);
+    return structuredClone(this.serverKey);
+  }
+
+  async saveArchive(record: ArchiveRecord): Promise<boolean> {
+    const key = `${record.storeId}#${record.month}`;
+    if (this.archives.has(key)) return false;
+    this.archives.set(key, { ...record });
+    return true;
+  }
+
+  async findArchive(storeId: string, month: string): Promise<ArchiveRecord | undefined> {
+    const r = this.archives.get(`${storeId}#${month}`);
+    return r && { ...r };
+  }
+
+  async listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]> {
+    return [...this.archives.values()]
+      .filter((r) => r.storeId === storeId)
+      .sort((a, b) => (a.month < b.month ? -1 : 1))
+      .map((r) => ({
+        storeId: r.storeId,
+        month: r.month,
+        eventCount: r.eventCount,
+        createdAt: r.createdAt,
+        manifestSignature: r.manifestSignature,
+      }));
   }
 
   async savePairingCode(record: PairingCodeRecord): Promise<void> {

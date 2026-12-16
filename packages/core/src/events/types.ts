@@ -43,6 +43,7 @@ export const TECH_EVENT_KINDS = [
   'pin_failed',
   'closure',
   'archive',
+  'audit',
   'export',
   'settings_changed',
   'software_version',

@@ -126,14 +126,22 @@ describe('auditChain: clean logs', () => {
     expect(res.items).toEqual([]);
   });
 
-  it('is manager only and writes nothing', async () => {
+  it('is manager only and writes one JET entry of kind audit (ok, then the blocking count)', async () => {
     const signer = new SimulatedSigner('r1');
     const { kilo, store } = await month(signer);
     const before = (await store.all()).length;
     await kilo.auditChain();
-    expect((await store.all()).length).toBe(before);
+    const after = await store.all();
+    expect(after.length).toBe(before + 1);
+    expect(after.at(-1)).toMatchObject({
+      type: 'tech.event',
+      payload: { kind: 'audit', detail: 'ok' },
+    });
+    // the audit entry itself keeps the log clean
+    expect((await kilo.auditChain()).ok).toBe(true);
     const cashier = makePos({ role: 'cashier', store });
     await expect(cashier.kilo.auditChain()).rejects.toMatchObject({ code: 'forbidden' });
+    expect((await store.all()).length).toBe(before + 2);
   });
 
   it('records unsigned records written before a key as a warning, not blocking', async () => {
