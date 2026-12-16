@@ -60,6 +60,7 @@ import {
 import { missingMentions, storeProfile } from './receipt';
 import { PaymentView } from './PaymentView';
 import { findPrintedLabel } from './printedLabel';
+import { Provisional } from '../Provisional';
 import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
 
@@ -604,6 +605,7 @@ export function SaleScreen() {
       {aside ? createPortal(ticket, aside) : ticket}
       {toast && <Toast>{toast}</Toast>}
       {notice && <Banner tone={notice.tone} title={notice.text} />}
+      {preview.lines.some((l) => l.labelOutdated) && <Provisional id="f11" compact />}
       {saveError && (
         <Banner tone="warning" title={t('pos.open.unprotected', { reason: saveError })} />
       )}

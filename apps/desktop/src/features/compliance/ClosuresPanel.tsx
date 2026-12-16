@@ -3,6 +3,7 @@ import { KiloError, type Kilo } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { Provisional } from '../Provisional';
 import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
 
@@ -86,6 +87,7 @@ export function ClosuresPanel() {
   return (
     <Panel raised title={t('compliance.close.title')} data-testid="closures-panel">
       <Stack gap={4}>
+        <Provisional id="f1" />
         {notice && <Toast>{notice}</Toast>}
         {error && (
           <Banner tone="danger" title={t('compliance.close.refused')}>

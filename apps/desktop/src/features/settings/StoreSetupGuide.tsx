@@ -3,6 +3,7 @@ import { defaultLegalMentions, STORE_SETTING_KEYS, type SettingValue } from '@ki
 import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { Provisional } from '../Provisional';
 import { errorMessage } from '../../lib/errors';
 import { missingMentions, storeProfile } from '../pos/receipt';
 
@@ -95,6 +96,7 @@ export function StoreSetupGuide({ onDone }: { onDone?: () => void }) {
   return (
     <Panel raised title={t('setup.title')} data-testid="store-setup">
       <Stack gap={4}>
+        <Provisional id="f12" />
         <Banner tone={savedName === '' ? 'warning' : 'info'} title={t('setup.intro')}>
           {savedName === '' ? t('setup.blocked') : t('setup.optional')}
         </Banner>
