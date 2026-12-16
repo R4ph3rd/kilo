@@ -31,23 +31,23 @@ si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
 ## 2 bis. Télécharger Kilo
 
 Les programmes de chaque version sont publiés sur la page des versions :
-**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.6.0 (pilote) »). Chaque version comprend :
+**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.0.1 (pilote) »). Chaque version comprend :
 
 | Fichier | Contenu |
 | --- | --- |
-| `kilo-0.6.0-windows-setup.exe` | Installateur Windows (caisses) |
-| `kilo-0.6.0-windows.msi` | Installateur Windows au format MSI |
-| `kilo-0.6.0-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
-| `kilo-0.6.0-android-debug.apk` | Application Android (APK de débogage) |
-| `kilo-0.6.0-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
-| `kilo-server-0.6.0.tar.gz` ou `kilo-server-0.6.0.zip` | Serveur du magasin, autonome (paragraphe 3) |
+| `kilo-0.0.1-windows-setup.exe` | Installateur Windows (caisses) |
+| `kilo-0.0.1-windows.msi` | Installateur Windows au format MSI |
+| `kilo-0.0.1-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
+| `kilo-0.0.1-android-debug.apk` | Application Android (APK de débogage) |
+| `kilo-0.0.1-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
+| `kilo-server-0.0.1.tar.gz` ou `kilo-server-0.0.1.zip` | Serveur du magasin, autonome (paragraphe 3) |
 | `SHA256SUMS` | Empreintes SHA-256 de tous les fichiers ci-dessus |
 
 **Vérifier l'empreinte** de chaque fichier téléchargé avant de l'installer. Sous Windows (invite de commandes), comparer
 le résultat de :
 
 ```text
-certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256
+certutil -hashfile kilo-0.0.1-windows-setup.exe SHA256
 ```
 
 à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même dossier, puis :
@@ -56,8 +56,8 @@ certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256
 # Linux : vérifie les fichiers présents et ignore les absents
 sha256sum -c SHA256SUMS --ignore-missing
 # macOS : vérifie un seul fichier téléchargé (répéter pour chaque fichier téléchargé)
-grep ' kilo-0.6.0-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
-# kilo-0.6.0-windows-setup.exe: OK
+grep ' kilo-0.0.1-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
+# kilo-0.0.1-windows-setup.exe: OK
 ```
 
 Sous macOS, ne pas utiliser `shasum -a 256 -c SHA256SUMS` tant que tous les fichiers ne sont pas téléchargés : il
@@ -67,7 +67,7 @@ les versions de macOS ; remplacer le nom de fichier par celui que vous avez tél
 Une ligne « FAILED open or read » signifie que le fichier est absent du dossier. Une ligne « FAILED » sans cette
 mention signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
 
-Application web : décompresser `kilo-0.6.0-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
+Application web : décompresser `kilo-0.0.1-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
 quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
 double-clic : l'application ne fonctionne pas depuis `file://`.
 
@@ -80,7 +80,7 @@ Deux solutions :
 - ou la servir derrière HTTPS (reverse proxy, voir le paragraphe 11 « Reverse proxy »), puis ajouter son origine à
   `KILO_ALLOWED_ORIGINS` (paragraphe 10).
 
-Pour les caisses, préférer le programme Windows (`kilo-0.6.0-windows-setup.exe`), qui n'a pas cette contrainte.
+Pour les caisses, préférer le programme Windows (`kilo-0.0.1-windows-setup.exe`), qui n'a pas cette contrainte.
 
 **Décision provisoire (M6-3).** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
 fourni par le magasin ou son prestataire.
@@ -98,9 +98,9 @@ signale :
 serveur. Pour passer à une nouvelle version, télécharger ses fichiers sur la page des versions et les installer
 à la main.
 
-**Serveur.** Le paquet `kilo-server-0.6.0` est autonome :
+**Serveur.** Le paquet `kilo-server-0.0.1` est autonome :
 
-1. Décompresser l'archive. Le dossier `kilo-server-0.6.0` contient tout le nécessaire, dont un `README.txt`.
+1. Décompresser l'archive. Le dossier `kilo-server-0.0.1` contient tout le nécessaire, dont un `README.txt`.
 2. Vérifier que Node.js 22 ou plus récent est installé : `node -v` doit afficher `v22` ou plus.
 3. Lancer le serveur depuis ce dossier : `./start.sh` sous Linux ou macOS, double-clic sur `start.cmd` (ou
    `start.cmd` dans un terminal) sous Windows.
@@ -181,7 +181,7 @@ Vérification rapide, depuis n'importe quelle machine du réseau :
 
 ```bash
 curl http://<adresse du serveur>:3000/setup/status
-# {"configured":false,"version":"0.6.0","setupTokenRequired":true}
+# {"configured":false,"version":"0.0.1","setupTokenRequired":true}
 ```
 
 **Pare-feu Windows.** Si le serveur tourne sous Windows, le premier démarrage affiche une demande du pare-feu pour
@@ -354,7 +354,7 @@ curl http://<serveur>:3000/health
 
 # 2. Il est installé
 curl http://<serveur>:3000/setup/status
-# {"configured":true,"version":"0.6.0","setupTokenRequired":false}
+# {"configured":true,"version":"0.0.1","setupTokenRequired":false}
 
 # 3. La clé du serveur (signature des archives) est publiée
 curl http://<serveur>:3000/v1/server-key
