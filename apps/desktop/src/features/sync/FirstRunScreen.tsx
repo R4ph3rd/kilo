@@ -1,9 +1,13 @@
-import { Panel, Stack } from '@kilo/design-system';
+import { Button, Inline, Panel, Stack } from '@kilo/design-system';
+import { useState } from 'react';
 import { t } from '../../i18n';
+import { InstallerScreen } from '../installer/InstallerScreen';
 import { PairingForm } from './PairingForm';
 
 /** Unpaired device: pairing with a server (online, once) comes before anything else. */
 export function FirstRunScreen() {
+  const [installing, setInstalling] = useState(false);
+  if (installing) return <InstallerScreen onClose={() => setInstalling(false)} />;
   return (
     <Stack gap={6}>
       <h1 className="display-lg">{t('auth.firstRun.title')}</h1>
@@ -13,6 +17,11 @@ export function FirstRunScreen() {
           <PairingForm />
         </Stack>
       </Panel>
+      <Inline justify="start">
+        <Button variant="secondary" icon="settings" onClick={() => setInstalling(true)}>
+          {t('installer.open')}
+        </Button>
+      </Inline>
     </Stack>
   );
 }
