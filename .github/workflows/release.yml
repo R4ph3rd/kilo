@@ -1,0 +1,185 @@
+name: Release
+
+# Push of a tag vX.Y.Z publishes a GitHub Release. A manual run (workflow_dispatch with `version`)
+# is a dry run: it builds everything and creates a DRAFT release, never a published one.
+# See docs/harness/CI.md "Release process".
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to dry-run, X.Y.Z (must equal the version of the root package.json)
+        type: string
+        required: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="$(node scripts/version.mjs)"
+          if [ "$EVENT" = "push" ]; then
+            requested="$REF_NAME"
+          else
+            requested="v${INPUT_VERSION#v}"
+          fi
+          if [ "$requested" != "v$version" ]; then
+            echo "::error::Requested $requested but the root package.json version is $version (expected v$version)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  # checks, e2e and the four builds (web, windows, android, ios), builds forced on.
+  ci:
+    needs: meta
+    uses: ./.github/workflows/ci.yml
+    with:
+      force_builds: true
+
+  build-server:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kilo/server package
+      - name: Archive
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          mkdir -p out
+          test -d "apps/server/release/kilo-server-$VERSION"
+          tar -czf "out/kilo-server-$VERSION.tar.gz" -C apps/server/release "kilo-server-$VERSION"
+          (cd apps/server/release && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION.zip" "kilo-server-$VERSION")
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kilo-server
+          path: out/*
+          if-no-files-found: error
+
+  # Unpacks the archive on a machine with Node 22 only and starts it (no database needed).
+  smoke-server:
+    needs: [meta, build-server]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: kilo-server
+          path: archive
+      - name: Unpack (tar.gz)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir unpacked
+          tar -xzf "archive/kilo-server-${{ needs.meta.outputs.version }}.tar.gz" -C unpacked
+      - name: Unpack (zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory unpacked | Out-Null
+          Expand-Archive -Path "archive/kilo-server-${{ needs.meta.outputs.version }}.zip" -DestinationPath unpacked
+      - name: Start and query
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        shell: bash
+        run: node scripts/smoke-server.mjs "unpacked/kilo-server-$VERSION" "$VERSION"
+
+  publish:
+    needs: [meta, ci, build-server, smoke-server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Name the assets
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          find dl -type f | sort
+          mkdir assets
+          # Exactly one file must match, otherwise the bundle layout changed: fail loudly.
+          pick() {
+            local dir="$1" pattern="$2" dest="$3" found
+            found="$(find "$dir" -type f -name "$pattern")"
+            test "$(printf '%s\n' "$found" | grep -c .)" -eq 1 || { echo "::error::expected one $pattern in $dir, got: $found"; exit 1; }
+            cp "$found" "assets/$dest"
+          }
+          pick dl/kilo-windows '*-setup.exe' "kilo-$VERSION-windows-setup.exe"
+          pick dl/kilo-windows '*.msi' "kilo-$VERSION-windows.msi"
+          pick dl/kilo-android '*.apk' "kilo-$VERSION-android-debug.apk"
+          pick dl/kilo-ios '*.zip' "kilo-$VERSION-ios-simulator.zip"
+          pick dl/kilo-server '*.tar.gz' "kilo-server-$VERSION.tar.gz"
+          pick dl/kilo-server '*.zip' "kilo-server-$VERSION.zip"
+          test -f dl/kilo-web/index.html
+          (cd dl/kilo-web && zip -qr "$GITHUB_WORKSPACE/assets/kilo-$VERSION-web.zip" .)
+          (cd assets && sha256sum kilo-* > ../SHA256SUMS && mv ../SHA256SUMS .)
+          cat assets/SHA256SUMS
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          node scripts/release-notes.mjs "$VERSION" > notes.md
+          {
+            echo
+            echo '---'
+            echo
+            echo 'Versions pilote non signées : avertissement Windows SmartScreen, APK Android de débogage, application iOS pour simulateur uniquement. Vérifiez les empreintes avec `SHA256SUMS`.'
+          } >> notes.md
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ]; then
+            gh release create "$TAG" assets/* --verify-tag --title "Kilo $VERSION (pilote)" --notes-file notes.md
+          else
+            # Dry run: always a draft, never published. Delete the draft before re-running.
+            gh release create "$TAG" assets/* --draft --target "$GITHUB_SHA" --title "Kilo $VERSION (pilote)" --notes-file notes.md
+          fi
