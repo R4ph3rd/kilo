@@ -33,7 +33,7 @@ import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { fmtQty } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
-import { extraLines, receiptExtras } from '../compliance/receiptExtras';
+import { withReceiptExtras } from '../compliance/receiptExtras';
 import { FreeAmountPanel } from './FreeAmountPanel';
 import {
   activeCount,
@@ -363,21 +363,20 @@ export function SaleScreen() {
         setNotice({ tone: 'danger', text: t('error.store_not_configured') });
         setToast(message);
       } else if (printReceipt) {
-        const doc = buildTicketDocument(sale, names, profile, (m) => t(`pos.method.${m}`));
+        const doc = await withReceiptExtras(
+          kilo,
+          buildTicketDocument(sale, names, profile, (m) => t(`pos.method.${m}`)),
+          sale.id,
+        );
         if (devices.printer) {
-          // The device port prints the document as is: the fiscal lines ride in the footer.
-          const lines = extraLines(await receiptExtras(kilo, sale.id));
-          const footer = [doc.footer, ...lines].filter((l) => l).join('\n');
-          const r = await devices.printer
-            .print({ ...doc, footer })
-            .catch(() => 'unavailable' as const);
+          const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
           if (r === 'unavailable') {
             setNotice({ tone: 'warning', text: t('pos.print.unavailable') });
             void reportError('print', 'ticket printer unavailable');
           }
           setToast(message);
         } else {
-          print.printTicket(doc, message, await receiptExtras(kilo, sale.id));
+          print.printTicket(doc, message);
           setToast(message);
         }
       } else setToast(message);

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
+import { missingMentions, storeProfile } from '../pos/receipt';
 
 const FIELDS = [
   'name',
@@ -48,7 +49,8 @@ const KEY_OF: Record<Field, string> = {
 };
 
 /**
- * Guided store setup (manager). The store name is required: until it is set the till stays
+ * The one store form (manager): name, address, SIRET, VAT number and the legal mentions of the
+ * receipt. Guided store setup when items are missing. The store name is required: until it is set the till stays
  * closed. The legal mentions are pre-filled with the French defaults and can be changed.
  */
 export function StoreSetupGuide({ onDone }: { onDone?: () => void }) {
@@ -63,6 +65,7 @@ export function StoreSetupGuide({ onDone }: { onDone?: () => void }) {
   const savedName = text(settings[STORE_SETTING_KEYS.name]);
   const base = setupForm(settings);
   const form: Form = { ...base, ...edits };
+  const missing = savedName === '' ? [] : missingMentions(storeProfile(settings));
 
   const save = async () => {
     if (form.name.trim() === '') {
@@ -95,6 +98,14 @@ export function StoreSetupGuide({ onDone }: { onDone?: () => void }) {
         <Banner tone={savedName === '' ? 'warning' : 'info'} title={t('setup.intro')}>
           {savedName === '' ? t('setup.blocked') : t('setup.optional')}
         </Banner>
+        {missing.length > 0 && (
+          <Banner
+            tone="warning"
+            title={t('setup.missing', {
+              list: missing.map((k) => t(`settings.store.field.${k}`)).join(', '),
+            })}
+          />
+        )}
         {error && <Banner tone="danger" title={error} />}
         {saved && <Banner tone="success" title={t('setup.saved')} />}
         {FIELDS.map((f) => (

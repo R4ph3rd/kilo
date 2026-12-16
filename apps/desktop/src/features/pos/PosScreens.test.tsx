@@ -275,19 +275,22 @@ describe('Prix', () => {
   });
 });
 
+const label = (key: Parameters<typeof t>[0]) => new RegExp(t(key).replace(/[().*+?]/g, '\\$&'));
+
 describe('Réglages, mentions légales', () => {
   it('warns when mentions are missing and saves them as settings', async () => {
     rig = await makeRig('');
     const user = userEvent.setup();
     renderPos(rig, 'settings');
-    expect(await screen.findByText(/Mentions manquantes sur le ticket/)).toBeInTheDocument();
-    await user.type(await screen.findByLabelText(t('settings.store.name')), 'Vrac du Marché');
-    await user.type(screen.getByLabelText(t('settings.store.address')), '12 rue des Halles');
-    await user.type(screen.getByLabelText(t('settings.store.siret')), '12345678900012');
-    await user.type(screen.getByLabelText(t('settings.store.vatNumber')), 'FR12123456789');
-    await user.type(screen.getByLabelText(t('settings.store.footer')), 'Merci');
-    await user.click(screen.getByRole('button', { name: t('settings.store.save') }));
-    expect(await screen.findByText(t('settings.store.saved'))).toBeInTheDocument();
+    expect(await screen.findByText(t('setup.blocked'))).toBeInTheDocument();
+    await user.type(await screen.findByLabelText(label('setup.field.name')), 'Vrac du Marché');
+    await user.type(screen.getByLabelText(label('setup.field.address')), '12 rue des Halles');
+    await user.type(screen.getByLabelText(label('setup.field.siret')), '12345678900012');
+    await user.type(screen.getByLabelText(label('setup.field.vatNumber')), 'FR12123456789');
+    await user.clear(screen.getByLabelText(label('setup.field.footer')));
+    await user.type(screen.getByLabelText(label('setup.field.footer')), 'Merci');
+    await user.click(screen.getByRole('button', { name: t('setup.save') }));
+    expect(await screen.findByText(t('setup.saved'))).toBeInTheDocument();
     const s = await rig.kilo.queries.settings();
     expect(s['store.name']).toBe('Vrac du Marché');
     expect(s['store.siret']).toBe('12345678900012');

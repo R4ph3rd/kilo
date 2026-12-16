@@ -1,4 +1,4 @@
-import { Banner, Button, Panel, Stack, AuditCheckRow } from '@kilo/design-system';
+import { AuditCheckRow, AuditList, Banner, Button, Panel, Stack } from '@kilo/design-system';
 import type { AuditCheck, AuditItem, AuditResult } from '@kilo/core';
 import { useState } from 'react';
 import { useServices } from '../../app/services';
@@ -22,21 +22,30 @@ export const AUDIT_CHECKS: readonly AuditCheck[] = [
 
 const SHOWN = 3;
 
-/** One row per check: fail when an item is blocking, warning when only warnings, else ok. */
+/**
+ * One row per check: fail when an item is blocking, warning when only warnings, else ok.
+ * The detail is the French explanation of the check, then the core messages as technical detail.
+ */
 export function rowOf(check: AuditCheck, items: AuditItem[]) {
   const mine = items.filter((i) => i.check === check);
   const blocking = mine.filter((i) => i.severity === 'blocking');
   const status = blocking.length > 0 ? 'fail' : mine.length > 0 ? 'warning' : 'ok';
   const shown = (blocking.length > 0 ? blocking : mine).slice(0, SHOWN).map((i) => i.message);
   const more = mine.length - shown.length;
+  const explanation = t(`compliance.check.${check}.why`);
   const detail =
     mine.length === 0
-      ? t('compliance.audit.clean')
+      ? `${explanation} ${t('compliance.audit.clean')}`
       : [
+          explanation,
           t('compliance.audit.count', { count: mine.length }),
-          ...shown,
-          ...(more > 0 ? [t('compliance.audit.more', { count: more })] : []),
-        ].join(' · ');
+          t('compliance.audit.technical', {
+            detail: [
+              ...shown,
+              ...(more > 0 ? [t('compliance.audit.more', { count: more })] : []),
+            ].join(' · '),
+          }),
+        ].join(' ');
   return { check, status, detail } as const;
 }
 
@@ -78,7 +87,7 @@ export function AuditPanel() {
           />
         )}
         {result && (
-          <Stack gap={1} data-testid="audit-list">
+          <AuditList aria-label={t('compliance.audit.listLabel')} data-testid="audit-list">
             {AUDIT_CHECKS.map((c) => {
               const row = rowOf(c, result.items);
               return (
@@ -96,7 +105,7 @@ export function AuditPanel() {
                 />
               );
             })}
-          </Stack>
+          </AuditList>
         )}
         <Button variant="primary" icon="check" disabled={!kilo || busy} onClick={() => void run()}>
           {result ? t('compliance.audit.rerun') : t('compliance.audit.run')}

@@ -24,7 +24,7 @@ import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
-import { receiptExtras } from '../compliance/receiptExtras';
+import { withReceiptExtras } from '../compliance/receiptExtras';
 import { buildTicketDocument } from './model';
 import { storeProfile } from './receipt';
 
@@ -111,13 +111,15 @@ export function ReturnsScreen() {
     try {
       const profile = storeProfile(await kilo.queries.settings());
       const copy = await kilo.duplicateReceipt(ticket.sale.id);
-      const doc = buildTicketDocument(
-        ticket.sale,
-        new Map(Object.entries(names ?? {})),
-        profile,
-        (m) => t(`pos.method.${m}`),
+      const doc = await withReceiptExtras(
+        kilo,
+        buildTicketDocument(ticket.sale, new Map(Object.entries(names ?? {})), profile, (m) =>
+          t(`pos.method.${m}`),
+        ),
+        ticket.sale.id,
+        copy,
       );
-      print.printTicket(doc, undefined, await receiptExtras(kilo, ticket.sale.id, copy));
+      print.printTicket(doc);
     } catch (e) {
       setError(errorMessage(e));
     }
