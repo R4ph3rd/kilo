@@ -38,10 +38,10 @@ def arrival_score(hours_since_delivery) -> Fraction:
     return min(Fraction(1), max(Fraction(0), 1 - h / ARRIVAL_WINDOW_H))
 
 
-def clearance_score(days_to_dlc, dlc_class: str) -> Fraction:
+def clearance_score(days_to_dlc, dlc_class: str, thresholds: dict | None = None) -> Fraction:
     if days_to_dlc is None:
         return Fraction(0)
-    d, thr = _f(days_to_dlc), THRESHOLD_DAYS[dlc_class]
+    d, thr = _f(days_to_dlc), (thresholds or THRESHOLD_DAYS)[dlc_class]
     if d >= thr:
         return Fraction(0)
     if d <= 0:
@@ -64,12 +64,13 @@ def weighted_quantity(qty_last_14: list, weekday_avg, daily_avg, history_days: i
     return q
 
 
-def score_products(inputs: dict) -> dict:
+def _run(inputs: dict) -> tuple[dict, dict]:
     """inputs: store_history_days, optional weights, optional n, products[].
 
     Returns {"products": [...in input order...], "dynamic": [ids]}.
     """
     w = {**DEFAULT_WEIGHTS, **inputs.get("weights", {})}
+    thr_days = {**THRESHOLD_DAYS, **{k: _f(v) for k, v in inputs.get("thresholds", {}).items()}}
     w_pop, w_arr, w_clr = _f(w["pop"]), _f(w["arr"]), _f(w["clr"])
     hist = int(inputs["store_history_days"])
     cold = hist < COLD_START_DAYS
@@ -104,7 +105,7 @@ def score_products(inputs: dict) -> dict:
             for pid, v in raw.items():
                 pop[pid] = Fraction(0) if mx == 0 else v / mx
 
-    rows, exact = [], {}
+    rows, exact, weighted = [], {}, {}
     for p in prods:
         pid = p["id"]
         if not eligible[pid]:
@@ -112,16 +113,36 @@ def score_products(inputs: dict) -> dict:
                          "clearance": None, "score": None})
             continue
         a = arrival_score(p.get("hours_since_delivery"))
-        c = clearance_score(p.get("days_to_dlc"), p["dlc_class"])
+        c = clearance_score(p.get("days_to_dlc"), p["dlc_class"], thr_days)
         s = w_pop * pop[pid] + w_arr * a + w_clr * c
         exact[pid] = s
+        weighted[pid] = (w_pop * pop[pid], w_arr * a, w_clr * c)
         rows.append({"id": pid, "eligible": True, "popularity": _q(pop[pid]), "arrival": _q(a),
                      "clearance": _q(c), "score": _q(s)})
     n_slots = int(inputs.get("n", 18))
     if not 12 <= n_slots <= 18:
         raise ValueError("n must be within 12..18")
     ranked = sorted(exact, key=lambda pid: (-exact[pid], pid))
-    return {"products": rows, "dynamic": ranked[:n_slots]}
+    return {"products": rows, "dynamic": ranked[:n_slots]}, {"exact": exact, "weighted": weighted}
+
+
+def score_products(inputs: dict) -> dict:
+    return _run(inputs)[0]
+
+
+def reason_of(wp: Fraction, wa: Fraction, wc: Fraction) -> str:
+    """Reason chip: dominant weighted component; ties resolve top, then new, then expiring."""
+    if wp >= wa and wp >= wc:
+        return "top"
+    return "new" if wa >= wc else "expiring"
+
+
+def tiles(inputs: dict) -> dict:
+    """Dynamic tiles in zone order: {"tiles": [{"id", "reason", "score"}]} (README interpretation 15)."""
+    res, aux = _run(inputs)
+    rows = {r["id"]: r for r in res["products"]}
+    return {"tiles": [{"id": pid, "reason": reason_of(*aux["weighted"][pid]), "score": rows[pid]["score"]}
+                      for pid in res["dynamic"]]}
 
 
 def select_dynamic(products: list[dict], n: int = 18, store_history_days: int = 365, weights: dict | None = None) -> list[str]:
@@ -129,3 +150,25 @@ def select_dynamic(products: list[dict], n: int = 18, store_history_days: int = 
     if weights:
         inp["weights"] = weights
     return score_products(inp)["dynamic"]
+
+
+def low_stock(product: dict) -> bool:
+    """Low-stock flag (README interpretation 13), aligned with lowStock in packages/core/src/pos/score.ts.
+
+    False when stock <= 0 (out of stock is a separate state). Otherwise true when
+    `low_stock_threshold` is given and stock < threshold, or `daily_avg` > 0 and
+    stock < daily_avg * cover_days (cover_days default 1). Both tests apply (OR); strict inequality.
+    """
+    stock = _f(product["stock_qty"])
+    if stock <= 0:
+        return False
+    thr = product.get("low_stock_threshold")
+    if thr is not None and stock < _f(thr):
+        return True
+    da = product.get("daily_avg")
+    cover = _f(product.get("cover_days", "1"))
+    return da is not None and _f(da) > 0 and stock < _f(da) * cover
+
+
+def low_stock_flags(inputs: dict) -> dict:
+    return {"low_stock": [{"id": p["id"], "low_stock": low_stock(p)} for p in inputs["products"]]}
