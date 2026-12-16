@@ -44,6 +44,8 @@ export { ProvisionalNotice } from './components/ProvisionalNotice/ProvisionalNot
 export type { ProvisionalNoticeProps } from './components/ProvisionalNotice/ProvisionalNotice';
 export { Toast } from './components/Toast/Toast';
 export type { ToastProps } from './components/Toast/Toast';
+export { ProgressBar } from './components/ProgressBar/ProgressBar';
+export type { ProgressBarProps } from './components/ProgressBar/ProgressBar';
 export { Dialog } from './components/Dialog/Dialog';
 export type { DialogProps } from './components/Dialog/Dialog';
 export { EmptyState } from './components/EmptyState/EmptyState';

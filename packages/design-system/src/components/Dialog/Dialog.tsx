@@ -6,13 +6,16 @@ import { Button } from '../Button/Button';
 export interface DialogProps extends CommonProps {
   title: string;
   children: ReactNode;
-  confirmLabel: string;
+  /** Required unless `blocking`. */
+  confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
   /** Disables the confirm button (for example while a form is incomplete). Cancel and Escape stay available. */
   confirmDisabled?: boolean;
   /** Render without the scrim (for documentation or embedding). */
   inline?: boolean;
+  /** Long operation: no action buttons, Escape and scrim do nothing, focus stays on the dialog, aria-busy. Put a ProgressBar in children. */
+  blocking?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }
@@ -30,6 +33,7 @@ export function Dialog({
   onConfirm,
   onCancel,
   inline,
+  blocking,
   className,
   id,
   'data-testid': testId,
@@ -40,10 +44,19 @@ export function Dialog({
   useEffect(() => {
     if (inline) return;
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    if (blocking) ref.current?.focus();
+    else ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     return () => previous?.focus?.();
-  }, [inline]);
+  }, [inline, blocking]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (blocking) {
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        ref.current?.focus();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
       onCancel?.();
@@ -73,25 +86,35 @@ export function Dialog({
       role="dialog"
       aria-modal={!inline}
       aria-labelledby={titleId}
+      aria-busy={blocking ? true : undefined}
+      tabIndex={blocking ? -1 : undefined}
     >
       <h2 id={titleId} className="title">
         {title}
       </h2>
       <div className="kl-dialog__body">{children}</div>
-      <div className="kl-dialog__actions">
-        <Button variant="secondary" size="lg" onClick={onCancel}>
-          {cancelLabel}
-        </Button>
-        <Button
-          variant={danger ? 'danger' : 'primary'}
-          size="lg"
-          disabled={confirmDisabled}
-          onClick={onConfirm}
-        >
-          {confirmLabel}
-        </Button>
-      </div>
+      {!blocking && (
+        <div className="kl-dialog__actions">
+          <Button variant="secondary" size="lg" onClick={onCancel}>
+            {cancelLabel}
+          </Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            size="lg"
+            disabled={confirmDisabled}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
-  return inline ? box : <div className="kl-scrim">{box}</div>;
+  return inline ? (
+    box
+  ) : (
+    <div className="kl-scrim" onMouseDown={blocking ? (e) => e.preventDefault() : undefined}>
+      {box}
+    </div>
+  );
 }
