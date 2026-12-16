@@ -4,7 +4,7 @@
 - M0 Foundations: DONE. Round 4 APPROVE; merged to `main` 2026-12-15 (human packet `docs/reviews/m0-foundations-human-packet.md`).
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
-- M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main. Next: M5.
+- M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
 - Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
