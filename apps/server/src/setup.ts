@@ -195,8 +195,9 @@ const NO_ROLE: RoleInfo = {
 };
 
 /**
- * Role names of a recommended plan that must be refused, as `role: reason`. Empty when the
- * administrator cannot be reached (the precheck step of apply reports that).
+ * Role names of a recommended plan that must be refused, as `role: reason`. Fails closed: when
+ * the inspection itself errors (administrator unreachable, query failure) the error is returned
+ * as a refusal naming it.
  */
 export async function roleRefusals(
   adminUrl: URL,
@@ -212,8 +213,9 @@ export async function roleRefusals(
       if (why) out.push(`${role}: ${why}`);
     }
     return out;
-  } catch {
-    return [];
+  } catch (e) {
+    // Fail closed: when the inspection cannot run, plan and apply refuse (400) rather than go on.
+    return [`role inspection failed: ${e instanceof Error ? e.message : String(e)}`];
   } finally {
     await client?.end().catch(() => undefined);
   }
