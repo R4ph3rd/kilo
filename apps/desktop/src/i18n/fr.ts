@@ -81,9 +81,14 @@ export const fr = {
     'La base {name} existe déjà, elle sera réutilisée',
   'installer.msg.setup.check.ownerRoleExists.ok': 'Le compte {name} sera créé',
   'installer.msg.setup.check.ownerRoleExists.warn':
-    'Le compte {name} existe déjà, il sera réutilisé',
+    'Le compte {name} existe déjà, il sera réutilisé et son mot de passe remplacé par une nouvelle clé',
+  'installer.msg.setup.check.ownerRoleExists.fail':
+    'Le compte {name} ne peut pas être utilisé (administrateur, superutilisateur ou propriétaire d’autres bases)',
   'installer.msg.setup.check.appRoleExists.ok': 'Le compte {name} sera créé',
-  'installer.msg.setup.check.appRoleExists.warn': 'Le compte {name} existe déjà, il sera réutilisé',
+  'installer.msg.setup.check.appRoleExists.warn':
+    'Le compte {name} existe déjà, il sera réutilisé et son mot de passe remplacé par une nouvelle clé',
+  'installer.msg.setup.check.appRoleExists.fail':
+    'Le compte {name} ne peut pas être utilisé (administrateur, superutilisateur ou propriétaire d’autres bases)',
   'installer.msg.setup.check.port.ok': 'Le port {port} est libre',
   'installer.msg.setup.check.port.fail': 'Le port {port} est déjà utilisé',
   'installer.msg.setup.plan.singleAccount.warn': 'Un seul compte fait tout',
@@ -105,6 +110,10 @@ export const fr = {
     'Son mot de passe sera remplacé par un nouveau mot de passe généré.',
   'installer.hint.setup.check.appRoleExists.warn':
     'Son mot de passe sera remplacé par un nouveau mot de passe généré.',
+  'installer.hint.setup.check.ownerRoleExists.fail':
+    'Choisissez un autre nom : un compte dédié à Kilo, qui n’est pas celui de l’administrateur.',
+  'installer.hint.setup.check.appRoleExists.fail':
+    'Choisissez un autre nom : un compte dédié à Kilo, qui n’est pas celui de l’administrateur.',
   'installer.hint.setup.check.port.fail':
     'Arrêtez le programme qui utilise ce port ou choisissez un autre port du serveur.',
   'installer.hint.setup.plan.singleAccount.warn':

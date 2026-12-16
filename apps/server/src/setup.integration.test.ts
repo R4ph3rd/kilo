@@ -6,7 +6,7 @@ import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { MemoryServerEventRepository } from './repository';
-import { SetupController, generateSecret } from './setup';
+import { SetupController, generateSecret, verifyAppendOnly } from './setup';
 import { switchableRepository } from './switchable-repository';
 
 /**
@@ -209,5 +209,165 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
     );
     await c.end();
     expect(r.rows[0].n).toBe(0);
+  });
+
+  describe('append-only verification and role safety', () => {
+    const sfx = randomBytes(4).toString('hex');
+    const nm = {
+      database: `kilo_v_${sfx}`,
+      ownerRole: `kilo_vown_${sfx}`,
+      appRole: `kilo_vapp_${sfx}`,
+    };
+    let appUrl = '';
+    let ownerUrl = '';
+
+    afterAll(async () => {
+      const c = new pg.Client({ connectionString: ADMIN_URL });
+      await c.connect();
+      await c.query(`DROP DATABASE IF EXISTS ${nm.database} WITH (FORCE)`);
+      for (const role of [nm.appRole, nm.ownerRole, `kilo_big_${sfx}`]) {
+        if ((await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount === 0) {
+          continue;
+        }
+        await c.query(`DROP OWNED BY ${role}`);
+        await c.query(`DROP ROLE ${role}`);
+      }
+      await c.end();
+    });
+
+    async function controller() {
+      const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+      const repository = switchableRepository(new MemoryServerEventRepository());
+      const setup = new SetupController({
+        configPath: join(dir, 'k.json'),
+        configured: false,
+        repository,
+        version: 't',
+        port: 3000,
+        token: 'v',
+      });
+      const app = buildApp({ repository, setup });
+      const post = (url: string, payload: unknown) =>
+        app.inject({
+          method: 'POST',
+          url,
+          headers: { authorization: 'Bearer v' },
+          payload: payload as object,
+        });
+      return { post, configPath: join(dir, 'k.json') };
+    }
+
+    it('installs, then an extra UPDATE grant makes apply fail at verifyAppendOnly', async () => {
+      const { post, configPath } = await controller();
+      const plan = (
+        await post('/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...nm })
+      ).json();
+      const ok = await post('/setup/apply', { plan, adminUrl: ADMIN_URL });
+      expect(ok.statusCode, ok.body).toBe(200);
+      const cfg = JSON.parse(await readFile(configPath, 'utf8'));
+      appUrl = cfg.databaseUrl;
+      ownerUrl = cfg.migrationDatabaseUrl;
+
+      // The good account passes.
+      await expect(verifyAppendOnly(appUrl, false)).resolves.toContain('cannot UPDATE');
+
+      // Give the app role UPDATE on events (as the owner of the table).
+      const owner = new pg.Client({ connectionString: ownerUrl });
+      await owner.connect();
+      await owner.query(`GRANT UPDATE ON events TO ${nm.appRole}`);
+      await owner.end();
+
+      await expect(verifyAppendOnly(appUrl, false)).rejects.toThrow(/can run: UPDATE/);
+      const custom = await controller();
+      const r = await custom.post('/setup/apply', {
+        plan: {
+          mode: 'custom',
+          storeId: 'store-1',
+          port: 3000,
+          appUrl,
+          migrationUrl: ownerUrl,
+          singleAccount: false,
+          items: [],
+        },
+      });
+      expect(r.statusCode).toBe(500);
+      expect(r.json()).toMatchObject({ error: 'apply_failed', failedStep: 'verifyAppendOnly' });
+
+      const owner2 = new pg.Client({ connectionString: ownerUrl });
+      await owner2.connect();
+      await owner2.query(`REVOKE UPDATE ON events FROM ${nm.appRole}`);
+      await owner2.end();
+      await expect(verifyAppendOnly(appUrl, false)).resolves.toContain('cannot UPDATE');
+    });
+
+    it('does not swallow an unexpected error of the probe', async () => {
+      const c = new pg.Client({ connectionString: ADMIN_URL });
+      await c.connect();
+      await c.query(`ALTER ROLE ${nm.appRole} SET default_transaction_read_only = on`);
+      await c.end();
+      try {
+        // The probe's UPDATE now fails with 25006 (read-only transaction), not 42501.
+        await expect(verifyAppendOnly(appUrl, false)).rejects.toMatchObject({ code: '25006' });
+      } finally {
+        const r = new pg.Client({ connectionString: ADMIN_URL });
+        await r.connect();
+        await r.query(`ALTER ROLE ${nm.appRole} RESET default_transaction_read_only`);
+        await r.end();
+      }
+    });
+
+    it('refuses dangerous role names with a fail precheck and a 400 from plan and apply', async () => {
+      const { post } = await controller();
+      const admin = decodeURIComponent(new URL(ADMIN_URL!).username);
+      const c = new pg.Client({ connectionString: ADMIN_URL });
+      await c.connect();
+      await c.query(`CREATE ROLE kilo_big_${sfx} LOGIN CREATEROLE`);
+      await c.end();
+
+      for (const bad of [admin, `kilo_big_${sfx}`]) {
+        const body = { mode: 'recommended', adminUrl: ADMIN_URL, ...nm, appRole: bad };
+        const pre = (await post('/setup/precheck', body)).json();
+        expect(pre.ok).toBe(false);
+        expect(pre.items.find((i: { id: string }) => i.id === 'appRoleExists')).toMatchObject({
+          level: 'fail',
+          messageKey: 'setup.check.appRoleExists.fail',
+        });
+        const plan = await post('/setup/plan', body);
+        expect(plan.statusCode).toBe(400);
+        const apply = await post('/setup/apply', {
+          plan: {
+            ...body,
+            storeId: 'store-1',
+            port: 3000,
+            ownerPassword: generateSecret(),
+            appPassword: generateSecret(),
+            singleAccount: false,
+            items: [],
+          },
+          adminUrl: ADMIN_URL,
+        });
+        expect(apply.statusCode).toBe(400);
+      }
+      // The owner role is checked too.
+      const own = await post('/setup/plan', {
+        mode: 'recommended',
+        adminUrl: ADMIN_URL,
+        ...nm,
+        ownerRole: admin,
+      });
+      expect(own.statusCode).toBe(400);
+    });
+
+    it('accepts an existing ordinary role and says its password will be replaced', async () => {
+      const { post } = await controller();
+      const pre = (await post('/setup/precheck', { adminUrl: ADMIN_URL, ...nm })).json();
+      expect(pre.ok).toBe(true);
+      expect(pre.items.find((i: { id: string }) => i.id === 'appRoleExists')).toMatchObject({
+        level: 'warn',
+        messageKey: 'setup.check.appRoleExists.warn',
+      });
+      const plan = await post('/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...nm });
+      expect(plan.statusCode).toBe(200);
+    });
   });
 });

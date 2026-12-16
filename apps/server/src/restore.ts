@@ -20,6 +20,7 @@ import {
   type BackupSnapshot,
 } from './backup-format.js';
 import { runMigrations } from './migrate.js';
+import { IDENT_PATTERN, replayAppGrants } from './setup.js';
 import { PostgresRepository } from './postgres-repository.js';
 import type { ServerEventRepository } from './repository.js';
 import { verifyDeviceChain } from './verify.js';
@@ -47,13 +48,19 @@ async function tablesWithData(q: pg.Pool | pg.PoolClient): Promise<string[]> {
 }
 
 /** Inserts the snapshot into an empty PostgreSQL database (migrations are applied first). */
-export async function restorePostgres(pool: pg.Pool, snapshot: BackupSnapshot): Promise<void> {
+export async function restorePostgres(
+  pool: pg.Pool,
+  snapshot: BackupSnapshot,
+  /** Application role to grant (as the installer does); `kilo_app` is covered by the migrations. */
+  appRole: string = APP_ROLE,
+): Promise<void> {
   await checkSchemaVersion(snapshot.migrations);
   const before = await tablesWithData(pool);
   if (before.length > 0) {
     throw new TargetNotEmptyError(`target database already holds Kilo data (${before.join(', ')})`);
   }
   await runMigrations(pool);
+  if (appRole !== APP_ROLE) await replayAppGrants(pool, appRole);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -117,24 +124,24 @@ export async function auditRestored(
 export const APP_ROLE = 'kilo_app';
 
 /** Statements the operator runs (as the PostgreSQL administrator) before restoring. */
-export function missingRoleInstructions(): string {
+export function missingRoleInstructions(appRole: string = APP_ROLE): string {
   return [
-    `The application role "${APP_ROLE}" does not exist on this PostgreSQL server, so the append-only`,
+    `The application role "${appRole}" does not exist on this PostgreSQL server, so the append-only`,
     'grants of the Kilo migrations would be skipped and the server could not use the restored database.',
     'Nothing was written. Either run the guided installer first (Kilo app, « Installer le serveur du magasin »),',
     'or create the roles with the administrator account, then restore again:',
     "  CREATE ROLE kilo_owner LOGIN PASSWORD '<owner password>';",
-    "  CREATE ROLE kilo_app LOGIN PASSWORD '<app password>';",
+    `  CREATE ROLE ${appRole} LOGIN PASSWORD '<app password>';`,
     '  CREATE DATABASE <database> OWNER kilo_owner;',
-    '  GRANT CONNECT ON DATABASE <database> TO kilo_app;',
-    '  -- then, connected to <database>: GRANT USAGE ON SCHEMA public TO kilo_app;',
+    `  GRANT CONNECT ON DATABASE <database> TO ${appRole};`,
+    `  -- then, connected to <database>: GRANT USAGE ON SCHEMA public TO ${appRole};`,
     'For a deliberate single-account install, pass --without-app-role (grants are then skipped).',
   ].join('\n');
 }
 
 /** True when the application role exists (read-only check, run before anything is written). */
-export async function appRoleExists(pool: pg.Pool): Promise<boolean> {
-  const { rows } = await pool.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [APP_ROLE]);
+export async function appRoleExists(pool: pg.Pool, appRole: string = APP_ROLE): Promise<boolean> {
+  const { rows } = await pool.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole]);
   return rows.length > 0;
 }
 
@@ -146,8 +153,20 @@ export const RESTORE_EXIT = {
   notEmpty: 4,
   appRoleMissing: 5,
 } as const;
+
+/** Role named in a PostgreSQL URL, when it is a plain identifier the grants can be built for. */
+export function roleOfUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const user = decodeURIComponent(new URL(raw).username);
+    return IDENT_PATTERN.test(user) ? user : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const USAGE =
-  'usage: restore [--without-app-role] <file>   (same configuration as the server: env, then kilo-server.json)';
+  'usage: restore [--without-app-role] [--app-role <name>] <file>   (same configuration as the server: env, then kilo-server.json)';
 
 export async function runRestoreCli(
   argv: string[],
@@ -156,7 +175,14 @@ export async function runRestoreCli(
   fileConfig?: ServerConfig | null,
 ): Promise<number> {
   const withoutAppRole = argv.includes('--without-app-role');
-  const file = argv.filter((a) => a !== '--' && a !== '--without-app-role')[0];
+  const flag = argv.indexOf('--app-role');
+  const flagValue = flag >= 0 ? argv[flag + 1] : undefined;
+  if (flag >= 0 && (flagValue === undefined || !IDENT_PATTERN.test(flagValue))) {
+    console.error(`${USAGE}\nERROR: --app-role needs a role name ([a-z_][a-z0-9_]*)`);
+    return RESTORE_EXIT.usage;
+  }
+  const positional = argv.filter((a, i) => !(flag >= 0 && (i === flag || i === flag + 1)));
+  const file = positional.filter((a) => a !== '--' && a !== '--without-app-role')[0];
   let config: ServerConfig | undefined;
   try {
     config =
@@ -165,7 +191,13 @@ export async function runRestoreCli(
     console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
     return RESTORE_EXIT.usage;
   }
-  const url = resolveDatabaseSettings(env, config).ownerUrl;
+  const settings = resolveDatabaseSettings(env, config);
+  const url = settings.ownerUrl;
+  // App account: the flag, else the user of the configured application URL, else kilo_app.
+  // A single-account install (same user for both URLs) keeps the default.
+  const urlRole = roleOfUrl(settings.appUrl);
+  const appRole =
+    flagValue ?? (urlRole && urlRole !== roleOfUrl(settings.ownerUrl) ? urlRole : APP_ROLE);
   if (!file || file.startsWith('--') || !url) {
     console.error(
       USAGE +
@@ -192,13 +224,13 @@ export async function runRestoreCli(
   const pool = new pg.Pool({ connectionString: url, max: 2 });
   const repo = new PostgresRepository({ connectionString: url });
   try {
-    if (!withoutAppRole && !(await appRoleExists(pool))) {
-      console.error(`ERROR: ${missingRoleInstructions()}`);
+    if (!withoutAppRole && !(await appRoleExists(pool, appRole))) {
+      console.error(`ERROR: ${missingRoleInstructions(appRole)}`);
       return RESTORE_EXIT.appRoleMissing;
     }
     if (withoutAppRole)
-      console.warn(`WARNING: --without-app-role: grants to ${APP_ROLE} are skipped.`);
-    await restorePostgres(pool, parsed.snapshot);
+      console.warn(`WARNING: --without-app-role: grants to ${appRole} are skipped.`);
+    await restorePostgres(pool, parsed.snapshot, withoutAppRole ? APP_ROLE : appRole);
     console.log(`restored from ${file} (created ${parsed.manifest.createdAt})`);
     for (const [t, n] of Object.entries(parsed.manifest.counts)) console.log(`  ${t}: ${n}`);
     const audits = await auditRestored(repo, parsed.snapshot);
