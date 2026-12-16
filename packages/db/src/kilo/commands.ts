@@ -687,6 +687,15 @@ export function createKilo(config: KiloConfig) {
             actor,
             payload: { productId, changes: { lowStockThreshold: next } },
           },
+          // FISCAL: every settings change is journaled (JET), the detail names the product
+          {
+            type: 'tech.event',
+            actor,
+            payload: {
+              kind: 'settings_changed',
+              detail: `lowStockThreshold ${p.name} (${productId}): ${p.lowStockThreshold ?? 'none'} -> ${next ?? 'none'}`,
+            },
+          },
         ]);
         return s.products.get(productId)!;
       });

@@ -79,8 +79,8 @@ type Of<T extends KiloEvent['type']> = Extract<KiloEvent, { type: T }>;
  * seq order: a different order is reported as a reorder). Never throws on bad data.
  *
  * FISCAL choices (see the K-PLT-037 report):
- * - a record without signature is a warning only when its device has not registered a key yet
- *   (before the key, there was nothing to sign with); after the key it is blocking;
+ * - a ticket, refund or closure without signature is blocking (D-F4: no legacy exception), and so
+ *   is a device with such records and no registered key;
  * - a missing seq is blocking (an event deleted, or not yet synced: the message says both);
  * - a key counts for a record only when registered earlier in the same device chain.
  */
@@ -200,7 +200,6 @@ export async function auditEvents(
     if (!v) verifiers.set(k, (v = makeVerifier(jwk).catch(() => null)));
     return v;
   };
-  const unsignedLegacy = new Map<string, { count: number; first: KiloEvent }>();
 
   /** Signature of a record, verified against the keys registered earlier in the device chain. */
   async function checkSignature(
@@ -212,13 +211,14 @@ export async function auditEvents(
   ): Promise<boolean> {
     const own = (keys.get(e.deviceId) ?? []).filter((k) => k.seq < e.seq).reverse();
     if (!signature) {
-      if (own.length > 0) {
-        block('signature', `${what}: unsigned although the device key is registered`, e);
-      } else {
-        const cur = unsignedLegacy.get(e.deviceId);
-        if (cur) cur.count++;
-        else unsignedLegacy.set(e.deviceId, { count: 1, first: e });
-      }
+      // D-F4: no legacy exception. Every ticket, refund and closure must be signed.
+      block(
+        'signature',
+        own.length > 0
+          ? `${what}: unsigned although the device key is registered`
+          : `${what}: unsigned and no key is registered for the device`,
+        e,
+      );
       return false;
     }
     if (own.length === 0) {
@@ -637,14 +637,6 @@ export async function auditEvents(
       last = e.at > last ? e.at : last;
     }
   }
-
-  for (const [deviceId, u] of unsignedLegacy)
-    add(
-      'signature',
-      'warning',
-      `${u.count} record(s) written before a key was registered carry no signature`,
-      { deviceId, eventId: u.first.id },
-    );
 
   return { ok: !items.some((i) => i.severity === 'blocking'), items };
 }
