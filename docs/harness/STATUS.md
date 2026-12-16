@@ -149,7 +149,7 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | --- | --- | --- | --- |
 | K-DSY-017 | design-system-agent | sonnet | DONE (557339b) |
 | K-PLT-072 | backend-builder | sonnet | DONE (98e02d0) |
-| K-PLT-073 | backend-builder | sonnet | IN_PROGRESS |
-| K-PLT-074 | build-agent | sonnet | IN_PROGRESS (also fixes main CI: Docker Hub 429 on postgres:17, run 49897049103 attempt 2) |
-| K-PLT-075 | frontend-builder | sonnet | IN_PROGRESS |
-| K-PLT-076 | build-agent | haiku | TODO |
+| K-PLT-073 | backend-builder | sonnet | DONE (c1b2e12) |
+| K-PLT-074 | build-agent | sonnet | DONE (12ae965; ECR mirror fixes main CI Docker Hub 429) |
+| K-PLT-075 | frontend-builder | sonnet | DONE (7e4f3ef) |
+| K-PLT-076 | build-agent | haiku | IN_PROGRESS |

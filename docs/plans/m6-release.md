@@ -65,3 +65,8 @@ Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certific
 - Human review packet written
 - Merged to the working branch and main, main CI green
 - GitHub Release `v0.6.0` published with all assets, checksums verified
+
+## Build notes
+
+- K-PLT-075: « À propos » sits in Réglages, which only the manager role can open (`can(role, 'settings')`). Orchestrator decision: accepted for the pilot (support asks the manager for the version); a version line reachable by every role is a post-pilot UX item, not a permission change.
+- K-PLT-074: release workflow not runnable before merge to main; the first real run is the `v0.6.0` tag. CI push trigger ignores `v*` tags so only `release.yml` runs on a tag.
