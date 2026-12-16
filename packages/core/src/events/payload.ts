@@ -464,7 +464,7 @@ const GUARDS: { [T in KiloEventType]: Check } = {
         : 'string|integer|boolean|null',
   }),
   'grid.computed': obj({
-    trigger: oneOf('opening', 'delivery', 'nightly'),
+    trigger: oneOf('opening', 'delivery', 'nightly', 'stock'),
     at: str,
     params: (v) => {
       if (!isObj(v)) return 'object';

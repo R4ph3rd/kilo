@@ -235,7 +235,8 @@ export interface EventPayloads {
   'settings.changed': { key: string; value: string | number | boolean | null };
   /** Result of one dynamic grid recompute (K-POS-022): replayable, the latest one is shown. */
   'grid.computed': {
-    trigger: 'opening' | 'delivery' | 'nightly';
+    /** `stock`: a product of the grid ran out (additive, M4 fix; older events stay valid). */
+    trigger: 'opening' | 'delivery' | 'nightly' | 'stock';
     at: IsoDate;
     params: DynamicParams;
     tiles: { productId: Id; reason: TileReason; score: string }[];

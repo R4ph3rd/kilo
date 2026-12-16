@@ -21,7 +21,7 @@ import type { KiloState } from './state.js';
 
 export type StockFlag = 'ok' | 'low' | 'out';
 export type GridTrigger = EventPayloads['grid.computed']['trigger'];
-export const GRID_TRIGGERS: readonly GridTrigger[] = ['opening', 'delivery', 'nightly'];
+export const GRID_TRIGGERS: readonly GridTrigger[] = ['opening', 'delivery', 'nightly', 'stock'];
 
 export type GridResult = EventPayloads['grid.computed'];
 
