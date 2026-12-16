@@ -44,6 +44,14 @@ jobs:
       - run: pnpm typecheck
       - name: Server build
         run: pnpm --filter @kilo/server build
+      # Runs the built output under plain Node: a runtime import break (module resolution) fails
+      # here. No argument is the usage error, exit code 2.
+      - name: Server smoke (built output runs under Node)
+        run: |
+          set +e
+          node apps/server/dist/verify-archive.js
+          code=$?
+          test "$code" -eq 2 || { echo "expected exit 2, got $code"; exit 1; }
       - run: pnpm test
       - uses: astral-sh/setup-uv@v6
       - name: Analytics tests

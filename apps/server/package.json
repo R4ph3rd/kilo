@@ -7,9 +7,10 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
-    "build": "tsc -p tsconfig.build.json",
-    "pair": "tsc -p tsconfig.build.json && node dist/pair.js",
+    "dev": "pnpm run build && node --watch dist/main.js",
+    "build": "pnpm --filter @kilo/core build && tsc -p tsconfig.build.json",
+    "verify-archive": "pnpm run build && node dist/verify-archive.js",
+    "pair": "pnpm run build && node dist/pair.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
