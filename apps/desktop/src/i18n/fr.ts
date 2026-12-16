@@ -779,6 +779,14 @@ export const fr = {
     'Étiquette impossible : vérifiez le poids, la date limite et le code article.',
   'labels.err.printer':
     'L’imprimante n’a pas imprimé : vérifiez-la, puis réimprimez depuis la file.',
+  // K-PRC-016: labels to replace and outdated label at the till
+  'labels.replace.title': 'Étiquettes à remplacer ({count})',
+  'labels.replace.notice':
+    'Un prix a changé : remplacez les étiquettes déjà collées par celles-ci.',
+  'labels.replace.noticeBody':
+    'Les anciennes étiquettes restent valables en caisse, au prix actuel, jusqu’à leur remplacement.',
+  'labels.replace.printAll': 'Imprimer les étiquettes à remplacer ({count})',
+  'pos.line.labelOutdated': 'Étiquette périmée : prix actuel appliqué',
 } as const;
 
 export type MessageKey = keyof typeof fr;

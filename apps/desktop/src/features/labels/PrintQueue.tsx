@@ -16,6 +16,9 @@ import { labelErrorMessage } from './errors';
 import { PrintHistory } from './PrintHistory';
 import { useLabelPrinting } from './usePrinting';
 
+/** A queue row. `reprintOf` is set on a reprint queued by a price change (the label to replace). */
+type Item = QueueItem & { reprintOf?: string | null };
+
 function reasonOf(item: QueueItem): string {
   const parts: string[] = [];
   if (item.netGrams !== null) parts.push(`${formatGrams(item.netGrams)} ${t('unit.kg')}`);
@@ -40,8 +43,12 @@ export function PrintQueue({
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<QueueItem | null>(null);
   if (!items) return null;
-  const blocked = items.filter((i) => i.status === 'blocked');
-  const ready = items.filter((i) => i.status === 'ready');
+  const rows: Item[] = items;
+  const toReplace = rows.filter((i) => i.reprintOf && i.status !== 'printed');
+  const blocked = rows.filter((i) => i.status === 'blocked' && !i.reprintOf);
+  const allReady = rows.filter((i) => i.status === 'ready');
+  const ready = allReady.filter((i) => !i.reprintOf);
+  const replaceReady = toReplace.filter((i) => i.status === 'ready');
   const printed = items.filter((i) => i.status === 'printed');
 
   const run = async (ids: string[]) => {
@@ -69,16 +76,43 @@ export function PrintQueue({
     <Stack gap={6}>
       {error && <Banner tone="danger" title={error} />}
       {done && <Banner tone="success" title={done} />}
+      {toReplace.length > 0 && (
+        <Stack gap={3} data-testid="queue-replace">
+          <Banner tone="warning" title={t('labels.replace.notice')}>
+            {t('labels.replace.noticeBody')}
+          </Banner>
+          <Inline justify="between" align="center">
+            <h2 className="title">{t('labels.replace.title', { count: toReplace.length })}</h2>
+            <Button
+              variant="secondary"
+              size="lg"
+              icon="printer"
+              disabled={!canPrint || busy || replaceReady.length === 0}
+              onClick={() => void run(replaceReady.map((i) => i.id))}
+            >
+              {t('labels.replace.printAll', { count: replaceReady.length })}
+            </Button>
+          </Inline>
+          {toReplace.map((i) => (
+            <QueueRow
+              key={i.id}
+              item={i}
+              canPrint={canPrint && !busy && i.status === 'ready'}
+              onPrint={() => void run([i.id])}
+            />
+          ))}
+        </Stack>
+      )}
       <Inline justify="between" align="center">
         <h2 className="title">{t('labels.queue.ready', { count: ready.length })}</h2>
         <Button
           variant="primary"
           size="lg"
           icon="printer"
-          disabled={!canPrint || busy || ready.length === 0}
-          onClick={() => void run(ready.map((i) => i.id))}
+          disabled={!canPrint || busy || allReady.length === 0}
+          onClick={() => void run(allReady.map((i) => i.id))}
         >
-          {t('labels.queue.printAll', { count: ready.length })}
+          {t('labels.queue.printAll', { count: allReady.length })}
         </Button>
       </Inline>
       <Stack gap={3} data-testid="queue-ready">

@@ -44,6 +44,7 @@ import {
   layoutKind,
   pinnedOf,
   previewDraft,
+  type PrintedLabel,
   readPos,
   resolveScan,
   setLineDiscount,
@@ -53,6 +54,7 @@ import {
 } from './model';
 import { missingMentions, storeProfile } from './receipt';
 import { PaymentView } from './PaymentView';
+import { findPrintedLabel } from './printedLabel';
 import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
 
@@ -165,9 +167,11 @@ export function SaleScreen() {
   const order = stableOrder(open ? frozen : null, naturalIds);
 
   const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.product.id, i])), [data]);
+  // Print records of the scanned weighed labels, by EAN-13: the till charges the current price.
+  const [printedLabels, setPrintedLabels] = useState<Record<string, PrintedLabel>>({});
   const preview = useMemo(
-    () => (data ? previewDraft(draft, data) : { lines: [], totals: null }),
-    [draft, data],
+    () => (data ? previewDraft(draft, data, printedLabels) : { lines: [], totals: null }),
+    [draft, data, printedLabels],
   );
   const total = preview.totals?.totalMicros ?? 0;
   // The next ticket number of the current business day (it advances after a Z), not the calendar day.
@@ -236,6 +240,10 @@ export function SaleScreen() {
         pick(r.productId);
         return;
       }
+      if (r.ean13) {
+        const found = await findPrintedLabel(kilo, r.ean13, r.productId);
+        if (found) setPrintedLabels((p) => ({ ...p, [r.ean13!]: found }));
+      }
       tryAdd(
         r.productId,
         () => {
@@ -245,11 +253,17 @@ export function SaleScreen() {
             addLine(
               d,
               r.kind === 'label_price'
-                ? { kind: 'label_price', productId: r.productId, amountMicros: r.amountMicros }
+                ? {
+                    kind: 'label_price',
+                    productId: r.productId,
+                    amountMicros: r.amountMicros,
+                    ...(r.ean13 ? { ean13: r.ean13 } : {}),
+                  }
                 : {
                     kind: 'label_weight',
                     productId: r.productId,
                     grams: r.grams,
+                    ...(r.ean13 ? { ean13: r.ean13 } : {}),
                     ...(item.price ? { snapshotId: item.price.id } : {}),
                   },
             ),
@@ -480,6 +494,7 @@ export function SaleScreen() {
       voided: p?.cancelled ?? false,
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
       ...(p?.stockCheck ? { marker: t('pos.line.stockCheck') } : {}),
+      ...(p?.labelOutdated ? { marker: t('pos.line.labelOutdated') } : {}),
       ...extra,
       actions: (
         <>
