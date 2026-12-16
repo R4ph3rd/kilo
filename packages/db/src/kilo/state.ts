@@ -74,6 +74,9 @@ export interface TechRecord {
   at: string;
   kind: TechEventKind;
   detail: string | null;
+  /** Kind `register.replaced`: the register this workstation replaces. */
+  replacedDeviceId?: string;
+  reason?: string | null;
   actor: string;
   deviceId: string;
 }
@@ -312,6 +315,8 @@ export class KiloState {
   readonly techEvents: TechRecord[] = [];
   /** Last `software_version` recorded per device. */
   readonly softwareVersionByDevice = new Map<string, string>();
+  /** Device ids already declared replaced (`register.replaced`). */
+  readonly replacedDeviceIds = new Set<string>();
   /** Latest closed business day per device. */
   readonly lastClosedDay = new Map<string, string>();
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
@@ -863,9 +868,13 @@ export class KiloState {
           at: event.at,
           kind: p.kind,
           detail: p.detail ?? null,
+          ...(p.replacedDeviceId !== undefined ? { replacedDeviceId: p.replacedDeviceId } : {}),
+          ...(p.reason !== undefined ? { reason: p.reason } : {}),
           actor: event.actor,
           deviceId: event.deviceId,
         });
+        if (p.kind === 'register.replaced' && p.replacedDeviceId)
+          this.replacedDeviceIds.add(p.replacedDeviceId);
         if (p.kind === 'software_version' && p.detail)
           this.softwareVersionByDevice.set(event.deviceId, p.detail);
         break;

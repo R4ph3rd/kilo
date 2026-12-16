@@ -196,6 +196,31 @@ describe('technical events journal', () => {
   const kinds = async (kilo: Awaited<ReturnType<typeof setup>>['kilo']) =>
     (await kilo.techJournal()).map((e) => `${e.kind}:${e.detail ?? ''}`);
 
+  it('records register.replaced before sign-in, once per replaced id, never for itself', async () => {
+    const p = await setup();
+    const anon = createKilo({
+      store: p.store,
+      clock: () => p.ctl.now,
+      actor: 'nobody',
+      deviceId: 'D',
+      signer,
+    });
+    expect(await anon.recordRegisterReplaced('OLD-1', 'panne')).toBe(true);
+    expect(await anon.recordRegisterReplaced('OLD-1')).toBe(false);
+    expect(await anon.recordRegisterReplaced('OLD-2')).toBe(true);
+    await expect(anon.recordRegisterReplaced('')).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(anon.recordRegisterReplaced('  ')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    await expect(anon.recordRegisterReplaced('D')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    const j = await p.kilo.techJournal({ kind: 'register.replaced' });
+    expect(j.map((e) => e.replacedDeviceId)).toEqual(['OLD-1', 'OLD-2']);
+    expect(j[0]!.reason).toBe('panne');
+    expect((await p.kilo.auditChain()).ok).toBe(true);
+  });
+
   it('records the software version once per start and again when it changes', async () => {
     const p = await setup();
     await p.kilo.completeSale({ lines: [unit(1000)], payments: cash(2_500_000) });

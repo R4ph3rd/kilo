@@ -13,6 +13,10 @@ export interface SyncStatus {
   conflict?: boolean;
   /** Remote events the local store refused on import (cumulative this session). */
   rejected?: number;
+  /** Remote events imported in the last cycle. */
+  received?: number;
+  /** Remote events imported since the engine started. */
+  receivedTotal?: number;
 }
 
 export interface SyncEngineOptions {
@@ -46,6 +50,8 @@ export class SyncEngine {
   private running = false;
   private inFlight: Promise<SyncStatus> | undefined;
   private rejected = 0;
+  private receivedTotal = 0;
+  private receivedCycle = 0;
   private readonly batchSize: number;
   private readonly maxBackoffMs: number;
   private readonly now: () => string;
@@ -116,6 +122,7 @@ export class SyncEngine {
 
   private async runOnce(): Promise<SyncStatus> {
     this.emit({ ...this.status, state: 'syncing' });
+    this.receivedCycle = 0;
     try {
       await this.push();
       await this.pull();
@@ -125,6 +132,8 @@ export class SyncEngine {
         pending: await this.countPending(),
         lastSyncAt: this.now(),
         rejected: this.rejected,
+        received: this.receivedCycle,
+        receivedTotal: this.receivedTotal,
       });
     } catch (err) {
       this.failures++;
@@ -142,6 +151,8 @@ export class SyncEngine {
         error: err instanceof Error ? err.message : String(err),
         ...(conflict ? { conflict: true } : {}),
         rejected: this.rejected,
+        received: this.receivedCycle,
+        receivedTotal: this.receivedTotal,
       });
     }
     return this.status;
@@ -183,6 +194,9 @@ export class SyncEngine {
       if (foreign.length > 0) {
         const res = await store.importRemote(foreign);
         this.rejected += res.rejected.length;
+        const imported = res.imported;
+        this.receivedCycle += imported;
+        this.receivedTotal += imported;
       }
       if (page.cursor > cursor) {
         cursor = page.cursor;

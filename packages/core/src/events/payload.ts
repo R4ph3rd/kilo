@@ -441,7 +441,15 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     manifestHash: str,
     signature: str,
   }),
-  'tech.event': obj({ kind: oneOf(...TECH_EVENT_KINDS), detail: optional(anyStr) }),
+  'tech.event': (v) => {
+    const base = obj({ kind: oneOf(...TECH_EVENT_KINDS), detail: optional(anyStr) })(v);
+    if (base) return base;
+    const p = v as Record<string, unknown>;
+    const reason = optional(anyStr)(p.reason);
+    if (reason) return `reason: ${reason}`;
+    if (p.kind === 'register.replaced') return obj({ replacedDeviceId: str })(v);
+    return p.replacedDeviceId === undefined ? undefined : 'replacedDeviceId: only for register.replaced';
+  },
   'label.queued': obj({ job: printJob }),
   'label.bound': obj({ jobId: str, snapshotId: str }),
   'label.printed': obj({
