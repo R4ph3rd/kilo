@@ -41,6 +41,6 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | --- | --- | --- | --- |
 | M5-1 | Restored workstation and the fiscal identity of the lost register: the restored workstation starts as a new register with its own key and chain; the old register's chain ends where the server copy ends | New register, old one marked replaced in the journal | PLACEHOLDER-UI (restore screen) |
 | M5-2 | Server install security: one-time setup token printed in the server console; generated passwords and admin token shown once; config file stored with owner-only permissions, unencrypted | As described | PLACEHOLDER-UI (installer) |
-| M5-3 | Backup encryption, off-site copy and retention of server backups | Plain `pg_dump`-style dump, operator's responsibility (runbook) | PLACEHOLDER-UI (installer last step, runbook) |
+| M5-3 | Backup encryption, off-site copy and retention of server backups (the backup holds the server archive-signing private key and device token hashes; a restore whose audit fails keeps the inserted data) | Plain `pg_dump`-style dump, operator's responsibility (runbook) | PLACEHOLDER-UI (installer last step, runbook) |
 | M5-4 | Trial (pilot) dataset in a real store chain: allowed only on an empty store, journaled, store flagged « magasin d'essai » | As described | PLACEHOLDER-UI (header badge) |
 | M5-5 | Retention period of the traceability register and fiscal archives (spec: to confirm with the certification body) | No deletion path | OPEN |
