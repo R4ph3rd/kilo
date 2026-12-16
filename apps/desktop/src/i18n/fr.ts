@@ -866,7 +866,42 @@ export const fr = {
     'Le gérant doit saisir le nom du magasin dans Réglages avant l’ouverture de la caisse.',
   'compliance.signer.missing': 'Clé de signature indisponible',
   'compliance.signer.missingBody':
-    'Cet appareil ne peut pas signer : les clôtures mensuelles et annuelles sont refusées et les Z restent non signés.',
+    'Cet appareil ne peut pas signer : la caisse est bloquée (aucun ticket n’est vendu sans signature) et les clôtures sont refusées.',
+  'compliance.signer.createTitle': 'Créer une nouvelle clé de signature',
+  'compliance.signer.createBody':
+    'La clé actuelle est introuvable : la caisse est bloquée tant qu’elle ne peut pas signer. Une nouvelle clé sera créée et enregistrée au prochain ticket. Les tickets déjà signés restent valables avec l’ancienne clé.',
+  'compliance.signer.createConfirm': 'Créer la clé',
+  'compliance.signer.createDone': 'Nouvelle clé de signature créée. La caisse est rouverte.',
+  'compliance.signer.createFailed':
+    'La clé n’a pas pu être créée sur cet appareil. Contactez le support.',
+  'pos.locked.title': 'Caisse bloquée : clé de signature indisponible.',
+  'pos.locked.cashier': 'Prévenez un responsable.',
+  'pos.locked.manager': 'Créez une nouvelle clé de signature depuis l’écran Conformité.',
+  'pos.locked.link': 'Ouvrir Conformité',
+  'compliance.audit.techShow': 'Détail technique',
+  'compliance.audit.techHide': 'Masquer le détail technique',
+  'compliance.audit.techTitle': 'Détail technique : {name}',
+  'compliance.found.hash': 'Un événement ne correspond plus à son empreinte : il a été modifié.',
+  'compliance.found.sequence.missing':
+    'Des événements manquent (supprimés, ou pas encore synchronisés).',
+  'compliance.found.sequence.other': 'Des événements sont en double ou dans le désordre.',
+  'compliance.found.chain': 'Un événement n’est pas relié au précédent.',
+  'compliance.found.ticket_numbering': 'Un ticket est enregistré deux fois ou mal numéroté.',
+  'compliance.found.ticket_chain': 'Un ticket ou un remboursement n’est pas relié au précédent.',
+  'compliance.found.z_totals': 'Les totaux d’un Z ne correspondent pas aux tickets du jour.',
+  'compliance.found.period_totals':
+    'Les totaux d’une clôture mensuelle ou annuelle ne correspondent pas à ses Z.',
+  'compliance.found.grand_totals': 'Les grands totaux perpétuels ne se reportent pas correctement.',
+  'compliance.found.signature.unsigned':
+    'Un ticket, un remboursement ou une clôture n’est pas signé.',
+  'compliance.found.signature.nokey':
+    'Une signature existe mais aucune clé n’est enregistrée pour cet appareil.',
+  'compliance.found.signature.invalid': 'Une signature ne correspond pas à la clé enregistrée.',
+  'compliance.found.signature.other': 'Un enregistrement signé est incohérent avec sa chaîne.',
+  'compliance.found.jet': 'Une entrée du journal est datée avant la précédente (horloge reculée).',
+  'compliance.found.corrections':
+    'Un remboursement ou une correction ne correspond à aucun ticket.',
+  'compliance.found.event_type': 'Un type d’événement inconnu ou interdit a été trouvé.',
   'compliance.key.label': 'Clé de signature de la caisse',
   'compliance.key.registered': 'Enregistrée',
   'compliance.key.none': 'Pas encore enregistrée',

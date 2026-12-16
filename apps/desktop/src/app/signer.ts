@@ -79,3 +79,21 @@ export async function loadOrCreateSigner(
     return null;
   }
 }
+
+/**
+ * A new register key pair, generated and stored (it replaces the stored one). The next command
+ * registers its public key (`device.key_registered`); signatures made with the old key stay valid.
+ * Returns null when WebCrypto or the key store fails. Never throws.
+ */
+export async function createNewSigner(
+  store: KeyPairStore = idbKeyPairStore,
+): Promise<Signer | null> {
+  try {
+    if (!globalThis.crypto?.subtle) return null;
+    const pair = await generatePair();
+    await store.save(pair);
+    return await WebCryptoSigner.fromKeyPair(pair);
+  } catch {
+    return null;
+  }
+}

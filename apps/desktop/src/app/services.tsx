@@ -62,7 +62,8 @@ import {
   type ArchiveClient,
   type ArchiveFetch,
 } from '../features/compliance/archives';
-import { loadOrCreateSigner, type KeyPairStore } from './signer';
+import { createNewSigner, loadOrCreateSigner, type KeyPairStore } from './signer';
+import { SOFTWARE_VERSION } from './version';
 import { publishTestHook } from './testHook';
 
 export type { DeviceIdentity, SyncSettings };
@@ -135,6 +136,16 @@ export interface Services {
   syncNow: () => Promise<void>;
   /** FISCAL: state of the register signing key. `unavailable`: closures stay unsigned. */
   signerState: 'loading' | 'ready' | 'unavailable';
+  /**
+   * FISCAL: the till is closed (no unsigned sale): the register key cannot be loaded. Never true
+   * for a test store that injects no signer at all.
+   */
+  tillLocked: boolean;
+  /**
+   * FISCAL: generates and stores a new register key, then reloads the Kilo services with it.
+   * Returns false when the key could not be created. Old signatures stay valid for the old key.
+   */
+  createSigningKey: () => Promise<boolean>;
   /** Server archive client; null while the device is not paired. */
   archives: ArchiveClient | null;
   /** JET: a wrong PIN, recorded before any user is signed in. Never carries the PIN. Never throws. */
@@ -177,6 +188,8 @@ const ServicesContext = createContext<Services>({
   syncConfigured: false,
   syncNow: async () => {},
   signerState: 'unavailable',
+  tillLocked: false,
+  createSigningKey: async () => false,
   archives: null,
   recordFailedPin: async () => {},
   reportError: async () => {},
@@ -340,15 +353,22 @@ export function ServicesProvider({
       cancelled = true;
     };
   }, [productionSigner, keyStore]);
-  const signer: Signer | null = productionSigner
-    ? (loadedSigner ?? null)
-    : (injectedSigner ?? null);
+  const [createdSigner, setCreatedSigner] = useState<Signer | null>(null);
+  const signer: Signer | null =
+    createdSigner ?? (productionSigner ? (loadedSigner ?? null) : (injectedSigner ?? null));
   const signerResolved = !productionSigner || loadedSigner !== undefined;
   const signerState: Services['signerState'] = !signerResolved
     ? 'loading'
     : signer
       ? 'ready'
       : 'unavailable';
+  const tillLocked = signerState === 'unavailable' && (productionSigner || injectedSigner === null);
+  const createSigningKey = useCallback(async () => {
+    const created = await createNewSigner(keyStore);
+    if (!created) return false;
+    setCreatedSigner(created);
+    return true;
+  }, [keyStore]);
   const devices = useMemo<Devices>(
     () => ({ ...defaultDevices, ...injectedDevices }),
     [injectedDevices],
@@ -377,6 +397,7 @@ export function ServicesProvider({
             actor,
             deviceId,
             role: user.role,
+            softwareVersion: SOFTWARE_VERSION,
             ...(signer ? { signer } : {}),
           })
         : null,
@@ -533,6 +554,7 @@ export function ServicesProvider({
           clock: clock ?? (() => new Date().toISOString()),
           actor: userId ?? 'system',
           deviceId,
+          softwareVersion: SOFTWARE_VERSION,
         }).recordFailedPin(userId);
       } catch {
         // the journal never blocks a sign-in attempt
@@ -590,6 +612,8 @@ export function ServicesProvider({
         syncConfigured: configured,
         syncNow,
         signerState,
+        tillLocked,
+        createSigningKey,
         archives,
         recordFailedPin,
         reportError,

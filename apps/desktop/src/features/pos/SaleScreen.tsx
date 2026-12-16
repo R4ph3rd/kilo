@@ -27,6 +27,7 @@ import { useRecovered } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
+import { navigate } from '../../app/router';
 import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -69,7 +70,7 @@ type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
 type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value: string };
 
 export function SaleScreen() {
-  const { kilo, devices, drafts, session, reportError } = useServices();
+  const { kilo, devices, drafts, session, reportError, tillLocked } = useServices();
   const recovered = useRecovered();
   const print = usePrint();
   const aside = useAsideTarget();
@@ -586,6 +587,21 @@ export function SaleScreen() {
       data-testid="ticket-panel"
     />
   );
+
+  // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
+  if (tillLocked)
+    return (
+      <Banner tone="danger" title={t('pos.locked.title')} data-testid="till-locked">
+        <Stack gap={3}>
+          {isManager ? t('pos.locked.manager') : t('pos.locked.cashier')}
+          {isManager && (
+            <Button variant="primary" onClick={() => navigate('compliance')}>
+              {t('pos.locked.link')}
+            </Button>
+          )}
+        </Stack>
+      </Banner>
+    );
 
   return (
     <Stack gap={4}>

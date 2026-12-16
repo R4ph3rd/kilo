@@ -71,6 +71,50 @@ beforeEach(async () => {
   signer = await WebCryptoSigner.generate();
 });
 
+describe('Conformité: audit in French', () => {
+  it('maps signature items to French sentences and hides the core message', () => {
+    const d = (message: string) =>
+      rowOf('signature', [{ check: 'signature', severity: 'blocking', message }]).detail;
+    expect(d('ticket 1: unsigned although the device key is registered')).toContain(
+      t('compliance.found.signature.unsigned'),
+    );
+    expect(d('ticket 1: signature does not verify with the registered key')).toContain(
+      t('compliance.found.signature.invalid'),
+    );
+    expect(d('ticket 1: signed but no key is registered for the device')).toContain(
+      t('compliance.found.signature.nokey'),
+    );
+    for (const c of AUDIT_CHECKS) {
+      const text = rowOf(c, [{ check: c, severity: 'blocking', message: 'english core text' }]);
+      expect(text.detail).not.toContain('english core text');
+      expect(text.detail).not.toMatch(/compliance\.found/);
+    }
+  });
+
+  it('shows the core message only after « Détail technique »', async () => {
+    await sellOn('2026-03-10');
+    // a sale without signer once the key is registered: a blocking signature item
+    ctl.now = '2026-03-10T10:00:00.000Z';
+    await createKilo({
+      store: rig.store,
+      clock: () => ctl.now,
+      actor: 'seed',
+      deviceId: rig.store.deviceId,
+      role: 'manager',
+    }).completeSale({
+      lines: [{ kind: 'unit', productId: rig.seed.lentilles, quantityMilli: 1000 }],
+      payments: [{ method: 'cash', amountMicros: 2_500_000 }],
+    });
+    renderCompliance({ signer: null });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: t('compliance.audit.run') }));
+    const tech = await screen.findByTestId('audit-tech-signature', undefined, waitUi);
+    expect(screen.queryByTestId('audit-technical')).toBeNull();
+    await user.click(tech);
+    expect(await screen.findByTestId('audit-technical')).toBeInTheDocument();
+  });
+});
+
 describe('Conformité: chain audit', () => {
   it('runs the audit and lists one row per check with the manager banner', async () => {
     await sellOn('2026-03-10');
@@ -96,7 +140,9 @@ describe('Conformité: chain audit', () => {
     }
     const d = rowOf('chain', [{ check: 'chain', severity: 'blocking', message: 'prev mismatch' }]);
     expect(d.detail).toContain(t('compliance.check.chain.why'));
-    expect(d.detail).toContain(t('compliance.audit.technical', { detail: 'prev mismatch' }));
+    expect(d.detail).toContain(t('compliance.found.chain'));
+    expect(d.detail).not.toContain('prev mismatch');
+    expect(d.technical).toEqual(['prev mismatch']);
   });
 
   it('maps blocking items to fail and warnings to a warning row', () => {
@@ -105,7 +151,9 @@ describe('Conformité: chain audit', () => {
       { check: 'jet', severity: 'warning', message: 'clock moved back' },
     ];
     expect(rowOf('signature', items)).toMatchObject({ status: 'fail' });
-    expect(rowOf('signature', items).detail).toContain('bad signature');
+    expect(rowOf('signature', items).detail).toContain(t('compliance.found.signature.other'));
+    expect(rowOf('signature', items).detail).not.toContain('bad signature');
+    expect(rowOf('signature', items).technical).toEqual(['bad signature']);
     expect(rowOf('jet', items)).toMatchObject({ status: 'warning' });
     expect(rowOf('hash', items)).toMatchObject({ status: 'ok' });
   });
