@@ -46,6 +46,7 @@ The M5 review leftovers and the design-system polish ship with it.
 
 - Unsigned Windows installer: SmartScreen warns. Unsigned Android debug APK: install from unknown sources. iOS: simulator build only (no device install without signing). All three stated in the release notes and the install guide.
 - The packaged server bundles production `node_modules` (pnpm deploy); size and platform: pure JS dependencies only (`fastify`, `pg`), so one archive works on Linux, macOS and Windows with Node 22.
+- Docker Hub anonymous pull rate limit failed main run 49897049103 (postgres:17): K-PLT-074 moves the CI services to a mirror.
 - The release job needs `contents: write` only in `release.yml`; CI keeps `contents: read`.
 
 ## Deferred, non-blocking (human rule 2026-12-16)
