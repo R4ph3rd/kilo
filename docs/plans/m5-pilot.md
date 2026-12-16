@@ -115,6 +115,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | ID | Module | Owner | Model | Depends on | Acceptance (command or test) |
 | --- | --- | --- | --- | --- | --- |
 | K-PLT-064 | platform | backend-builder | sonnet | K-PLT-059 | `pnpm --filter @kilo/db test`: JET kind `register.replaced` with a role-free command, `SyncStatus.received` (events imported this cycle and in total) |
+| K-PLT-061b | platform | frontend-builder | sonnet | K-PLT-058, K-PLT-059b, K-PLT-060 | e2e `m5-acceptance.spec.ts` (offline sales, restore on a blank context, installer and trial dataset) |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
 ## Waves
