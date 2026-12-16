@@ -91,3 +91,7 @@ Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
 ## CORS (K-PLT-066)
 
 `apps/server/src/cors.ts`: an `onRequest` hook, no dependency. Preflight `OPTIONS` answers 204 on every route; the origin is echoed (never `*`, no credentials header) for the app shells (Tauri, Capacitor, local web on any port) plus `KILO_ALLOWED_ORIGINS` / `allowedOrigins` in `kilo-server.json`. A disallowed origin gets no CORS headers. `Retry-After` and `Content-Disposition` are exposed. Auth stays bearer-only, so CORS does not weaken it.
+
+## Packaged server (K-PLT-072)
+
+`pnpm --filter @kilo/server package` (`apps/server/scripts/package.mjs`, `--out <dir>` to choose the destination, default `apps/server/release/`, to be git-ignored) builds `kilo-server-<version>/`: `dist/`, `migrations/`, `package.json` (name `kilo-server`, root version), a flat `node_modules` from `pnpm deploy --legacy --prod --config.node-linker=hoisted` (real files, no symlinks, includes `@kilo/core` dist; about 17 MB), `README.txt` (French), `start.sh`, `start.cmd`. Runs on Node 22 alone. `version.ts` reads `../package.json` when its name is `kilo-server`, else the repository root (name `kilo`), so the installed version is right outside the repo. `kilo-server.json` is written next to the package unless `KILO_CONFIG` is set. Test: `src/package.test.ts` (about 10 s here, skipped if pnpm is missing): packages into a temp dir, boots `node dist/main.js`, checks `/health`, `/setup/status` version and `verify-archive` exit 2.
