@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"] },
   "include": [
+    "globals.d.ts",
     "src",
     "e2e",
     "vite.config.ts",
