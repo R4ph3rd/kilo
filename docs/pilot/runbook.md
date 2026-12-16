@@ -111,16 +111,16 @@ archives du serveur) dans un fichier unique, avec somme de contrôle. Aucun outi
 
 ```bash
 cd kilo
-KILO_DATABASE_URL='<adresse du compte propriétaire kilo_owner>' \
-  pnpm --filter @kilo/server backup /var/backups/kilo/kilo-$(date +%F).jsonl
+pnpm --filter @kilo/server backup /var/backups/kilo/kilo-$(date +%F).jsonl
 ```
 
 Points à connaître, vérifiés lors de la rédaction :
 
-- Utiliser l'adresse du compte **`kilo_owner`** (celle de `migrationDatabaseUrl` dans `kilo-server.json`). Avec
-  l'adresse du compte `kilo_app` de l'installation recommandée, la commande échoue avec
-  `permission denied for table schema_migrations` (ce compte n'a pas le droit de lire cette table). Signalé à l'équipe
-  de développement.
+- La commande lit la même configuration que le serveur (variables d'environnement, puis `kilo-server.json` ou
+  `KILO_CONFIG`) et se connecte avec le compte **`kilo_owner`** (`KILO_MIGRATION_DATABASE_URL` ou
+  `migrationDatabaseUrl`), à défaut avec `KILO_DATABASE_URL`. Aucune variable à ajouter avec l'installation
+  recommandée. (`$(date +%F)` ci-dessus est du shell Linux ou macOS ; sous Windows, écrire le nom du fichier à la
+  main.)
 - Le fichier est créé avec les droits `0600` et **n'est jamais écrasé** : un nom qui existe déjà est refusé. D'où la
   date dans le nom.
 - Le dossier de destination doit exister. Sans argument, la commande répond une erreur d'usage (code de sortie 2).
@@ -157,8 +157,9 @@ permet de repartir de zéro. Deux parties : le serveur, puis le poste de caisse.
 ### 6.1 Restaurer le serveur
 
 1. Sur la machine du serveur (ou une machine de test), avoir PostgreSQL et les deux comptes `kilo_owner` et
-   `kilo_app` (paragraphe 12 de install.md). **Les comptes doivent exister avant la restauration**, sinon les droits
-   de `kilo_app` ne sont pas accordés. Créer une base vide :
+   `kilo_app` (paragraphe 12 de install.md). **Les comptes doivent exister avant la restauration** : sinon la commande
+   s'arrête avant d'écrire quoi que ce soit (code 5) et affiche les commandes à exécuter. Pour une installation
+   volontaire à un seul compte, ajouter `--without-app-role` (les droits de `kilo_app` sont alors ignorés). Créer une base vide :
 
    ```bash
    sudo -u postgres psql -c "CREATE DATABASE kilo_restore OWNER kilo_owner" -c "GRANT CONNECT ON DATABASE kilo_restore TO kilo_app"
@@ -176,7 +177,7 @@ permet de repartir de zéro. Deux parties : le serveur, puis le poste de caisse.
    le format, la somme de contrôle et les migrations, **refuse une base qui contient déjà des données de Kilo**
    (code 4, « Nothing was written » : rien n'est écrasé ni supprimé), insère tout dans une transaction, puis lance
    l'audit de la chaîne. Codes de sortie : 0 réussi, 1 sauvegarde invalide ou audit en échec, 2 usage, 3 erreur de
-   base, 4 base non vide. Après un code 1 sur l'audit, les données insérées restent : ne pas continuer, appeler le
+   base, 4 base non vide, 5 compte `kilo_app` absent (rien n'est écrit). Après un code 1 sur l'audit, les données insérées restent : ne pas continuer, appeler le
    support (M5-3).
 
 3. Démarrer le serveur sur cette base (variables du paragraphe 10 de install.md, avec `kilo_restore`).
@@ -283,10 +284,7 @@ Pour réassocier un appareil légitime : émettre un nouveau code (paragraphe 14
 ## 11. Limites connues
 
 - Pas de paquet serveur à installer : le serveur se construit depuis le dépôt (install.md paragraphe 3).
-- La page `http://<serveur>:3000/setup` annoncée par la console du serveur n'existe pas : l'installateur est un
-  écran de l'application.
-- Sauvegarde : sans chiffrement, copie hors site et rétention gérées par Kilo ; la commande demande l'adresse du compte
-  `kilo_owner` (M5-3).
+- Sauvegarde : sans chiffrement, copie hors site et rétention gérées par Kilo (M5-3).
 - Poste restauré = nouvelle caisse (M5-1). Chaîne d'une caisse perdue : fin à la copie du serveur.
 - Pas de mode formation (F14) : toute vente enregistrée est une vraie vente de la chaîne signée.
 - Pas de suppression, jamais, dans l'application : les corrections sont des écritures supplémentaires.

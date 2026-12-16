@@ -1,11 +1,15 @@
 // CLI: `node dist/restore.js <file>` (pnpm --filter @kilo/server restore <file>).
-// Reads KILO_MIGRATION_DATABASE_URL, else KILO_DATABASE_URL. Restores into an EMPTY database only.
+// Same configuration as the server (env, then kilo-server.json / KILO_CONFIG); connects with the
+// owner URL (KILO_MIGRATION_DATABASE_URL or the config's), else KILO_DATABASE_URL. Restores into an EMPTY database only.
 // Exit codes: 0 ok, 1 invalid backup (or chain audit failed after restore), 2 usage,
-// 3 database error, 4 target not empty (nothing was written).
+// 3 database error, 4 target not empty (nothing was written), 5 application role missing (nothing
+// was written; use --without-app-role for a deliberate single-account install).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { auditEvents, type KiloEvent } from '@kilo/core';
 import pg from 'pg';
+import { configPath, readConfig, resolveDatabaseSettings, type ServerConfig } from './config.js';
+import { ensureSoftwareVersion } from './version.js';
 import {
   BACKUP_TABLES,
   InvalidBackupError,
@@ -110,19 +114,66 @@ export async function auditRestored(
   return out;
 }
 
-export const RESTORE_EXIT = { ok: 0, invalid: 1, usage: 2, database: 3, notEmpty: 4 } as const;
-const USAGE = 'usage: restore <file>   (reads KILO_MIGRATION_DATABASE_URL, else KILO_DATABASE_URL)';
+export const APP_ROLE = 'kilo_app';
+
+/** Statements the operator runs (as the PostgreSQL administrator) before restoring. */
+export function missingRoleInstructions(): string {
+  return [
+    `The application role "${APP_ROLE}" does not exist on this PostgreSQL server, so the append-only`,
+    'grants of the Kilo migrations would be skipped and the server could not use the restored database.',
+    'Nothing was written. Either run the guided installer first (Kilo app, « Installer le serveur du magasin »),',
+    'or create the roles with the administrator account, then restore again:',
+    "  CREATE ROLE kilo_owner LOGIN PASSWORD '<owner password>';",
+    "  CREATE ROLE kilo_app LOGIN PASSWORD '<app password>';",
+    '  CREATE DATABASE <database> OWNER kilo_owner;',
+    '  GRANT CONNECT ON DATABASE <database> TO kilo_app;',
+    '  -- then, connected to <database>: GRANT USAGE ON SCHEMA public TO kilo_app;',
+    'For a deliberate single-account install, pass --without-app-role (grants are then skipped).',
+  ].join('\n');
+}
+
+/** True when the application role exists (read-only check, run before anything is written). */
+export async function appRoleExists(pool: pg.Pool): Promise<boolean> {
+  const { rows } = await pool.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [APP_ROLE]);
+  return rows.length > 0;
+}
+
+export const RESTORE_EXIT = {
+  ok: 0,
+  invalid: 1,
+  usage: 2,
+  database: 3,
+  notEmpty: 4,
+  appRoleMissing: 5,
+} as const;
+const USAGE =
+  'usage: restore [--without-app-role] <file>   (same configuration as the server: env, then kilo-server.json)';
 
 export async function runRestoreCli(
   argv: string[],
   env: Record<string, string | undefined> = process.env,
+  /** Config file content; `undefined` reads it from disk, `null` means no file. */
+  fileConfig?: ServerConfig | null,
 ): Promise<number> {
-  const file = argv.filter((a) => a !== '--')[0];
-  const url = env.KILO_MIGRATION_DATABASE_URL ?? env.KILO_DATABASE_URL;
-  if (!file || file.startsWith('--') || !url) {
-    console.error(USAGE + (url ? '' : '\nERROR: no database URL set'));
+  const withoutAppRole = argv.includes('--without-app-role');
+  const file = argv.filter((a) => a !== '--' && a !== '--without-app-role')[0];
+  let config: ServerConfig | undefined;
+  try {
+    config =
+      fileConfig === undefined ? await readConfig(configPath(env)) : (fileConfig ?? undefined);
+  } catch (err) {
+    console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
     return RESTORE_EXIT.usage;
   }
+  const url = resolveDatabaseSettings(env, config).ownerUrl;
+  if (!file || file.startsWith('--') || !url) {
+    console.error(
+      USAGE +
+        (url ? '' : '\nERROR: no database configured (KILO_DATABASE_URL or kilo-server.json)'),
+    );
+    return RESTORE_EXIT.usage;
+  }
+  if (env === process.env) ensureSoftwareVersion();
   let text: string;
   try {
     text = await readFile(file, 'utf8');
@@ -141,6 +192,12 @@ export async function runRestoreCli(
   const pool = new pg.Pool({ connectionString: url, max: 2 });
   const repo = new PostgresRepository({ connectionString: url });
   try {
+    if (!withoutAppRole && !(await appRoleExists(pool))) {
+      console.error(`ERROR: ${missingRoleInstructions()}`);
+      return RESTORE_EXIT.appRoleMissing;
+    }
+    if (withoutAppRole)
+      console.warn(`WARNING: --without-app-role: grants to ${APP_ROLE} are skipped.`);
     await restorePostgres(pool, parsed.snapshot);
     console.log(`restored from ${file} (created ${parsed.manifest.createdAt})`);
     for (const [t, n] of Object.entries(parsed.manifest.counts)) console.log(`  ${t}: ${n}`);

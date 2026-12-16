@@ -1,43 +1,24 @@
-import { readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import pg from 'pg';
 import { buildApp } from './app.js';
-import { configPath, readConfig } from './config.js';
+import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
+import { setupModeBanner } from './setup-banner.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
+import { ensureSoftwareVersion } from './version.js';
 
-/**
- * Version of the root `package.json` (the Kilo release), read from `dist/` or `src/` which both sit
- * three levels below the repository root. Used when `KILO_SOFTWARE_VERSION` is not set, so archive
- * manifests never say `dev` on a normal start.
- */
-function rootPackageVersion(): string | undefined {
-  try {
-    const pkg = JSON.parse(
-      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
-    ) as { version?: unknown };
-    return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-if (!process.env.KILO_SOFTWARE_VERSION) {
-  const version = rootPackageVersion();
-  if (version) process.env.KILO_SOFTWARE_VERSION = version;
-  else console.warn('WARNING: root package.json version not readable; archives will record `dev`.');
-}
+ensureSoftwareVersion();
 
 // Env wins over the config file (`kilo-server.json`, written by the guided installer).
 const cfgPath = configPath();
 const fileConfig = await readConfig(cfgPath);
-const url = process.env.KILO_DATABASE_URL ?? fileConfig?.databaseUrl;
-const migrationUrlSetting =
-  process.env.KILO_DATABASE_URL !== undefined
-    ? process.env.KILO_MIGRATION_DATABASE_URL
-    : (process.env.KILO_MIGRATION_DATABASE_URL ?? fileConfig?.migrationDatabaseUrl);
+const { appUrl: url, ownerUrl: migrationUrlSetting } = resolveDatabaseSettings(
+  process.env,
+  fileConfig,
+);
 const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
 const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
 
@@ -77,6 +58,9 @@ const app = buildApp({ repository, setup, ...(adminToken ? { adminToken } : {}) 
 await app.listen({ port, host: '0.0.0.0' });
 if (!url && setup.token) {
   // One-time setup token: printed to the console only, never stored.
-  console.log(`Kilo setup mode. Installer: http://localhost:${port}/setup`);
-  console.log(`Setup token (one time, keep it private): ${setup.token}`);
+  const addresses = Object.values(networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .filter((i) => i.family === 'IPv4' && !i.internal)
+    .map((i) => i.address);
+  for (const line of setupModeBanner({ port, token: setup.token, addresses })) console.log(line);
 }

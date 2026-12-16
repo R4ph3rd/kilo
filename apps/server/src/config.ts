@@ -66,3 +66,26 @@ export async function writeConfig(path: string, config: ServerConfig): Promise<v
   await chmod(tmp, 0o600);
   await rename(tmp, path);
 }
+
+export interface DatabaseSettings {
+  /** Application role connection (append-only), undefined in setup mode. */
+  appUrl: string | undefined;
+  /** Owner connection (migrations, backup, restore): owner URL, else the application URL. */
+  ownerUrl: string | undefined;
+}
+
+/**
+ * Env first, then the config file. When `KILO_DATABASE_URL` is set in the environment the file's
+ * `migrationDatabaseUrl` is ignored (it belongs to the file's own `databaseUrl`).
+ */
+export function resolveDatabaseSettings(
+  env: Record<string, string | undefined>,
+  file: ServerConfig | undefined,
+): DatabaseSettings {
+  const appUrl = env.KILO_DATABASE_URL ?? file?.databaseUrl;
+  const ownerSetting =
+    env.KILO_DATABASE_URL !== undefined
+      ? env.KILO_MIGRATION_DATABASE_URL
+      : (env.KILO_MIGRATION_DATABASE_URL ?? file?.migrationDatabaseUrl);
+  return { appUrl, ownerUrl: ownerSetting ?? appUrl };
+}
