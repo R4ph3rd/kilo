@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../App';
 import { t } from '../../i18n';
+import { MANAGER } from '../../test/helpers';
 import { makeRig } from '../../test/pos';
 import { endRestore } from './restoreSession';
 import { summarize } from './summary';
@@ -24,12 +25,15 @@ const pairFetch: SyncFetch = async () => ({ status: 200, json: async () => GRANT
 class LogTransport implements SyncTransport {
   pulls = 0;
   failNext = 0;
+  /** Fails every pull from this call number on (1-based), 0 = never. */
+  failFrom = 0;
   constructor(readonly log: KiloEvent[]) {}
   async push() {
     return { accepted: 0 } as never;
   }
   async pull(_s: string, after: number, limit: number) {
     this.pulls++;
+    if (this.failFrom > 0 && this.pulls >= this.failFrom) throw new Error('server down');
     if (this.failNext > 0) {
       this.failNext--;
       throw new Error('server down');
@@ -213,10 +217,101 @@ describe('restore a blank workstation', () => {
         own.some(
           (e) =>
             e.type === 'tech.event' &&
-            e.payload.kind === 'error' &&
-            String(e.payload.detail).includes('ce poste remplace la caisse d'),
+            e.payload.kind === 'register.replaced' &&
+            e.payload.replacedDeviceId === 'd',
         ),
       ).toBe(true);
     });
+  });
+
+  it('shows the number of events received so far when the pull stops midway', async () => {
+    const transport = new LogTransport(log);
+    transport.failFrom = 2; // the first page (7 events) is imported, the second fails
+    renderRestore(transport);
+    await pairForRestore();
+    expect(
+      await screen.findByText(t('restore.pull.failedBody', { count: 7 }), undefined, waitUi),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the restore open after a reload while the audit is blocking', async () => {
+    const bad = await tamper(log, 'day.closed', (e) => {
+      if (e.type === 'day.closed') e.payload.salesCount += 5;
+    });
+    const first = render(
+      <App
+        store={new MemoryEventStore({ storeId: 's', deviceId: 'register-3' })}
+        requireIdentityChoice
+        fetch={pairFetch}
+        transport={new LogTransport(bad)}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: t('restore.entry.action') }, waitUi));
+    expect(localStorage.getItem('kilo.restore')).toBe('1');
+    fireEvent.change(await screen.findByLabelText(t('settings.sync.url')), {
+      target: { value: URL_OK },
+    });
+    fireEvent.change(screen.getByLabelText(t('settings.sync.pair.code')), {
+      target: { value: 'ABCDEFGH' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: t('settings.sync.pair.submit') }));
+    const summary = await screen.findByTestId('restore-summary', undefined, waitUi);
+    expect(within(summary).getByText(t('restore.check.blockedBody'))).toBeInTheDocument();
+
+    // Reload: everything unmounts, the persisted pairing and restore flag remain.
+    first.unmount();
+    render(
+      <App
+        store={new MemoryEventStore({ storeId: 's', deviceId: 'register-3' })}
+        fetch={pairFetch}
+        transport={new LogTransport(bad)}
+      />,
+    );
+    const again = await screen.findByTestId('restore-summary', undefined, waitUi);
+    expect(within(again).getByText(t('restore.check.blockedBody'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('restore.done.continue') })).toBeNull();
+    expect(localStorage.getItem('kilo.restore')).toBe('1');
+  });
+
+  it('clears the restore flag only on a clean finish', async () => {
+    renderRestore(new LogTransport(log));
+    await pairForRestore();
+    await screen.findByTestId('restore-summary', undefined, waitUi);
+    expect(localStorage.getItem('kilo.restore')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: t('restore.done.continue') }));
+    await screen.findByText('Gérant', undefined, waitUi);
+    expect(localStorage.getItem('kilo.restore')).toBeNull();
+  });
+
+  it('shows « register.replaced » in the technical journal with its French label and the register', async () => {
+    const rig = await makeRig();
+    const kilo = createKilo({
+      store: rig.store,
+      clock: () => '2026-03-01T09:00:00.000Z',
+      actor: 'system',
+      deviceId: rig.store.deviceId,
+    });
+    await kilo.recordRegisterReplaced('OLD-1');
+    window.location.hash = '#/compliance';
+    render(
+      <App
+        store={rig.store}
+        initialUser={MANAGER}
+        device={rig.store.deviceId}
+        devices={{ scale: rig.scale, drawer: rig.drawer, printer: rig.printer }}
+        drafts={rig.drafts}
+      />,
+    );
+    const journal = await screen.findByTestId('tech-journal', undefined, waitUi);
+    expect(
+      await within(journal).findByText(
+        t('compliance.jet.kind.register.replaced'),
+        { selector: 'td' },
+        waitUi,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(journal).getByText(t('compliance.jet.replaced', { device: 'OLD-1' })),
+    ).toBeInTheDocument();
   });
 });

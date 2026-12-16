@@ -66,7 +66,10 @@ export function TechJournal() {
             rows={shown.map((r) => ({
               at: frDateTime(r.at),
               kind: t(`compliance.jet.kind.${r.kind}`),
-              detail: r.detail ?? '',
+              detail:
+                r.kind === 'register.replaced' && r.replacedDeviceId
+                  ? t('compliance.jet.replaced', { device: r.replacedDeviceId })
+                  : (r.detail ?? ''),
               actor: r.actor,
             }))}
           />
