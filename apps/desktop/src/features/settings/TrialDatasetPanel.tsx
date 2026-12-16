@@ -4,6 +4,7 @@ import {
   DataTable,
   Dialog,
   Panel,
+  ProgressBar,
   ProvisionalNotice,
   SegmentedControl,
   Stack,
@@ -62,32 +63,49 @@ type Phase =
   | { name: 'failed'; reason: string };
 
 /**
- * Modal, non-dismissable progress dialog. It is portalled out of the app tree and the rest of the
- * document is made inert for its lifetime: navigation, scanner focus and the till are unreachable.
+ * Blocking progress dialog. It is portalled out of the app tree; the rest of the document is inert
+ * for its lifetime, including nodes added to the body during the load, and global key listeners
+ * (scanner, shortcuts) do not see keystrokes aimed outside the dialog.
  */
 function LoadBlocker({ done, total }: { done: number; total: number }) {
   const [host] = useState(() => document.createElement('div'));
   useEffect(() => {
-    const blocked = Array.from(document.body.children).filter((el) => !el.hasAttribute('inert'));
-    for (const el of blocked) el.setAttribute('inert', '');
+    const marked = new Set<Element>();
+    const block = (el: Element) => {
+      if (el === host || el.hasAttribute('inert')) return;
+      el.setAttribute('inert', '');
+      marked.add(el);
+    };
+    Array.from(document.body.children).forEach(block);
     document.body.appendChild(host);
+    const observer = new MutationObserver((records) => {
+      for (const r of records) r.addedNodes.forEach((n) => n instanceof Element && block(n));
+    });
+    observer.observe(document.body, { childList: true });
+    const stopKeys = (e: KeyboardEvent) => {
+      if (e.target instanceof Node && host.contains(e.target)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', stopKeys, true);
     return () => {
+      observer.disconnect();
+      window.removeEventListener('keydown', stopKeys, true);
       host.remove();
-      for (const el of blocked) el.removeAttribute('inert');
+      for (const el of marked) el.removeAttribute('inert');
     };
   }, [host]);
   return createPortal(
-    <Dialog
-      title={t('trial.progress.title')}
-      confirmLabel={t('trial.progress.wait')}
-      cancelLabel={t('trial.progress.wait')}
-      confirmDisabled
-      data-testid="trial-blocker"
-    >
-      <Banner
-        tone="info"
-        title={total > 0 ? t('trial.progress', { done, total }) : t('trial.progress.setup')}
-      />
+    <Dialog blocking title={t('trial.progress.title')} data-testid="trial-blocker">
+      <Stack gap={3}>
+        <ProgressBar
+          label={t('trial.progress.label')}
+          {...(total > 0 ? { value: Math.min(done, total), max: total } : {})}
+        />
+        <small className="caption">
+          {total > 0 ? t('trial.progress', { done, total }) : t('trial.progress.setup')}
+        </small>
+      </Stack>
     </Dialog>,
     host,
   );

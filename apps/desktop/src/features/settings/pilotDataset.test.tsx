@@ -206,7 +206,20 @@ describe('trial load blocking and accounts', () => {
     expect(screen.getByText(/Chargement en cours/)).toBeInTheDocument();
     // the rest of the document (navigation, till) is inert, Escape and the buttons do nothing
     expect(container).toHaveAttribute('inert');
-    expect(within(blocker).getAllByRole('button')).toHaveLength(2);
+    expect(within(blocker).queryAllByRole('button')).toHaveLength(0);
+    // determinate or indeterminate bar, never a « Patientez » button
+    expect(within(blocker).getByRole('progressbar')).toBeInTheDocument();
+    // a node added to the body during the load is made inert, and global keys do not get through
+    const late = document.createElement('div');
+    document.body.appendChild(late);
+    await waitFor(() => expect(late).toHaveAttribute('inert'));
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    window.removeEventListener('keydown', seen);
+    expect(seen).not.toHaveBeenCalled();
+    late.remove();
     await user.keyboard('{Escape}');
     expect(screen.getByTestId('trial-blocker')).toBeInTheDocument();
     // after the load: unblocked, accounts and notice shown
