@@ -55,12 +55,25 @@ describe('Zone dynamique', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps a product that ran out after the compute in place, marked Rupture, and asks to confirm', async () => {
-    const user = userEvent.setup();
+  it('removes a product that runs out from the dynamic zone at once when no ticket is open', async () => {
     renderPos(rig, 'sale');
     const zone = await screen.findByTestId('dynamic-slot');
     await dyn(rig.seed.lentilles);
     const before = dynIds(zone);
+    await act(async () => {
+      await rig.kilo.recordInventory({ productId: rig.seed.lentilles, countedQty: 0 });
+    });
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.lentilles}`));
+    expect(dynIds(zone)).toEqual(before.filter((id) => id !== `dyn-${rig.seed.lentilles}`));
+  });
+
+  it('keeps a product that ran out in place, marked Rupture, while a ticket is open, then drops it', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await user.click(await dyn(rig.seed.lentilles));
+    const before = dynIds(zone);
+    expect(before).toContain(`dyn-${rig.seed.lentilles}`);
     await act(async () => {
       await rig.kilo.recordInventory({ productId: rig.seed.lentilles, countedQty: 0 });
     });
@@ -69,15 +82,13 @@ describe('Zone dynamique', () => {
     expect(within(tileEl).getByText('Rupture')).toBeInTheDocument();
     expect(dynIds(zone)).toEqual(before);
     await user.click(tileEl);
-    expect(
-      within(screen.getByTestId('ticket-panel')).queryByText('Lentilles vertes 500 g'),
-    ).toBeNull();
     const dlg = within(await screen.findByRole('dialog'));
     expect(dlg.getByText(t('pos.oos.title'))).toBeInTheDocument();
     await user.click(dlg.getByRole('button', { name: t('pos.oos.confirm') }));
-    expect(
-      await within(screen.getByTestId('ticket-panel')).findByText('Lentilles vertes 500 g'),
-    ).toBeInTheDocument();
+    await user.click(
+      within(screen.getByTestId('ticket-panel')).getByRole('button', { name: /En attente/ }),
+    );
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.lentilles}`));
   });
 
   it('asks the same confirmation from the catalogue for an out-of-stock product', async () => {

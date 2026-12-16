@@ -285,6 +285,7 @@ describe('Conformité: server archives', () => {
             archives: [
               {
                 month: '2026-03',
+                deviceId: 'dev-A',
                 eventCount: 42,
                 createdAt: '2026-04-01T02:00:00.000Z',
                 manifestSignature: 'm',
@@ -298,13 +299,13 @@ describe('Conformité: server archives', () => {
     const panel = await screen.findByTestId('archives-panel');
     const button = await within(panel).findByRole(
       'button',
-      { name: t('compliance.archives.download', { month: '2026-03' }) },
+      { name: t('compliance.archives.download', { month: '2026-03', device: 'dev-A' }) },
       waitUi,
     );
     await user.click(button);
     await waitFor(() =>
       expect(download).toHaveBeenCalledWith(
-        'kilo-s-2026-03.jsonl',
+        'kilo-s-2026-03-dev-A.jsonl',
         '{"manifest":true}\n{"id":"e1"}\n',
         'application/x-ndjson',
       ),
@@ -314,7 +315,7 @@ describe('Conformité: server archives', () => {
         (e) =>
           e.type === 'tech.event' &&
           (e.payload as { kind: string; detail?: string }).kind === 'export' &&
-          (e.payload as { detail?: string }).detail === 'archive 2026-03',
+          (e.payload as { detail?: string }).detail === 'archive 2026-03 dev-A',
       );
       expect(exports).toHaveLength(1);
     });

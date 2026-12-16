@@ -980,9 +980,10 @@ export const fr = {
     'Associez cet appareil dans Réglages pour retrouver les archives mensuelles. La caisse fonctionne sans.',
   'compliance.archives.none': 'Aucune archive pour le moment.',
   'compliance.archives.refresh': 'Actualiser',
-  'compliance.archives.download': 'Télécharger {month}',
-  'compliance.archives.downloaded': 'Archive {month} téléchargée.',
+  'compliance.archives.download': 'Télécharger {month} ({device})',
+  'compliance.archives.downloaded': 'Archive {month} ({device}) téléchargée.',
   'compliance.archives.col.month': 'Mois',
+  'compliance.archives.col.device': 'Caisse',
   'compliance.archives.col.count': 'Événements',
   'compliance.archives.col.createdAt': 'Créée le',
   'compliance.archives.err.offline':

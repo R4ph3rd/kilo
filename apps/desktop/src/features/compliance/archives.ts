@@ -4,6 +4,8 @@
 export interface ArchiveInfo {
   /** YYYY-MM */
   month: string;
+  /** The register (device) whose chain the archive holds. */
+  deviceId: string;
   eventCount: number;
   createdAt: string;
   manifestSignature: string;
@@ -22,7 +24,7 @@ export type Failure = 'offline' | 'missing' | 'refused';
 
 export interface ArchiveClient {
   list(): Promise<ArchiveList>;
-  download(month: string): Promise<ArchiveDownload>;
+  download(month: string, deviceId: string): Promise<ArchiveDownload>;
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -32,6 +34,7 @@ function isInfo(v: unknown): v is ArchiveInfo {
   const o = v as Record<string, unknown>;
   return (
     typeof o['month'] === 'string' &&
+    typeof o['deviceId'] === 'string' &&
     typeof o['eventCount'] === 'number' &&
     typeof o['createdAt'] === 'string' &&
     typeof o['manifestSignature'] === 'string'
@@ -61,14 +64,17 @@ export function createArchiveClient(opts: {
         return { ok: false, reason: 'offline' };
       }
     },
-    async download(month) {
-      if (!MONTH.test(month)) return { ok: false, reason: 'missing' };
+    async download(month, deviceId) {
+      if (!MONTH.test(month) || deviceId === '') return { ok: false, reason: 'missing' };
       try {
-        const res = await fetchFn(`${base}/archives/${month}`, { method: 'GET', headers });
+        const res = await fetchFn(`${base}/archives/${month}/${encodeURIComponent(deviceId)}`, {
+          method: 'GET',
+          headers,
+        });
         if (res.status !== 200) return { ok: false, reason: failure(res.status) };
         return {
           ok: true,
-          filename: `kilo-${opts.storeId}-${month}.jsonl`,
+          filename: `kilo-${opts.storeId}-${month}-${deviceId}.jsonl`,
           text: await res.text(),
         };
       } catch {

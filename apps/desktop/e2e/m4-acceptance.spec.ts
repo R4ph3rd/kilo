@@ -284,6 +284,15 @@ test.describe('M4 acceptance', () => {
     await expect(page.getByTestId(`dyn-${ids['fromage']}`)).toContainText('À écouler');
     // The out-of-stock product is still sold from the catalogue, behind the confirmation.
     await expect(page.getByTestId(`tile-${ids['rupture']}`)).toHaveAttribute('data-stock', 'out');
+
+    // With no ticket open, a top product that runs out leaves the zone at once (invariant 8).
+    await page.evaluate(
+      (id) =>
+        (window as HookWindow).__kiloTest!.kilo!.recordInventory({ productId: id, countedQty: 0 }),
+      ids['lentilles']!,
+    );
+    await expect(page.getByTestId(`dyn-${ids['lentilles']}`)).toHaveCount(0);
+    await expect(page.getByTestId(`tile-${ids['lentilles']}`)).toHaveAttribute('data-stock', 'out');
   });
 
   test('(b) a delivery validated during a ticket changes nothing in the grid until it closes', async ({
@@ -364,6 +373,7 @@ test.describe('M4 acceptance', () => {
             archives: [
               {
                 month: '2026-09',
+                deviceId: 'dev-e2e',
                 eventCount: 120,
                 createdAt: '2026-10-01T02:00:00Z',
                 manifestSignature: 'sig-e2e',
@@ -443,9 +453,9 @@ test.describe('M4 acceptance', () => {
     const archives = page.getByTestId('archives-panel');
     await expect(archives.getByRole('cell', { name: '2026-09', exact: true })).toBeVisible();
     const download = page.waitForEvent('download');
-    await archives.getByRole('button', { name: 'Télécharger 2026-09' }).click();
-    expect((await download).suggestedFilename()).toBe('kilo-store-e2e-2026-09.jsonl');
-    await expect(page.getByText('Archive 2026-09 téléchargée.')).toBeVisible();
+    await archives.getByRole('button', { name: 'Télécharger 2026-09 (dev-e2e)' }).click();
+    expect((await download).suggestedFilename()).toBe('kilo-store-e2e-2026-09-dev-e2e.jsonl');
+    await expect(page.getByText('Archive 2026-09 (dev-e2e) téléchargée.')).toBeVisible();
 
     // A receipt carries its signature fingerprint; a reprint is « DUPLICATA n° 1 ».
     await nav(page, 'Vente');
