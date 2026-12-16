@@ -152,4 +152,4 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-073 | backend-builder | sonnet | DONE (c1b2e12) |
 | K-PLT-074 | build-agent | sonnet | DONE (12ae965; ECR mirror fixes main CI Docker Hub 429) |
 | K-PLT-075 | frontend-builder | sonnet | DONE (7e4f3ef) |
-| K-PLT-076 | build-agent | haiku | IN_PROGRESS |
+| K-PLT-076 | build-agent | haiku | DONE (2bb25b2) |
