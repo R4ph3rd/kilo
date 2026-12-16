@@ -288,8 +288,9 @@ describe('Zone dynamique, split depletion (R3-F1, R3-F2)', () => {
     const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
     await other.importRemote(await rig.store.all());
     const otherKilo = managerKilo(other);
-    const total = (await rig.kilo.queries.stockByProduct()).find((p) => p.productId === productId)!
-      .quantity;
+    const total = (await rig.kilo.queries.stockByProduct()).find(
+      (p) => p.productId === productId,
+    )!.quantity;
     const half = Math.floor(total / 2);
     await otherKilo.recordInventory({ productId, countedQty: total - half });
     await act(async () => {
