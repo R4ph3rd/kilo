@@ -37,7 +37,7 @@ Les programmes de chaque version sont publiés sur la page des versions :
 | --- | --- |
 | `kilo-0.6.0-windows-setup.exe` | Installateur Windows (caisses) |
 | `kilo-0.6.0-windows.msi` | Installateur Windows au format MSI |
-| `kilo-0.6.0-web.zip` | Application web, à ouvrir dans un navigateur |
+| `kilo-0.6.0-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
 | `kilo-0.6.0-android-debug.apk` | Application Android (APK de débogage) |
 | `kilo-0.6.0-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
 | `kilo-server-0.6.0.tar.gz` ou `kilo-server-0.6.0.zip` | Serveur du magasin, autonome (paragraphe 3) |
@@ -54,11 +54,18 @@ certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256
 dossier, puis :
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
+sha256sum -c SHA256SUMS --ignore-missing   # Linux
+shasum -a 256 -c SHA256SUMS                # macOS
 # kilo-0.6.0-windows-setup.exe: OK
 ```
 
+Sous macOS, `shasum` signale les fichiers absents du dossier : ne vérifier que ceux téléchargés.
+
 Une ligne « FAILED » signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
+
+Application web : décompresser `kilo-0.6.0-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
+quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
+double-clic : l'application ne fonctionne pas depuis `file://`.
 
 **Décision provisoire (M6-1), builds non signés.** Les programmes ne sont pas signés par un éditeur. Le système les
 signale :

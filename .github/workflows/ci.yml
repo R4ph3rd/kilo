@@ -2,9 +2,8 @@ name: CI
 
 on:
   push:
-    # Release tags are built by release.yml, which calls this workflow (K-PLT-074).
-    tags-ignore:
-      - 'v*'
+    # Branch pushes only: tags go to release.yml, which calls this workflow (K-PLT-074).
+    branches: ['**']
   pull_request:
   workflow_dispatch:
   workflow_call:

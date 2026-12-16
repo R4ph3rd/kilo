@@ -1,6 +1,6 @@
 # CI and delivery
 
-Workflow: `.github/workflows/ci.yml` (also callable with `workflow_call`, input `force_builds`, used by the release workflow; tag pushes `v*` are ignored by CI itself because `release.yml` runs it). Concurrency is keyed on the calling workflow too, so a called run never cancels a standalone one. Concurrency is one run per event type and ref (a dispatch run is never cancelled by a push run); non-main runs are cancelled when superseded.
+Workflow: `.github/workflows/ci.yml` (also callable with `workflow_call`, input `force_builds`, used by the release workflow; CI itself runs on branch pushes only (`branches: ['**']`), so tag pushes go only to `release.yml`, which runs it). Concurrency is keyed on the calling workflow too, so a called run never cancels a standalone one. Concurrency is one run per event type and ref (a dispatch run is never cancelled by a push run); non-main runs are cancelled when superseded.
 
 ## What runs when
 
@@ -57,7 +57,7 @@ Workflow: `.github/workflows/release.yml`.
 2. Tag the merge commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must equal `v` + the root version, otherwise the `meta` job fails.
 3. `release.yml` runs `ci.yml` through `workflow_call` with builds forced on (checks, e2e, web, windows, android, ios), builds the packaged server (`build-server`: `pnpm --filter @kilo/server package`, archived as `.tar.gz` and `.zip`), then `smoke-server` unpacks it on ubuntu and windows with Node 22, starts it and reads `/health` and `/setup/status` (`scripts/smoke-server.mjs`; the version must equal the tag).
 4. `publish` (the only job with `contents: write`) downloads every artifact and attaches, renamed: `kilo-<version>-windows-setup.exe`, `kilo-<version>-windows.msi`, `kilo-<version>-web.zip`, `kilo-<version>-android-debug.apk`, `kilo-<version>-ios-simulator.zip`, `kilo-server-<version>.tar.gz`, `kilo-server-<version>.zip` and `SHA256SUMS`. The notes are the `## [X.Y.Z]` section of `CHANGELOG.md` (`scripts/release-notes.mjs`, the job fails if it is missing or empty) plus a line stating the builds are unsigned. The release is titled `Kilo X.Y.Z (pilote)`.
-5. Dry run: Actions, Release, Run workflow, input `version` (must equal the root version). Everything runs, but the release is created as a draft (`gh release create --draft`) and never published. The tag is not created. Delete the draft before running again.
+5. Dry run: Actions, Release, Run workflow, input `version` (must equal the root version). Everything runs, but the release is created as a draft (`gh release create --draft`) and never published. The tag is not created. Run it with `workflow_dispatch` of Release on the branch to check. Delete the dry-run draft release before pushing the real tag (and before another dry run).
 
 Builds are unsigned (post-MVP checklist M6-1, placeholder): Windows SmartScreen warning, Android debug APK, iOS simulator build only. Checks locally: `node --test scripts/*.test.mjs` (also run in the `checks` job) and `node scripts/check-workflows.mjs` (offline YAML sanity check; needs python3 with PyYAML, as `actionlint` is not available offline).
 
