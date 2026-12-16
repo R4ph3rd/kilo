@@ -62,8 +62,10 @@ The sales screen shows a dynamic zone of 12 to 18 scored tiles, each with its re
 | K-POS-021b | K-ANA-005 landed after K-POS-021: wire thresholds, partial weights, low stock and reason kinds | backend-builder | sonnet | `pnpm --filter @kilo/core test` with all 134 scoring cases |
 | K-PLT-035b | K-ANA-005 landed after K-PLT-035: closing vectors in core | backend-builder | sonnet | closing golden test, 22 cases |
 | K-PLT-039b | store name required and fillContainer role broke desktop tests and e2e | frontend-builder | sonnet | desktop tests and e2e green |
+| K-PRC-017 | K-PRC-016 escalation: `printQueue()` lacks `reprintOf`; O(n) printed-label lookup | backend-builder | sonnet | `pnpm --filter @kilo/db test` (DONE) |
+| K-PRC-018 | frontend follow-up of K-PRC-017: use `printedLabel` and `reprintOf` | frontend-builder | sonnet | desktop tests and e2e green |
 
-Orchestrator decisions: scoring weights need not sum to 1 (reference semantics); K-PLT-040 also wires the production signer (`WebCryptoSigner` with a stored key pair) into the desktop `createKilo`. For the packet: `period_not_ended` refusal (a month or year closes only once it is over); a year closure needs every month closed, empty months included.
+Orchestrator decisions: scoring weights need not sum to 1 (reference semantics); K-PLT-040 also wires the production signer (`WebCryptoSigner` with a stored key pair) into the desktop `createKilo`. K-PLT-041 chose a ticket signature chain per device separate from the closure chain (closures sign `headHash`); `recordStart()` is explicit and called by the app (K-PLT-040 wires it with the rest of the JET). K-PLT-037 also fixes the `grid.computed` tiebreak reported by K-POS-023. For the packet: `period_not_ended` refusal (a month or year closes only once it is over); a year closure needs every month closed, empty months included.
 
 ## Waves
 

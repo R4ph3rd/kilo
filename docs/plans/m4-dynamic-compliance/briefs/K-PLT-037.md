@@ -29,3 +29,9 @@ CLAUDE.md, docs/modules/platform.md, the plan (K-PLT-037 row, risk "NF525", deci
 
 ## Report
 docs/harness/templates/agent-report.md with the contract (exported types and functions, endpoint) and a FISCAL section.
+
+## Also in this task (from K-POS-023, non-fiscal, small)
+`state.gridState.current` breaks a tie on equal `at` by event id, so with a constant clock a later `recomputeGrid` can lose to an earlier grid. Make the latest `grid.computed` in log order win (monotonic tiebreak), with a test.
+
+## Contracts now available from K-PLT-041
+Ticket chain per device separate from the closure chain: walk `sale.completed` and `sale.refunded` per device in log order, check `prevSignature` links (first is `''`), verify each with `verifyTicketSignature` / `verifyRefundSignature` (`@kilo/core`), check `grandTotalMicros` = previous + ticket total (or − refund total). Closures: own chain (`lastClosureSignature`), each signs `headHash`. JET: `tech.event` records, `techJournal()`; record the audit through a JET entry if a fitting kind exists.
