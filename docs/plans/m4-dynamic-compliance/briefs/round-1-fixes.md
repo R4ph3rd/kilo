@@ -33,3 +33,6 @@ Owned: `apps/desktop/src/`, `apps/desktop/e2e/`. Replace `DynamicZone.test.tsx:5
 
 ## docs (orchestrator) — F10
 Update `docs/modules/platform.md` and `docs/modules/pos.md` with the M4 contracts.
+
+### K-POS-027 addendum (from K-PLT-048): per-device archive routes in the desktop
+`apps/desktop/src/features/compliance/archives.ts`: the list `GET /v1/stores/:storeId/archives` now returns `{ archives: [{ month, deviceId, eventCount, createdAt, manifestSignature }] }` (one row per month and register, ordered by month then device). Add `deviceId` to `ArchiveInfo` and its guard; `download(month, deviceId)` calls `GET /v1/stores/:storeId/archives/:month/:deviceId`; filename `kilo-<store>-<month>-<device>.jsonl`. The Archives panel shows the register next to the month. The old route without device returns 409 `device_required` when several registers have an archive. Update the stubbed archive server in the e2e (c) and `compliance.spec.ts` if it stubs archives.
