@@ -189,16 +189,20 @@ export function createFiscalCommands(deps: FiscalDeps) {
     /**
      * FISCAL: audit the whole local log (every device chain held locally): hash chains, ticket
      * numbering, signatures, Z, month and year totals, grand totals, JET, corrections. Manager
-     * only. Read only: it writes nothing (the JET has no `audit` kind yet, see the K-PLT-037
-     * report), so it can be run any time, also on a log that fails the audit.
+     * only. It appends one JET `tech.event` of kind `audit` (detail `ok`, or the number of
+     * blocking items); it can be run any time, also on a log that fails the audit.
      */
     auditChain(): Promise<AuditResult> {
       return command(async (s) => {
         need(s, 'chain.audit');
-        return auditEvents(
+        const result = await auditEvents(
           await deps.store.all(),
           deps.makeVerifier ? { makeVerifier: deps.makeVerifier } : {},
         );
+        // JET entry, computed before it is appended so the audit never audits its own record.
+        const blocking = result.items.filter((i) => i.severity === 'blocking').length;
+        await emit([tech('audit', result.ok ? 'ok' : String(blocking))]);
+        return result;
       });
     },
 
