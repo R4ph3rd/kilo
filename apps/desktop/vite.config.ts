@@ -8,7 +8,7 @@ const rootPackage = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 ) as { version: string };
 
-/** Build date (UTC day) and short commit: GITHUB_SHA, else git, else null (safe fallback). */
+/** Build instant (full ISO, UTC; the About panel shows its Europe/Paris day) and short commit: GITHUB_SHA, else git, else null (safe fallback). */
 function buildInfo(): { date: string; commit: string | null } {
   let commit: string | null = process.env.GITHUB_SHA?.slice(0, 7) ?? null;
   if (!commit) {
@@ -20,7 +20,7 @@ function buildInfo(): { date: string; commit: string | null } {
       commit = null;
     }
   }
-  return { date: new Date().toISOString().slice(0, 10), commit: commit || null };
+  return { date: new Date().toISOString(), commit: commit || null };
 }
 
 export default defineConfig({
