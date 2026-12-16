@@ -22,3 +22,11 @@ export {
 } from './grid.js';
 export { type ReceiptData, type TechJournalFilter } from './fiscal-commands.js';
 export { KILO_SOFTWARE_VERSION } from './version.js';
+export {
+  loadPilotDataset,
+  PilotMismatchError,
+  type PilotDataset,
+  type PilotProgress,
+  type PilotLoadOptions,
+  type PilotLoadResult,
+} from './pilot-seed.js';

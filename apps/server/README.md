@@ -7,13 +7,20 @@ Fastify sync server: devices push hash-chained events, pull the store log after 
 | Env                           | Effect                                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `KILO_DATABASE_URL`           | PostgreSQL connection string. Set: events, pairing codes and tokens are stored in PostgreSQL and migrations run at boot. |
-| `KILO_MIGRATION_DATABASE_URL` | Optional. Connection used only for migrations (owner role). Defaults to `KILO_DATABASE_URL`.                             |
+| `KILO_MIGRATION_DATABASE_URL` | Optional. Owner connection used for migrations, `backup` and `restore`. Defaults to `KILO_DATABASE_URL`.                  |
 | _(none of the above)_         | In-memory repository, with a warning in the log. Everything is lost on restart. Dev and tests only.                      |
 
 Other env: `PORT` (3000), `KILO_ADMIN_TOKEN` (enables `/admin/*`), `KILO_DEVICE_TOKENS` (static tokens, JSON),
 `KILO_TRUST_PROXY` (`true`, a hop count such as `1`, or a comma-separated list of proxy addresses/CIDRs; default off).
 Set it behind a reverse proxy, otherwise the pairing lockout keys on the proxy address. Leave it off when the
 server is reachable directly: with it on, a client can forge `X-Forwarded-For`.
+
+CORS: the app shells (`tauri://localhost`, `http(s)://tauri.localhost`, `capacitor://localhost`, `http(s)://localhost`, and
+`http://localhost:<port>` / `http://127.0.0.1:<port>` for a locally served web build) may call the server from their
+webview. Add other origins with `KILO_ALLOWED_ORIGINS` (comma-separated) or `allowedOrigins` in `kilo-server.json`; `*`
+only when written explicitly. A disallowed origin gets no CORS headers, so the browser blocks it. Auth is by bearer token
+in `Authorization` only, never by cookie, and the server never sends `Access-Control-Allow-Credentials`, so CORS does not
+weaken it: a page from an allowed origin still needs a valid token.
 
 ## PostgreSQL
 
@@ -29,6 +36,25 @@ server is reachable directly: with it on, a client can forge `X-Forwarded-For`.
   sequence assigned under a per-store advisory lock, so a pull cursor never skips a committed event.
 - Pushes are serialised per device (in process, then an advisory lock across processes), so the chain checks and
   the append are atomic.
+
+## Guided installer and config file
+
+Without `KILO_DATABASE_URL` and without `kilo-server.json` the server starts in **setup mode**: in-memory repository
+(warning kept), plus a one-time setup token and the server address in the console (the installer is a screen of the Kilo app, « Installer le serveur du magasin »). `/setup/*` (see
+`docs/modules/platform.md` and the contract in `packages/core/src/setup/`) creates the roles and database, runs the
+migrations as the owner, checks `kilo_app` cannot UPDATE/DELETE `events`, writes the config file and switches to
+PostgreSQL live (or reports `restartRequired` when the in-memory repository already holds data).
+
+`kilo-server.json` (`KILO_CONFIG`, else next to the server package, mode 0600): `databaseUrl`,
+`migrationDatabaseUrl`, `adminToken`, `storeId`, `port`. **Env wins**: `KILO_DATABASE_URL`, `KILO_MIGRATION_DATABASE_URL`,
+`KILO_ADMIN_TOKEN`, `PORT` override the file. Note: PostgreSQL with `log_statement=ddl` logs the role passwords of
+`CREATE ROLE`; keep that setting off during installation.
+
+Installer integration test: needs a throwaway cluster superuser in `KILO_TEST_ADMIN_DATABASE_URL`
+(skipped with a warning when unset). Locally, after `scripts/dev-postgres.sh`:
+`sudo -u postgres psql -c "CREATE ROLE kilo_setup_admin SUPERUSER LOGIN PASSWORD 'kilo_setup_admin'"` and
+`export KILO_TEST_ADMIN_DATABASE_URL=postgres://kilo_setup_admin:kilo_setup_admin@localhost:5432/postgres`.
+The test creates suffixed roles and a database and drops them afterwards.
 
 ## Devices
 

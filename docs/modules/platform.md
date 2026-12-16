@@ -38,13 +38,30 @@ Built to the publicly known NF525 requirements. Certification itself is done by 
 - **Grand totals.** Every ticket and refund carries the perpetual net grand total of its device (`grandTotalMicros`). Every Z, month and year closure carries the perpetual grand totals; an empty month carries them forward, they never reset.
 - **Closures.** Z per business day (Europe/Paris), allowed at any hour. `closeMonth` needs a Z for every day with activity and refuses a period not yet over (`period_not_ended`), an already closed one, and a late Z after the month closure. `closeYear` (calendar year) needs the 12 months closed, empty ones included. Manager action `period.close`.
 - **Receipts.** Signature fingerprint (first 8 hex characters, upper case, of SHA-256 of the signature) and software version. `TicketDocument` carries `fiscal`, `duplicate` and `legalMentions`; `renderTicketText` prints them. A reprint writes `ticket.duplicated` and prints « DUPLICATA n° k »; it reproduces the store header and mentions in force at the sale (`saleSettings`).
-- **Technical events journal (JET).** `tech.event` with `TECH_EVENT_KINDS`: sign-in and sign-out, failed PIN (never the PIN), closures, archives, exports, settings changes, software version changes (`recordStart`), errors (`reportError`) and audits. Chained like every event, never deleted. Query `techJournal`.
+- **Technical events journal (JET).** `tech.event` with `TECH_EVENT_KINDS`: sign-in and sign-out, failed PIN (never the PIN), closures, archives, exports, settings changes, software version changes (`recordStart`), errors (`reportError`), audits and `register.replaced` (`recordRegisterReplaced(replacedDeviceId, reason?)`: payload `replacedDeviceId` and optional `reason`; role-free so usable before sign-in; refuses an empty id and the device's own id; idempotent per replaced id, a second call writes nothing; not a blocking audit item). Chained like every event, never deleted. Query `techJournal`.
 - **Chain audit.** `auditEvents` in `packages/core/src/fiscal/audit.ts`, used by `kilo.auditChain()` (manager, action `chain.audit`), by the server (`GET /admin/stores/:storeId/audit`, `GET /v1/stores/:storeId/audit`) and by `verify-archive`. Checks: hash chain, sequence, ticket numbering, ticket and closure signature chains, Z totals, month and year totals, grand totals, signatures, JET, traced corrections, forbidden event types. Each item is blocking or a warning.
 - **Archives.** The server builds a signed archive (`kilo-archive/1`: canonical JSON lines, manifest first) per register and month at month closure (D-F3): the closing register's chain from seq 1 to its closure. Stored append-only in PostgreSQL (`device_month_archives`), and any missing archive is built at the next accepted push. Routes: `GET /v1/stores/:storeId/archives` (list with `deviceId`), `GET /v1/stores/:storeId/archives/:month/:deviceId` (download, also `?deviceId=`), admin equivalents. The server key is ECDSA P-256; its public key is served at `GET /v1/server-key`. `pnpm --filter @kilo/server verify-archive <file> --key <server-key.json>` verifies offline: exit 0 valid and trusted, 3 valid but origin not checked (no key given), 1 invalid, 2 usage.
 - **Store setup.** The store name is required before any sale (`store_not_configured`); default legal mentions are proposed and editable (guided form in Réglages).
 - **Software version.** The root `package.json` version, injected at build time, is printed on receipts and recorded in the JET.
 
 Open fiscal questions are listed in each milestone's human packet.
+
+## Server installation (K-PLT-055)
+
+The server never blocks at startup. With no `KILO_DATABASE_URL` and no `kilo-server.json` it starts in setup mode
+(in-memory repository, warning, one-time setup token and the server address printed in the console, pointing to « Installer le serveur du magasin » in the Kilo app, not to a web page). The installer UI
+(K-PLT-058) drives `/setup/*`; the typed contract is `packages/core/src/setup/` (`SetupStatus`, `SetupPlan`,
+`SetupApplyResult`, i18n keys in `SETUP_MESSAGE_KEYS`).
+
+- `GET /setup/status` (no token), then with the token (`Authorization: Bearer` or `X-Kilo-Setup-Token`):
+  `POST /setup/precheck`, `/setup/plan`, `/setup/apply`. 401 without token, 403 once configured, 429 after 5 wrong tokens.
+- Recommended plan: database `kilo`, owner role `kilo_owner` (schema, migrations), app role `kilo_app` (only the
+  grants of the migrations, append-only on `events`), generated passwords. Custom plan: own URLs, one account allowed (warn).
+- Apply is idempotent and never drops or deletes. It verifies the app role cannot UPDATE, DELETE or TRUNCATE `events`,
+  writes `kilo-server.json` (mode 0600, `KILO_CONFIG` or next to the server, never the administrator password), and
+  switches the running server to PostgreSQL when the in-memory repository holds nothing, else `restartRequired`.
+- Env wins over the config file. Admin token and first pairing code are returned once.
+- Placeholder M5-2 (post-MVP checklist): config unencrypted, owner-only permissions; passwords shown once.
 
 ## Acceptance (module level)
 
@@ -56,3 +73,21 @@ Open fiscal questions are listed in each milestone's human packet.
 ## Escalation triggers
 
 Anything FISCAL. A destructive migration. A hardware model decision. A new dependency.
+
+## Backup and restore (K-PLT-056)
+
+Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
+
+- `pnpm --filter @kilo/server backup <file>` reads the same configuration as the server (env, then `kilo-server.json` / `KILO_CONFIG`) and connects with the owner URL (`KILO_MIGRATION_DATABASE_URL` or the config's `migrationDatabaseUrl`), else `KILO_DATABASE_URL`; `kilo_app` keeps its append-only grants (no read on `schema_migrations`). One REPEATABLE READ read-only transaction exports every Kilo table (`events`, `pairing_codes`, `device_tokens`, `server_keys`, `month_archives`, `device_month_archives`) plus the `schema_migrations` names and checksums. File: a manifest line (format, version, creation time, migrations, per-table counts, `contentSha256`) then one canonical JSON line per row. The file is created with mode 0600 and never overwritten. Exit codes: 0 ok, 1 failure, 2 usage.
+- `pnpm --filter @kilo/server restore [--without-app-role] [--app-role <name>] <file>` reads the same configuration and owner URL as `backup`. It verifies format, checksum, row counts and that every migration of the backup is known here with the same checksum (a newer backup is refused), refuses a database that already holds Kilo data (no overwrite, no deletion), runs migrations, inserts everything in one transaction preserving `server_seq` and ids, then runs the chain audit per store. Exit codes: 0 ok, 1 invalid backup or audit failed, 2 usage, 3 database error, 4 target not empty (nothing written), 5 application role missing (nothing written; prints the installer hint and the SQL to run first; `--without-app-role` skips the grants on purpose). The application role is `--app-role <name>`, else the user of the configured `databaseUrl` when it differs from the owner user, else `kilo_app`; for a name other than `kilo_app` the migration grants are replayed for it (same statements as the installer), so the server runs as that role after the restore (K-PLT-068).
+- Installer role safety (K-PLT-068): in recommended mode, `/setup/precheck` marks a role name `fail` (keys `setup.check.ownerRoleExists.fail`, `setup.check.appRoleExists.fail`) and `/setup/plan` and `/setup/apply` answer 400 when it is the connecting administrator, a superuser, has CREATEROLE or owns another database. An ordinary existing role is accepted with `warn`; the message says its password is replaced by a new key. `verifyAppendOnly` is tested for failure (extra UPDATE grant) and for unexpected errors, which are never swallowed.
+- Device tokens are kept: registers already paired keep syncing against the restored server.
+- Blank workstation: it pairs on the restored server and pulls the whole store (existing sync). Per M5-1 (placeholder), it is a new register with its own key and chain; the lost register's chain ends where the server copy ends.
+- FISCAL: the backup contains the server archive-signing private key and is restored as is, so archive signatures stay verifiable. Treat the file like the database. Encryption, off-site copy and retention are the operator's responsibility (M5-3, placeholder; runbook).
+- Tests: `backup.test.ts` (format, corruption, exit codes), `backup.integration.test.ts` (memory and PostgreSQL: two registers, sales, closures, archive; restore; audit; identical pull; a fresh register's projections equal the source).
+
+- Sync status: `SyncStatus.received` (remote events imported in the last cycle, duplicates and rejects excluded) and `receivedTotal` (since engine start), for the restore progress display.
+
+## CORS (K-PLT-066)
+
+`apps/server/src/cors.ts`: an `onRequest` hook, no dependency. Preflight `OPTIONS` answers 204 on every route; the origin is echoed (never `*`, no credentials header) for the app shells (Tauri, Capacitor, local web on any port) plus `KILO_ALLOWED_ORIGINS` / `allowedOrigins` in `kilo-server.json`. A disallowed origin gets no CORS headers. `Retry-After` and `Content-Disposition` are exposed. Auth stays bearer-only, so CORS does not weaken it.

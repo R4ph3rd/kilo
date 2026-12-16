@@ -61,12 +61,22 @@ export interface TicketCopyRecord {
   eventId: Id;
 }
 
+/**
+ * Settings key of the trial-store flag (« magasin d'essai »). Written once by the pilot dataset
+ * loader (K-PLT-057); its value names the dataset. The write is journaled in the JET
+ * (`settings_changed`) like any setting.
+ */
+export const TRIAL_STORE_KEY = 'store.trial';
+
 /** One entry of the technical events journal (`tech.event`). */
 export interface TechRecord {
   eventId: Id;
   at: string;
   kind: TechEventKind;
   detail: string | null;
+  /** Kind `register.replaced`: the register this workstation replaces. */
+  replacedDeviceId?: string;
+  reason?: string | null;
   actor: string;
   deviceId: string;
 }
@@ -305,6 +315,8 @@ export class KiloState {
   readonly techEvents: TechRecord[] = [];
   /** Last `software_version` recorded per device. */
   readonly softwareVersionByDevice = new Map<string, string>();
+  /** Device ids already declared replaced (`register.replaced`). */
+  readonly replacedDeviceIds = new Set<string>();
   /** Latest closed business day per device. */
   readonly lastClosedDay = new Map<string, string>();
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
@@ -323,6 +335,12 @@ export class KiloState {
    * state fields invalidates it too (see `projectionVersion`).
    */
   static readonly PROJECTION_VERSION = 1;
+
+  /** True on a store loaded with a pilot dataset (« magasin d'essai »). Derived from settings. */
+  get trialStore(): boolean {
+    const v = this.settings.get(TRIAL_STORE_KEY);
+    return typeof v === 'string' && v !== '';
+  }
 
   /** Own data of the projection, structured-cloneable (Maps and Sets), without the prototype. */
   toSnapshot(): object {
@@ -850,9 +868,13 @@ export class KiloState {
           at: event.at,
           kind: p.kind,
           detail: p.detail ?? null,
+          ...(p.replacedDeviceId !== undefined ? { replacedDeviceId: p.replacedDeviceId } : {}),
+          ...(p.reason !== undefined ? { reason: p.reason } : {}),
           actor: event.actor,
           deviceId: event.deviceId,
         });
+        if (p.kind === 'register.replaced' && p.replacedDeviceId)
+          this.replacedDeviceIds.add(p.replacedDeviceId);
         if (p.kind === 'software_version' && p.detail)
           this.softwareVersionByDevice.set(event.deviceId, p.detail);
         break;

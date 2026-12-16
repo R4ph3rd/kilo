@@ -75,6 +75,16 @@ export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
 export interface SyncInfo {
   state: 'synced' | 'syncing' | 'offline';
   pending: number;
+  /** End of the last successful cycle of the current engine (the restore screen waits for it). */
+  lastSyncAt?: string;
+  /** Last failure message while offline. */
+  error?: string;
+  /** Chain conflict: needs a human, not a retry. */
+  conflict?: boolean;
+  /** Remote events refused on import this session (hash or chain mismatch). */
+  rejected?: number;
+  /** Remote events imported since the engine started (restore progress). */
+  receivedTotal?: number;
 }
 
 export interface Session {
@@ -152,6 +162,16 @@ export interface Services {
   recordFailedPin: (userId: string | null) => Promise<void>;
   /** JET: an application error (kind and short detail). Best effort, never throws. */
   reportError: (kind: string, detail: string) => Promise<void>;
+  /**
+   * Restore (M5-1, placeholder): journals that this new register replaces the register
+   * `replacedDeviceId` of the store. No user is needed (it happens before sign-in). Returns false on failure.
+   */
+  recordRestoreChoice: (replacedDeviceId: string) => Promise<boolean>;
+  /**
+   * Trial dataset load (K-PLT-060): makes the store clock return `iso` (the dataset time) until it is
+   * called with null, which restores the real clock. Only the pilot loader uses it.
+   */
+  setClockOverride: (iso: string | null) => void;
 }
 
 const offlineLookup: ProductLookup = {
@@ -193,7 +213,20 @@ const ServicesContext = createContext<Services>({
   archives: null,
   recordFailedPin: async () => {},
   reportError: async () => {},
+  recordRestoreChoice: async () => false,
+  setClockOverride: () => {},
 });
+
+/** Mutable holder of the dataset time while a trial dataset loads (null: the real store clock). */
+class ClockOverride {
+  private iso: string | null = null;
+  get(): string | null {
+    return this.iso;
+  }
+  set(iso: string | null): void {
+    this.iso = iso;
+  }
+}
 
 const SYNC_INTERVAL_MS = 15_000;
 
@@ -388,12 +421,24 @@ export function ServicesProvider({
   }, [injectedDrafts]);
   const fallbackDrafts = useMemo(() => new MemoryDraftStore(), []);
   const drafts = injectedDrafts ?? openedDrafts ?? fallbackDrafts;
+  // The store clock: the injected or real one, or the dataset time while a trial dataset loads.
+  const [clockBox] = useState(() => new ClockOverride());
+  const setClockOverride = useCallback(
+    (iso: string | null) => {
+      clockBox.set(iso);
+    },
+    [clockBox],
+  );
+  const storeClock = useCallback(
+    () => clockBox.get() ?? (clock ?? defaultNow)(),
+    [clock, clockBox],
+  );
   const kilo = useMemo(
     () =>
       current && user && signerResolved
         ? createKilo({
             store: current,
-            clock: clock ?? (() => new Date().toISOString()),
+            clock: storeClock,
             actor,
             deviceId,
             role: user.role,
@@ -401,7 +446,7 @@ export function ServicesProvider({
             ...(signer ? { signer } : {}),
           })
         : null,
-    [current, user, actor, deviceId, clock, signer, signerResolved],
+    [current, user, actor, deviceId, storeClock, signer, signerResolved],
   );
   useEffect(() => {
     if (current) publishTestHook({ store: current, kilo, scale: devices.scale });
@@ -569,6 +614,25 @@ export function ServicesProvider({
       // an error report never raises another one
     }
   }, []);
+  const recordRestoreChoice = useCallback(
+    async (replacedDeviceId: string) => {
+      if (!current) return false;
+      try {
+        await createKilo({
+          store: current,
+          clock: clock ?? (() => new Date().toISOString()),
+          actor: 'system',
+          deviceId,
+          softwareVersion: SOFTWARE_VERSION,
+        }).recordRegisterReplaced(replacedDeviceId);
+        // false: already journaled for this register (idempotent), the choice stands
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [current, clock, deviceId],
+  );
   const archives = useMemo<ArchiveClient | null>(
     () =>
       paired && usableUrl(settings.url)
@@ -585,6 +649,11 @@ export function ServicesProvider({
     () => ({
       state: configured ? status.state : 'offline',
       pending: status.pending,
+      ...(status.lastSyncAt ? { lastSyncAt: status.lastSyncAt } : {}),
+      ...(status.error ? { error: status.error } : {}),
+      ...(status.conflict ? { conflict: true } : {}),
+      ...(status.rejected ? { rejected: status.rejected } : {}),
+      ...(status.receivedTotal !== undefined ? { receivedTotal: status.receivedTotal } : {}),
     }),
     [configured, status],
   );
@@ -617,6 +686,8 @@ export function ServicesProvider({
         archives,
         recordFailedPin,
         reportError,
+        recordRestoreChoice,
+        setClockOverride,
       }}
     >
       {children}

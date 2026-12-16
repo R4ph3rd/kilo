@@ -7,7 +7,7 @@ Workflow: `.github/workflows/ci.yml`. Concurrency is one run per event type and 
 | Job | Runs on | When | What |
 | --- | --- | --- | --- |
 | `checks` | ubuntu | every push and PR | `pnpm install --frozen-lockfile`, lint, typecheck, test (with a `postgres:17` service container), `uv run pytest` in `analytics/` |
-| `e2e` | ubuntu | after `checks` | Playwright (chromium), builds first, report uploaded on failure |
+| `e2e` | ubuntu | after `checks` | Playwright (chromium), builds first, report uploaded on failure; runs a `postgres:17` service so M5 tests B (backup and restore) and C (guided install, trial dataset, sale) run instead of skipping |
 | `build-web` | ubuntu | push to `main`, after `checks` and `e2e` | web app plus Storybook at `/storybook/` -> artifact `kilo-web` |
 | `build-windows` | windows | same | Tauri `msi` and `nsis` -> artifact `kilo-windows` |
 | `build-android` | ubuntu | same | Capacitor sync, `gradlew assembleDebug` -> artifact `kilo-android` (APK) |
@@ -29,7 +29,9 @@ The `android/` and `ios/` projects are generated in CI (`cap add`) and are not c
 Server tests that need a database read `KILO_TEST_DATABASE_URL`. Convention: user, password and database are all `kilo_test`.
 
 - CI: the `checks` job runs a `postgres:17` service container (healthcheck `pg_isready`) and sets `KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`.
-- Local (Debian/Ubuntu): `scripts/dev-postgres.sh` installs the `postgresql` package if missing, starts the cluster, creates the `kilo_test` role and database, and prints the export line. It is idempotent. Then `export KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`. Overrides: `KILO_PG_DB`, `KILO_PG_USER`, `KILO_PG_PASSWORD`, `KILO_PG_PORT`. Needs root or sudo. The distro server may be an older major than CI's 17 (Ubuntu 24.04 ships 16), so avoid features newer than 16.
+- CI `e2e` job: same `postgres:17` service and the same two variables, plus a `psql` client check step (the e2e helpers call `psql`). Test C needs the fixed `kilo` database and `kilo_owner` / `kilo_app` roles absent, which holds on the fresh service. Check the job log that C passed, not skipped.
+- Installer integration test: `apps/server/src/setup.integration.test.ts` needs a superuser in `KILO_TEST_ADMIN_DATABASE_URL` (skipped with a warning when unset). CI sets it to `postgres://kilo_test:kilo_test@localhost:5432/postgres`, the service's own superuser (the official image makes `POSTGRES_USER` a superuser), so no extra role is created in CI. The test creates suffixed roles and a database and drops them afterwards.
+- Local (Debian/Ubuntu): `scripts/dev-postgres.sh` installs the `postgresql` package if missing, starts the cluster, creates the `kilo_test` role and database, creates (or resets) the throwaway superuser `kilo_setup_admin` (password `kilo_setup_admin`), and prints both export lines. It is idempotent. Then `export KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test` and `export KILO_TEST_ADMIN_DATABASE_URL=postgres://kilo_setup_admin:kilo_setup_admin@localhost:5432/postgres`. Overrides: `KILO_PG_DB`, `KILO_PG_USER`, `KILO_PG_PASSWORD`, `KILO_PG_PORT`, `KILO_PG_ADMIN_ROLE`, `KILO_PG_ADMIN_PASSWORD`. Needs root or sudo. The admin role is a superuser: only on a throwaway local cluster, never on a shared or production server. The distro server may be an older major than CI's 17 (Ubuntu 24.04 ships 16), so avoid features newer than 16.
 - Tests must use only this throwaway database and never a production URL.
 - Without `KILO_TEST_DATABASE_URL`, PostgreSQL-backed server tests are skipped with a warning (CI always sets it).
 - Server runtime variables (`KILO_DATABASE_URL`, `KILO_MIGRATION_DATABASE_URL`, `KILO_TRUST_PROXY`) and the `kilo_app` role are documented in `apps/server/README.md`.

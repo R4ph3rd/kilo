@@ -109,6 +109,38 @@ describe('SyncEngine', () => {
     expect((await store.all()).length).toBe(4);
   });
 
+  it('reports received (last cycle) and receivedTotal (since start)', async () => {
+    const { store, transport, engine } = setup();
+    const other = new MemoryEventStore({ storeId: 'S', deviceId: 'B' });
+    await other.appendMany([1, 2, 3].map(draft));
+    transport.remote = [...(await other.all())];
+    const first = await engine.syncNow();
+    expect(first).toMatchObject({ received: 3, receivedTotal: 3 });
+    // nothing new: last cycle 0, total kept
+    expect(await engine.syncNow()).toMatchObject({ received: 0, receivedTotal: 3 });
+    // a duplicated delivery is not counted
+    transport.remote = [...transport.remote, ...(await other.all())];
+    expect(await engine.syncNow()).toMatchObject({ received: 0, receivedTotal: 3 });
+    const fourth = await other.append(draft(4));
+    transport.remote = [...transport.remote, fourth];
+    expect(await engine.syncNow()).toMatchObject({ received: 1, receivedTotal: 4 });
+    expect((await store.all()).filter((e) => e.deviceId === 'B')).toHaveLength(4);
+  });
+
+  it('keeps receivedTotal and zeroes received when offline', async () => {
+    const { transport, engine } = setup();
+    const other = new MemoryEventStore({ storeId: 'S', deviceId: 'B' });
+    await other.appendMany([1, 2].map(draft));
+    transport.remote = [...(await other.all())];
+    await engine.syncNow();
+    transport.down = true;
+    expect(await engine.syncNow()).toMatchObject({
+      state: 'offline',
+      received: 0,
+      receivedTotal: 2,
+    });
+  });
+
   it('flags a conflict from the server', async () => {
     const { store, transport, engine } = setup();
     await store.append(draft(1));

@@ -1,0 +1,100 @@
+import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+/** `kilo-server.json`. Never holds the PostgreSQL administrator password. Unencrypted, mode 0600 (M5-2). */
+export interface ServerConfig {
+  version: 1;
+  databaseUrl: string;
+  migrationDatabaseUrl?: string;
+  adminToken?: string;
+  storeId?: string;
+  port?: number;
+  /** Extra CORS origins (the app shells are always allowed). */
+  allowedOrigins?: string[];
+}
+
+/** `KILO_CONFIG`, else `kilo-server.json` in the server package directory. */
+export function configPath(env: NodeJS.ProcessEnv = process.env): string {
+  return env.KILO_CONFIG ?? fileURLToPath(new URL('../kilo-server.json', import.meta.url));
+}
+
+export function parseConfig(raw: unknown): ServerConfig {
+  if (typeof raw !== 'object' || raw === null) throw new Error('config: not an object');
+  const c = raw as Record<string, unknown>;
+  if (c.version !== 1) throw new Error('config: unsupported version');
+  if (typeof c.databaseUrl !== 'string' || c.databaseUrl.length === 0) {
+    throw new Error('config: databaseUrl is required');
+  }
+  const str = (k: string): string | undefined => {
+    const v = c[k];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string') throw new Error(`config: ${k} must be a string`);
+    return v;
+  };
+  const port = c.port;
+  if (
+    port !== undefined &&
+    (!Number.isInteger(port) || (port as number) < 1 || (port as number) > 65535)
+  ) {
+    throw new Error('config: invalid port');
+  }
+  const out: ServerConfig = { version: 1, databaseUrl: c.databaseUrl };
+  const m = str('migrationDatabaseUrl');
+  if (m) out.migrationDatabaseUrl = m;
+  const a = str('adminToken');
+  if (a) out.adminToken = a;
+  const s = str('storeId');
+  if (s) out.storeId = s;
+  if (port !== undefined) out.port = port as number;
+  const ao = c.allowedOrigins;
+  if (ao !== undefined) {
+    if (!Array.isArray(ao) || ao.some((x) => typeof x !== 'string')) {
+      throw new Error('config: allowedOrigins must be an array of strings');
+    }
+    if (ao.length > 0) out.allowedOrigins = ao as string[];
+  }
+  return out;
+}
+
+/** Undefined when the file does not exist; throws when it exists but is invalid. */
+export async function readConfig(path: string): Promise<ServerConfig | undefined> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw err;
+  }
+  return parseConfig(JSON.parse(text));
+}
+
+/** Atomic write (temp file then rename), owner-only permissions. */
+export async function writeConfig(path: string, config: ServerConfig): Promise<void> {
+  const tmp = `${path}.${process.pid}.tmp`;
+  await writeFile(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  await chmod(tmp, 0o600);
+  await rename(tmp, path);
+}
+
+export interface DatabaseSettings {
+  /** Application role connection (append-only), undefined in setup mode. */
+  appUrl: string | undefined;
+  /** Owner connection (migrations, backup, restore): owner URL, else the application URL. */
+  ownerUrl: string | undefined;
+}
+
+/**
+ * Env first, then the config file. When `KILO_DATABASE_URL` is set in the environment the file's
+ * `migrationDatabaseUrl` is ignored (it belongs to the file's own `databaseUrl`).
+ */
+export function resolveDatabaseSettings(
+  env: Record<string, string | undefined>,
+  file: ServerConfig | undefined,
+): DatabaseSettings {
+  const appUrl = env.KILO_DATABASE_URL ?? file?.databaseUrl;
+  const ownerSetting =
+    env.KILO_DATABASE_URL !== undefined
+      ? env.KILO_MIGRATION_DATABASE_URL
+      : (env.KILO_MIGRATION_DATABASE_URL ?? file?.migrationDatabaseUrl);
+  return { appUrl, ownerUrl: ownerSetting ?? appUrl };
+}

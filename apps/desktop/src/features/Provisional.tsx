@@ -1,0 +1,22 @@
+import { ProvisionalNotice } from '@kilo/design-system';
+import { t } from '../i18n';
+
+/** Checklist ids of the placeholder decisions shown on screen (docs/plans/post-mvp-checklist.md). */
+export type ProvisionalId = 'f1' | 'f4' | 'f6' | 'f11' | 'f12';
+
+/**
+ * The design-system notice with the app strings: title and tag, and the one sentence of the
+ * decision `id`. Always carries `data-testid="provisional-<id>"`.
+ */
+export function Provisional({ id, compact = false }: { id: ProvisionalId; compact?: boolean }) {
+  return (
+    <ProvisionalNotice
+      title={t('provisional.title')}
+      tag={t('provisional.tag')}
+      compact={compact}
+      data-testid={`provisional-${id}`}
+    >
+      {t(`provisional.${id}`)}
+    </ProvisionalNotice>
+  );
+}

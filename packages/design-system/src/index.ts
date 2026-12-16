@@ -40,6 +40,8 @@ export { AuditList } from './components/AuditCheckRow/AuditList';
 export type { AuditListProps } from './components/AuditCheckRow/AuditList';
 export { Banner } from './components/Banner/Banner';
 export type { BannerTone, BannerProps } from './components/Banner/Banner';
+export { ProvisionalNotice } from './components/ProvisionalNotice/ProvisionalNotice';
+export type { ProvisionalNoticeProps } from './components/ProvisionalNotice/ProvisionalNotice';
 export { Toast } from './components/Toast/Toast';
 export type { ToastProps } from './components/Toast/Toast';
 export { Dialog } from './components/Dialog/Dialog';

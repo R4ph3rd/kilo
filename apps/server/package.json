@@ -7,11 +7,13 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "pnpm run build && KILO_SOFTWARE_VERSION=$(node ../../scripts/version.mjs) node --watch dist/main.js",
-    "start": "KILO_SOFTWARE_VERSION=$(node ../../scripts/version.mjs) node dist/main.js",
+    "dev": "pnpm run build && node --watch dist/main.js",
+    "start": "node dist/main.js",
     "build": "pnpm --filter @kilo/core build && tsc -p tsconfig.build.json",
     "verify-archive": "pnpm run build && node dist/verify-archive.js",
     "pair": "pnpm run build && node dist/pair.js",
+    "backup": "pnpm run build && node dist/backup.js",
+    "restore": "pnpm run build && node dist/restore.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

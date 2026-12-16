@@ -1,7 +1,17 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, configure, fireEvent, render } from '@testing-library/react';
 import { createKilo, MemoryEventStore, type Kilo, type ProductLookup } from '@kilo/db';
 import type { User } from '@kilo/core';
+import { vi } from 'vitest';
 import { App } from '../App';
+
+/**
+ * K-PLT-071: findBy and waitFor default to 1 s, which is shorter than a legitimate wait when the
+ * suite is CPU-loaded (scan -> async code resolution -> printed-label lookup -> draft update, or
+ * a store projection rebuild). The state awaited is unchanged and assertions are not loosened;
+ * only the ceiling moves, kept under the 15 s test timeout so a real failure still reports as a
+ * missing element rather than a timeout.
+ */
+configure({ asyncUtilTimeout: 8000 });
 
 export const CLOCK = () => '2026-01-05T09:00:00.000Z';
 
@@ -34,15 +44,28 @@ export function renderApp(
 
 const GS = '\x1d';
 
-/** Types a code like a HID scanner: every character back to back, then Enter. */
+/**
+ * Types a code like a HID scanner: every character back to back, then Enter.
+ *
+ * useScanner splits bursts on the wall clock (characters more than 50 ms apart are separate
+ * bursts). On a CPU-loaded machine a pause inside this loop longer than 50 ms makes the scan
+ * silently drop (K-PLT-071). A real scanner is not subject to that, so the clock is held still
+ * for the duration of the burst: the 50 ms rule itself is covered by useScanner's own tests.
+ */
 export function burst(code: string, target: Element = document.body): void {
-  act(() => {
-    for (const ch of code) {
-      if (ch === GS) fireEvent.keyDown(target, { key: ']', code: 'BracketRight', ctrlKey: true });
-      else fireEvent.keyDown(target, { key: ch });
-    }
-    fireEvent.keyDown(target, { key: 'Enter' });
-  });
+  const now = Date.now();
+  const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    act(() => {
+      for (const ch of code) {
+        if (ch === GS) fireEvent.keyDown(target, { key: ']', code: 'BracketRight', ctrlKey: true });
+        else fireEvent.keyDown(target, { key: ch });
+      }
+      fireEvent.keyDown(target, { key: 'Enter' });
+    });
+  } finally {
+    spy.mockRestore();
+  }
 }
 
 export const GTIN_A = '3017620422003';

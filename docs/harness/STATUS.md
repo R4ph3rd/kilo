@@ -5,6 +5,10 @@
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
 - M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
+- M5 Pilot readiness: DONE. Review round 2 APPROVE; human packet `docs/reviews/m5-pilot-human-packet.md`; merged to the working branch and main. Next: M6 first release.
+- Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
+- Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
+- Human rule (2026-12-16, git): every merge the orchestrator makes (task branch into a feature branch, feature branch into the working branch, working branch into main) is made under the human's GitHub profile: `git -c user.name=R4ph3rd -c user.email=43202876+R4ph3rd@users.noreply.github.com merge --no-ff ...` (GitHub no-reply address, never the private email). Task commits by agents keep their own identity.
 - Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
@@ -110,3 +114,30 @@ Question from K-RCV-004: may the receiver role access Étiquettes? Default: mana
 
 M3 notes: a stale preview server from a finished agent's worktree held port 4173, so e2e runs between the K-PRC-005 and K-PRC-007 merges reused an old build; stopped, and the full e2e reran green on a fresh build. Briefs now tell agents to stop preview servers they start.
 
+
+## M5 tasks
+
+| ID | Owner | Model | State |
+| --- | --- | --- | --- |
+| K-DSY-016 | design-system-agent | sonnet | DONE (a799cca) |
+| K-ANA-008 | analysis-agent | sonnet | DONE (c90bfaf) |
+| K-PLT-055 | backend-builder | sonnet | DONE (174d2f5, fix 3b03f70) |
+| K-PLT-056 | backend-builder | sonnet | DONE (ae940b2) |
+| K-PLT-057 | backend-builder | sonnet | DONE (80b6ccf) |
+| K-PLT-058 | frontend-builder | sonnet | DONE (8cc2974) |
+| K-PLT-059 | frontend-builder | sonnet | DONE (13e7048) |
+| K-PLT-060 | frontend-builder | sonnet | DONE (abb1dbe) |
+| K-PLT-061 | backend-builder | sonnet | DONE (c8854b5) |
+| K-PLT-062 | build-agent | sonnet | DONE (4c657bb) |
+| K-PLT-063 | build-agent | haiku | DONE (04e9906) |
+| K-PLT-064 | backend-builder | sonnet | DONE (545a23d) |
+| K-PLT-059b | frontend-builder | sonnet | DONE (5607cdf) |
+| K-PLT-061b | frontend-builder | sonnet | DONE (e2a4d52) |
+| K-PLT-065 | backend-builder | sonnet | DONE (fde97e5) |
+| K-PLT-063b | backend-builder | haiku | DONE (31a9010) |
+| K-PLT-066 | backend-builder | sonnet | DONE (69141d7) |
+| K-PLT-067 | build-agent | sonnet | DONE (03b4776), CI log check pending |
+| K-PLT-068 | backend-builder | sonnet | DONE (4c0ed11) |
+| K-PLT-069 | frontend-builder | sonnet | DONE (c252687) |
+| K-PLT-070 | build-agent | haiku | DONE (eb815ce) |
+| K-PLT-071 | frontend-builder | sonnet | DONE (fb32860) |

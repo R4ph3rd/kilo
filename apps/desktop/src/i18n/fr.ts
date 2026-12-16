@@ -21,6 +21,199 @@ export const fr = {
     'La file d’impression se remplit après un changement de prix ou une réception.',
   'empty.register.title': 'Registre vide',
   'empty.register.body': 'Chaque vente, réception et correction sera tracée ici.',
+  'installer.open': 'Installer le serveur du magasin',
+  'installer.back': 'Retour à l’association',
+  'installer.title': 'Installation du serveur du magasin',
+  'installer.next': 'Continuer',
+  'installer.previous': 'Étape précédente',
+  'installer.step.welcome': 'Bienvenue',
+  'installer.step.database': 'Base de données',
+  'installer.step.checks': 'Vérifications',
+  'installer.step.accounts': 'Comptes',
+  'installer.step.summary': 'Récapitulatif',
+  'installer.step.install': 'Installation',
+  'installer.step.done': 'Terminé',
+  'installer.welcome.title': 'Bienvenue dans l’installation',
+  'installer.welcome.what':
+    'Le serveur du magasin garde la copie de toutes les caisses et les synchronise. Les ventes restent possibles sans lui, mais il faut l’installer une fois.',
+  'installer.welcome.needs':
+    'Il vous faut : PostgreSQL installé sur la machine du serveur, un compte administrateur de PostgreSQL (souvent « postgres ») et le code d’installation affiché dans la console du serveur.',
+  'installer.welcome.tokenWhere':
+    'Le code d’installation s’affiche dans la console du serveur au démarrage, à côté de l’adresse de l’installateur. Il ne sert qu’une fois.',
+  'installer.welcome.url': 'Adresse du serveur',
+  'installer.welcome.urlHint': 'Affichée dans la console du serveur. Par défaut : le port 3000.',
+  'installer.welcome.token': 'Code d’installation',
+  'installer.welcome.tokenHint': 'Copié depuis la console du serveur. Gardé en mémoire seulement.',
+  'installer.welcome.checking': 'Contact du serveur…',
+  'installer.welcome.configured': 'Ce serveur est déjà installé',
+  'installer.welcome.configuredBody':
+    'Il n’y a rien à installer. Associez cette caisse avec un code d’association.',
+  'installer.db.title': 'Base de données PostgreSQL',
+  'installer.db.intro':
+    'Indiquez où tourne PostgreSQL et le compte administrateur qui peut créer la base et les comptes de Kilo. Ces valeurs sont celles d’une installation habituelle.',
+  'installer.db.host': 'Hôte',
+  'installer.db.port': 'Port',
+  'installer.db.user': 'Compte administrateur',
+  'installer.db.password': 'Mot de passe administrateur',
+  'installer.db.passwordHint':
+    'Utilisé pour les vérifications et l’installation, jamais enregistré.',
+  'installer.db.invalid':
+    'Renseignez l’hôte, un port entre 1 et 65535 et le compte administrateur.',
+  'installer.checks.title': 'Vérifications',
+  'installer.checks.running': 'Vérification en cours…',
+  'installer.checks.rerun': 'Relancer les vérifications',
+  'installer.checks.failBlocks':
+    'Une vérification a échoué : corrigez-la puis relancez les vérifications.',
+  'installer.checks.warnConfirm': 'Je comprends les avertissements et je veux continuer',
+  'installer.checks.warnBody': 'Des avertissements demandent votre confirmation pour continuer.',
+  'installer.msg.setup.check.connection.ok': 'Connexion à PostgreSQL réussie ({host})',
+  'installer.msg.setup.check.connection.fail': 'Connexion à PostgreSQL impossible',
+  'installer.msg.setup.check.version.ok': 'PostgreSQL version {major} (minimum {minimum})',
+  'installer.msg.setup.check.version.fail':
+    'Version de PostgreSQL trop ancienne (minimum {minimum})',
+  'installer.msg.setup.check.createRole.ok': 'Le compte {account} peut créer des comptes',
+  'installer.msg.setup.check.createRole.fail': 'Le compte {account} ne peut pas créer de comptes',
+  'installer.msg.setup.check.createDatabase.ok': 'Le compte {account} peut créer une base',
+  'installer.msg.setup.check.createDatabase.fail': 'Le compte {account} ne peut pas créer de base',
+  'installer.msg.setup.check.databaseExists.ok':
+    'La base {name} n’existe pas encore, elle sera créée',
+  'installer.msg.setup.check.databaseExists.warn':
+    'La base {name} existe déjà, elle sera réutilisée',
+  'installer.msg.setup.check.ownerRoleExists.ok': 'Le compte {name} sera créé',
+  'installer.msg.setup.check.ownerRoleExists.warn':
+    'Le compte {name} existe déjà, il sera réutilisé et son mot de passe remplacé par une nouvelle clé',
+  'installer.msg.setup.check.ownerRoleExists.fail':
+    'Le compte {name} ne peut pas être utilisé (administrateur, superutilisateur ou propriétaire d’autres bases)',
+  'installer.msg.setup.check.appRoleExists.ok': 'Le compte {name} sera créé',
+  'installer.msg.setup.check.appRoleExists.warn':
+    'Le compte {name} existe déjà, il sera réutilisé et son mot de passe remplacé par une nouvelle clé',
+  'installer.msg.setup.check.appRoleExists.fail':
+    'Le compte {name} ne peut pas être utilisé (administrateur, superutilisateur ou propriétaire d’autres bases)',
+  'installer.msg.setup.check.port.ok': 'Le port {port} est libre',
+  'installer.msg.setup.check.port.fail': 'Le port {port} est déjà utilisé',
+  'installer.msg.setup.plan.singleAccount.warn': 'Un seul compte fait tout',
+  'installer.msg.setup.plan.recommended.ok': 'Installation recommandée à deux comptes',
+  'installer.msg.setup.apply.step.failed': 'Une étape de l’installation a échoué',
+  'installer.msg.setup.apply.alreadyConfigured': 'Ce serveur est déjà installé',
+  'installer.msg.setup.apply.inProgress': 'Une installation est déjà en cours',
+  'installer.hint.setup.check.connection.fail':
+    'Vérifiez que PostgreSQL est démarré, l’hôte, le port, le compte et le mot de passe.',
+  'installer.hint.setup.check.version.fail':
+    'Installez PostgreSQL 14 ou plus récent, ou choisissez un autre serveur PostgreSQL.',
+  'installer.hint.setup.check.createRole.fail':
+    'Utilisez un compte administrateur (superutilisateur) comme « postgres ».',
+  'installer.hint.setup.check.createDatabase.fail':
+    'Utilisez un compte administrateur (superutilisateur) comme « postgres ».',
+  'installer.hint.setup.check.databaseExists.warn':
+    'Rien n’est supprimé : les données existantes sont conservées. Continuez seulement si c’est voulu.',
+  'installer.hint.setup.check.ownerRoleExists.warn':
+    'Son mot de passe sera remplacé par un nouveau mot de passe généré.',
+  'installer.hint.setup.check.appRoleExists.warn':
+    'Son mot de passe sera remplacé par un nouveau mot de passe généré.',
+  'installer.hint.setup.check.ownerRoleExists.fail':
+    'Choisissez un autre nom : un compte dédié à Kilo, qui n’est pas celui de l’administrateur.',
+  'installer.hint.setup.check.appRoleExists.fail':
+    'Choisissez un autre nom : un compte dédié à Kilo, qui n’est pas celui de l’administrateur.',
+  'installer.hint.setup.check.port.fail':
+    'Arrêtez le programme qui utilise ce port ou choisissez un autre port du serveur.',
+  'installer.hint.setup.plan.singleAccount.warn':
+    'Un compte unique peut aussi modifier la structure de la base : le journal des ventes est moins bien protégé.',
+  'installer.accounts.title': 'Comptes de la base',
+  'installer.accounts.mode': 'Type d’installation',
+  'installer.accounts.recommended': 'Recommandé',
+  'installer.accounts.custom': 'Personnalisé',
+  'installer.accounts.why':
+    'Deux comptes protègent le journal : le propriétaire crée et met à jour la base, le compte de l’application ne peut qu’y ajouter des lignes.',
+  'installer.accounts.ownerWhy':
+    'kilo_owner crée les tables et applique les mises à jour de Kilo. Il n’est utilisé qu’à l’installation et aux mises à jour.',
+  'installer.accounts.appWhy':
+    'kilo_app sert au serveur au quotidien. Il peut lire et ajouter, jamais modifier ni supprimer le journal des ventes.',
+  'installer.accounts.ownerPassword': 'Mot de passe de kilo_owner',
+  'installer.accounts.appPassword': 'Mot de passe de kilo_app',
+  'installer.accounts.reveal': 'Afficher le mot de passe',
+  'installer.accounts.hide': 'Masquer le mot de passe',
+  'installer.accounts.copy': 'Copier',
+  'installer.accounts.copied': 'Copié',
+  'installer.accounts.shownOnce':
+    'Ces mots de passe sont générés pour vous et inscrits dans le fichier de configuration du serveur. Vous n’avez pas besoin de les retenir.',
+  'installer.accounts.planning': 'Préparation du plan…',
+  'installer.accounts.appUrl': 'Adresse de connexion du serveur (compte de l’application)',
+  'installer.accounts.appUrlHint': 'Format postgres://compte:motdepasse@hôte:5432/base',
+  'installer.accounts.migrationUrl': 'Adresse de connexion du propriétaire (facultatif)',
+  'installer.accounts.migrationUrlHint':
+    'Utilisée pour les mises à jour de la base. Laissez vide pour n’utiliser qu’un compte.',
+  'installer.accounts.singleWarn': 'Un seul compte : protection réduite',
+  'installer.accounts.singleWarnBody':
+    'Le compte unique peut modifier la structure de la base. Préférez deux comptes si vous le pouvez.',
+  'installer.accounts.customInvalid': 'Renseignez l’adresse de connexion de l’application.',
+  'installer.provisional.title': 'Décision provisoire',
+  'installer.provisional.tag': 'en cours de validation',
+  'installer.provisional.accounts':
+    'Le code d’installation s’affiche dans la console du serveur, les secrets ne sont montrés qu’une fois et le fichier de configuration n’est pas chiffré.',
+  'installer.provisional.done':
+    'Les sauvegardes sont à la charge de l’exploitant et ne sont pas chiffrées par Kilo.',
+  'installer.summary.title': 'Récapitulatif',
+  'installer.summary.intro': 'Vérifiez avant de lancer l’installation. Rien n’est supprimé.',
+  'installer.summary.server': 'Serveur',
+  'installer.summary.mode': 'Type d’installation',
+  'installer.summary.store': 'Magasin',
+  'installer.summary.port': 'Port du serveur',
+  'installer.summary.database': 'Base de données',
+  'installer.summary.owner': 'Compte propriétaire',
+  'installer.summary.app': 'Compte de l’application',
+  'installer.summary.single': 'Compte unique',
+  'installer.summary.install': 'Lancer l’installation',
+  'installer.install.title': 'Installation en cours',
+  'installer.install.running': 'Installation en cours, ne fermez pas cette fenêtre…',
+  'installer.install.retry': 'Réessayer',
+  'installer.install.retryHint':
+    'Réessayer est sans risque : l’installation reprend là où elle s’est arrêtée.',
+  'installer.install.failedStep': 'Étape en échec : {step}',
+  'installer.install.status.done': 'Fait',
+  'installer.install.status.skipped': 'Déjà fait',
+  'installer.install.status.failed': 'Échec',
+  'installer.stepname.precheck': 'Vérifications',
+  'installer.stepname.createOwnerRole': 'Création du compte propriétaire',
+  'installer.stepname.createAppRole': 'Création du compte de l’application',
+  'installer.stepname.createDatabase': 'Création de la base',
+  'installer.stepname.grants': 'Droits des comptes',
+  'installer.stepname.migrate': 'Création des tables',
+  'installer.stepname.verifyAppendOnly': 'Contrôle du journal en ajout seul',
+  'installer.stepname.writeConfig': 'Écriture du fichier de configuration',
+  'installer.stepname.switch': 'Bascule du serveur sur PostgreSQL',
+  'installer.stepname.pairingCode': 'Premier code d’association',
+  'installer.done.title': 'Le serveur est installé',
+  'installer.done.noteNow': 'Notez-les maintenant : ils ne seront plus affichés.',
+  'installer.done.adminToken': 'Jeton administrateur',
+  'installer.done.adminTokenEnv':
+    'Le jeton administrateur vient de la variable d’environnement du serveur : aucun nouveau jeton n’a été créé.',
+  'installer.done.pairingCode': 'Premier code d’association',
+  'installer.done.pairingExpires': 'Valable jusqu’au {date}',
+  'installer.done.config': 'Fichier de configuration : {path}',
+  'installer.done.restart':
+    'Redémarrez le serveur pour qu’il utilise PostgreSQL : des données en mémoire sont encore présentes.',
+  'installer.done.next': 'Prochaines étapes',
+  'installer.done.pairNow': 'Associer cette caisse maintenant',
+  'installer.done.pairing': 'Association en cours…',
+  'installer.done.pairFailed':
+    'L’association a échoué. Vérifiez que le serveur est joignable puis réessayez.',
+  'installer.done.backups':
+    'Mettez en place les sauvegardes du serveur. La marche à suivre est dans docs/pilot/runbook.md.',
+  'installer.error.network':
+    'Le serveur ne répond pas. Vérifiez l’adresse et que le serveur est démarré.',
+  'installer.error.unauthorized':
+    'Code d’installation incorrect. Recopiez-le depuis la console du serveur, à l’étape Bienvenue.',
+  'installer.error.forbidden': 'Ce serveur est déjà installé. Il n’y a plus rien à installer.',
+  'installer.error.tooMany': 'Trop de tentatives. Patientez {wait} avant de réessayer.',
+  'installer.error.tooManyUnknown':
+    'Trop de tentatives. Patientez quelques minutes avant de réessayer.',
+  'installer.error.busy':
+    'Une installation est déjà en cours sur ce serveur. Patientez un instant.',
+  'installer.error.invalid': 'Le serveur a refusé ces valeurs. Vérifiez-les puis réessayez.',
+  'installer.error.applyFailed': 'L’installation s’est arrêtée sur une étape.',
+  'installer.error.other': 'Réponse inattendue du serveur. Réessayez.',
+  'installer.error.wait.seconds': '{n} s',
+  'installer.error.wait.minutes': '{n} min',
   'auth.logout': 'Se déconnecter',
   'auth.denied.title': 'Accès réservé au gérant',
   'auth.denied.body':
@@ -52,6 +245,50 @@ export const fr = {
   'auth.signin.lockedBody': 'Trop d’essais. Réessayez dans {seconds} s.',
   'auth.signin.pickUser': 'Choisissez votre nom puis saisissez votre code.',
   'auth.signin.loading': 'Ouverture de la base locale…',
+  'provisional.title': 'Décision provisoire',
+  'provisional.tag': 'en cours de validation',
+  'provisional.f1':
+    'Clôtures : année civile ; un mois se clôt une fois écoulé et exige un Z par jour de vente ; une année exige 12 mois clos, même vides ; un Z tardif après la clôture du mois est refusé.',
+  'provisional.f4':
+    'Remplacement de clé : n’importe quel gérant peut le confirmer, une seule confirmation suffit, et l’opération est journalisée.',
+  'provisional.f6':
+    'Archives : une archive par caisse et par mois ; la clé du serveur n’est pas chiffrée ; la durée de conservation reste à définir ; rien n’est jamais supprimé.',
+  'provisional.f11':
+    'Étiquette périmée : le prix actuel est facturé, même s’il dépasse le prix imprimé.',
+  'provisional.f12':
+    'Seul le nom du magasin bloque les ventes ; SIRET, adresse et numéro de TVA sont conseillés.',
+  'provisional.m54':
+    'Un jeu d’essai n’est chargé que sur un magasin vide ; l’opération est journalisée et le magasin reste marqué « magasin d’essai ».',
+  'provisional.m58':
+    'Les PIN de démonstration sont publics (dépôt du code) : changez-les avant tout usage réel.',
+  'trial.badge': 'Magasin d’essai',
+  'trial.title': 'Jeu d’essai',
+  'trial.load': 'Charger un jeu d’essai',
+  'trial.kind': 'Type de magasin',
+  'trial.kind.bulk': 'Épicerie de vrac',
+  'trial.kind.greengrocer': 'Primeur',
+  'trial.explain':
+    'Crée des produits, des livraisons, 28 jours de ventes et des clôtures pour essayer Kilo. À utiliser seulement sur un magasin vide ; l’opération ne peut pas être annulée.',
+  'trial.confirm.title': 'Charger le jeu d’essai « {kind} » ?',
+  'trial.confirm.body':
+    'Le magasin sera marqué « magasin d’essai ». Cette opération ne peut pas être annulée.',
+  'trial.confirm.action': 'Charger le jeu d’essai',
+  'trial.progress': 'Chargement en cours : {done} sur {total}. Ne fermez pas l’application.',
+  'trial.progress.title': 'Chargement du jeu d’essai',
+  'trial.progress.wait': 'Patientez',
+  'trial.accounts.title': 'Comptes d’essai créés',
+  'trial.accounts.name': 'Nom',
+  'trial.accounts.role': 'Rôle',
+  'trial.accounts.pin': 'PIN',
+  'trial.progress.setup': 'Chargement en cours : préparation du magasin…',
+  'trial.done':
+    'Jeu d’essai chargé : {tickets} tickets, {deliveries} livraisons, {closures} clôtures.',
+  'trial.failed': 'Le jeu d’essai n’a pas pu être chargé : {reason}',
+  'trial.active': 'Ce magasin est un magasin d’essai : ses données servent à essayer Kilo.',
+  'trial.notEmpty':
+    'Le magasin contient déjà des données : un jeu d’essai ne peut pas être chargé.',
+  'error.store_not_empty':
+    'Le magasin contient déjà des données : un jeu d’essai ne peut être chargé que sur un magasin vide.',
   'settings.users.title': 'Utilisateurs',
   'settings.users.name': 'Nom',
   'settings.users.role': 'Rôle',
@@ -495,6 +732,58 @@ export const fr = {
   'auth.firstRun.title': 'Premier démarrage',
   'auth.firstRun.intro':
     'Associez cet appareil à votre serveur avec un code d’association. Il faut une connexion cette seule fois : ensuite, la vente et la réception fonctionnent aussi hors ligne.',
+  'restore.entry.hint':
+    'Poste remplacé ou réinitialisé ? Récupérez le magasin depuis la sauvegarde du serveur.',
+  'restore.entry.action': 'Restaurer ce poste depuis la sauvegarde',
+  'restore.title': 'Restaurer ce poste',
+  'restore.provisional.title': 'Décision provisoire',
+  'restore.provisional.tag': 'en cours de validation',
+  'restore.provisional.body':
+    'Ce poste devient une nouvelle caisse avec sa propre clé de signature et sa propre chaîne ; la chaîne de la caisse perdue s’arrête là où la copie du serveur s’arrête.',
+  'restore.step.pair': 'Association',
+  'restore.step.pull': 'Réception',
+  'restore.step.check': 'Contrôle',
+  'restore.step.signin': 'Connexion',
+  'restore.form.title': 'Restauration depuis la sauvegarde',
+  'restore.form.when': 'À utiliser quand le poste a été remplacé ou réinitialisé.',
+  'restore.form.what':
+    'Saisissez l’adresse du serveur et un code d’association émis pour ce poste. Tout le magasin (produits, lots, stock, tickets, utilisateurs) est rapatrié, puis la chaîne est contrôlée. Rien n’est supprimé.',
+  'restore.form.back': 'Retour à l’association normale',
+  'restore.pull.title': 'Réception des données',
+  'restore.pull.running': 'Réception du magasin en cours…',
+  'restore.pull.progress': '{count} événement(s) reçu(s).',
+  'restore.pull.failed': 'Le serveur est injoignable ou a refusé la demande.',
+  'restore.pull.conflict': 'Le serveur signale un conflit de chaîne : appelez le support.',
+  'restore.pull.failedBody':
+    '{count} événement(s) déjà reçu(s) sont conservés ; la réception reprend là où elle s’est arrêtée.',
+  'restore.retry': 'Réessayer',
+  'restore.check.running': 'Contrôle de la chaîne en cours…',
+  'restore.check.refused': '{count} événement(s) refusé(s) à la réception.',
+  'restore.check.refusedBody':
+    'Leur empreinte ne correspond pas : la copie du serveur est peut-être altérée. Aucune donnée n’est supprimée.',
+  'restore.check.blockedBody':
+    'La connexion reste bloquée tant que la chaîne n’est pas saine. Réessayez, puis contactez le support si l’anomalie persiste.',
+  'restore.summary.title': 'Magasin restauré',
+  'restore.summary.products': 'Produits',
+  'restore.summary.lots': 'Lots',
+  'restore.summary.stockLines': 'Lignes de stock',
+  'restore.summary.tickets': 'Tickets',
+  'restore.summary.lastClosure': 'Dernière clôture : {day}',
+  'restore.summary.noClosure': 'Aucune clôture',
+  'restore.summary.events': '{count} événement(s) au total',
+  'restore.replace.title': 'Caisse remplacée',
+  'restore.replace.intro':
+    'Si ce poste remplace une caisse du magasin, indiquez laquelle : le choix est inscrit au journal technique. Ce poste crée sa propre clé de signature.',
+  'restore.replace.label': 'Ce poste remplace la caisse…',
+  'restore.replace.none': 'Aucune : nouvelle caisse',
+  'restore.replace.option': '{device} ({count} événements, dernier {last})',
+  'restore.replace.save': 'Enregistrer ce choix',
+  'restore.replace.done': 'Inscrit au journal : ce poste remplace la caisse {device}.',
+  'restore.replace.failed': 'Le choix n’a pas pu être inscrit au journal. Réessayez.',
+  'restore.done.title': 'Prêt',
+  'restore.done.body':
+    'La restauration est terminée. Connectez-vous avec un utilisateur du magasin.',
+  'restore.done.continue': 'Passer à la connexion',
   'unit.kg': 'kg',
   'stock.bincard.lot': 'Lot',
   'stock.bincard.dlc': 'DDM',
@@ -1009,6 +1298,8 @@ export const fr = {
   'compliance.jet.kind.software_version': 'Version du logiciel',
   'compliance.jet.kind.error': 'Erreur',
   'compliance.jet.kind.audit': 'Audit',
+  'compliance.jet.kind.register.replaced': 'Caisse remplacée',
+  'compliance.jet.replaced': 'Ce poste remplace la caisse {device}',
   'compliance.archives.title': 'Archives mensuelles du serveur',
   'compliance.archives.unpaired': 'Appareil non associé au serveur',
   'compliance.archives.unpairedBody':

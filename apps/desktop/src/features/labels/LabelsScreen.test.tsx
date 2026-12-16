@@ -158,16 +158,22 @@ describe('Étiquettes: print queue', () => {
     // A blocked row has no print button.
     expect(within(blocked).queryByRole('button', { name: 'Imprimer' })).toBeNull();
     const ready = (await rig.kilo.queries.printQueue({ status: 'ready' })).length;
+    // Awaited: the button label carries the count and follows the queue as it refreshes.
     await user.click(
-      screen.getByRole('button', { name: t('labels.queue.printAll', { count: ready }) }),
+      await screen.findByRole('button', { name: t('labels.queue.printAll', { count: ready }) }),
     );
     await waitFor(() => expect(rig.printer.printed.length).toBeGreaterThan(0));
     expect(rig.printer.printed.some((p) => p.document.name === 'Quinoa blanc')).toBe(false);
     const stillBlocked = await rig.kilo.queries.printQueue({ status: 'blocked' });
     expect(stillBlocked.length).toBeGreaterThan(0);
     expect(stillBlocked.every((i) => i.productName === 'Quinoa blanc')).toBe(true);
-    await user.click(within(blocked).getByRole('button', { name: t('labels.blocked.link') }));
-    expect(window.location.hash).toBe('#/prices/review');
+    // The queue re-rendered after printing: query the blocked list again, not the old node.
+    await user.click(
+      within(await screen.findByTestId('queue-blocked')).getByRole('button', {
+        name: t('labels.blocked.link'),
+      }),
+    );
+    await waitFor(() => expect(window.location.hash).toBe('#/prices/review'));
     // The Prix screen opens on the "Prix à valider" tab.
     expect(
       await screen.findByRole('button', { name: t('pricing.tab.queueCount', { count: 1 }) }),

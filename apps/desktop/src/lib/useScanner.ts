@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Characters closer than this are one scanner burst. */
 export const SCAN_GAP_MS = 50;
@@ -28,7 +28,10 @@ function isTextTarget(el: EventTarget | null): boolean {
  */
 export function useScanner(onScan: (code: string) => void, enabled = true): void {
   const cb = useRef(onScan);
-  useEffect(() => {
+  // Layout effect, not a passive one: the latest callback must be in place as soon as the DOM
+  // it was rendered with is committed. With a passive effect a scan landing between commit and
+  // effect flush ran the previous closure (catalogue not loaded yet) and was dropped (K-PLT-071).
+  useLayoutEffect(() => {
     cb.current = onScan;
   });
   useEffect(() => {

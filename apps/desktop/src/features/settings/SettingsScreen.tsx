@@ -27,6 +27,7 @@ import { PinPad } from '../auth/PinPad';
 import { SyncPanel } from '../sync/SyncPanel';
 import { DynamicSettings } from './DynamicSettings';
 import { StoreSetupGuide } from './StoreSetupGuide';
+import { TrialDatasetPanel } from './TrialDatasetPanel';
 
 type PinForm = { mode: 'create' } | { mode: 'change'; user: UserRecord } | null;
 
@@ -174,6 +175,7 @@ export function SettingsScreen() {
       />
       <Users />
       <StoreSetupGuide />
+      <TrialDatasetPanel />
       <DynamicSettings />
       <SyncPanel />
       {storybook && (
