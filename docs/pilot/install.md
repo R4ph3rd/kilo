@@ -1,0 +1,297 @@
+# Installer le serveur du magasin (pilote Kilo)
+
+Public : la personne qui accompagne le pilote et installe le serveur dans le magasin. Les commandes sont à lancer
+telles quelles. Le texte des écrans est cité entre guillemets français (« ... »).
+
+Pour l'exploitation quotidienne, voir [runbook.md](runbook.md). Les points fiscaux et de sécurité encore à décider
+sont dans [../plans/post-mvp-checklist.md](../plans/post-mvp-checklist.md). Ceux qui concernent l'installation
+(M5-2 et M5-3) sont signalés ici par **Décision provisoire**.
+
+## 1. Ce que fait le serveur, et ce qu'il ne fait pas
+
+Chaque caisse garde toutes ses données sur son poste et vend sans réseau. Le serveur du magasin garde la copie de
+toutes les caisses, les synchronise entre elles et sert de sauvegarde. Si le serveur est arrêté, les ventes
+continuent ; elles se synchronisent au retour du serveur. Il faut tout de même l'installer une fois avant de
+brancher la première caisse.
+
+## 2. Prérequis
+
+| Élément | Minimum | Remarque |
+| --- | --- | --- |
+| Machine du serveur | Linux ou macOS, toujours allumée aux heures d'ouverture, joignable par les caisses sur le réseau du magasin | Un PC de bureau suffit. Sous Windows, passer par WSL : la commande `pnpm start` utilise une syntaxe de shell Unix. |
+| PostgreSQL | 14 ou plus récent | Testé ici avec la version 16. L'installateur refuse une version plus ancienne. |
+| Node.js | 22 ou plus récent | `node -v` doit afficher `v22` ou plus. |
+| pnpm | celui du dépôt (10.x) | `corepack enable` suffit, ou `npm install -g pnpm`. |
+| Compte administrateur PostgreSQL | superutilisateur (souvent `postgres`) | Utilisé une seule fois par l'installateur, jamais enregistré. |
+| Port | 3000 libre (ou un autre, au choix) | Un pare-feu doit laisser passer ce port depuis les caisses. |
+
+Aucune caisse n'a besoin d'Internet pour vendre. Internet n'est nécessaire que pour installer les programmes et,
+si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
+
+## 3. Récupérer et construire le serveur
+
+Il n'existe pas encore de paquet serveur prêt à installer : le serveur se construit depuis le dépôt (CI :
+`docs/harness/CI.md`, les artefacts de la CI contiennent l'application, pas le serveur).
+
+```bash
+git clone <adresse du dépôt Kilo> kilo
+cd kilo
+pnpm install --frozen-lockfile
+pnpm --filter @kilo/server build
+```
+
+Le dernier produit `apps/server/dist/main.js`. Pour mettre à jour plus tard : récupérer la nouvelle version, relancer
+ces trois commandes, redémarrer le serveur. Les migrations de la base s'appliquent seules au démarrage.
+
+## 4. Où sera écrite la configuration
+
+L'installateur écrit un fichier `kilo-server.json` qui contient les mots de passe de la base et le jeton
+administrateur. Par défaut ce fichier est créé à côté du paquet serveur (`apps/server/`), donc **dans le dépôt, où
+Git ne l'ignore pas**. Pour éviter de le valider par erreur, indiquez un emplacement hors du dépôt avant de lancer
+le serveur :
+
+```bash
+sudo mkdir -p /etc/kilo        # ou un dossier de votre choix, propriété de l'utilisateur qui lance le serveur
+export KILO_CONFIG=/etc/kilo/kilo-server.json
+```
+
+Le fichier est créé avec les droits `0600` (lisible par son propriétaire seulement) et n'est pas chiffré.
+**Décision provisoire (M5-2).** Ne le copiez pas dans un courriel ni un partage.
+
+## 5. Démarrer le serveur en mode installation
+
+Sans variable `KILO_DATABASE_URL` et sans `kilo-server.json`, le serveur démarre quand même, en mode
+installation, avec une mémoire provisoire : tout ce qu'il reçoit est perdu à l'arrêt. Il ne bloque jamais au
+démarrage.
+
+```bash
+cd kilo
+pnpm --filter @kilo/server start
+```
+
+(Équivalent direct : `node apps/server/dist/main.js`. Le port se règle avec `PORT`, 3000 par défaut.)
+
+La console affiche trois lignes :
+
+```text
+WARNING: KILO_DATABASE_URL is not set and no kilo-server.json found. Setup mode: ...
+Kilo setup mode. Installer: http://localhost:3000/setup
+Setup token (one time, keep it private): <le code d'installation>
+```
+
+- **Le code d'installation** est la dernière ligne (« Setup token »). Il est tiré au hasard à chaque démarrage en
+  mode installation, n'est écrit nulle part ailleurs et n'est valable que pour cette exécution. Si vous
+  redémarrez le serveur avant la fin de l'installation, il change : copiez le nouveau.
+- Après 5 codes erronés, le serveur refuse les essais suivants pendant quelques minutes.
+- **Remarque.** L'adresse `http://localhost:3000/setup` écrite dans la console n'est pas une page web (le serveur
+  répond 404 à cette adresse). L'installateur est un écran de l'application Kilo, décrit ci-dessous. Seule
+  l'adresse de base (`http://<machine>:3000`) compte.
+
+Vérification rapide, depuis n'importe quelle machine du réseau :
+
+```bash
+curl http://<adresse du serveur>:3000/setup/status
+# {"configured":false,"version":"0.4.0","setupTokenRequired":true}
+```
+
+## 6. L'installateur guidé, étape par étape
+
+Ouvrez l'application Kilo sur un poste du magasin (caisse ou ordinateur du gérant). Sur l'écran « Premier
+démarrage », touchez **« Installer le serveur du magasin »**. L'écran « Installation du serveur du magasin » montre
+sept étapes. Le bouton « Continuer » passe à la suivante, « Étape précédente » revient en arrière, sans rien
+perdre.
+
+| # | Étape | Ce qu'il faut faire |
+| --- | --- | --- |
+| 1 | **Bienvenue** | Saisir l'« Adresse du serveur » (par défaut `http://localhost:3000` ; sur un autre poste que le serveur, mettre l'adresse réseau du serveur) et le « Code d'installation » copié de la console. Le code reste en mémoire de l'écran, il n'est pas enregistré. Si le serveur est déjà installé, l'écran le dit (« Ce serveur est déjà installé ») : il n'y a rien à refaire. |
+| 2 | **Base de données** | « Hôte » (`localhost`), « Port » (`5432`), « Compte administrateur » (`postgres`) et son « Mot de passe administrateur ». Ces valeurs sont celles d'une installation habituelle. Le mot de passe sert une fois et n'est jamais enregistré. |
+| 3 | **Vérifications** | Chaque contrôle s'affiche avec son explication : connexion, version de PostgreSQL (14 minimum), droit de créer des comptes et une base, base et comptes déjà existants, port libre. Un échec bloque et indique comment le corriger (« Relancer les vérifications » après correction). Un avertissement (par exemple un compte `kilo_app` déjà présent, dont le mot de passe sera remplacé) demande de cocher « Je comprends les avertissements et je veux continuer ». |
+| 4 | **Comptes** | Choisir « Recommandé » (voir le paragraphe 7) ou « Personnalisé » (paragraphe 8). Une notice « Décision provisoire » rappelle que le code d'installation s'affiche dans la console, que les secrets ne sont montrés qu'une fois et que le fichier de configuration n'est pas chiffré. |
+| 5 | **Récapitulatif** | Relire le serveur, le type d'installation, le magasin, le port, la base et les comptes. « Rien n'est supprimé. » Lancer avec « Lancer l'installation ». |
+| 6 | **Installation** | Progression en direct : création du compte propriétaire, du compte de l'application, de la base, droits, création des tables, contrôle du journal en ajout seul, écriture du fichier de configuration, premier code d'association, bascule du serveur sur PostgreSQL. Ne fermez pas la fenêtre. En cas d'échec, la ligne en échec est indiquée et « Réessayer » reprend : les étapes déjà faites sont marquées « Déjà fait ». |
+| 7 | **Terminé** | « Le serveur est installé ». Affiche, **une seule fois**, le « Jeton administrateur » et le « Premier code d'association », plus le chemin du « Fichier de configuration ». « Notez-les maintenant : ils ne seront plus affichés. » Voir le paragraphe 9. |
+
+Si le serveur affiche « Redémarrez le serveur pour qu'il utilise PostgreSQL », c'est que la mémoire provisoire
+contenait déjà des données (par exemple une caisse associée avant la fin) : arrêtez le serveur (Ctrl+C) et relancez-le
+avec la même commande. Il lira `kilo-server.json` et se connectera à PostgreSQL.
+
+## 7. Pourquoi deux comptes (installation recommandée)
+
+| Compte | Rôle | Droits |
+| --- | --- | --- |
+| `kilo_owner` | Crée les tables et applique les mises à jour de Kilo. Utilisé à l'installation et aux mises à jour (au démarrage du serveur, pour les migrations). | Propriétaire de la base `kilo` |
+| `kilo_app` | Sert au serveur au quotidien. | Lire et ajouter dans le journal des ventes (`events`), jamais modifier ni supprimer. Un déclencheur de la base refuse aussi `UPDATE`, `DELETE` et `TRUNCATE` sur ce journal. |
+
+C'est la protection de l'invariant « le journal ne se modifie pas » : même si le serveur ou son mot de passe était
+détourné, le compte qu'il utilise ne peut pas réécrire l'histoire des ventes. Les mots de passe sont générés par
+l'installateur, copiés dans le fichier de configuration et n'ont pas à être retenus. À l'étape 6, l'installateur
+vérifie que `kilo_app` ne peut pas modifier `events` (étape « Contrôle du journal en ajout seul »).
+
+## 8. Installation personnalisée
+
+Choisir « Personnalisé » à l'étape 4 pour utiliser une base ou des comptes existants (par exemple une base gérée
+par un prestataire). Deux champs :
+
+- « Adresse de connexion du serveur (compte de l'application) » : `postgres://compte:motdepasse@hôte:5432/base`.
+- « Adresse de connexion du propriétaire (facultatif) » : même format, utilisée seulement pour les mises à jour de
+  la base. Laissée vide, un seul compte fait tout : l'écran avertit « Un seul compte : protection réduite », car ce
+  compte pourrait alors modifier la structure du journal. Préférez deux comptes.
+
+Contrainte importante : les migrations accordent leurs droits au rôle nommé **`kilo_app`** s'il existe dans le
+cluster PostgreSQL. Avec un autre nom de compte applicatif, ces droits ne sont pas accordés
+automatiquement (voir `apps/server/README.md`) : utilisez plutôt `kilo_app`.
+
+## 9. Noter les secrets, puis associer la première caisse
+
+À l'étape « Terminé » :
+
+1. Noter le **jeton administrateur** dans le gestionnaire de mots de passe du gérant. Il sert à émettre des codes
+   d'association, révoquer une caisse et lancer un audit. Il est aussi écrit dans `kilo-server.json`.
+   S'il est défini dans l'environnement du serveur (`KILO_ADMIN_TOKEN`), l'écran l'indique et ne crée pas de jeton.
+2. Noter le **premier code d'association** (8 caractères, usage unique, valable environ 15 minutes ; la date
+   d'expiration est affichée).
+3. Toucher **« Associer cette caisse maintenant »**. En cas d'échec (« L'association a échoué »), vérifier que le
+   serveur est joignable ; si le code a expiré, en émettre un autre (paragraphe 12).
+
+Le message « Mettez en place les sauvegardes du serveur » renvoie à [runbook.md](runbook.md), section Sauvegarde.
+**Décision provisoire (M5-3)** : les sauvegardes ne sont pas chiffrées par Kilo et restent à la charge de l'exploitant.
+
+## 10. Variables d'environnement et `kilo-server.json`
+
+Le serveur lit d'abord l'environnement, puis `kilo-server.json`. **L'environnement l'emporte.**
+
+| Réglage | Variable | Clé dans `kilo-server.json` | Défaut |
+| --- | --- | --- | --- |
+| Base de l'application | `KILO_DATABASE_URL` | `databaseUrl` | aucune : mode installation |
+| Base pour les migrations | `KILO_MIGRATION_DATABASE_URL` | `migrationDatabaseUrl` | la même que celle de l'application |
+| Jeton administrateur | `KILO_ADMIN_TOKEN` | `adminToken` | aucun : routes `/admin/*` fermées |
+| Port | `PORT` | `port` | 3000 |
+| Emplacement du fichier | `KILO_CONFIG` | | `apps/server/kilo-server.json` |
+| Derrière un reverse proxy | `KILO_TRUST_PROXY` | | désactivé |
+
+Quand `KILO_DATABASE_URL` est défini dans l'environnement, `migrationDatabaseUrl` du fichier est ignoré (seule
+`KILO_MIGRATION_DATABASE_URL` compte). Le fichier ne contient jamais le mot de passe administrateur de PostgreSQL.
+
+Exemple de démarrage sans fichier (tout par l'environnement) :
+
+```bash
+KILO_DATABASE_URL='postgres://kilo_app:<mot de passe app>@localhost:5432/kilo' \
+KILO_MIGRATION_DATABASE_URL='postgres://kilo_owner:<mot de passe owner>@localhost:5432/kilo' \
+KILO_ADMIN_TOKEN='<jeton long et aléatoire>' \
+pnpm --filter @kilo/server start
+```
+
+Au démarrage normal, la console affiche `PostgreSQL ready, migrations applied: N` (N vaut 0 quand tout est déjà à
+jour). Si PostgreSQL est arrêté ou si un mot de passe est faux, le serveur s'arrête avec l'erreur de connexion :
+corrigez, puis relancez.
+
+## 11. Reverse proxy et `KILO_TRUST_PROXY`
+
+Les caisses refusent une adresse `http://` autre que `localhost` (message « Adresse non sécurisée : utilisez https »).
+Sur le réseau du magasin, pour que les caisses joignent le serveur autrement que par `localhost`, placez un reverse
+proxy qui fournit le HTTPS (nginx, Caddy, Traefik...) devant le port 3000. La configuration du proxy dépend du
+produit choisi et n'est pas couverte ici ; elle doit transmettre l'en-tête `X-Forwarded-For`.
+
+Dans ce cas, démarrez le serveur avec `KILO_TRUST_PROXY` :
+
+| Valeur | Sens |
+| --- | --- |
+| `true` | faire confiance au proxy |
+| un nombre (`1`) | nombre de proxys devant le serveur |
+| une liste d'adresses ou de CIDR séparés par des virgules | proxys connus |
+
+Pourquoi : sans cette variable, le serveur voit toutes les requêtes venir de l'adresse du proxy, et le verrouillage
+des codes d'association (5 erreurs puis blocage) s'applique alors à tout le magasin d'un coup. À l'inverse, **ne
+l'activez pas** quand le serveur est joignable directement : un client pourrait falsifier `X-Forwarded-For`.
+
+```bash
+KILO_TRUST_PROXY=1 pnpm --filter @kilo/server start
+```
+
+## 12. Installation manuelle (secours)
+
+À utiliser si l'installateur ne peut pas être utilisé (écran indisponible, base gérée à la main). Vérifié sur
+PostgreSQL 16. Remplacez les mots de passe (longs, aléatoires, différents).
+
+Écrire ce fichier SQL (par exemple `/tmp/kilo-roles.sql`) :
+
+```sql
+CREATE ROLE kilo_owner LOGIN PASSWORD 'MOT-DE-PASSE-OWNER';
+CREATE ROLE kilo_app LOGIN PASSWORD 'MOT-DE-PASSE-APP';
+CREATE DATABASE kilo OWNER kilo_owner;
+GRANT CONNECT ON DATABASE kilo TO kilo_app;
+\c kilo
+GRANT USAGE ON SCHEMA public TO kilo_app;
+```
+
+Puis l'exécuter avec le compte système `postgres` (en le passant sur l'entrée standard, le compte `postgres` n'a
+pas forcément accès à vos dossiers) :
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 < /tmp/kilo-roles.sql
+```
+
+Garder `log_statement` à `none` ou `mod` pendant cette opération : avec `ddl`, PostgreSQL écrit les mots de passe de
+`CREATE ROLE` dans son journal. Supprimez ensuite `/tmp/kilo-roles.sql`.
+
+Démarrer le serveur avec les variables du paragraphe 10. Les migrations (5 à ce jour) créent les tables et
+accordent à `kilo_app` uniquement `SELECT` et `INSERT` sur `events` (plus les droits des tables d'appareils et
+d'archives). **Les rôles doivent exister avant le premier démarrage** : sinon les droits ne sont pas accordés.
+
+## 13. Vérifications après l'installation
+
+```bash
+# 1. Le serveur répond
+curl http://<serveur>:3000/health
+# {"status":"ok"}
+
+# 2. Il est installé
+curl http://<serveur>:3000/setup/status
+# {"configured":true,"version":"0.4.0","setupTokenRequired":false}
+
+# 3. La clé du serveur (signature des archives) est publiée
+curl http://<serveur>:3000/v1/server-key
+
+# 4. L'audit de la chaîne du magasin répond (0 événement avant la première vente)
+curl -H "Authorization: Bearer <jeton administrateur>" http://<serveur>:3000/admin/stores/<magasin>/audit
+# {"storeId":"store-1","eventCount":0,"ok":true,"items":[]}
+```
+
+Le « magasin » est l'identifiant affiché à l'étape Récapitulatif (`store-1` par défaut).
+
+Contrôle de l'ajout seul (facultatif, pour un technicien) : avec le compte `kilo_app`, la commande
+`UPDATE events SET store_id = store_id` doit répondre `permission denied for table events`.
+
+Le fichier de configuration doit être lisible par son propriétaire seulement : `ls -l /etc/kilo/kilo-server.json`
+affiche `-rw-------`.
+
+## 14. Associer les autres caisses
+
+Chaque caisse a besoin d'un code d'association, à usage unique, valable environ 15 minutes, émis avec le jeton
+administrateur :
+
+```bash
+KILO_ADMIN_TOKEN='<jeton administrateur>' KILO_SERVER_URL='http://<serveur>:3000' \
+  pnpm --filter @kilo/server pair -- --store store-1 --device caisse-2 --label "Caisse 2"
+# Pairing code: XXXX-XXXX
+# Expires: <date> (single use)
+```
+
+`--device` (identifiant de la caisse) et `--label` sont facultatifs. Sur la caisse, dans **Réglages**, rubrique
+**Synchronisation** : saisir l'adresse du serveur et le « Code d'association » (8 caractères, espaces et tirets
+acceptés), puis **« Associer cet appareil »**. Le message « Cet appareil est associé au serveur » confirme. Sur un
+poste neuf (premier démarrage), la même saisie se fait sur l'écran « Premier démarrage ».
+
+Après 5 codes faux, l'association est bloquée quelques minutes (« Trop de tentatives »).
+
+## 15. Problèmes courants à l'installation
+
+| Symptôme | Cause probable | Action |
+| --- | --- | --- |
+| « Le serveur ne répond pas » à l'étape 1 | Serveur arrêté, mauvaise adresse, pare-feu | Vérifier `curl .../health`, l'adresse et le port |
+| « Code d'installation incorrect » ou blocage | Mauvais code, ou serveur redémarré depuis | Copier la dernière ligne « Setup token » de la console actuelle ; attendre si bloqué |
+| « Ce serveur est déjà installé » | Installation déjà faite | Associer la caisse avec un code (paragraphe 14) |
+| Échec de la vérification de la connexion | PostgreSQL arrêté, mot de passe ou compte faux | Contrôler hôte, port, compte, mot de passe |
+| Échec « ne peut pas créer de comptes » | Compte administrateur non superutilisateur | Utiliser `postgres` |
+| Échec « port déjà utilisé » | Autre programme sur le port | Arrêter ce programme ou changer `PORT` |
+| Installation arrêtée sur une étape | Voir la ligne en échec | « Réessayer » : les étapes faites ne sont pas refaites, rien n'est supprimé |
