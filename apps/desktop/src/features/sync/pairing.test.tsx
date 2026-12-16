@@ -104,6 +104,18 @@ describe('pairing in Réglages', () => {
     expect(localStorage.getItem('kilo.sync')).toBeNull();
   });
 
+  it('shows the LAN http notice only for plain http on the store LAN', async () => {
+    render(
+      <App store={makeStore()} initialUser={MANAGER} fetch={fakeFetch(() => ({ status: 200 }))} />,
+    );
+    fill('http://10.154.229.27:3000', 'ABCDEFGH');
+    expect(await screen.findByText(t('lanHttp.title'), undefined, waitUi)).toBeInTheDocument();
+    fill(URL_OK, 'ABCDEFGH');
+    await waitFor(() => expect(screen.queryByText(t('lanHttp.title'))).not.toBeInTheDocument());
+    fill('http://localhost:3000', 'ABCDEFGH');
+    expect(screen.queryByText(t('lanHttp.title'))).not.toBeInTheDocument();
+  });
+
   it('does not crash on a saved insecure URL', async () => {
     localStorage.setItem('kilo.sync', JSON.stringify({ url: 'http://evil.test', ...GRANT }));
     render(<App store={makeStore()} initialUser={MANAGER} />);

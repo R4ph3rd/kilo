@@ -195,8 +195,6 @@ export const fr = {
   'installer.done.next': 'Prochaines étapes',
   'installer.done.pairNow': 'Associer cette caisse maintenant',
   'installer.done.pairing': 'Association en cours…',
-  'installer.done.pairFailed':
-    'L’association a échoué. Vérifiez que le serveur est joignable puis réessayez.',
   'installer.done.backups':
     'Mettez en place les sauvegardes du serveur. La marche à suivre est dans docs/pilot/runbook.md.',
   'installer.error.network':
@@ -245,6 +243,9 @@ export const fr = {
   'auth.signin.lockedBody': 'Trop d’essais. Réessayez dans {seconds} s.',
   'auth.signin.pickUser': 'Choisissez votre nom puis saisissez votre code.',
   'auth.signin.loading': 'Ouverture de la base locale…',
+  'lanHttp.title': 'Décision provisoire (M6-6)',
+  'lanHttp.body':
+    'La caisse communique avec le serveur en clair sur le réseau du magasin. À n’utiliser que sur un réseau de confiance. HTTPS reste possible via un reverse proxy (guide d’installation).',
   'provisional.title': 'Décision provisoire',
   'provisional.tag': 'en cours de validation',
   'provisional.f1':
@@ -726,7 +727,7 @@ export const fr = {
   'settings.sync.pair.error.unreachable':
     'Serveur injoignable. Vérifiez l’adresse et la connexion.',
   'settings.sync.pair.error.insecure':
-    'Adresse non sécurisée : utilisez https (http n’est admis que pour localhost).',
+    'Adresse non sécurisée : utilisez https, ou http sur le réseau du magasin (adresse privée ou en .local).',
   'settings.sync.pair.error.badUrl': 'Adresse du serveur invalide.',
   'settings.sync.pair.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
   'settings.sync.pair.error.foreignBody':

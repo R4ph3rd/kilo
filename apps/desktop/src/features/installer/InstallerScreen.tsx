@@ -20,7 +20,8 @@ import {
   TextField,
 } from '@kilo/design-system';
 import { useCallback, useState } from 'react';
-import { useServices } from '../../app/services';
+import { LanHttpNotice } from '../../app/LanHttpNotice';
+import { useServices, type PairFailure } from '../../app/services';
 import { t } from '../../i18n';
 import {
   buildAdminUrl,
@@ -126,7 +127,7 @@ export function InstallerScreen({
   const [result, setResult] = useState<SetupApplyResult | null>(null);
 
   const [pairing, setPairing] = useState(false);
-  const [pairFailed, setPairFailed] = useState(false);
+  const [pairFailed, setPairFailed] = useState<PairFailure | null>(null);
 
   const api = useCallback(
     (): SetupApi => createSetupApi(url, token, fetchFn),
@@ -255,10 +256,10 @@ export function InstallerScreen({
   const pairNow = async () => {
     if (!result) return;
     setPairing(true);
-    setPairFailed(false);
+    setPairFailed(null);
     const outcome = await pair(url, result.pairingCode.code);
     setPairing(false);
-    if (!outcome.ok) setPairFailed(true);
+    if (!outcome.ok) setPairFailed(outcome.reason);
   };
 
   const dbValid =
@@ -336,6 +337,7 @@ export function InstallerScreen({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
+            <LanHttpNotice url={url} />
             <TextField
               label={t('installer.welcome.token')}
               hint={t('installer.welcome.tokenHint')}
@@ -638,7 +640,11 @@ export function InstallerScreen({
           <Panel raised>
             <Stack gap={4}>
               <b className="heading">{t('installer.done.next')}</b>
-              {pairFailed && <Banner tone="danger" title={t('installer.done.pairFailed')} />}
+              {pairFailed && (
+                <Banner tone="danger" title={t(`settings.sync.pair.error.${pairFailed}`)}>
+                  {pairFailed === 'foreign' ? t('settings.sync.pair.error.foreignBody') : undefined}
+                </Banner>
+              )}
               <Inline justify="start">
                 <Button
                   variant="primary"
