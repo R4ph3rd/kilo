@@ -22,10 +22,34 @@ test('Capacitor allows cleartext http on Android', () => {
   assert.match(cfg, /androidScheme:\s*'http'/);
 });
 
-test('CI sets the iOS ATS keys', () => {
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /NSAppTransportSecurity/);
-  assert.match(ci, /NSAllowsArbitraryLoads/);
-  assert.match(ci, /NSAllowsLocalNetworking/);
-  assert.match(ci, /PlistBuddy/);
+test('CI sets only NSAllowsArbitraryLoads for iOS ATS, then asserts it', () => {
+  // Comment lines are ignored so that a note in the workflow cannot satisfy a check.
+  const ci = read('.github/workflows/ci.yml')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('#'))
+    .join('\n');
+  const plistLines = ci.split('\n').filter((line) => line.includes('PlistBuddy'));
+  const has = (re) => plistLines.some((line) => re.test(line));
+  assert.ok(
+    has(/Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true/),
+    'PlistBuddy Set of NSAllowsArbitraryLoads missing',
+  );
+  assert.ok(
+    has(/Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true/),
+    'PlistBuddy Add of NSAllowsArbitraryLoads missing',
+  );
+  assert.ok(has(/Print :NSAppTransportSecurity'?"?\s/), 'PlistBuddy Print of the ATS dict missing');
+  assert.ok(
+    has(/Print :NSAppTransportSecurity:NSAllowsArbitraryLoads/),
+    'PlistBuddy Print of NSAllowsArbitraryLoads missing',
+  );
+  assert.ok(
+    !ci.includes('NSAllowsLocalNetworking'),
+    'NSAllowsLocalNetworking must not be set (iOS ignores NSAllowsArbitraryLoads when it is present)',
+  );
+  assert.match(
+    ci,
+    /"\$ATS" != "true" \][\s\S]*exit 1/,
+    'job must fail when the ATS key is not true',
+  );
 });
