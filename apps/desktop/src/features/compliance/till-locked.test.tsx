@@ -85,6 +85,37 @@ describe('till closed without a signing key (FISCAL, no unsigned sale)', () => {
   });
 });
 
+describe('refunds and Z are closed too without a signing key', () => {
+  it.each([
+    ['returns', CASHIER, 'pos.locked.cashier'],
+    ['closing', MANAGER, 'pos.locked.manager'],
+  ] as const)('shows the locked till on #/%s', async (route, user, text) => {
+    const { store } = await makeRig();
+    window.location.hash = `#/${route}`;
+    render(
+      <App store={store} initialUser={user} keyStore={brokenStore()} device={store.deviceId} />,
+    );
+    expect(await screen.findByTestId('till-locked', undefined, waitUi)).toHaveTextContent(
+      t('pos.locked.title'),
+    );
+    expect(screen.getByText(t(text))).toBeInTheDocument();
+  });
+
+  it('gives the manager the link on Retours, and leaves Retours usable when signing works', async () => {
+    const { store } = await makeRig();
+    window.location.hash = '#/returns';
+    const view = render(
+      <App store={store} initialUser={MANAGER} keyStore={brokenStore()} device={store.deviceId} />,
+    );
+    await screen.findByRole('button', { name: t('pos.locked.link') }, waitUi);
+    view.unmount();
+    localStorage.clear();
+    render(<App store={store} initialUser={MANAGER} device={store.deviceId} />);
+    await screen.findByText(t('pos.returns.find'), undefined, waitUi);
+    expect(screen.queryByTestId('till-locked')).toBeNull();
+  });
+});
+
 describe('software version', () => {
   it('is the build-injected version (the db constant only as a fallback)', () => {
     // vitest applies the vite `define`, so the build version is the one in use here.
