@@ -35,3 +35,6 @@ export const CoreEan13HighPrice: Story = {
     ean13: '2001231234507',
   },
 };
+export const Ean13Only: Story = {
+  args: { ...Default.args, itemCode: undefined, ean13: '2100123004676' },
+};
