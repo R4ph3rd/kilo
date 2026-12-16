@@ -99,3 +99,10 @@ Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
 Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it is bundled in `node_modules`, so npm never resolves it from a registry). The packager refuses, with exit 1 and a message, before any build or deletion, when the target folder holds `kilo-server.json` or any `*.jsonl` (the store's only copy of the secrets, or a backup); nothing is deleted. The README commands match the CLI usage (`verify-archive <archive.jsonl>`, `pair --store` with `KILO_ADMIN_TOKEN`, `backup`, `restore`). `start.cmd` pauses when Node is missing or the server exits non-zero.
 
 `restore --without-app-role` skips the non-plain application-user check (no grants are given, so the role name is not needed; K-PLT-079).
+
+## LAN http policy (K-PLT-083, provisional, checklist M6-6)
+
+- Pairing and sync accept `https://` anywhere and plain `http://` only to the store LAN: `localhost`, 127/8, `::1`, 10/8, 172.16/12, 192.168/16, 169.254/16, IPv6 fc00::/7 and fe80::/10, `.local` names and dotless names. Public IPs and public domain names over http stay refused. `isLanHost(hostname)` (packages/db/src/sync/transport.ts) is the pure helper the app can use to show a hint.
+- 100.64/10 (carrier-grade NAT, also used by Tailscale) is refused over http: it is shared across ISP customers, so it is not a private network. Use https there.
+- The bearer token travels in clear on the LAN: accepted risk until TLS on the store server is decided.
+- Setup banner: prints `http://localhost:<port>` first (this computer), then each LAN address on its own line, private ranges first (192.168, 10, 172.16/12, others, link-local), and a line telling other tills to use the store-network address.

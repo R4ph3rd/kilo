@@ -41,18 +41,19 @@ describe('pairDevice', () => {
     ).rejects.toMatchObject({ status: 0 });
   });
 
-  it('refuses cleartext http except for localhost', async () => {
+  it('refuses cleartext http except on the store LAN', async () => {
     const ok = reply(200, { storeId: 's', deviceId: 'd', token: 't' });
     await expect(pairDevice('http://kilo.example', 'c', ok)).rejects.toThrow(/https/);
     await expect(pairDevice('http://localhost:3000', 'c', ok)).resolves.toBeDefined();
     await expect(pairDevice('http://127.0.0.1:3000', 'c', ok)).resolves.toBeDefined();
+    await expect(pairDevice('http://192.168.1.20:3000', 'c', ok)).resolves.toBeDefined();
     await expect(pairDevice('ftp://x', 'c', ok)).rejects.toThrow();
     await expect(pairDevice('not a url', 'c', ok)).rejects.toThrow();
   });
 });
 
 describe('HttpTransport URL policy', () => {
-  it('refuses http except localhost and 127.0.0.1', () => {
+  it('refuses public http, allows LAN http', () => {
     expect(() => new HttpTransport('http://kilo.example', 't')).toThrow(/https/);
     expect(() => new HttpTransport('http://localhost:3000', 't')).not.toThrow();
     expect(() => new HttpTransport('http://127.0.0.1', 't')).not.toThrow();

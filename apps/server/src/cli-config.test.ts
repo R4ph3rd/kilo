@@ -84,10 +84,28 @@ describe('setup mode console', () => {
     expect(text).toContain('Setup token (one time, keep it private): TOK');
     expect(text).not.toContain('/setup');
   });
-  it('falls back to localhost without a network address', () => {
-    expect(setupModeBanner({ port: 8080, token: 't', addresses: [] }).join('\n')).toContain(
-      'http://localhost:8080',
-    );
+  it('lists localhost first for this computer, then LAN addresses, private ranges first', () => {
+    const lines = setupModeBanner({
+      port: 3000,
+      token: 't',
+      addresses: ['100.64.0.5', '172.20.0.1', '10.154.229.27', '192.168.1.20'],
+    });
+    const first = lines.findIndex((l) => l.includes('http://localhost:3000'));
+    expect(lines[first]).toContain('ce poste');
+    const urls = lines.filter((l) => /^ {2}http:\/\//.test(l)).map((l) => l.trim());
+    expect(urls).toEqual([
+      'http://192.168.1.20:3000',
+      'http://10.154.229.27:3000',
+      'http://172.20.0.1:3000',
+      'http://100.64.0.5:3000',
+    ]);
+    expect(lines.findIndex((l) => l.includes('192.168.1.20'))).toBeGreaterThan(first);
+    expect(lines.join('\n')).toContain('address of the store network');
+  });
+  it('prints only localhost without a network address', () => {
+    const text = setupModeBanner({ port: 8080, token: 't', addresses: [] }).join('\n');
+    expect(text).toContain('http://localhost:8080');
+    expect(text).not.toContain('store network');
   });
 });
 
