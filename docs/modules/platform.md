@@ -56,3 +56,14 @@ Open fiscal questions are listed in each milestone's human packet.
 ## Escalation triggers
 
 Anything FISCAL. A destructive migration. A hardware model decision. A new dependency.
+
+## Backup and restore (K-PLT-056)
+
+Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
+
+- `pnpm --filter @kilo/server backup <file>` reads `KILO_DATABASE_URL`. One REPEATABLE READ read-only transaction exports every Kilo table (`events`, `pairing_codes`, `device_tokens`, `server_keys`, `month_archives`, `device_month_archives`) plus the `schema_migrations` names and checksums. File: a manifest line (format, version, creation time, migrations, per-table counts, `contentSha256`) then one canonical JSON line per row. The file is created with mode 0600 and never overwritten. Exit codes: 0 ok, 1 failure, 2 usage.
+- `pnpm --filter @kilo/server restore <file>` reads `KILO_MIGRATION_DATABASE_URL`, else `KILO_DATABASE_URL`. It verifies format, checksum, row counts and that every migration of the backup is known here with the same checksum (a newer backup is refused), refuses a database that already holds Kilo data (no overwrite, no deletion), runs migrations, inserts everything in one transaction preserving `server_seq` and ids, then runs the chain audit per store. Exit codes: 0 ok, 1 invalid backup or audit failed, 2 usage, 3 database error, 4 target not empty (nothing written).
+- Device tokens are kept: registers already paired keep syncing against the restored server.
+- Blank workstation: it pairs on the restored server and pulls the whole store (existing sync). Per M5-1 (placeholder), it is a new register with its own key and chain; the lost register's chain ends where the server copy ends.
+- FISCAL: the backup contains the server archive-signing private key and is restored as is, so archive signatures stay verifiable. Treat the file like the database. Encryption, off-site copy and retention are the operator's responsibility (M5-3, placeholder; runbook).
+- Tests: `backup.test.ts` (format, corruption, exit codes), `backup.integration.test.ts` (memory and PostgreSQL: two registers, sales, closures, archive; restore; audit; identical pull; a fresh register's projections equal the source).

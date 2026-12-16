@@ -272,6 +272,124 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       .sort((a, b) => a.seq - b.seq);
   }
 
+  /** Backup rows in the PostgreSQL column layout (see backup.ts). */
+  exportRows(): Record<string, Record<string, unknown>[]> {
+    return {
+      events: this.log.map((r) => ({
+        store_id: r.storeId,
+        server_seq: r.serverSeq,
+        event_id: r.event.id,
+        device_id: r.event.deviceId,
+        seq: r.event.seq,
+        hash: r.event.hash,
+        prev_hash: r.event.prevHash,
+        event: structuredClone(r.event),
+      })),
+      pairing_codes: [...this.codes.values()].map((c) => ({
+        code_hash: c.codeHash,
+        store_id: c.storeId,
+        device_id: c.deviceId,
+        label: c.label ?? null,
+        expires_at: c.expiresAt,
+        consumed_at: null,
+      })),
+      device_tokens: [...this.tokenRecords.values()].map((t) => ({
+        token_hash: t.tokenHash,
+        store_id: t.storeId,
+        device_id: t.deviceId,
+        label: t.label ?? null,
+        created_at: t.createdAt,
+        revoked_at: this.revoked.has(t.tokenHash) ? t.createdAt : null,
+      })),
+      server_keys: this.serverKey
+        ? [
+            {
+              slot: 1,
+              public_jwk: structuredClone(this.serverKey.publicKeyJwk),
+              private_jwk: structuredClone(this.serverKey.privateKeyJwk),
+              created_at: this.serverKey.createdAt,
+            },
+          ]
+        : [],
+      month_archives: [],
+      device_month_archives: [...this.archives.values()].map((a) => ({
+        store_id: a.storeId,
+        device_id: a.deviceId,
+        month: a.month,
+        event_count: a.eventCount,
+        created_at: a.createdAt,
+        manifest_signature: a.manifestSignature,
+        file: a.file,
+      })),
+    };
+  }
+
+  get isEmpty(): boolean {
+    return (
+      this.log.length === 0 &&
+      this.codes.size === 0 &&
+      this.tokenRecords.size === 0 &&
+      this.serverKey === undefined &&
+      this.archives.size === 0
+    );
+  }
+
+  /** Loads backup rows (see `exportRows`) into an empty repository, keeping `serverSeq`. */
+  importRows(t: Record<string, Record<string, unknown>[]>): void {
+    if (!this.isEmpty) throw new Error('Refusing to restore into a non-empty repository');
+    for (const r of t.events ?? []) {
+      const storeId = r.store_id as string;
+      const event = structuredClone(r.event) as KiloEvent;
+      const serverSeq = r.server_seq as number;
+      this.log.push({ storeId, serverSeq, event });
+      this.ids.set(`${storeId}#${event.id}`, event);
+      this.slots.set(`${storeId}#${event.deviceId}#${event.seq}`, event);
+      this.heads.set(storeId, Math.max(this.heads.get(storeId) ?? 0, serverSeq));
+    }
+    this.log.sort((a, b) => a.serverSeq - b.serverSeq);
+    for (const r of t.pairing_codes ?? []) {
+      if (r.consumed_at !== null) continue;
+      this.codes.set(r.code_hash as string, {
+        codeHash: r.code_hash as string,
+        storeId: r.store_id as string,
+        deviceId: r.device_id as string,
+        ...(r.label === null ? {} : { label: r.label as string }),
+        expiresAt: r.expires_at as number,
+      });
+    }
+    for (const r of t.device_tokens ?? []) {
+      const hash = r.token_hash as string;
+      this.tokenRecords.set(hash, {
+        tokenHash: hash,
+        storeId: r.store_id as string,
+        deviceId: r.device_id as string,
+        ...(r.label === null ? {} : { label: r.label as string }),
+        createdAt: r.created_at as number,
+      });
+      if (r.revoked_at !== null) this.revoked.add(hash);
+    }
+    const k = t.server_keys?.[0];
+    if (k) {
+      this.serverKey = {
+        publicKeyJwk: structuredClone(k.public_jwk) as JsonWebKey,
+        privateKeyJwk: structuredClone(k.private_jwk) as JsonWebKey,
+        createdAt: k.created_at as number,
+      };
+    }
+    for (const r of t.device_month_archives ?? []) {
+      const rec: ArchiveRecord = {
+        storeId: r.store_id as string,
+        deviceId: r.device_id as string,
+        month: r.month as string,
+        eventCount: r.event_count as number,
+        createdAt: r.created_at as string,
+        manifestSignature: r.manifest_signature as string,
+        file: r.file as string,
+      };
+      this.archives.set(`${rec.storeId}#${rec.deviceId}#${rec.month}`, rec);
+    }
+  }
+
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {
     const out = new Map<string, KiloEvent[]>();
     for (const row of this.log) {
