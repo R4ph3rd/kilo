@@ -1,9 +1,12 @@
 // CLI: `node dist/backup.js <file>` (pnpm --filter @kilo/server backup <file>).
-// Reads KILO_DATABASE_URL. Exit codes: 0 ok, 1 failure (database unreadable, file exists),
+// Same configuration as the server (env, then kilo-server.json / KILO_CONFIG); connects with the
+// owner URL (KILO_MIGRATION_DATABASE_URL or the config's), else KILO_DATABASE_URL. Exit codes: 0 ok, 1 failure (database unreadable, file exists),
 // 2 usage. The file is created with mode 0600 and never overwritten (invariant 10).
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
+import { configPath, readConfig, resolveDatabaseSettings, type ServerConfig } from './config.js';
+import { ensureSoftwareVersion } from './version.js';
 import {
   BACKUP_TABLES,
   TABLE_NAMES,
@@ -51,18 +54,33 @@ export async function snapshotPostgres(pool: pg.Pool): Promise<BackupSnapshot> {
 }
 
 export const BACKUP_EXIT = { ok: 0, failed: 1, usage: 2 } as const;
-const USAGE = 'usage: backup <file>   (reads KILO_DATABASE_URL)';
+const USAGE =
+  'usage: backup <file>   (same configuration as the server: env, then kilo-server.json)';
 
 export async function runBackupCli(
   argv: string[],
   env: Record<string, string | undefined> = process.env,
+  /** Config file content; `undefined` reads it from disk, `null` means no file. */
+  fileConfig?: ServerConfig | null,
 ): Promise<number> {
   const file = argv.filter((a) => a !== '--')[0];
-  const url = env.KILO_DATABASE_URL;
+  let config: ServerConfig | undefined;
+  try {
+    config =
+      fileConfig === undefined ? await readConfig(configPath(env)) : (fileConfig ?? undefined);
+  } catch (err) {
+    console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+    return BACKUP_EXIT.failed;
+  }
+  const url = resolveDatabaseSettings(env, config).ownerUrl;
   if (!file || file.startsWith('--') || !url) {
-    console.error(USAGE + (url ? '' : '\nERROR: KILO_DATABASE_URL is not set'));
+    console.error(
+      USAGE +
+        (url ? '' : '\nERROR: no database configured (KILO_DATABASE_URL or kilo-server.json)'),
+    );
     return BACKUP_EXIT.usage;
   }
+  if (env === process.env) ensureSoftwareVersion();
   const pool = new pg.Pool({ connectionString: url, max: 1 });
   try {
     const snapshot = await snapshotPostgres(pool);

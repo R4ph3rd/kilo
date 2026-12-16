@@ -7,7 +7,7 @@ Fastify sync server: devices push hash-chained events, pull the store log after 
 | Env                           | Effect                                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `KILO_DATABASE_URL`           | PostgreSQL connection string. Set: events, pairing codes and tokens are stored in PostgreSQL and migrations run at boot. |
-| `KILO_MIGRATION_DATABASE_URL` | Optional. Connection used only for migrations (owner role). Defaults to `KILO_DATABASE_URL`.                             |
+| `KILO_MIGRATION_DATABASE_URL` | Optional. Owner connection used for migrations, `backup` and `restore`. Defaults to `KILO_DATABASE_URL`.                  |
 | _(none of the above)_         | In-memory repository, with a warning in the log. Everything is lost on restart. Dev and tests only.                      |
 
 Other env: `PORT` (3000), `KILO_ADMIN_TOKEN` (enables `/admin/*`), `KILO_DEVICE_TOKENS` (static tokens, JSON),
@@ -33,7 +33,7 @@ server is reachable directly: with it on, a client can forge `X-Forwarded-For`.
 ## Guided installer and config file
 
 Without `KILO_DATABASE_URL` and without `kilo-server.json` the server starts in **setup mode**: in-memory repository
-(warning kept), plus a one-time setup token and the installer URL in the console. `/setup/*` (see
+(warning kept), plus a one-time setup token and the server address in the console (the installer is a screen of the Kilo app, « Installer le serveur du magasin »). `/setup/*` (see
 `docs/modules/platform.md` and the contract in `packages/core/src/setup/`) creates the roles and database, runs the
 migrations as the owner, checks `kilo_app` cannot UPDATE/DELETE `events`, writes the config file and switches to
 PostgreSQL live (or reports `restartRequired` when the in-memory repository already holds data).

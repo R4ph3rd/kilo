@@ -18,7 +18,7 @@ brancher la première caisse.
 
 | Élément | Minimum | Remarque |
 | --- | --- | --- |
-| Machine du serveur | Linux ou macOS, toujours allumée aux heures d'ouverture, joignable par les caisses sur le réseau du magasin | Un PC de bureau suffit. Sous Windows, passer par WSL : la commande `pnpm start` utilise une syntaxe de shell Unix. |
+| Machine du serveur | Linux ou macOS, toujours allumée aux heures d'ouverture, joignable par les caisses sur le réseau du magasin | Un PC de bureau suffit. `pnpm start` et les commandes de sauvegarde n'utilisent plus de syntaxe de shell Unix. |
 | PostgreSQL | 14 ou plus récent | Testé ici avec la version 16. L'installateur refuse une version plus ancienne. |
 | Node.js | 22 ou plus récent | `node -v` doit afficher `v22` ou plus. |
 | pnpm | celui du dépôt (10.x) | `corepack enable` suffit, ou `npm install -g pnpm`. |
@@ -71,11 +71,12 @@ pnpm --filter @kilo/server start
 
 (Équivalent direct : `node apps/server/dist/main.js`. Le port se règle avec `PORT`, 3000 par défaut.)
 
-La console affiche trois lignes :
+La console affiche quatre lignes :
 
 ```text
 WARNING: KILO_DATABASE_URL is not set and no kilo-server.json found. Setup mode: ...
-Kilo setup mode. Installer: http://localhost:3000/setup
+Kilo setup mode. Open the Kilo app and choose « Installer le serveur du magasin » on the first screen.
+Server address to enter: http://<adresse de la machine>:3000
 Setup token (one time, keep it private): <le code d'installation>
 ```
 
@@ -83,9 +84,8 @@ Setup token (one time, keep it private): <le code d'installation>
   mode installation, n'est écrit nulle part ailleurs et n'est valable que pour cette exécution. Si vous
   redémarrez le serveur avant la fin de l'installation, il change : copiez le nouveau.
 - Après 5 codes erronés, le serveur refuse les essais suivants pendant quelques minutes.
-- **Remarque.** L'adresse `http://localhost:3000/setup` écrite dans la console n'est pas une page web (le serveur
-  répond 404 à cette adresse). L'installateur est un écran de l'application Kilo, décrit ci-dessous. Seule
-  l'adresse de base (`http://<machine>:3000`) compte.
+- **L'adresse** à saisir dans l'application est celle de la ligne « Server address to enter » (adresse de base,
+  sans `/setup`). L'installateur est un écran de l'application Kilo (« Installer le serveur du magasin »).
 
 Vérification rapide, depuis n'importe quelle machine du réseau :
 
