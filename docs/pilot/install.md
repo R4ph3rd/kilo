@@ -50,22 +50,40 @@ le résultat de :
 certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256
 ```
 
-à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même
-dossier, puis :
+à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même dossier, puis :
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing   # Linux
-shasum -a 256 -c SHA256SUMS                # macOS
+# Linux : vérifie les fichiers présents et ignore les absents
+sha256sum -c SHA256SUMS --ignore-missing
+# macOS : vérifie un seul fichier téléchargé (répéter pour chaque fichier téléchargé)
+grep ' kilo-0.6.0-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
 # kilo-0.6.0-windows-setup.exe: OK
 ```
 
-Sous macOS, `shasum` signale les fichiers absents du dossier : ne vérifier que ceux téléchargés.
+Sous macOS, ne pas utiliser `shasum -a 256 -c SHA256SUMS` tant que tous les fichiers ne sont pas téléchargés : il
+affiche « FAILED open or read » pour chaque fichier absent du dossier. La commande `grep` ci-dessus convient à toutes
+les versions de macOS ; remplacer le nom de fichier par celui que vous avez téléchargé.
 
-Une ligne « FAILED » signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
+Une ligne « FAILED open or read » signifie que le fichier est absent du dossier. Une ligne « FAILED » sans cette
+mention signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
 
 Application web : décompresser `kilo-0.6.0-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
 quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
 double-clic : l'application ne fonctionne pas depuis `file://`.
+
+L'application web chiffre les événements avec la cryptographie du navigateur (chaînage et signature). Les navigateurs
+n'autorisent cette cryptographie qu'en HTTPS ou sur `localhost`. Une caisse qui ouvre l'application depuis un autre
+poste par `http://<adresse IP>:<port>` ne peut donc **pas enregistrer de vente** : elle échoue sans perdre de données.
+Deux solutions :
+
+- ouvrir l'application sur le poste qui la sert, à l'adresse `http://localhost:<port>` ;
+- ou la servir derrière HTTPS (reverse proxy, voir le paragraphe 11 « Reverse proxy »), puis ajouter son origine à
+  `KILO_ALLOWED_ORIGINS` (paragraphe 10).
+
+Pour les caisses, préférer le programme Windows (`kilo-0.6.0-windows-setup.exe`), qui n'a pas cette contrainte.
+
+**Décision provisoire.** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
+fourni par le magasin ou son prestataire.
 
 **Décision provisoire (M6-1), builds non signés.** Les programmes ne sont pas signés par un éditeur. Le système les
 signale :
