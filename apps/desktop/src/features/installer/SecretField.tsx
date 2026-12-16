@@ -44,6 +44,7 @@ export function SecretField({
       />
       <Button
         variant="secondary"
+        icon="copy"
         aria-label={`${t('installer.accounts.copy')} : ${label}`}
         onClick={copy}
       >
