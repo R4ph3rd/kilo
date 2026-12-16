@@ -1,12 +1,16 @@
 // FISCAL: ticket duplicates, receipt data and the technical events journal (JET).
 import {
+  auditEvents,
   signatureFingerprint,
+  type AuditOptions,
+  type AuditResult,
   type EventDraft,
   type Id,
   type KiloEvent,
   type TechEventKind,
   type UserRole,
 } from '@kilo/core';
+import type { EventStore } from '../event-store.js';
 import { can, type Action } from '../users/roles.js';
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
@@ -20,6 +24,9 @@ export interface FiscalDeps {
   role: (s: KiloState) => UserRole | null;
   softwareVersion: string;
   deviceId: string;
+  store: EventStore;
+  /** Verifier factory of the audit (default: WebCrypto ECDSA P-256). */
+  makeVerifier?: AuditOptions['makeVerifier'];
   /** CSV of the receiving register, for `exportRegisterCsv`. */
   registerCsv(s: KiloState, filter: RegisterFilter): string;
 }
@@ -176,6 +183,22 @@ export function createFiscalCommands(deps: FiscalDeps) {
       return command(async (s) => {
         need(s, 'register.export');
         await emit([tech('export', text(detail, 'detail'))]);
+      });
+    },
+
+    /**
+     * FISCAL: audit the whole local log (every device chain held locally): hash chains, ticket
+     * numbering, signatures, Z, month and year totals, grand totals, JET, corrections. Manager
+     * only. Read only: it writes nothing (the JET has no `audit` kind yet, see the K-PLT-037
+     * report), so it can be run any time, also on a log that fails the audit.
+     */
+    auditChain(): Promise<AuditResult> {
+      return command(async (s) => {
+        need(s, 'chain.audit');
+        return auditEvents(
+          await deps.store.all(),
+          deps.makeVerifier ? { makeVerifier: deps.makeVerifier } : {},
+        );
       });
     },
 

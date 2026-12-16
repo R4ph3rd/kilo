@@ -303,8 +303,9 @@ describe('grid.computed', () => {
   });
 
   it('replay of the event log gives the same current grid', async () => {
-    const { kilo, store } = await setup();
+    const { kilo, store, ctl } = await setup();
     await kilo.recomputeGrid('opening');
+    ctl.now = '2026-03-10T15:00:00.000Z';
     await kilo.recomputeGrid('nightly');
     const live = await kilo.queries.currentGrid();
     const events = await store.all();
@@ -313,6 +314,23 @@ describe('grid.computed', () => {
     expect(KiloState.rebuild([...events].reverse()).gridState.current?.payload).toEqual(live);
     // duplicates change nothing
     expect(KiloState.rebuild([...events, ...events]).gridState.current?.payload).toEqual(live);
+  });
+
+  it('with a constant clock the latest grid.computed in log order wins (monotonic tiebreak)', async () => {
+    const { kilo, store } = await setup();
+    const first = await kilo.recomputeGrid('opening');
+    const second = await kilo.recomputeGrid('nightly');
+    const third = await kilo.recomputeGrid('delivery');
+    expect(new Set([first.payload.at, second.payload.at, third.payload.at]).size).toBe(1);
+    // whatever the order of the event ids, the last one in the log is the current grid
+    expect((await kilo.queries.currentGrid())!.trigger).toBe('delivery');
+    const events = await store.all();
+    const cur = KiloState.rebuild(events).gridState.current;
+    expect(cur?.eventId).toBe(third.id);
+    const swapped = events.map((e) =>
+      e.id === third.id ? { ...e, id: 'a-first' } : e.id === first.id ? { ...e, id: 'z-last' } : e,
+    );
+    expect(KiloState.rebuild(swapped).gridState.current?.payload.trigger).toBe('delivery');
   });
 
   it('is computed again after a validated delivery, trigger delivery', async () => {

@@ -199,6 +199,14 @@ export function createClosureCommands(deps: ClosureDeps) {
       grand = rec.grandAfter ?? grand;
       abandoned += rec.payload.z?.abandonedCount ?? 0;
     }
+    // FISCAL: a period without Z carries the grand totals forward (they are never reset)
+    if (!grand) {
+      for (const rec of s.closures.values()) {
+        if (rec.deviceId !== deviceId || rec.payload.day.slice(0, period.length) >= period)
+          continue;
+        grand = rec.grandAfter ?? grand;
+      }
+    }
     grand ??= {
       salesCount: 0,
       refundsCount: 0,
