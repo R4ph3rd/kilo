@@ -1,0 +1,46 @@
+# Post-MVP checklist (deferred fiscal, security and certification items)
+
+Human rule (2026-12-16): the MVP is built first to test with real users. Fiscal, NF525 and security questions
+do not block a milestone. Each one is written into the milestone plan, listed here, and, when it shows on
+screen, flagged in the UI as « Décision provisoire » with the placeholder behaviour in force.
+
+Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown as provisional in the app).
+
+## Fiscal chain and NF525 (from the M4 human packet)
+
+| # | Item | Placeholder in force | Status |
+| --- | --- | --- | --- |
+| F1 | Closure rules: calendar fiscal year; a month closes once over and needs a Z per day with sales; a year needs 12 closed months, empty ones included; a late Z after the month closure is refused | As described | PLACEHOLDER-UI (Conformité, Clôtures) |
+| F2 | Signature formats: one ECDSA P-256 key per register, no recovery; one chain for tickets and refunds, one for closures; 8-character codes on receipts. To confirm with the certification body (NF525 reference document not available yet) | As described | OPEN |
+| F3 | D-F4: no unsigned record ever accepted, no legacy exception | Every record must be signed | OPEN |
+| F4 | Key replacement: record the confirming manager by name? second approval? (also review item R3-F3: the replacement is journaled under the next user who acts) | Any manager, one confirmation, journaled | PLACEHOLDER-UI (Conformité, key replacement) |
+| F5 | Technical journal (JET): chained, not signed, no own closure or archive. Sign and archive it? | Chained only | OPEN |
+| F6 | Archives: one per register and month (D-F3); server private key stored unencrypted in PostgreSQL, no rotation; retention period unknown | As described; nothing is ever deleted | PLACEHOLDER-UI (Conformité, Archives) |
+| F7 | D-F9: offline verification, exit 3 « origine non vérifiée » without the server key | As described | OPEN |
+| F8 | Version scheme printed on receipts (`0.x.0` per milestone today) | Root `package.json` version | OPEN |
+| F9 | Duplicates: numbered « DUPLICATA n° k » with the mentions in force at the sale | As described | OPEN |
+| F10 | Per-register grand totals can go below zero after refunding another register's sale | Allowed | OPEN |
+| F11 | Outdated weighed label: charge the current price (can be higher than printed) or the lower of the two | Current price, with a warning | PLACEHOLDER-UI (sale screen warning) |
+| F12 | Store setup: only the store name blocks sales; SIRET, address, VAT number advisory | As described | PLACEHOLDER-UI (Réglages, store setup) |
+| F13 | Limits of local detection: truncating a register's history or re-signing it with a new key is only caught by the server copy and the signed archives | Accepted | OPEN |
+| F14 | No training mode in the MVP | None | OPEN |
+| F15 | Out-of-stock during an open ticket: the tile keeps its slot greyed until the ticket ends (invariant 7 versus 8) | As described | OPEN |
+| F16 | Certification route: NF525 versus individual attestation, cost and delay (spec open question) | Built to NF525 requirements as far as known | OPEN |
+
+## Review leftovers (non-blocking)
+
+| # | Item | Status |
+| --- | --- | --- |
+| R1 | R3-F4: migration 0005 index blocks writes while it builds on a large history (use `CREATE INDEX CONCURRENTLY` outside a transaction if needed) | OPEN |
+| R2 | R2-F3: archives copied by migration 0004 keep the old scope (no production archives exist) | OPEN |
+| R3 | Audit speed: a month of 6,000 tickets audits in about 3.3 s alone against a 5 s budget, slower under parallel load. Watch in CI | OPEN |
+
+## Added by M5 (pilot readiness)
+
+| # | Item | Placeholder in force | Status |
+| --- | --- | --- | --- |
+| M5-1 | Restored workstation and the fiscal identity of the lost register: the restored workstation starts as a new register with its own key and chain; the old register's chain ends where the server copy ends | New register, old one marked replaced in the journal | PLACEHOLDER-UI (restore screen) |
+| M5-2 | Server install security: one-time setup token printed in the server console; generated passwords and admin token shown once; config file stored with owner-only permissions, unencrypted | As described | PLACEHOLDER-UI (installer) |
+| M5-3 | Backup encryption, off-site copy and retention of server backups | Plain `pg_dump`-style dump, operator's responsibility (runbook) | PLACEHOLDER-UI (installer last step, runbook) |
+| M5-4 | Trial (pilot) dataset in a real store chain: allowed only on an empty store, journaled, store flagged « magasin d'essai » | As described | PLACEHOLDER-UI (header badge) |
+| M5-5 | Retention period of the traceability register and fiscal archives (spec: to confirm with the certification body) | No deletion path | OPEN |

@@ -5,6 +5,8 @@
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
 - M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
+- M5 Pilot readiness: IN_PROGRESS. Plan `docs/plans/m5-pilot.md` (approved: "Go for next milestone"), branch `kilo/m5-pilot`.
+- Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
 - Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
@@ -110,3 +112,19 @@ Question from K-RCV-004: may the receiver role access Étiquettes? Default: mana
 
 M3 notes: a stale preview server from a finished agent's worktree held port 4173, so e2e runs between the K-PRC-005 and K-PRC-007 merges reused an old build; stopped, and the full e2e reran green on a fresh build. Briefs now tell agents to stop preview servers they start.
 
+
+## M5 tasks
+
+| ID | Owner | Model | State |
+| --- | --- | --- | --- |
+| K-DSY-016 | design-system-agent | sonnet | TODO |
+| K-ANA-008 | analysis-agent | sonnet | TODO |
+| K-PLT-055 | backend-builder | sonnet | TODO |
+| K-PLT-056 | backend-builder | sonnet | TODO |
+| K-PLT-057 | backend-builder | sonnet | TODO |
+| K-PLT-058 | frontend-builder | sonnet | TODO |
+| K-PLT-059 | frontend-builder | sonnet | TODO |
+| K-PLT-060 | frontend-builder | sonnet | TODO |
+| K-PLT-061 | backend-builder | sonnet | TODO |
+| K-PLT-062 | build-agent | sonnet | TODO |
+| K-PLT-063 | build-agent | haiku | TODO |
