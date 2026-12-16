@@ -12,6 +12,7 @@ import {
 import { loadPilotDataset, type Kilo, type KiloState, type PilotDataset } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { holdAppBusy } from '../../app/busy';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
@@ -70,6 +71,7 @@ type Phase =
 function LoadBlocker({ done, total }: { done: number; total: number }) {
   const [host] = useState(() => document.createElement('div'));
   useEffect(() => {
+    const release = holdAppBusy();
     const marked = new Set<Element>();
     const block = (el: Element) => {
       if (el === host || el.hasAttribute('inert')) return;
@@ -89,6 +91,7 @@ function LoadBlocker({ done, total }: { done: number; total: number }) {
     };
     window.addEventListener('keydown', stopKeys, true);
     return () => {
+      release();
       observer.disconnect();
       window.removeEventListener('keydown', stopKeys, true);
       host.remove();
