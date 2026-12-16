@@ -144,15 +144,16 @@ describe('auditChain: clean logs', () => {
     expect((await store.all()).length).toBe(before + 2);
   });
 
-  it('records unsigned records written before a key as a warning, not blocking', async () => {
-    const { store } = await month(new SimulatedSigner('r1'));
+  it('blocks tickets sold without any signer or key (D-F4, no legacy exception)', async () => {
     const noSigner = await pos(undefined);
     await noSigner.kilo.completeSale({ lines: [unit(1000)], payments: cash(5_000_000) });
     const res = await auditEvents(await noSigner.store.all(), opts);
-    expect(res.ok).toBe(true);
-    expect(res.items.every((i) => i.severity === 'warning')).toBe(true);
-    expect(res.items.some((i) => i.check === 'signature')).toBe(true);
-    expect(store).toBeDefined();
+    expect(res.ok).toBe(false);
+    expect(
+      blocking(res.items).some(
+        (i) => i.check === 'signature' && /unsigned and no key/.test(i.message),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -250,6 +251,35 @@ describe('auditChain: tampering is blocking', () => {
     delete (events[i] as { payload: { sale: { signature?: string } } }).payload.sale.signature;
     const res = await auditEvents(await rechain(events), opts);
     expect(blocking(res.items).some((x) => /unsigned although/.test(x.message))).toBe(true);
+  });
+
+  it('fails the audit when key registration and signatures are stripped and the chain is rehashed (F4 probe)', async () => {
+    const events = clone(await fixture());
+    const stripped = events.filter((e) => e.type !== 'device.key_registered');
+    for (const e of stripped) {
+      const p = e.payload as Record<string, unknown>;
+      const target = e.type === 'sale.completed' ? (p.sale as Record<string, unknown>) : p;
+      delete target.signature;
+      delete target.prevSignature;
+    }
+    const renumbered = stripped.map((e, k) => ({ ...e, seq: k + 1 }) as KiloEvent);
+    const res = await auditEvents(await rechain(renumbered), opts);
+    expect(res.ok).toBe(false);
+    const sig = blocking(res.items).filter((x) => x.check === 'signature');
+    expect(sig.length).toBeGreaterThan(0);
+    expect(sig.every((x) => /unsigned/.test(x.message))).toBe(true);
+  });
+
+  it('blocks an unsigned closure and an unsigned refund', async () => {
+    const events = clone(await fixture());
+    const z = events.find((e) => e.type === 'day.closed')!;
+    delete (z.payload as { signature?: string }).signature;
+    const r = events.find((e) => e.type === 'sale.refunded')!;
+    delete (r.payload as { signature?: string }).signature;
+    const res = await auditEvents(await rechain(events), opts);
+    const msgs = blocking(res.items).map((x) => x.message);
+    expect(msgs.some((m) => /^day .*unsigned/.test(m))).toBe(true);
+    expect(msgs.some((m) => /^refund .*unsigned/.test(m))).toBe(true);
   });
 
   it('detects a Z whose totals no longer match its tickets', async () => {

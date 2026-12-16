@@ -257,11 +257,23 @@ describe('parameters', () => {
   });
 
   it('sets and clears a product low-stock threshold (manager)', async () => {
-    const { kilo } = await setup();
+    const { kilo, store } = await setup();
     expect((await kilo.saveLowStockThreshold('lent', 60_000)).lowStockThreshold).toBe(60_000);
     expect((await kilo.queries.stockFlags()).lent).toBe('low'); // 50 kg in stock, under 60 kg
     expect((await kilo.saveLowStockThreshold('lent', null)).lowStockThreshold).toBeUndefined();
     expect((await kilo.queries.stockFlags()).lent).toBe('ok');
+    // FISCAL: each change is journaled in the JET, the detail names the product
+    const jet = (await store.all()).filter(
+      (e) => e.type === 'tech.event' && e.payload.kind === 'settings_changed',
+    );
+    expect(jet).toHaveLength(2);
+    expect((jet[0] as { payload: { detail: string } }).payload.detail).toMatch(/lent/);
+    await kilo.saveLowStockThreshold('lent', null); // unchanged: no event, no journal entry
+    expect(
+      (await store.all()).filter(
+        (e) => e.type === 'tech.event' && e.payload.kind === 'settings_changed',
+      ),
+    ).toHaveLength(2);
     await expect(kilo.saveLowStockThreshold('lent', -1)).rejects.toMatchObject({
       code: 'invalid_input',
     });
