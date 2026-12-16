@@ -46,10 +46,10 @@ export function ArchivesPanel() {
     };
   }, [archives, apply]);
 
-  const download = async (month: string) => {
+  const download = async (month: string, deviceId: string) => {
     if (!archives) return;
     setBusy(true);
-    const r = await archives.download(month);
+    const r = await archives.download(month, deviceId);
     setBusy(false);
     if (!r.ok) {
       setNotice({ tone: 'warning', text: t(`compliance.archives.err.${r.reason}`) });
@@ -57,8 +57,11 @@ export function ArchivesPanel() {
     }
     downloadText(r.filename, r.text, 'application/x-ndjson');
     // JET: the download is an export. Best effort, never blocks the file.
-    void kilo?.recordExport(`archive ${month}`).catch(() => undefined);
-    setNotice({ tone: 'success', text: t('compliance.archives.downloaded', { month }) });
+    void kilo?.recordExport(`archive ${month} ${deviceId}`).catch(() => undefined);
+    setNotice({
+      tone: 'success',
+      text: t('compliance.archives.downloaded', { month, device: deviceId }),
+    });
   };
 
   return (
@@ -82,12 +85,14 @@ export function ArchivesPanel() {
                 caption={t('compliance.archives.title')}
                 columns={[
                   { key: 'month', label: t('compliance.archives.col.month') },
+                  { key: 'device', label: t('compliance.archives.col.device') },
                   { key: 'count', label: t('compliance.archives.col.count'), num: true },
                   { key: 'at', label: t('compliance.archives.col.createdAt') },
                   { key: 'action', label: '' },
                 ]}
                 rows={list.map((a) => ({
                   month: a.month,
+                  device: a.deviceId,
                   count: a.eventCount,
                   at: frDateTime(a.createdAt),
                   action: (
@@ -95,9 +100,9 @@ export function ArchivesPanel() {
                       variant="secondary"
                       icon="download"
                       disabled={busy}
-                      onClick={() => void download(a.month)}
+                      onClick={() => void download(a.month, a.deviceId)}
                     >
-                      {t('compliance.archives.download', { month: a.month })}
+                      {t('compliance.archives.download', { month: a.month, device: a.deviceId })}
                     </Button>
                   ),
                 }))}

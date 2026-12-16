@@ -19,6 +19,7 @@ describe('archive client (fixed server contract)', () => {
         archives: [
           {
             month: '2026-03',
+            deviceId: 'dev-A',
             eventCount: 12,
             createdAt: '2026-04-01T00:00:00.000Z',
             manifestSignature: 'sig',
@@ -33,6 +34,7 @@ describe('archive client (fixed server contract)', () => {
       archives: [
         {
           month: '2026-03',
+          deviceId: 'dev-A',
           eventCount: 12,
           createdAt: '2026-04-01T00:00:00.000Z',
           manifestSignature: 'sig',
@@ -47,19 +49,19 @@ describe('archive client (fixed server contract)', () => {
 
   it('downloads one month as the NDJSON text with the contract file name', async () => {
     const fetch = vi.fn<ArchiveFetch>(() => reply(200, undefined, '{"manifest":1}\n{"e":1}\n'));
-    const r = await client(fetch).download('2026-03');
+    const r = await client(fetch).download('2026-03', 'dev-A');
     expect(r).toEqual({
       ok: true,
-      filename: 'kilo-store-1-2026-03.jsonl',
+      filename: 'kilo-store-1-2026-03-dev-A.jsonl',
       text: '{"manifest":1}\n{"e":1}\n',
     });
     expect(fetch.mock.calls[0]![0]).toBe(
-      'https://sync.example.test/v1/stores/store-1/archives/2026-03',
+      'https://sync.example.test/v1/stores/store-1/archives/2026-03/dev-A',
     );
   });
 
   it('reports 404, refusal and network failure as results, never throws', async () => {
-    expect(await client(() => reply(404)).download('2026-03')).toEqual({
+    expect(await client(() => reply(404)).download('2026-03', 'dev-A')).toEqual({
       ok: false,
       reason: 'missing',
     });
@@ -71,7 +73,10 @@ describe('archive client (fixed server contract)', () => {
     });
     // A month that is not YYYY-MM never reaches the network.
     const fetch = vi.fn<ArchiveFetch>(() => reply(200));
-    expect(await client(fetch).download('../etc')).toEqual({ ok: false, reason: 'missing' });
+    expect(await client(fetch).download('../etc', 'dev-A')).toEqual({
+      ok: false,
+      reason: 'missing',
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 });
