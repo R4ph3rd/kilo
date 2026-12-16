@@ -692,15 +692,14 @@ export function createQueries(
     const costOf = (unitCost: number, quantity: number): number =>
       Number(divRound(BigInt(unitCost) * BigInt(quantity), 1000n, 'halfEven'));
     const usable = (line: Sale['lines'][number]) => {
-      if (line.kind === 'free' || line.kind === 'label_price' || line.kind === 'label_weight')
-        return null;
+      if (line.kind === 'free') return null;
       const snap = state.snapshots.get(line.priceSnapshotId);
       return snap && snap.costMicros > 0 ? snap : null;
     };
     for (const rec of state.salesById.values()) {
       for (const line of rec.sale.lines) {
         if (line.productId !== productId) continue;
-        const w = at(isoWeek(parisDay(rec.sale.at)));
+        const w = at(isoWeek(rec.businessDay));
         const snap = usable(line);
         if (!snap) {
           w.skippedLines++;

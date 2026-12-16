@@ -133,6 +133,18 @@ describe('pricing vectors (shared with the Python reference)', () => {
       expect(r.value.propose).toBe(v.expected.propose);
     });
   }
+  // Production uses the rounded rule: it must agree with every golden vector.
+  for (const v of vectors.filter((x) => x.kind === 'cost_change')) {
+    it(`${v.id} through costChangeProposesRounded`, () => {
+      const th = v.inputs.threshold === undefined ? undefined : scaled(v.inputs.threshold, 4);
+      const r = costChangeProposesRounded(
+        eur(v.inputs.previous_cost!),
+        eur(v.inputs.new_cost!),
+        th,
+      );
+      expect(r).toEqual({ ok: true, value: v.expected.propose });
+    });
+  }
   it('every fixture kind is handled', () => {
     for (const v of vectors) expect(['price', 'rules', 'cost_change']).toContain(v.kind ?? 'price');
   });
@@ -310,7 +322,7 @@ describe('costChangeProposesRounded (costs rounded to 1 micro)', () => {
       ok: true,
       value: false,
     });
-    // 39.16 -> 3 994 898 or so: clearly above
+    // 39.16 -> 39 160 000 / 9.8 = 3 995 918 micros; 3 995 000 is a little under it, still above 3 %
     expect(costChangeProposesRounded(3_877_551 as Micros, 3_995_000 as Micros)).toEqual({
       ok: true,
       value: true,
@@ -326,5 +338,26 @@ describe('costChangeProposesRounded (costs rounded to 1 micro)', () => {
       value: true,
     });
     expect(costChangeProposesRounded(0 as Micros, 1 as Micros).ok).toBe(false);
+  });
+  it('pins the edge of the 3 % tolerance at +1 and +2 micros (review R2-F2)', () => {
+    // slack = diff - 1: +3 000 002 leaves 3 000 001, above 3 % of 100 000 000.5 = 3 000 000.015
+    expect(costChangeProposesRounded(100_000_000 as Micros, 103_000_002 as Micros)).toEqual({
+      ok: true,
+      value: true,
+    });
+    // +3 000 001 leaves 3 000 000, not above
+    expect(costChangeProposesRounded(100_000_000 as Micros, 103_000_001 as Micros)).toEqual({
+      ok: true,
+      value: false,
+    });
+    // the same edge downward
+    expect(costChangeProposesRounded(100_000_000 as Micros, 96_999_998 as Micros)).toEqual({
+      ok: true,
+      value: true,
+    });
+    expect(costChangeProposesRounded(100_000_000 as Micros, 96_999_999 as Micros)).toEqual({
+      ok: true,
+      value: false,
+    });
   });
 });

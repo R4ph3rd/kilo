@@ -152,6 +152,13 @@ export class KiloState {
   readonly labelBindings = new Map<Id, LabelBinding>();
   /** `label.printed` records per job, ordered by (at, event id). */
   readonly printRecords = new Map<Id, PrintRecord[]>();
+  /** Printed price-embedded labels by EAN-13 (first print wins): what the till compares against. */
+  readonly printedByEan = new Map<
+    string,
+    { jobId: Id; netGrams: number; priceToPayMicros: number }
+  >();
+  /** EAN-13 codes of labels a sale line carried: those labels are sold. */
+  readonly soldEans = new Set<string>();
   /** Active stored template per kind, latest save by (time, event id). */
   readonly labelTemplates = new Map<
     LabelKind,
@@ -562,6 +569,7 @@ export class KiloState {
         }
         const day = parisDay(sale.at);
         for (const line of sale.lines) {
+          if (line.ean13) this.soldEans.add(line.ean13);
           const key = `${line.productId}|${day}`;
           let list = this.salesByProductDay.get(key);
           if (!list) {
@@ -631,6 +639,16 @@ export class KiloState {
           copies: p.copies ?? 1,
           reprint: p.reprint === true,
         };
+        const doc = p.document;
+        if (doc?.ean13 && doc.netGrams != null && doc.priceToPayMicros != null) {
+          const prev = this.printedByEan.get(doc.ean13);
+          if (!prev || prev.jobId > p.jobId)
+            this.printedByEan.set(doc.ean13, {
+              jobId: p.jobId,
+              netGrams: doc.netGrams,
+              priceToPayMicros: doc.priceToPayMicros,
+            });
+        }
         let l = this.printRecords.get(p.jobId);
         if (!l) this.printRecords.set(p.jobId, (l = []));
         l.push(rec);

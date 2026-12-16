@@ -198,6 +198,10 @@ export interface SaleLine {
    * amount and the price per kg, NOT a scale reading (invariant 4).
    */
   quantityDerived?: boolean;
+  /** Label lines: the EAN-13 scanned (a label with this code counts as sold). */
+  ean13?: string;
+  /** Label lines: the label showed another price than the current one, which was charged. */
+  labelPriceOutdated?: boolean;
   /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
   stockFlag?: 'no_price_snapshot';
 }
@@ -256,6 +260,8 @@ export interface PrintJob {
   netGrams?: number;
   /** Ingredients text (repack jobs). */
   ingredients?: string;
+  /** Reprint queued by a price validation: the printed job whose label it replaces. */
+  reprintOf?: Id;
 }
 
 export interface User {

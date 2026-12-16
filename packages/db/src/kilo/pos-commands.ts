@@ -93,6 +93,19 @@ function nonNegInt(v: unknown, name: string): number {
   return v;
 }
 
+/** EAN-13 of a scanned label line: absent, or exactly 13 digits. */
+function scannedEan(v: unknown, i: number): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'string' || !/^\d{13}$/.test(v)) bad(`line ${i}: ean13 must be 13 digits`);
+  return v;
+}
+
+/** Print record of a scanned label, only when it was printed for this product. */
+function printedLabel(state: KiloState, ean: string, productId: string) {
+  const rec = state.printedByEan.get(ean);
+  return rec && state.printJobs.get(rec.jobId)?.productId === productId ? rec : null;
+}
+
 /** Prices every line of a draft from frozen snapshots and computes the ticket totals. */
 export function priceDraft(
   state: KiloState,
@@ -122,6 +135,10 @@ export function priceDraft(
     let snapshotId: string;
     let productId: string;
     let labelKg: { grams: number | null } | null = null;
+    let labelEan: string | undefined;
+    // Printed price in the print records of the scanned label, when it is found there.
+    let printedPrice: number | null = null;
+    let amountOnLabel: number | null = null;
     switch (l.kind) {
       case 'unit': {
         const p = product(l.productId);
@@ -163,6 +180,8 @@ export function priceDraft(
       case 'label_weight': {
         const p = product(l.productId);
         const snap = snapshotFor(p.id, l.snapshotId);
+        labelEan = scannedEan(l.ean13, i);
+        if (labelEan) printedPrice = printedLabel(state, labelEan, p.id)?.priceToPayMicros ?? null;
         input = {
           kind: 'label_weight',
           productId: p.id,
@@ -177,6 +196,24 @@ export function priceDraft(
       }
       case 'label_price': {
         const p = product(l.productId);
+        const snap = state.currentSnapshot(p.id, nowIso);
+        labelEan = scannedEan(l.ean13, i);
+        const printed = labelEan ? printedLabel(state, labelEan, p.id) : null;
+        if (printed && snap && p.saleUnit === 'kg') {
+          // Found in the print records: charged at the current price for the printed net weight.
+          amountOnLabel = l.amountMicros;
+          input = {
+            kind: 'label_weight',
+            productId: p.id,
+            grams: printed.netGrams,
+            pricePerKgMicros: snap.unitPriceMicros,
+            vatBps: p.vatBps,
+            ...disc,
+          };
+          snapshotId = snap.id;
+          productId = p.id;
+          break;
+        }
         input = {
           kind: 'label_price',
           productId: p.id,
@@ -184,7 +221,6 @@ export function priceDraft(
           vatBps: p.vatBps,
           ...disc,
         };
-        const snap = state.currentSnapshot(p.id, nowIso);
         snapshotId = snap?.id ?? 'label';
         productId = p.id;
         if (p.saleUnit === 'kg') {
@@ -236,6 +272,11 @@ export function priceDraft(
       line.tareGrams = pl.tareGrams as never;
     }
     if (pl.discountMicros > 0) line.discountMicros = pl.discountMicros;
+    if (labelEan) {
+      line.ean13 = labelEan;
+      const shown = amountOnLabel ?? printedPrice;
+      if (shown !== null && shown !== pl.grossTotalMicros) line.labelPriceOutdated = true;
+    }
     if (labelKg) {
       if (labelKg.grams === null) line.stockFlag = 'no_price_snapshot';
       else line.quantityDerived = true;

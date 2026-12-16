@@ -884,6 +884,7 @@ export function createKilo(config: KiloConfig) {
     /** A new fill with a different lot closes the previous lot of the bin (state `lotClosedAt`). */
     fillContainer(input: { containerId: Id; lotId: Id; qty: number }): Promise<KiloEvent> {
       return command(async (s) => {
+        needSettings(s, 'receive'); // receiver or manager
         const c = s.containers.get(input.containerId);
         if (!c) throw new KiloError('not_found', `container ${input.containerId}`);
         const lot = s.lots.get(input.lotId);
