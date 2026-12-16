@@ -958,6 +958,7 @@ export const fr = {
   'compliance.jet.kind.settings_changed': 'Réglage modifié',
   'compliance.jet.kind.software_version': 'Version du logiciel',
   'compliance.jet.kind.error': 'Erreur',
+  'compliance.jet.kind.audit': 'Audit',
   'compliance.archives.title': 'Archives mensuelles du serveur',
   'compliance.archives.unpaired': 'Appareil non associé au serveur',
   'compliance.archives.unpairedBody':
