@@ -82,7 +82,7 @@ Deux solutions :
 
 Pour les caisses, préférer le programme Windows (`kilo-0.6.0-windows-setup.exe`), qui n'a pas cette contrainte.
 
-**Décision provisoire.** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
+**Décision provisoire (M6-3).** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
 fourni par le magasin ou son prestataire.
 
 **Décision provisoire (M6-1), builds non signés.** Les programmes ne sont pas signés par un éditeur. Le système les
