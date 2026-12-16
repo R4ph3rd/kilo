@@ -110,6 +110,13 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
   checklist. Ownership: this plan assigns `docs/pilot/` to build-agent.
 - **K-PLT-063.** Version 0.5.0, CI picks up the new tests (PostgreSQL service already present), full verify.
 
+## Added during the build
+
+| ID | Module | Owner | Model | Depends on | Acceptance (command or test) |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-064 | platform | backend-builder | sonnet | K-PLT-059 | `pnpm --filter @kilo/db test`: JET kind `register.replaced` with a role-free command, `SyncStatus.received` (events imported this cycle and in total) |
+| K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
+
 ## Waves
 
 1. Wave 1 (contracts, components, data): K-DSY-016, K-ANA-008, K-PLT-055, K-PLT-056
