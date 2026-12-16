@@ -27,3 +27,11 @@ docs/harness/templates/agent-report.md with the archive format, endpoints and a 
 - Add the JET kind `audit` to `TECH_EVENT_KINDS` (additive; update the payload guard and any exhaustive map in core/db; desktop exhaustive maps, if any break, report instead of editing), and have `auditChain()` append one `tech.event` kind `audit` with detail `ok` or the count of blocking items. Note: auditChain then writes an event; it stays manager-only.
 - The audit contract: `auditEvents(events, options)` in `@kilo/core` returns `{ ok, items }`; use it in `verifyArchive`. Server audit route: `GET /admin/stores/:storeId/audit`.
 - Archive creation writes the JET entry through `recordArchive(detail)` on the device side if relevant; on the server, record the archive in the archive table (the server does not write store events).
+
+## Fixed HTTP contract (orchestrator; K-PLT-038 builds it, K-PLT-040 consumes it in parallel)
+- `GET /v1/stores/:storeId/archives` (device auth, same as `/v1/stores/:storeId/events`): `200 { archives: [{ month: "YYYY-MM", eventCount, createdAt, manifestSignature }] }`.
+- `GET /v1/stores/:storeId/archives/:month` (device auth): `200`, `content-type: application/x-ndjson`, `content-disposition: attachment; filename="kilo-<storeId>-<month>.jsonl"`; first line the manifest, then one event per line. `404` if no archive.
+- `GET /v1/stores/:storeId/audit` (device auth): same body as the admin audit route `{ storeId, eventCount, ok, items }`.
+- `GET /v1/server-key` (no auth): `200 { publicKeyJwk }`.
+- Admin equivalents under `/admin/stores/:storeId/archives[/:month]` with the admin token.
+

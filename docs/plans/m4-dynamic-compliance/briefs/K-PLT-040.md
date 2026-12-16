@@ -29,3 +29,12 @@ CLAUDE.md, docs/modules/platform.md, docs/modules/design-system.md, docs/design-
 
 ## Report
 docs/harness/templates/agent-report.md with components used and a FISCAL section.
+
+## Fixed HTTP contract (orchestrator; K-PLT-038 builds it, K-PLT-040 consumes it in parallel)
+- `GET /v1/stores/:storeId/archives` (device auth, same as `/v1/stores/:storeId/events`): `200 { archives: [{ month: "YYYY-MM", eventCount, createdAt, manifestSignature }] }`.
+- `GET /v1/stores/:storeId/archives/:month` (device auth): `200`, `content-type: application/x-ndjson`, `content-disposition: attachment; filename="kilo-<storeId>-<month>.jsonl"`; first line the manifest, then one event per line. `404` if no archive.
+- `GET /v1/stores/:storeId/audit` (device auth): same body as the admin audit route `{ storeId, eventCount, ok, items }`.
+- `GET /v1/server-key` (no auth): `200 { publicKeyJwk }`.
+- Admin equivalents under `/admin/stores/:storeId/archives[/:month]` with the admin token.
+
+In the desktop, call these through the existing sync client (see features/sync, the device token); offline or 404 shows a notice and never blocks. Tests stub the HTTP layer with this contract.
