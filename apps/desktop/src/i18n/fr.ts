@@ -298,8 +298,7 @@ export const fr = {
   'pos.mode.free': 'Montant libre',
   'pos.zone.pinned': 'Produits épinglés',
   'pos.zone.dynamic': 'Zone dynamique',
-  'pos.zone.dynamic.later':
-    'Cette zone se remplira avec les produits du moment dans une prochaine version.',
+  'pos.zone.dynamic.empty': 'Les produits du moment apparaîtront ici après la prochaine réception.',
   'pos.zone.catalogue': 'Catalogue',
   'pos.pin.edit': 'Modifier les produits épinglés',
   'pos.pin.empty': 'Aucun produit épinglé : le gérant peut en ajouter.',
