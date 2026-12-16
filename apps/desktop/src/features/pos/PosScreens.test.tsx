@@ -277,6 +277,7 @@ describe('Prix', () => {
 
 describe('Réglages, mentions légales', () => {
   it('warns when mentions are missing and saves them as settings', async () => {
+    rig = await makeRig('');
     const user = userEvent.setup();
     renderPos(rig, 'settings');
     expect(await screen.findByText(/Mentions manquantes sur le ticket/)).toBeInTheDocument();

@@ -508,6 +508,8 @@ export const fr = {
   'auth.pin.maskedCount': '{count} caractère(s) saisi(s)',
   'auth.pin.delete': 'Effacer',
   'receiving.line.priceSuffix': '€',
+  'error.store_not_configured':
+    'Configuration du magasin incomplète : le gérant doit saisir le nom du magasin dans Réglages.',
   'error.unknown': 'Action impossible. Réessayez ; vos données sont conservées.',
   'error.invalid_input': 'Saisie refusée : vérifiez les champs et réessayez.',
   'error.not_found': 'Élément introuvable : rechargez l’écran et réessayez.',

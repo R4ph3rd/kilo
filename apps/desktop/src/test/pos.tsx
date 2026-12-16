@@ -27,7 +27,7 @@ export interface PosSeed {
 }
 
 /** Lentilles (piece, stocked, 2,50 EUR), Tomates (kg, stocked, 4,00 EUR/kg), Riz (bulk, no stock, 6,00 EUR/kg). */
-export async function seedPos(kilo: Kilo): Promise<PosSeed> {
+export async function seedPos(kilo: Kilo, storeName = 'Épicerie du Marché'): Promise<PosSeed> {
   const supplier = await kilo.createSupplier({ name: 'Terres du Sud' });
   const mk = (
     name: string,
@@ -89,6 +89,7 @@ export async function seedPos(kilo: Kilo): Promise<PosSeed> {
   await kilo.setManualPrice(lent.id, 2_500_000);
   await kilo.setManualPrice(tom.id, 4_000_000);
   await kilo.setManualPrice(riz.id, 6_000_000);
+  if (storeName !== '') await kilo.setSetting('store.name', storeName);
   return { lentilles: lent.id, tomates: tom.id, riz: riz.id };
 }
 
@@ -102,11 +103,11 @@ export interface Rig {
   drafts: MemoryDraftStore;
 }
 
-export async function makeRig(): Promise<Rig> {
+export async function makeRig(storeName?: string): Promise<Rig> {
   localStorage.clear();
   const store = makeStore();
   const kilo = managerKilo(store);
-  const seed = await seedPos(kilo);
+  const seed = await seedPos(kilo, storeName);
   return {
     store,
     kilo,

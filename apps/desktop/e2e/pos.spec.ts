@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createSupplier, openDelivery, packagedEan13, receive, signInAsManager } from './helpers';
+import {
+  createSupplier,
+  openDelivery,
+  packagedEan13,
+  receive,
+  setStoreName,
+  signInAsManager,
+} from './helpers';
 
 const nav = (page: Page, name: string) =>
   // The Prix entry may carry the count of prices to validate before or after its label.
@@ -12,6 +19,8 @@ test.beforeEach(async ({ page }) => {
   await page.route(/openfoodfacts\.org/, (route) => route.abort());
   await page.goto('/?sim=1#/reception');
   await signInAsManager(page);
+  await setStoreName(page);
+  await page.getByRole('navigation').getByRole('button', { name: 'Réception' }).click();
   await createSupplier(page);
   await openDelivery(page, 'BL-POS-1');
   await receive(page, packagedEan13);

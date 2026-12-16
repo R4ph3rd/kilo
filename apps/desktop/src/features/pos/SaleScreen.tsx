@@ -313,10 +313,12 @@ export function SaleScreen() {
         void kilo.openDrawer('sale').catch(() => undefined);
         void devices.drawer.open('sale').catch(() => undefined);
       }
-      if (printReceipt) {
-        const doc = buildTicketDocument(sale, names, storeProfile(data?.settings ?? {}), (m) =>
-          t(`pos.method.${m}`),
-        );
+      const profile = storeProfile(data?.settings ?? {});
+      if (printReceipt && profile.name === '') {
+        setNotice({ tone: 'danger', text: t('error.store_not_configured') });
+        setToast(message);
+      } else if (printReceipt) {
+        const doc = buildTicketDocument(sale, names, profile, (m) => t(`pos.method.${m}`));
         if (devices.printer) {
           const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
           if (r === 'unavailable') setNotice({ tone: 'warning', text: t('pos.print.unavailable') });

@@ -39,6 +39,18 @@ describe('Vente', () => {
     expect(rig.drawer.opens).toEqual(['sale']);
   });
 
+  it('refuses the sale with a clear message while the store name is not set', async () => {
+    rig = await makeRig('');
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    expect(await screen.findByText(t('error.store_not_configured'))).toBeInTheDocument();
+    expect(await sales()).toHaveLength(0);
+  });
+
   it('adds a quantity chosen with the stepper', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
