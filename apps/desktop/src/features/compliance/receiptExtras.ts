@@ -17,8 +17,9 @@ const text = (v: SettingValue | undefined): string => (typeof v === 'string' ? v
  * and the on-screen print view. Local reads only; a failure leaves an unsigned document without
  * mentions and the ticket still prints.
  *
- * Duplicate: the mentions are the ones in force now. The db package exposes no settings history
- * by event date, so the mentions of the sale date cannot be read from the UI layer.
+ * Duplicate: the mentions are the ones in force at the sale instant (`queries.saleSettings`), so a
+ * reprint is faithful to the original. Current settings are the fallback only when that returns
+ * null (sale unknown to the projection).
  */
 export async function withReceiptExtras(
   kilo: Kilo,
@@ -28,7 +29,9 @@ export async function withReceiptExtras(
 ): Promise<TicketDocument> {
   const dup = duplicate !== undefined ? { duplicate: { copyNumber: duplicate } } : {};
   try {
-    const [data, settings] = await Promise.all([kilo.receiptData(saleId), kilo.queries.settings()]);
+    const data = await kilo.receiptData(saleId);
+    const atSale = duplicate !== undefined ? await kilo.queries.saleSettings(saleId) : null;
+    const settings = atSale ?? (await kilo.queries.settings());
     const k = STORE_SETTING_KEYS;
     const version = data?.softwareVersion ?? '';
     const software = text(settings[k.softwareMention]);
