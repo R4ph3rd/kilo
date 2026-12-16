@@ -117,6 +117,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | K-PLT-064 | platform | backend-builder | sonnet | K-PLT-059 | `pnpm --filter @kilo/db test`: JET kind `register.replaced` with a role-free command, `SyncStatus.received` (events imported this cycle and in total) |
 | K-PLT-061b | platform | frontend-builder | sonnet | K-PLT-058, K-PLT-059b, K-PLT-060 | e2e `m5-acceptance.spec.ts` (offline sales, restore on a blank context, installer and trial dataset) |
 | K-PLT-065 | platform | backend-builder | sonnet | K-PLT-062 | backup and restore read the server config and use the owner account; restore refuses when roles are missing; setup console message; portable start scripts |
+| K-PLT-063b | platform | backend-builder | haiku | K-PLT-063 | `KILO_SOFTWARE_VERSION` and packages/db version 0.5.0; `pnpm --filter @kilo/db test` green |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
 ## Waves

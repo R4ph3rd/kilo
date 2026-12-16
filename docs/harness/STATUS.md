@@ -128,8 +128,9 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-060 | frontend-builder | sonnet | DONE (abb1dbe) |
 | K-PLT-061 | backend-builder | sonnet | DONE (c8854b5) |
 | K-PLT-062 | build-agent | sonnet | DONE (4c657bb) |
-| K-PLT-063 | build-agent | haiku | TODO |
+| K-PLT-063 | build-agent | haiku | DONE (04e9906) |
 | K-PLT-064 | backend-builder | sonnet | DONE (545a23d) |
 | K-PLT-059b | frontend-builder | sonnet | DONE (5607cdf) |
 | K-PLT-061b | frontend-builder | sonnet | TODO |
 | K-PLT-065 | backend-builder | sonnet | DONE (fde97e5) |
+| K-PLT-063b | backend-builder | haiku | TODO |
