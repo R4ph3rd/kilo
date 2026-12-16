@@ -1245,6 +1245,8 @@ export const fr = {
   'compliance.jet.kind.software_version': 'Version du logiciel',
   'compliance.jet.kind.error': 'Erreur',
   'compliance.jet.kind.audit': 'Audit',
+  'compliance.jet.kind.register.replaced': 'Caisse remplacée',
+  'compliance.jet.replaced': 'Ce poste remplace la caisse {device}',
   'compliance.archives.title': 'Archives mensuelles du serveur',
   'compliance.archives.unpaired': 'Appareil non associé au serveur',
   'compliance.archives.unpairedBody':

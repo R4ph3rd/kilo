@@ -40,6 +40,7 @@ export function RestoreScreen() {
   const pulled = paired && sync.lastSyncAt !== undefined;
   const failed = paired && sync.lastSyncAt === undefined && sync.state === 'offline';
   const deviceId = identity?.deviceId ?? '';
+  const progress = sync.receivedTotal ?? received;
 
   // Progress: the events the local log holds, which grows as the engine imports pages.
   useEffect(() => {
@@ -130,11 +131,11 @@ export function RestoreScreen() {
                 tone="danger"
                 title={t(sync.conflict ? 'restore.pull.conflict' : 'restore.pull.failed')}
               >
-                {t('restore.pull.failedBody', { count: received })}
+                {t('restore.pull.failedBody', { count: progress })}
               </Banner>
             ) : (
               <Banner tone="info" title={t('restore.pull.running')}>
-                {t('restore.pull.progress', { count: received })}
+                {t('restore.pull.progress', { count: progress })}
               </Banner>
             )}
             {failed && (
@@ -150,7 +151,7 @@ export function RestoreScreen() {
 
       {pulled && !audit && (
         <Banner tone="info" title={t('restore.check.running')}>
-          {t('restore.pull.progress', { count: received })}
+          {t('restore.pull.progress', { count: progress })}
         </Banner>
       )}
 

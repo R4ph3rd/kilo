@@ -83,6 +83,8 @@ export interface SyncInfo {
   conflict?: boolean;
   /** Remote events refused on import this session (hash or chain mismatch). */
   rejected?: number;
+  /** Remote events imported since the engine started (restore progress). */
+  receivedTotal?: number;
 }
 
 export interface Session {
@@ -593,7 +595,8 @@ export function ServicesProvider({
           actor: 'system',
           deviceId,
           softwareVersion: SOFTWARE_VERSION,
-        }).reportError('restore', `ce poste remplace la caisse ${replacedDeviceId}`);
+        }).recordRegisterReplaced(replacedDeviceId);
+        // false: already journaled for this register (idempotent), the choice stands
         return true;
       } catch {
         return false;
@@ -621,6 +624,7 @@ export function ServicesProvider({
       ...(status.error ? { error: status.error } : {}),
       ...(status.conflict ? { conflict: true } : {}),
       ...(status.rejected ? { rejected: status.rejected } : {}),
+      ...(status.receivedTotal !== undefined ? { receivedTotal: status.receivedTotal } : {}),
     }),
     [configured, status],
   );
