@@ -36,6 +36,11 @@ export interface Product {
   itemCode?: string;
   /** Expected loss (freinte), bps in [0, 10000). Absent means 0. Feeds the cost of the product. */
   lossBps?: Bps;
+  /**
+   * Low-stock threshold in the stock unit (grams for kg products, milli-units for pieces),
+   * integer >= 0. Absent: only the average-sales rule applies (K-POS-022).
+   */
+  lowStockThreshold?: number;
 }
 
 export interface SupplierProduct {

@@ -3,6 +3,7 @@ import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
 import type { ClosureTotals, GrandTotals } from '../fiscal/totals.js';
 import type { ZTotals } from '../pos/closing.js';
+import type { DynamicParams, TileReason } from '../pos/score.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
   CodeAlias,
@@ -57,7 +58,11 @@ export interface EventPayloads {
   'product.created': { product: Product };
   'product.updated': {
     productId: Id;
-    changes: Partial<Omit<Product, 'id' | 'itemCode'>> & { itemCode?: string | null };
+    changes: Partial<Omit<Product, 'id' | 'itemCode' | 'lowStockThreshold'>> & {
+      itemCode?: string | null;
+      /** null clears the threshold. */
+      lowStockThreshold?: number | null;
+    };
   };
   'supplier_product.created': { supplierProduct: SupplierProduct };
   'supplier_product.price_updated': {
@@ -227,6 +232,13 @@ export interface EventPayloads {
   'user.created': { user: User; credential?: PinCredential };
   'user.pin_changed': { userId: Id; credential: PinCredential };
   'settings.changed': { key: string; value: string | number | boolean | null };
+  /** Result of one dynamic grid recompute (K-POS-022): replayable, the latest one is shown. */
+  'grid.computed': {
+    trigger: 'opening' | 'delivery' | 'nightly';
+    at: IsoDate;
+    params: DynamicParams;
+    tiles: { productId: Id; reason: TileReason; score: string }[];
+  };
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
 }
 
@@ -268,6 +280,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'user.created': true,
   'user.pin_changed': true,
   'settings.changed': true,
+  'grid.computed': true,
   'correction.recorded': true,
 };
 

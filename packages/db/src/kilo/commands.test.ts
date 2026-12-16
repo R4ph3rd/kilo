@@ -316,7 +316,8 @@ describe('validateDelivery', () => {
       'label.queued',
       'delivery.validated',
     ]);
-    expect((await store.all()).length - before).toBe(types.length);
+    // the delivery events, plus the `grid.computed` recompute that follows a validated delivery
+    expect((await store.all()).length - before).toBe(types.length + 1);
     expect(await store.verify()).toEqual({ ok: true });
 
     const s = await kilo.state();

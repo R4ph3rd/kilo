@@ -32,10 +32,15 @@ import {
   type Supplier,
   type SupplierProduct,
   STORE_SETTING_KEYS,
+  POS_DYNAMIC_PARAMS_KEY,
+  validateDynamicParams,
+  type DynamicParams,
+  type EventOf,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
+import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
 import { createLabelCommands } from './label-commands.js';
 import { createClosureCommands } from './closure-commands.js';
@@ -186,6 +191,19 @@ const DLC_KINDS: DlcKind[] = ['DLC', 'DDM', 'none'];
 
 function bad(msg: string): never {
   throw new KiloError('invalid_input', msg);
+}
+/** Parameters of the dynamic grid, or `invalid_input` carrying every error as `data.problems`. */
+function checkedDynamicParams(v: unknown): DynamicParams {
+  if (typeof v !== 'object' || v === null) bad('dynamic params must be an object');
+  const errors = validateDynamicParams(v as DynamicParams);
+  if (errors.length > 0)
+    throw new KiloError(
+      'invalid_input',
+      `invalid dynamic params: ${errors.map((e) => e.field).join(', ')}`,
+      undefined,
+      { problems: errors.map((e) => `${e.field}: ${e.message}`) },
+    );
+  return v as DynamicParams;
 }
 function nonEmpty(v: unknown, name: string): string {
   if (typeof v !== 'string' || v.trim() === '') bad(`${name} is required`);
@@ -554,8 +572,69 @@ export function createKilo(config: KiloConfig) {
           bad('setting value must be a string, an integer, a boolean or null');
         if (key === STORE_SETTING_KEYS.name && (typeof value !== 'string' || value.trim() === ''))
           bad('store name is required');
+        if (key === POS_DYNAMIC_PARAMS_KEY) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(typeof value === 'string' ? value : '');
+          } catch {
+            bad('dynamic params must be a JSON string');
+          }
+          checkedDynamicParams(parsed);
+        }
         if (s.settings.has(key) && s.settings.get(key) === value) return;
         await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
+      });
+    },
+
+    /**
+     * Manager only. Stores the dynamic grid parameters (`pos.dynamic.params`). Invalid parameters
+     * are refused with `invalid_input` and the list of errors in `data.problems`.
+     */
+    saveDynamicParams(params: DynamicParams): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(POS_DYNAMIC_PARAMS_KEY));
+        const value = JSON.stringify(checkedDynamicParams(params));
+        if (s.settings.get(POS_DYNAMIC_PARAMS_KEY) === value) return;
+        await emit([
+          { type: 'settings.changed', actor, payload: { key: POS_DYNAMIC_PARAMS_KEY, value } },
+        ]);
+      });
+    },
+
+    /**
+     * Manager only. Low-stock threshold of a product (grams or milli-units), or null to clear it,
+     * via `product.updated`.
+     */
+    saveLowStockThreshold(productId: Id, threshold: number | null): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        if (threshold !== null && (!Number.isSafeInteger(threshold) || threshold < 0))
+          bad('threshold must be a non-negative integer');
+        const next = threshold === 0 ? null : threshold;
+        if ((p.lowStockThreshold ?? null) === next) return p;
+        await emit([
+          {
+            type: 'product.updated',
+            actor,
+            payload: { productId, changes: { lowStockThreshold: next } },
+          },
+        ]);
+        return s.products.get(productId)!;
+      });
+    },
+
+    /**
+     * Recomputes the dynamic grid and appends `grid.computed`. Any role: the register opening and
+     * the nightly recompute are not manager actions (the UI applies the result only when no ticket
+     * is open, invariant 7).
+     */
+    recomputeGrid(trigger: GridTrigger): Promise<EventOf<'grid.computed'>> {
+      return command(async (s) => {
+        if (!GRID_TRIGGERS.includes(trigger)) bad('trigger must be opening, delivery or nightly');
+        const [e] = await emit([gridDraft(s, clock(), trigger, actor)]);
+        return e as EventOf<'grid.computed'>;
       });
     },
 
@@ -899,6 +978,12 @@ export function createKilo(config: KiloConfig) {
         }
         drafts.push({ type: 'delivery.validated', actor, payload: { deliveryId } });
         const events = await emit(drafts);
+        try {
+          // The delivery is final; a grid failure never undoes it (the nightly recompute catches up).
+          await emit([gridDraft(s, clock(), 'delivery', actor)]);
+        } catch {
+          // ignored on purpose
+        }
         return { ok: true, events, warnings };
       });
     },

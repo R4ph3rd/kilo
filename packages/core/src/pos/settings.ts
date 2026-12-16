@@ -53,3 +53,6 @@ export function decodeLowStock(value: SettingValue | undefined): number {
 /** In-store item code of a weighed label: 1 to 13 digits, compared as a string. */
 export const isItemCode = (v: unknown): v is string =>
   typeof v === 'string' && /^\d{1,13}$/.test(v);
+
+/** Store parameters of the dynamic grid: JSON of `DynamicParams` (K-POS-022). */
+export const POS_DYNAMIC_PARAMS_KEY = 'pos.dynamic.params';
