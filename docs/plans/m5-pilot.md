@@ -125,6 +125,8 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | K-PLT-070 | platform | build-agent | haiku | review R1-F5, F7 | runbook §9 with the real labels and the trial accounts |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
+Deferred to M6 (UX polish, not blocking): a blocking `Dialog` variant without action buttons and a `ProgressBar` in the design system, then the trial load dialog uses them (today two disabled « Patientez » buttons and text progress); a shared app-blocking mechanism if other long operations appear.
+
 ## Waves
 
 1. Wave 1 (contracts, components, data): K-DSY-016, K-ANA-008, K-PLT-055, K-PLT-056
