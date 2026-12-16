@@ -39,6 +39,8 @@ Première version publique, pour le pilote dans deux magasins.
   simulateur seulement, pas d'installation sur appareil.
 - **M6-2, mises à jour manuelles.** Pas de mise à jour automatique de l'application ni du serveur : télécharger la
   nouvelle version depuis la page de version.
+- **M6-3, paquet web et HTTPS.** Ouverte depuis un autre poste, l'application web exige HTTPS (ou `localhost`), sinon la
+  caisse ne peut pas enregistrer de vente. Pour les caisses, utiliser l'application Windows (voir le guide d'installation).
 - **F1 à F16, non certifié.** Clôtures, signatures, clés, archives et duplicata suivent les règles en vigueur décrites
   dans `docs/plans/post-mvp-checklist.md`. Aucune certification NF525 ni attestation n'est acquise.
 
