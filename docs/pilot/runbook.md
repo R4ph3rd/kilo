@@ -253,10 +253,11 @@ Réservé au gérant. Le panneau « Jeu d'essai » se trouve dans « Réglages �
 - **Comment.** Bouton « Charger un jeu d'essai », puis confirmation par la fenêtre « Charger le jeu d'essai « Épicerie
   de vrac » ? » (ou « Primeur ») avec le bouton « Charger le jeu d'essai ». La fenêtre précise que le magasin sera marqué
   « magasin d'essai » et que l'opération ne peut pas être annulée.
-- **Pendant le chargement.** Une fenêtre « Chargement du jeu d'essai » bloque l'application jusqu'à la fin : pas de
-  navigation, pas de vente, pas de scan. Elle affiche « Chargement en cours : préparation du magasin… », puis
-  « Chargement en cours : X sur Y. Ne fermez pas l'application. », et son bouton reste grisé « Patientez ». Ne pas
-  forcer la fermeture : attendre la fin.
+- **Pendant le chargement.** Une fenêtre « Chargement du jeu d’essai » bloque l’application jusqu’à la fin : pas de
+  navigation, pas de vente, pas de scan. La fenêtre n’a **aucun bouton** : elle affiche une barre de progression et
+  « Chargement en cours : préparation du magasin… » tant que le total n’est pas connu, puis
+  « Chargement en cours : X sur Y. Ne fermez pas l’application. ». L’application ignore les clics et les touches
+  jusqu’à la fin du chargement (R2-F1). Ne pas forcer la fermeture : attendre la fin.
 - **Fin du chargement.** Une bannière verte affiche « Jeu d'essai chargé : N tickets, N livraisons, N clôtures ».
   Le panneau affiche aussi le tableau **« Comptes d'essai créés »** (colonnes Nom, Rôle, PIN) : voir ci-dessous.
   Le tableau reste affiché jusqu'à la sortie de « Réglages » ; il ne réapparaît pas ensuite, d'où ce paragraphe.
@@ -312,7 +313,8 @@ Pour réassocier un appareil légitime : émettre un nouveau code (paragraphe 14
 
 ## 11. Limites connues
 
-- Pas de paquet serveur à installer : le serveur se construit depuis le dépôt (install.md paragraphe 3).
+- Paquet serveur fourni avec chaque version (`kilo-server-<version>`, install.md paragraphe 2 bis) ; la construction
+  depuis le dépôt reste possible (install.md paragraphe 3).
 - Sauvegarde : sans chiffrement, copie hors site et rétention gérées par Kilo (M5-3).
 - Poste restauré = nouvelle caisse (M5-1). Chaîne d'une caisse perdue : fin à la copie du serveur.
 - Pas de mode formation (F14) : toute vente enregistrée est une vraie vente de la chaîne signée.
