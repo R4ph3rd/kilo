@@ -15,7 +15,7 @@ import { EU_ALLERGENS_FR } from '@kilo/db';
 import type { ProductKind, SaleUnit } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { parsePriceMicros, parseWhole } from '../../lib/format';
+import { parsePriceMicros, parseThreshold, parseWhole } from '../../lib/format';
 import { priceErrorMessage } from './priceError';
 
 export const ALLERGENS: string[] = Object.values(EU_ALLERGENS_FR);
@@ -49,9 +49,13 @@ export interface ProductValues {
   packSizeAmount: number;
   /** Exact purchase price of one pack, micro-euros. */
   priceMicros: number;
+  /** Low-stock threshold (grams or milli-units); null when left empty. */
+  lowStockThreshold: number | null;
 }
 
 export interface ProductFormProps {
+  /** Manager only: shows the optional « Seuil de stock bas » field. */
+  showLowStock?: boolean;
   source: 'off' | 'new';
   defaults: ProductDefaults;
   /** Message above the form: Open Food Facts status, offline fallback. */
@@ -60,7 +64,14 @@ export interface ProductFormProps {
   onCancel: () => void;
 }
 
-export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: ProductFormProps) {
+export function ProductForm({
+  source,
+  defaults,
+  notice,
+  showLowStock = false,
+  onSubmit,
+  onCancel,
+}: ProductFormProps) {
   const [name, setName] = useState(defaults.name);
   const [category, setCategory] = useState(defaults.category);
   const [kind, setKind] = useState<ProductKind>(defaults.kind);
@@ -71,6 +82,7 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
   const [origin, setOrigin] = useState(defaults.origin);
   const [packSize, setPackSize] = useState(defaults.packSize);
   const [price, setPrice] = useState(defaults.price);
+  const [lowStock, setLowStock] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const toggle = (a: string, on: boolean) => {
@@ -86,9 +98,12 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
     if (size === null) e.packSize = t('receiving.product.err.packSize');
     const parsedPrice = parsePriceMicros(price);
     if (!parsedPrice.ok) e.price = priceErrorMessage(parsedPrice.error);
+    const threshold = showLowStock ? parseThreshold(lowStock, saleUnit) : null;
+    if (threshold === undefined) e.lowStock = t('receiving.product.err.lowStock');
     if (!none && allergens.length === 0) e.allergens = t('receiving.product.err.allergens');
     setErrors(e);
-    if (Object.keys(e).length > 0 || size === null || !parsedPrice.ok) return;
+    if (Object.keys(e).length > 0 || size === null || !parsedPrice.ok || threshold === undefined)
+      return;
     onSubmit({
       name: name.trim(),
       category: category.trim(),
@@ -99,6 +114,7 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
       origin: origin.trim(),
       packSizeAmount: saleUnit === 'kg' ? size : size * 1000,
       priceMicros: parsedPrice.micros,
+      lowStockThreshold: threshold,
     });
   };
 
@@ -184,6 +200,17 @@ export function ProductForm({ source, defaults, notice, onSubmit, onCancel }: Pr
             onChange={(ev) => setPrice(ev.target.value)}
             error={errors.price}
           />
+          {showLowStock && (
+            <TextField
+              label={t('product.lowStock')}
+              hint={t('product.lowStock.hint')}
+              suffix={t(saleUnit === 'kg' ? 'product.lowStock.kg' : 'product.lowStock.piece')}
+              inputMode="numeric"
+              value={lowStock}
+              onChange={(ev) => setLowStock(ev.target.value)}
+              error={errors.lowStock}
+            />
+          )}
         </Grid>
         <Stack gap={2}>
           <b className="body-lg">{t('receiving.product.allergens')}</b>

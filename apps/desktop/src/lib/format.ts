@@ -118,3 +118,21 @@ export function frDateTime(iso: string): string {
   const p = Object.fromEntries(PARIS_DATE_TIME.formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
+
+/**
+ * Low-stock threshold typed in grams (kg products) or units (piece products) to the stored
+ * integer (grams or milli-units). Empty gives null (clears the threshold), invalid gives undefined.
+ */
+export function parseThreshold(text: string, unit: 'kg' | 'piece'): number | null | undefined {
+  const s = text.trim();
+  if (s === '') return null;
+  if (!/^\d+$/.test(s)) return undefined;
+  const n = Number(s) * (unit === 'kg' ? 1 : 1000);
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
+/** Stored threshold (grams or milli-units) back to the typed digits. */
+export function thresholdText(stored: number | undefined, unit: 'kg' | 'piece'): string {
+  if (!stored) return '';
+  return String(unit === 'kg' ? stored : Math.round(stored / 1000));
+}

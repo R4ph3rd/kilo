@@ -779,6 +779,51 @@ export const fr = {
     'Étiquette impossible : vérifiez le poids, la date limite et le code article.',
   'labels.err.printer':
     'L’imprimante n’a pas imprimé : vérifiez-la, puis réimprimez depuis la file.',
+  // K-POS-025: Caisse dynamique settings and low-stock threshold.
+  'settings.dyn.title': 'Caisse dynamique',
+  'settings.dyn.intro':
+    'Réglez ce qui compose la zone dynamique de la caisse. Le changement apparaît à la prochaine ouverture de caisse ou à un moment sans ticket ouvert.',
+  'settings.dyn.weights': 'Pondérations du classement',
+  'settings.dyn.weights.pop': 'Ventes',
+  'settings.dyn.weights.arr': 'Arrivages',
+  'settings.dyn.weights.clr': 'À écouler',
+  'settings.dyn.weights.warn':
+    'Les pondérations ne font pas 100 % (ou sont toutes à zéro). Le classement reste calculé, mais vérifiez vos valeurs.',
+  'settings.dyn.zoneSize': 'Taille de la zone',
+  'settings.dyn.zoneSize.hint': 'Entre 12 et 18 produits.',
+  'settings.dyn.clearance': 'Seuils « à écouler »',
+  'settings.dyn.clearance.fresh': 'Produits frais',
+  'settings.dyn.clearance.dry': 'Produits secs',
+  'settings.dyn.days': 'jours',
+  'settings.dyn.hours': 'heures',
+  'settings.dyn.cover': 'Couverture de stock bas',
+  'settings.dyn.cover.hint': 'Stock bas sous ce nombre de jours de ventes moyennes.',
+  'settings.dyn.arrival': 'Fenêtre d’arrivage',
+  'settings.dyn.arrival.hint': 'Durée pendant laquelle un arrivage remonte dans la zone.',
+  'settings.dyn.save': 'Enregistrer les réglages',
+  'settings.dyn.done.saved':
+    'Réglages enregistrés. Ils s’appliquent au prochain moment sans ticket ouvert.',
+  'settings.dyn.done.reset': 'Valeurs par défaut rétablies.',
+  'settings.dyn.reset': 'Rétablir les valeurs par défaut',
+  'settings.dyn.reset.title': 'Rétablir les valeurs par défaut ?',
+  'settings.dyn.reset.body':
+    'Les réglages de la caisse dynamique reviennent aux valeurs d’origine.',
+  'settings.dyn.reset.confirm': 'Rétablir',
+  'settings.dyn.err.weights': 'Pondérations : saisissez des pourcentages positifs, par exemple 50.',
+  'settings.dyn.err.zoneSize': 'Taille de la zone : saisissez un nombre entier entre 12 et 18.',
+  'settings.dyn.err.fresh': 'Seuil frais : saisissez un nombre de jours supérieur à 0.',
+  'settings.dyn.err.dry': 'Seuil sec : saisissez un nombre de jours supérieur à 0.',
+  'settings.dyn.err.arrivalWindowHours':
+    'Fenêtre d’arrivage : saisissez un nombre d’heures supérieur à 0.',
+  'settings.dyn.err.coverDays': 'Couverture : saisissez un nombre de jours, 0 ou plus.',
+  'product.lowStock': 'Seuil de stock bas',
+  'product.lowStock.hint': 'Facultatif. Laissez vide pour utiliser la couverture en jours.',
+  'product.lowStock.kg': 'g',
+  'product.lowStock.piece': 'pièces',
+  'product.lowStock.title': 'Seuil de stock bas : {product}',
+  'product.lowStock.confirm': 'Enregistrer le seuil',
+  'receiving.product.err.lowStock':
+    'Seuil de stock bas : saisissez un nombre entier ou laissez vide.',
 } as const;
 
 export type MessageKey = keyof typeof fr;

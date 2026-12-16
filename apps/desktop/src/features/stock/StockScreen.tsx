@@ -20,7 +20,14 @@ import { useState } from 'react';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { errorMessage } from '../../lib/errors';
-import { fmtQty, frDate, parseMilli, todayParis } from '../../lib/format';
+import {
+  fmtQty,
+  frDate,
+  parseMilli,
+  parseThreshold,
+  thresholdText,
+  todayParis,
+} from '../../lib/format';
 
 const ALERT_DAYS = 3;
 
@@ -31,6 +38,7 @@ interface StockLot {
   expiry: string | null;
 }
 interface StockProduct extends ProductStock {
+  lowStockThreshold?: number;
   nearest: string | null;
   lotDetails: StockLot[];
 }
@@ -63,7 +71,8 @@ async function readStock(kilo: Kilo): Promise<StockData> {
   const products: StockProduct[] = stock.map((p) => {
     const lotDetails = p.lots.map((l) => ({ ...l, expiry: s.lots.get(l.lotId)?.expiry ?? null }));
     const dates = lotDetails.map((l) => l.expiry).filter((d): d is string => d !== null);
-    return { ...p, lotDetails, nearest: dates.length ? dates.sort()[0]! : null };
+    const lowStockThreshold = s.products.get(p.productId)?.lowStockThreshold;
+    return { ...p, lotDetails, lowStockThreshold, nearest: dates.length ? dates.sort()[0]! : null };
   });
   const bins: BinView[] = [];
   for (const c of s.containers.values()) {
@@ -94,9 +103,11 @@ async function readStock(kilo: Kilo): Promise<StockData> {
 }
 
 export function StockScreen() {
-  const { kilo } = useServices();
+  const { kilo, session } = useServices();
+  const manager = session.user?.role === 'manager';
   const data = useKiloQuery(readStock);
   const [loss, setLoss] = useState<StockProduct | null>(null);
+  const [threshold, setThreshold] = useState<StockProduct | null>(null);
   const [refill, setRefill] = useState<BinView | null>(null);
   if (!kilo || !data) return null;
 
@@ -149,9 +160,16 @@ export function StockScreen() {
                 '—'
               ),
               actions: (
-                <Button variant="secondary" icon="trash" onClick={() => setLoss(p)}>
-                  {t('stock.loss.open')}
-                </Button>
+                <Inline>
+                  {manager && (
+                    <Button variant="secondary" icon="settings" onClick={() => setThreshold(p)}>
+                      {t('product.lowStock')}
+                    </Button>
+                  )}
+                  <Button variant="secondary" icon="trash" onClick={() => setLoss(p)}>
+                    {t('stock.loss.open')}
+                  </Button>
+                </Inline>
               ),
             }))}
           />
@@ -208,6 +226,9 @@ export function StockScreen() {
         )}
       </Stack>
 
+      {threshold && (
+        <ThresholdDialog kilo={kilo} product={threshold} onClose={() => setThreshold(null)} />
+      )}
       {loss && <LossDialog kilo={kilo} product={loss} onClose={() => setLoss(null)} />}
       {refill && (
         <RefillDialog kilo={kilo} bin={refill} lots={data.lots} onClose={() => setRefill(null)} />
@@ -252,6 +273,49 @@ function NewBin({ kilo }: { kilo: Kilo }) {
         </Inline>
       </Stack>
     </Panel>
+  );
+}
+
+function ThresholdDialog({
+  kilo,
+  product,
+  onClose,
+}: {
+  kilo: Kilo;
+  product: StockProduct;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(thresholdText(product.lowStockThreshold, product.saleUnit));
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    const parsed = parseThreshold(value, product.saleUnit);
+    if (parsed === undefined) return setError(t('receiving.product.err.lowStock'));
+    try {
+      await kilo.saveLowStockThreshold(product.productId, parsed);
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  return (
+    <Dialog
+      title={t('product.lowStock.title', { product: product.productName })}
+      confirmLabel={t('product.lowStock.confirm')}
+      onConfirm={() => void submit()}
+      onCancel={onClose}
+    >
+      <Stack gap={3}>
+        {error && <Banner tone="danger" title={error} />}
+        <TextField
+          label={t('product.lowStock')}
+          hint={t('product.lowStock.hint')}
+          suffix={t(product.saleUnit === 'kg' ? 'product.lowStock.kg' : 'product.lowStock.piece')}
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </Stack>
+    </Dialog>
   );
 }
 
