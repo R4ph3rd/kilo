@@ -1,5 +1,6 @@
 // FISCAL: offline verification of a monthly archive file. No network, no database.
-// CLI: `node dist/verify-archive.js <file> [--key <server-public-key.json>]`; exit 0 when valid.
+// CLI: `node dist/verify-archive.js <file> [--key <server-public-key.json>]`.
+// Exit codes: 0 valid and key trusted; 1 invalid; 2 usage; 3 intact but origin not verified (no --key).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import {
@@ -88,33 +89,71 @@ export async function verifyArchive(
   return result;
 }
 
-async function main(argv: string[]): Promise<number> {
+/** Exit codes of the CLI. */
+export const VERIFY_EXIT = {
+  /** Archive valid and its key equals the trusted server key (`--key`). */
+  ok: 0,
+  /** Archive invalid: format, signature, consistency or audit failure, or key mismatch. */
+  invalid: 1,
+  /** Usage error: bad arguments, or an input file that cannot be read. */
+  usage: 2,
+  /** Archive intact but its origin is not verified (no `--key`). */
+  untrusted: 3,
+} as const;
+
+export const UNTRUSTED_ORIGIN_MESSAGE =
+  'archive intègre, origine non vérifiée (clé serveur non fournie)';
+
+const USAGE = 'usage: verify-archive <archive.jsonl> [--key <server-public-key.json>]';
+
+/** Runs the CLI on its arguments (without node and script). Resolves to the exit code. */
+export async function runVerifyArchiveCli(argv: string[]): Promise<number> {
   const path = argv[0];
   if (!path || path.startsWith('--')) {
-    console.error('usage: verify-archive <archive.jsonl> [--key <server-public-key.json>]');
-    return 2;
+    console.error(USAGE);
+    return VERIFY_EXIT.usage;
   }
   const keyIdx = argv.indexOf('--key');
   let trustedPublicKey: JsonWebKey | undefined;
   if (keyIdx >= 0) {
-    const raw = JSON.parse(await readFile(argv[keyIdx + 1] ?? '', 'utf8')) as {
-      publicKeyJwk?: JsonWebKey;
-    } & JsonWebKey;
-    trustedPublicKey = raw.publicKeyJwk ?? raw;
+    const keyPath = argv[keyIdx + 1];
+    if (!keyPath || keyPath.startsWith('--')) {
+      console.error(USAGE);
+      return VERIFY_EXIT.usage;
+    }
+    try {
+      const raw = JSON.parse(await readFile(keyPath, 'utf8')) as {
+        publicKeyJwk?: JsonWebKey;
+      } & JsonWebKey;
+      trustedPublicKey = raw.publicKeyJwk ?? raw;
+    } catch {
+      console.error(`ERROR: clé serveur illisible : ${keyPath}`);
+      return VERIFY_EXIT.usage;
+    }
   }
-  const res = await verifyArchive(
-    await readFile(path, 'utf8'),
-    trustedPublicKey ? { trustedPublicKey } : {},
-  );
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch {
+    console.error(`ERROR: archive illisible : ${path}`);
+    return VERIFY_EXIT.usage;
+  }
+  const res = await verifyArchive(text, trustedPublicKey ? { trustedPublicKey } : {});
   for (const e of res.errors) console.error(`ERROR: ${e}`);
   for (const i of res.items)
     console.error(`${i.severity.toUpperCase()} [${i.check}]: ${i.message}`);
-  console.log(res.ok ? 'archive valid' : 'archive INVALID');
-  if (res.ok && !res.keyTrusted)
-    console.log('note: signing key not checked against a trusted key (use --key)');
-  return res.ok ? 0 : 1;
+  if (!res.ok) {
+    console.log('archive INVALID');
+    return VERIFY_EXIT.invalid;
+  }
+  if (!trustedPublicKey) {
+    console.log(UNTRUSTED_ORIGIN_MESSAGE);
+    return VERIFY_EXIT.untrusted;
+  }
+  console.log('archive valid');
+  return res.keyTrusted ? VERIFY_EXIT.ok : VERIFY_EXIT.invalid;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await runVerifyArchiveCli(process.argv.slice(2));
 }
