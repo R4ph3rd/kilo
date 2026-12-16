@@ -2,6 +2,7 @@ import { Banner, Button, Dialog, Stack, StatCard, Toast } from '@kilo/design-sys
 import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { Provisional } from '../Provisional';
 import { frDateTime } from '../../lib/format';
 import { ArchivesPanel } from './ArchivesPanel';
 import { AuditPanel } from './AuditPanel';
@@ -48,7 +49,10 @@ export function ComplianceScreen() {
           onConfirm={() => void create()}
           onCancel={() => setAsking(false)}
         >
-          {t('compliance.signer.createBody')}
+          <Stack gap={3}>
+            <Provisional id="f4" />
+            {t('compliance.signer.createBody')}
+          </Stack>
         </Dialog>
       )}
       <StatCard

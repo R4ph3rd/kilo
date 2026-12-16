@@ -1,4 +1,5 @@
 import {
+  Badge,
   Banner,
   Button,
   EmptyState,
@@ -101,6 +102,7 @@ function Shell() {
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   const { printing, ticket } = usePrint();
   useTheme();
+  const trialStore = useKiloQuery(async (k) => (await k.state()).trialStore);
   const pendingPrices = useKiloQuery(async (k) => (await k.queries.pendingProposals()).length);
   // Once after sign-in: an open ticket left by a crash or a reload is recorded as abandoned.
   // The sections wait for it (a local read, never the network) so it cannot meet a new ticket.
@@ -148,6 +150,11 @@ function Shell() {
             sync={sync.state}
             pending={sync.pending}
           >
+            {trialStore && (
+              <Badge tone="amber" icon="info" data-testid="trial-badge">
+                {t('trial.badge')}
+              </Badge>
+            )}
             <Button variant="ghost" icon="log-out" onClick={session.signOut}>
               {t('auth.logout')}
             </Button>

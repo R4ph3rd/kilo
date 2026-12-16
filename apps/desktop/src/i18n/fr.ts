@@ -52,6 +52,42 @@ export const fr = {
   'auth.signin.lockedBody': 'Trop d’essais. Réessayez dans {seconds} s.',
   'auth.signin.pickUser': 'Choisissez votre nom puis saisissez votre code.',
   'auth.signin.loading': 'Ouverture de la base locale…',
+  'provisional.title': 'Décision provisoire',
+  'provisional.tag': 'en cours de validation',
+  'provisional.f1':
+    'Clôtures : année civile ; un mois se clôt une fois écoulé et exige un Z par jour de vente ; une année exige 12 mois clos, même vides ; un Z tardif après la clôture du mois est refusé.',
+  'provisional.f4':
+    'Remplacement de clé : n’importe quel gérant peut le confirmer, une seule confirmation suffit, et l’opération est journalisée.',
+  'provisional.f6':
+    'Archives : une archive par caisse et par mois ; la clé du serveur n’est pas chiffrée ; la durée de conservation reste à définir ; rien n’est jamais supprimé.',
+  'provisional.f11':
+    'Étiquette périmée : le prix actuel est facturé, même s’il dépasse le prix imprimé.',
+  'provisional.f12':
+    'Seul le nom du magasin bloque les ventes ; SIRET, adresse et numéro de TVA sont conseillés.',
+  'provisional.m54':
+    'Un jeu d’essai n’est chargé que sur un magasin vide ; l’opération est journalisée et le magasin reste marqué « magasin d’essai ».',
+  'trial.badge': 'Magasin d’essai',
+  'trial.title': 'Jeu d’essai',
+  'trial.load': 'Charger un jeu d’essai',
+  'trial.kind': 'Type de magasin',
+  'trial.kind.bulk': 'Épicerie de vrac',
+  'trial.kind.greengrocer': 'Primeur',
+  'trial.explain':
+    'Crée des produits, des livraisons, 28 jours de ventes et des clôtures pour essayer Kilo. À utiliser seulement sur un magasin vide ; l’opération ne peut pas être annulée.',
+  'trial.confirm.title': 'Charger le jeu d’essai « {kind} » ?',
+  'trial.confirm.body':
+    'Le magasin sera marqué « magasin d’essai ». Cette opération ne peut pas être annulée.',
+  'trial.confirm.action': 'Charger le jeu d’essai',
+  'trial.progress': 'Chargement en cours : {done} sur {total}. Ne fermez pas l’application.',
+  'trial.progress.setup': 'Chargement en cours : préparation du magasin…',
+  'trial.done':
+    'Jeu d’essai chargé : {tickets} tickets, {deliveries} livraisons, {closures} clôtures.',
+  'trial.failed': 'Le jeu d’essai n’a pas pu être chargé : {reason}',
+  'trial.active': 'Ce magasin est un magasin d’essai : ses données servent à essayer Kilo.',
+  'trial.notEmpty':
+    'Le magasin contient déjà des données : un jeu d’essai ne peut pas être chargé.',
+  'error.store_not_empty':
+    'Le magasin contient déjà des données : un jeu d’essai ne peut être chargé que sur un magasin vide.',
   'settings.users.title': 'Utilisateurs',
   'settings.users.name': 'Nom',
   'settings.users.role': 'Rôle',

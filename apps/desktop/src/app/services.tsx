@@ -165,6 +165,11 @@ export interface Services {
    * `replacedDeviceId` of the store. No user is needed (it happens before sign-in). Returns false on failure.
    */
   recordRestoreChoice: (replacedDeviceId: string) => Promise<boolean>;
+  /**
+   * Trial dataset load (K-PLT-060): makes the store clock return `iso` (the dataset time) until it is
+   * called with null, which restores the real clock. Only the pilot loader uses it.
+   */
+  setClockOverride: (iso: string | null) => void;
 }
 
 const offlineLookup: ProductLookup = {
@@ -207,7 +212,19 @@ const ServicesContext = createContext<Services>({
   recordFailedPin: async () => {},
   reportError: async () => {},
   recordRestoreChoice: async () => false,
+  setClockOverride: () => {},
 });
+
+/** Mutable holder of the dataset time while a trial dataset loads (null: the real store clock). */
+class ClockOverride {
+  private iso: string | null = null;
+  get(): string | null {
+    return this.iso;
+  }
+  set(iso: string | null): void {
+    this.iso = iso;
+  }
+}
 
 const SYNC_INTERVAL_MS = 15_000;
 
@@ -402,12 +419,24 @@ export function ServicesProvider({
   }, [injectedDrafts]);
   const fallbackDrafts = useMemo(() => new MemoryDraftStore(), []);
   const drafts = injectedDrafts ?? openedDrafts ?? fallbackDrafts;
+  // The store clock: the injected or real one, or the dataset time while a trial dataset loads.
+  const [clockBox] = useState(() => new ClockOverride());
+  const setClockOverride = useCallback(
+    (iso: string | null) => {
+      clockBox.set(iso);
+    },
+    [clockBox],
+  );
+  const storeClock = useCallback(
+    () => clockBox.get() ?? (clock ?? defaultNow)(),
+    [clock, clockBox],
+  );
   const kilo = useMemo(
     () =>
       current && user && signerResolved
         ? createKilo({
             store: current,
-            clock: clock ?? (() => new Date().toISOString()),
+            clock: storeClock,
             actor,
             deviceId,
             role: user.role,
@@ -415,7 +444,7 @@ export function ServicesProvider({
             ...(signer ? { signer } : {}),
           })
         : null,
-    [current, user, actor, deviceId, clock, signer, signerResolved],
+    [current, user, actor, deviceId, storeClock, signer, signerResolved],
   );
   useEffect(() => {
     if (current) publishTestHook({ store: current, kilo, scale: devices.scale });
@@ -654,6 +683,7 @@ export function ServicesProvider({
         recordFailedPin,
         reportError,
         recordRestoreChoice,
+        setClockOverride,
       }}
     >
       {children}

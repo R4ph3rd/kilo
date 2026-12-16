@@ -2,6 +2,7 @@ import { Banner, Button, DataTable, Inline, Panel, Stack } from '@kilo/design-sy
 import { useCallback, useEffect, useState } from 'react';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { Provisional } from '../Provisional';
 import { frDateTime } from '../../lib/format';
 import { downloadText } from '../../lib/download';
 import type { ArchiveInfo } from './archives';
@@ -67,6 +68,7 @@ export function ArchivesPanel() {
   return (
     <Panel raised title={t('compliance.archives.title')} data-testid="archives-panel">
       <Stack gap={4}>
+        <Provisional id="f6" />
         {!archives ? (
           <Banner tone="info" title={t('compliance.archives.unpaired')}>
             {t('compliance.archives.unpairedBody')}
