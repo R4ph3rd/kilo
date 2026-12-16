@@ -1,6 +1,7 @@
 import { Banner, Button, Inline, Stack, TextField } from '@kilo/design-system';
 import { useState } from 'react';
 import { useServices, type PairFailure } from '../../app/services';
+import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { t } from '../../i18n';
 
 /** Server URL and one-time pairing code. On success the credentials are stored by the services. */
@@ -40,6 +41,7 @@ export function PairingForm({ onPaired }: { onPaired?: () => void }) {
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />
+      <LanHttpNotice url={url} />
       <TextField
         label={t('settings.sync.pair.code')}
         hint={t('settings.sync.pair.codeHint')}
