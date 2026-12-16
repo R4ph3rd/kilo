@@ -123,6 +123,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | K-PLT-068 | platform | backend-builder | sonnet | review R1-F2, F3, F4 | negative test of the append-only check; privileged or admin roles refused in recommended mode; restore replays grants for the configured app account |
 | K-PLT-069 | platform | frontend-builder | sonnet | review R1-F6 (and M5-8 hint) | blocking progress dialog while the trial loads; clock restored after success and failure; trial accounts shown after the load |
 | K-PLT-070 | platform | build-agent | haiku | review R1-F5, F7 | runbook §9 with the real labels and the trial accounts |
+| K-PLT-071 | platform | frontend-builder | sonnet | CI run 49841338162 | flaky desktop tests (outdatedLabel, SaleScreen weighed label, LabelsScreen print queue) made deterministic; 5 consecutive full runs green |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
 Deferred to M6 (UX polish, not blocking): a blocking `Dialog` variant without action buttons and a `ProgressBar` in the design system, then the trial load dialog uses them (today two disabled « Patientez » buttons and text progress); a shared app-blocking mechanism if other long operations appear.
