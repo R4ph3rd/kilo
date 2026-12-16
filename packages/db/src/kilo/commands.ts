@@ -36,6 +36,7 @@ import {
   validateDynamicParams,
   type DynamicParams,
   type EventOf,
+  type TechEventKind,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
@@ -44,6 +45,8 @@ import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
 import { createLabelCommands } from './label-commands.js';
 import { createClosureCommands } from './closure-commands.js';
+import { createFiscalCommands } from './fiscal-commands.js';
+import { KILO_SOFTWARE_VERSION } from './version.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
@@ -88,6 +91,12 @@ export interface KiloConfig {
    * closure is signed. Without it, Zs stay unsigned and month and year closures are refused.
    */
   signer?: Signer;
+  /**
+   * Software version printed on receipts and recorded in the technical events journal by
+   * `recordStart()` (a change since the last recorded one writes a `software_version` event).
+   * Default: `KILO_SOFTWARE_VERSION` (the package version).
+   */
+  softwareVersion?: string;
 }
 
 export interface CreateSupplierInput {
@@ -300,11 +309,39 @@ export function createKilo(config: KiloConfig) {
     return run;
   }
 
+  const softwareVersion = config.softwareVersion ?? KILO_SOFTWARE_VERSION;
+
+  /**
+   * FISCAL: technical events journal entries caused by a draft, appended in the same write:
+   * one per `settings.changed` and per Z, month or year closure. Remote events imported by
+   * sync are never passed through here, so they are not journaled twice.
+   */
+  function techFor(d: EventDraft): EventDraft[] {
+    const t = (kind: TechEventKind, detail: string): EventDraft => ({
+      type: 'tech.event',
+      actor,
+      payload: { kind, detail },
+    });
+    switch (d.type) {
+      case 'settings.changed':
+        return [t('settings_changed', (d.payload as { key: string }).key)];
+      case 'day.closed':
+        return [t('closure', `day ${(d.payload as { day: string }).day}`)];
+      case 'month.closed':
+        return [t('closure', `month ${(d.payload as { month: string }).month}`)];
+      case 'year.closed':
+        return [t('closure', `year ${(d.payload as { year: string }).year}`)];
+      default:
+        return [];
+    }
+  }
+
+  /** Appends the drafts (and their journal entries, last); returns the events of the drafts. */
   async function emit(drafts: EventDraft[]): Promise<KiloEvent[]> {
-    const out =
-      drafts.length === 1 ? [await store.append(drafts[0]!)] : await store.appendMany(drafts);
+    const all = [...drafts, ...drafts.flatMap(techFor)];
+    const out = all.length === 1 ? [await store.append(all[0]!)] : await store.appendMany(all);
     for (const e of out) state.apply(e);
-    return out;
+    return out.slice(0, drafts.length);
   }
 
   /** FISCAL: register the signer's public key when the device has none or a different one. */
@@ -1173,6 +1210,16 @@ export function createKilo(config: KiloConfig) {
     ...(config.signer ? { signer: config.signer } : {}),
   });
 
+  const fiscal = createFiscalCommands({
+    command,
+    emit,
+    actor,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    softwareVersion,
+    deviceId,
+    registerCsv: (s, filter) => createQueries(s, { deviceId, now: clock }).registerCsv(filter),
+  });
+
   const price = createPriceCommands({
     command,
     emit,
@@ -1199,6 +1246,7 @@ export function createKilo(config: KiloConfig) {
     ...commands,
     ...pos,
     ...closure,
+    ...fiscal,
     ...price,
     ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */

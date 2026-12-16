@@ -29,6 +29,9 @@ import {
   type ZTotals,
   addToGrandTotals,
   canonicalClosure,
+  canonicalRefund,
+  canonicalTicket,
+  type EventPayloads,
   lateZAllowed,
   signRecord,
   storeSetup,
@@ -507,8 +510,24 @@ export function createPosCommands(deps: PosDeps) {
         };
         for (const p of sale.payments)
           if (!PAYMENT_METHODS.includes(p.method)) bad(`payment method ${p.method} not offered`);
-        const events = await emit([{ type: 'sale.completed', actor, payload: { sale } }, ...moves]);
-        return { sale, events, lineIds };
+        // FISCAL: with a signer, the ticket carries the perpetual net grand total after it and a
+        // signature chained to the previous ticket or refund of the device.
+        let signed: Sale = sale;
+        if (deps.signer) {
+          const prevSignature = s.lastTicketSignature.get(deviceId) ?? '';
+          const grandTotalMicros = micros((s.netByDevice.get(deviceId) ?? 0) + sale.totalMicros);
+          const body: Sale = { ...sale, grandTotalMicros };
+          signed = {
+            ...body,
+            prevSignature,
+            signature: await signRecord(deps.signer, canonicalTicket(body), prevSignature),
+          };
+        }
+        const events = await emit([
+          { type: 'sale.completed', actor, payload: { sale: signed } },
+          ...moves,
+        ]);
+        return { sale: signed, events, lineIds };
       });
     },
 
@@ -622,22 +641,33 @@ export function createPosCommands(deps: PosDeps) {
               });
           }
         }
+        const refundBody: EventPayloads['sale.refunded'] = {
+          refundId,
+          saleId,
+          lines: r.value.lines as never,
+          totalMicros: r.value.totalMicros,
+          method,
+          vat,
+          businessDay: businessDayAt(s, deviceId, clock()),
+          deviceId,
+          ...(restocked.length ? { restocked } : {}),
+        };
+        // FISCAL: same ticket chain as completeSale; the grand total is the net after the refund.
+        let refundPayload = refundBody;
+        if (deps.signer) {
+          const prevSignature = s.lastTicketSignature.get(deviceId) ?? '';
+          const withTotal = {
+            ...refundBody,
+            grandTotalMicros: micros((s.netByDevice.get(deviceId) ?? 0) - r.value.totalMicros),
+          };
+          refundPayload = {
+            ...withTotal,
+            prevSignature,
+            signature: await signRecord(deps.signer, canonicalRefund(withTotal), prevSignature),
+          };
+        }
         const events = await emit([
-          {
-            type: 'sale.refunded',
-            actor,
-            payload: {
-              refundId,
-              saleId,
-              lines: r.value.lines as never,
-              totalMicros: r.value.totalMicros,
-              method,
-              vat,
-              businessDay: businessDayAt(s, deviceId, clock()),
-              deviceId,
-              ...(restocked.length ? { restocked } : {}),
-            },
-          },
+          { type: 'sale.refunded', actor, payload: refundPayload },
           ...moves,
         ]);
         return { event: events[0] as KiloEvent, events };
