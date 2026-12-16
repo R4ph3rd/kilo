@@ -19,6 +19,7 @@ import type {
   Sale,
   Supplier,
   SupplierProduct,
+  TechEventKind,
   User,
   ZTotals,
 } from '@kilo/core';
@@ -43,6 +44,24 @@ export interface SaleRecord {
   businessDay: string;
   /** Position in the event stream, for stable ordering. */
   pos: number;
+}
+
+/** A reprint of a ticket (`ticket.duplicated`). */
+export interface TicketCopyRecord {
+  copyNumber: number;
+  at: string;
+  actor: string;
+  eventId: Id;
+}
+
+/** One entry of the technical events journal (`tech.event`). */
+export interface TechRecord {
+  eventId: Id;
+  at: string;
+  kind: TechEventKind;
+  detail: string | null;
+  actor: string;
+  deviceId: string;
 }
 
 export interface ClosureRecord {
@@ -254,6 +273,19 @@ export class KiloState {
   readonly lastClosureSignature = new Map<string, string>();
   /** FISCAL: running perpetual grand totals per device, after the latest Z. */
   readonly grandByDevice = new Map<string, GrandTotals>();
+  /**
+   * FISCAL: head of the ticket chain per device: the last signature of a ticket or refund. The
+   * ticket chain is separate from the closure chain (`lastClosureSignature`).
+   */
+  readonly lastTicketSignature = new Map<string, string>();
+  /** FISCAL: running perpetual net grand total per device (sales minus refunds, micro-EUR). */
+  readonly netByDevice = new Map<string, number>();
+  /** Reprints per ticket id, in copy order. */
+  readonly ticketCopies = new Map<Id, TicketCopyRecord[]>();
+  /** Technical events journal, in event order. */
+  readonly techEvents: TechRecord[] = [];
+  /** Last `software_version` recorded per device. */
+  readonly softwareVersionByDevice = new Map<string, string>();
   /** Latest closed business day per device. */
   readonly lastClosedDay = new Map<string, string>();
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
@@ -581,6 +613,11 @@ export class KiloState {
           deviceId: p.deviceId ?? event.deviceId,
           businessDay: p.businessDay ?? parisDay(event.at),
         };
+        this.netByDevice.set(
+          rec.deviceId,
+          (this.netByDevice.get(rec.deviceId) ?? 0) - p.totalMicros,
+        );
+        if (p.signature) this.lastTicketSignature.set(rec.deviceId, p.signature);
         let a = this.refundsBySale.get(p.saleId);
         if (!a) this.refundsBySale.set(p.saleId, (a = []));
         a.push(rec);
@@ -639,6 +676,13 @@ export class KiloState {
           const deviceId = sale.deviceId ?? event.deviceId;
           const businessDay = sale.businessDay ?? parisDay(sale.at);
           const rec: SaleRecord = { sale, deviceId, businessDay, pos };
+          if (!this.salesById.has(sale.id)) {
+            this.netByDevice.set(
+              deviceId,
+              (this.netByDevice.get(deviceId) ?? 0) + sale.totalMicros,
+            );
+            if (sale.signature) this.lastTicketSignature.set(deviceId, sale.signature);
+          }
           this.salesById.set(sale.id, rec);
           const key = dayKey(deviceId, businessDay);
           let l = this.salesByDay.get(key);
@@ -755,6 +799,27 @@ export class KiloState {
       case 'user.created':
         this.users.set(event.payload.user.id, event.payload.user);
         break;
+      case 'ticket.duplicated': {
+        const p = event.payload;
+        let l = this.ticketCopies.get(p.saleId);
+        if (!l) this.ticketCopies.set(p.saleId, (l = []));
+        l.push({ copyNumber: p.copyNumber, at: event.at, actor: event.actor, eventId: event.id });
+        break;
+      }
+      case 'tech.event': {
+        const p = event.payload;
+        this.techEvents.push({
+          eventId: event.id,
+          at: event.at,
+          kind: p.kind,
+          detail: p.detail ?? null,
+          actor: event.actor,
+          deviceId: event.deviceId,
+        });
+        if (p.kind === 'software_version' && p.detail)
+          this.softwareVersionByDevice.set(event.deviceId, p.detail);
+        break;
+      }
       default:
         break;
     }

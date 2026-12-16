@@ -20,3 +20,5 @@ export {
   type GridTrigger,
   type StockFlag,
 } from './grid.js';
+export { type ReceiptData, type TechJournalFilter } from './fiscal-commands.js';
+export { KILO_SOFTWARE_VERSION } from './version.js';
