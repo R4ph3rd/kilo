@@ -39,3 +39,16 @@ Update `docs/modules/platform.md` and `docs/modules/pos.md` with the M4 contract
 
 ## K-PLT-053 (backend-builder, haiku) — F6 remainder
 Owned: `packages/db/` (version.ts, its package.json version), `apps/server/src/main.ts`. `KILO_SOFTWARE_VERSION` in `packages/db/src/kilo/version.ts` becomes `0.4.0` and `packages/db/package.json` version `0.4.0` together (the test comparing them stays). The server falls back to the root `package.json` version when `KILO_SOFTWARE_VERSION` is unset (read it at start from the repository root relative to `dist/`, or from `apps/server/package.json` bumped to 0.4.0 — choose the simpler, no dependency), so archive manifests never say `dev` in a normal start. Acceptance: `pnpm --filter @kilo/db test`, `pnpm --filter @kilo/server test` (with KILO_TEST_DATABASE_URL), typecheck, lint, prettier.
+
+# Round 2 fixes (from docs/reviews/m4-dynamic-compliance-round-2.md)
+
+## K-POS-028 (frontend-builder, sonnet) — R2-F1 BLOCKER
+Owned: `apps/desktop/src/`, `apps/desktop/e2e/`. With two registers, a product emptied by events synced from the other register keeps its dynamic slot, because `dropOutOfStockTiles` runs only on own writes. Fix in the UI: when no ticket is open, the sale screen drops live dynamic tiles whose stock flag is `out` (keep the frozen grid unchanged while a ticket is open; out tiles there stay greyed « Rupture »). The remaining tiles keep their order. Test in `DynamicZone.test.tsx` with `importRemote` of another device's `stock.moved` that empties a grid product. Acceptance: `pnpm --filter @kilo/desktop test && pnpm e2e --trace off`.
+
+## K-PLT-054 (backend-builder, sonnet) — R2-F2, R2-F4, R2-F5, key replacement journal
+Owned: `apps/server/`, `packages/db/`, `packages/core/` (tech event kinds only if needed).
+- R2-F2: find month closures without scanning every event of the store (an indexed query on type, or an additive index via a new migration; append-only rules unchanged), and when building one device's archive load only that device's events. Test with the existing suites; keep behaviour.
+- R2-F4: a test that the root `package.json` version equals `KILO_SOFTWARE_VERSION` (db).
+- R2-F5: when the `stock` grid recompute fails, append a JET `error` entry (via the existing reportError path or equivalent), never failing the business write. Test.
+- Key replacement: when a device registers a key while it already has one, append a JET entry (kind `settings_changed` or a fitting existing kind, detail `device key replaced <old fingerprint> -> <new fingerprint>`). Test.
+Acceptance: `pnpm --filter @kilo/db test`, `pnpm --filter @kilo/server test` (KILO_TEST_DATABASE_URL), core test, typecheck, lint, prettier.
