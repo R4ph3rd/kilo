@@ -44,6 +44,8 @@ export { ProvisionalNotice } from './components/ProvisionalNotice/ProvisionalNot
 export type { ProvisionalNoticeProps } from './components/ProvisionalNotice/ProvisionalNotice';
 export { Toast } from './components/Toast/Toast';
 export type { ToastProps } from './components/Toast/Toast';
+export { ProgressBar } from './components/ProgressBar/ProgressBar';
+export type { ProgressBarProps } from './components/ProgressBar/ProgressBar';
 export { Dialog } from './components/Dialog/Dialog';
 export type { DialogProps } from './components/Dialog/Dialog';
 export { EmptyState } from './components/EmptyState/EmptyState';
@@ -109,6 +111,8 @@ export { DlcBadge } from './components/DlcBadge/DlcBadge';
 export type { DlcBadgeProps } from './components/DlcBadge/DlcBadge';
 export { LotTrace } from './components/LotTrace/LotTrace';
 export type { LotEventType, LotTraceEvent, LotTraceProps } from './components/LotTrace/LotTrace';
+export { KeyValueList } from './components/KeyValueList/KeyValueList';
+export type { KeyValueItem, KeyValueListProps } from './components/KeyValueList/KeyValueList';
 export { StatCard } from './components/StatCard/StatCard';
 export type { StatCardProps } from './components/StatCard/StatCard';
 export { PriceBreakdown } from './components/PriceBreakdown/PriceBreakdown';

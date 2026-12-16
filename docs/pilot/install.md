@@ -28,10 +28,98 @@ brancher la première caisse.
 Aucune caisse n'a besoin d'Internet pour vendre. Internet n'est nécessaire que pour installer les programmes et,
 si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
 
+## 2 bis. Télécharger Kilo
+
+Les programmes de chaque version sont publiés sur la page des versions :
+**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.6.0 (pilote) »). Chaque version comprend :
+
+| Fichier | Contenu |
+| --- | --- |
+| `kilo-0.6.0-windows-setup.exe` | Installateur Windows (caisses) |
+| `kilo-0.6.0-windows.msi` | Installateur Windows au format MSI |
+| `kilo-0.6.0-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
+| `kilo-0.6.0-android-debug.apk` | Application Android (APK de débogage) |
+| `kilo-0.6.0-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
+| `kilo-server-0.6.0.tar.gz` ou `kilo-server-0.6.0.zip` | Serveur du magasin, autonome (paragraphe 3) |
+| `SHA256SUMS` | Empreintes SHA-256 de tous les fichiers ci-dessus |
+
+**Vérifier l'empreinte** de chaque fichier téléchargé avant de l'installer. Sous Windows (invite de commandes), comparer
+le résultat de :
+
+```text
+certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256
+```
+
+à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même dossier, puis :
+
+```bash
+# Linux : vérifie les fichiers présents et ignore les absents
+sha256sum -c SHA256SUMS --ignore-missing
+# macOS : vérifie un seul fichier téléchargé (répéter pour chaque fichier téléchargé)
+grep ' kilo-0.6.0-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
+# kilo-0.6.0-windows-setup.exe: OK
+```
+
+Sous macOS, ne pas utiliser `shasum -a 256 -c SHA256SUMS` tant que tous les fichiers ne sont pas téléchargés : il
+affiche « FAILED open or read » pour chaque fichier absent du dossier. La commande `grep` ci-dessus convient à toutes
+les versions de macOS ; remplacer le nom de fichier par celui que vous avez téléchargé.
+
+Une ligne « FAILED open or read » signifie que le fichier est absent du dossier. Une ligne « FAILED » sans cette
+mention signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
+
+Application web : décompresser `kilo-0.6.0-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
+quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
+double-clic : l'application ne fonctionne pas depuis `file://`.
+
+L'application web chiffre les événements avec la cryptographie du navigateur (chaînage et signature). Les navigateurs
+n'autorisent cette cryptographie qu'en HTTPS ou sur `localhost`. Une caisse qui ouvre l'application depuis un autre
+poste par `http://<adresse IP>:<port>` ne peut donc **pas enregistrer de vente** : elle échoue sans perdre de données.
+Deux solutions :
+
+- ouvrir l'application sur le poste qui la sert, à l'adresse `http://localhost:<port>` ;
+- ou la servir derrière HTTPS (reverse proxy, voir le paragraphe 11 « Reverse proxy »), puis ajouter son origine à
+  `KILO_ALLOWED_ORIGINS` (paragraphe 10).
+
+Pour les caisses, préférer le programme Windows (`kilo-0.6.0-windows-setup.exe`), qui n'a pas cette contrainte.
+
+**Décision provisoire (M6-3).** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
+fourni par le magasin ou son prestataire.
+
+**Décision provisoire (M6-1), builds non signés.** Les programmes ne sont pas signés par un éditeur. Le système les
+signale :
+
+- **Windows** : SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquer sur « Informations
+  complémentaires », puis sur « Exécuter quand même ».
+- **Android** : autoriser l'installation depuis « sources inconnues » pour le navigateur ou le gestionnaire de
+  fichiers utilisé, puis installer l'APK de débogage.
+- **iOS** : le fichier ne s'exécute que dans le simulateur Xcode. Il ne s'installe pas sur un iPhone ou un iPad.
+
+**Décision provisoire (M6-2), mises à jour manuelles.** Kilo ne se met pas à jour seul, ni l'application ni le
+serveur. Pour passer à une nouvelle version, télécharger ses fichiers sur la page des versions et les installer
+à la main.
+
+**Serveur.** Le paquet `kilo-server-0.6.0` est autonome :
+
+1. Décompresser l'archive. Le dossier `kilo-server-0.6.0` contient tout le nécessaire, dont un `README.txt`.
+2. Vérifier que Node.js 22 ou plus récent est installé : `node -v` doit afficher `v22` ou plus.
+3. Lancer le serveur depuis ce dossier : `./start.sh` sous Linux ou macOS, double-clic sur `start.cmd` (ou
+   `start.cmd` dans un terminal) sous Windows.
+4. Continuer au paragraphe 5 (mode installation). Les commandes de sauvegarde, de restauration, d'appairage et de
+   vérification s'écrivent alors `node dist/<commande>.js` au lieu de `pnpm --filter @kilo/server <commande>` (liste
+   au paragraphe 3).
+
+Construire le serveur depuis les sources (paragraphe 3) reste possible.
+
 ## 3. Récupérer et construire le serveur
 
-Il n'existe pas encore de paquet serveur prêt à installer : le serveur se construit depuis le dépôt (CI :
-`docs/harness/CI.md`, les artefacts de la CI contiennent l'application, pas le serveur).
+**Paquet serveur (K-PLT-072).** Le dossier `kilo-server-<version>` est autonome : Node.js 22 ou plus récent suffit,
+sans dépôt ni `pnpm`. Extrayez l'archive, puis lancez `./start.sh` (Linux, macOS) ou `start.cmd` (Windows). Le
+`README.txt` du dossier résume le démarrage, le jeton de configuration, l'installateur et la sauvegarde. Les commandes
+de la suite s'écrivent alors `node dist/backup.js`, `node dist/restore.js`, `node dist/pair.js` et
+`node dist/verify-archive.js` au lieu de `pnpm --filter @kilo/server <commande>`. Pour fabriquer ce dossier depuis le
+dépôt : `pnpm --filter @kilo/server package` (résultat dans `apps/server/release/`).
+
+Construire depuis le dépôt reste possible (CI : `docs/harness/CI.md`) :
 
 ```bash
 git clone <adresse du dépôt Kilo> kilo
@@ -91,7 +179,7 @@ Vérification rapide, depuis n'importe quelle machine du réseau :
 
 ```bash
 curl http://<adresse du serveur>:3000/setup/status
-# {"configured":false,"version":"0.4.0","setupTokenRequired":true}
+# {"configured":false,"version":"0.6.0","setupTokenRequired":true}
 ```
 
 ## 6. L'installateur guidé, étape par étape
@@ -252,7 +340,7 @@ curl http://<serveur>:3000/health
 
 # 2. Il est installé
 curl http://<serveur>:3000/setup/status
-# {"configured":true,"version":"0.4.0","setupTokenRequired":false}
+# {"configured":true,"version":"0.6.0","setupTokenRequired":false}
 
 # 3. La clé du serveur (signature des archives) est publiée
 curl http://<serveur>:3000/v1/server-key

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { ProgressBar } from '../ProgressBar/ProgressBar';
 import { Dialog } from './Dialog';
 
 const meta = {
@@ -25,5 +26,14 @@ export const Danger: Story = {
     confirmLabel: 'Annuler le ticket',
     cancelLabel: 'Garder',
     children: 'Les lignes seront marquées annulées.',
+  },
+};
+
+export const Blocking: Story = {
+  args: {
+    inline: true,
+    blocking: true,
+    title: 'Chargement du jeu d’essai',
+    children: <ProgressBar label="Produits et lots" value={45} showValue />,
   },
 };

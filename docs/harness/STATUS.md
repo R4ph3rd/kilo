@@ -6,6 +6,7 @@
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
 - M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
 - M5 Pilot readiness: DONE. Review round 2 APPROVE; human packet `docs/reviews/m5-pilot-human-packet.md`; merged to the working branch and main. Next: M6 first release.
+- M6 First release: APPROVED (review round 2), human packet `docs/reviews/m6-release-human-packet.md`. Release steps: merge to working branch and main, main CI green, Release dry run, tag v0.6.0.
 - Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
 - Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
 - Human rule (2026-12-16, git): every merge the orchestrator makes (task branch into a feature branch, feature branch into the working branch, working branch into main) is made under the human's GitHub profile: `git -c user.name=R4ph3rd -c user.email=43202876+R4ph3rd@users.noreply.github.com merge --no-ff ...` (GitHub no-reply address, never the private email). Task commits by agents keep their own identity.
@@ -141,3 +142,14 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-069 | frontend-builder | sonnet | DONE (c252687) |
 | K-PLT-070 | build-agent | haiku | DONE (eb815ce) |
 | K-PLT-071 | frontend-builder | sonnet | DONE (fb32860) |
+
+## M6 tasks
+
+| ID | Owner | Model | State |
+| --- | --- | --- | --- |
+| K-DSY-017 | design-system-agent | sonnet | DONE (557339b) |
+| K-PLT-072 | backend-builder | sonnet | DONE (98e02d0) |
+| K-PLT-073 | backend-builder | sonnet | DONE (c1b2e12) |
+| K-PLT-074 | build-agent | sonnet | DONE (12ae965; ECR mirror fixes main CI Docker Hub 429) |
+| K-PLT-075 | frontend-builder | sonnet | DONE (7e4f3ef) |
+| K-PLT-076 | build-agent | haiku | DONE (2bb25b2) |

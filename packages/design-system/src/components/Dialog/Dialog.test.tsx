@@ -107,4 +107,38 @@ describe('Dialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+  describe('blocking', () => {
+    it('renders no buttons, aria-busy, focus on the dialog', () => {
+      render(
+        <Dialog blocking title="Chargement">
+          x
+        </Dialog>,
+      );
+      const d = screen.getByRole('dialog', { name: 'Chargement' });
+      expect(screen.queryAllByRole('button')).toHaveLength(0);
+      expect(d).toHaveAttribute('aria-busy', 'true');
+      expect(d).toHaveFocus();
+    });
+    it('ignores Escape and Tab, scrim click does nothing', async () => {
+      const onCancel = vi.fn();
+      const { container } = render(
+        <Dialog blocking title="Chargement" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.keyboard('{Escape}{Tab}');
+      await userEvent.click(container.querySelector('.kl-scrim') as HTMLElement);
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    it('non-blocking dialogs are not aria-busy', () => {
+      render(
+        <Dialog title="T" confirmLabel="Ok">
+          x
+        </Dialog>,
+      );
+      expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-busy');
+    });
+  });
 });

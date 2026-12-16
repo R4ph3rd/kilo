@@ -5,10 +5,19 @@ import { readFileSync } from 'node:fs';
  * three levels below the repository root.
  */
 export function rootPackageVersion(): string | undefined {
+  // Packaged server (K-PLT-072): `dist/` sits next to the release `package.json`, outside any repo.
+  const own = readVersion('../package.json', 'kilo-server');
+  if (own) return own;
+  return readVersion('../../../package.json', 'kilo');
+}
+
+function readVersion(relative: string, expectedName: string): string | undefined {
   try {
-    const pkg = JSON.parse(
-      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
-    ) as { version?: unknown };
+    const pkg = JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8')) as {
+      name?: unknown;
+      version?: unknown;
+    };
+    if (pkg.name !== expectedName) return undefined;
     return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : undefined;
   } catch {
     return undefined;

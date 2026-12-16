@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { isAppBusy } from '../app/busy';
 
 /** Characters closer than this are one scanner burst. */
 export const SCAN_GAP_MS = 50;
@@ -47,6 +48,10 @@ export function useScanner(onScan: (code: string) => void, enabled = true): void
       tailInput = '';
     };
     const onKey = (e: KeyboardEvent) => {
+      if (isAppBusy()) {
+        reset();
+        return;
+      }
       const now = Date.now();
       if (now - last > SCAN_GAP_MS) reset();
       last = now;

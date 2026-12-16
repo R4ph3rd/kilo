@@ -18,6 +18,49 @@ describe('restore app role from the URL', () => {
     expect(roleOfUrl('postgres://Bad%3Brole@h/db')).toBeUndefined();
     expect(roleOfUrl(undefined)).toBeUndefined();
   });
+
+  it('refuses (exit 2, naming --app-role) when the configured app user is not a plain identifier', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const config: ServerConfig = {
+        version: 1,
+        databaseUrl: 'postgres://KiloApp:pw@127.0.0.1:1/db',
+        migrationDatabaseUrl: 'postgres://kilo_owner:pw@127.0.0.1:1/db',
+      };
+      expect(await runRestoreCli(['x.jsonl'], {}, config)).toBe(2);
+      const msg = err.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(msg).toContain('--app-role');
+      expect(msg).toContain('KiloApp');
+      // An explicit --app-role is accepted past this check (it then fails on the unreadable file).
+      err.mockClear();
+      expect(await runRestoreCli(['--app-role', 'kilo_app', 'missing.jsonl'], {}, config)).toBe(2);
+      expect(err.mock.calls.map((c) => String(c[0])).join('\n')).toContain('backup unreadable');
+    } finally {
+      err.mockRestore();
+    }
+  });
+
+  it('does not refuse --without-app-role for a non-plain configured user (N3: no grants are given)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const config: ServerConfig = {
+        version: 1,
+        databaseUrl: 'postgres://KiloApp:pw@127.0.0.1:1/db',
+        migrationDatabaseUrl: 'postgres://kilo_owner:pw@127.0.0.1:1/db',
+      };
+      // The role check is skipped: the run gets as far as reading the file (exit 2 "backup unreadable"),
+      // and never reports the non-plain role name.
+      expect(await runRestoreCli(['--without-app-role', 'missing.jsonl'], {}, config)).toBe(2);
+      const msg = err.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(msg).toContain('backup unreadable');
+      expect(msg).not.toContain('is not a plain role name');
+      expect(msg).not.toContain('KiloApp');
+    } finally {
+      err.mockRestore();
+      warn.mockRestore();
+    }
+  });
 });
 
 describe.skipIf(!ADMIN_URL || !TEST_DATABASE_URL)('restore with a custom application role', () => {

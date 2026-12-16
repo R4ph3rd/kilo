@@ -46,4 +46,13 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M5-5 | Retention period of the traceability register and fiscal archives (spec: to confirm with the certification body) | No deletion path | OPEN |
 | M5-8 | Trial dataset accounts: loading a trial dataset creates a manager and two cashiers whose demo PINs are published in the repository (analytics/fixtures/pilot_*.json) | Trial stores only; listed in the runbook; change the PINs before real use | PLACEHOLDER-UI (trial panel, runbook) |
 | M5-6 | Export of the technical journal (JET) from the app for the administration or a certifier; today display and filter only | Screenshots in a problem report | OPEN |
-| M5-7 | Packaged server build (CI builds desktop, web and mobile only); the server is built from the repository | Build from source, documented in docs/pilot/install.md | OPEN |
+| M5-7 | Packaged server build (CI builds desktop, web and mobile only); the server is built from the repository | Packaged server `kilo-server-<v>` shipped in the GitHub Release from 0.6.0 (K-PLT-072, K-PLT-074); build from source stays documented | DONE |
+
+## Added by M6 (first release)
+
+| # | Item | Placeholder in force | Status |
+| --- | --- | --- | --- |
+| M6-1 | Code signing: Windows certificate, Tauri updater keys, Android release keystore and AAB, iOS signing, provisioning and TestFlight | Unsigned pilot builds (Windows SmartScreen warning, Android debug APK, iOS simulator only), stated in the release notes and the app | PLACEHOLDER-UI (Réglages, À propos) |
+| M6-2 | Automatic updates of the desktop app and the server | Manual download from the release page | OPEN |
+| M6-3 | Web app served to other machines needs HTTPS (browser cryptography only on HTTPS or localhost); no HTTPS server bundled | Use the Windows desktop app for tills, or serve the web build behind an HTTPS reverse proxy (install guide) | OPEN |
+| M6-4 | « À propos » (version) reachable only from Réglages, i.e. by the manager role | Cashiers ask the manager for the version | OPEN |

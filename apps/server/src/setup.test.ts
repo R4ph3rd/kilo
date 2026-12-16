@@ -96,12 +96,13 @@ describe('setup token handling', () => {
 
 describe('plan', () => {
   it('recommended plan is pre-filled with generated passwords', async () => {
-    const { app, setup } = await make();
-    const r = await post(app, '/setup/plan', setup.token, {
-      mode: 'recommended',
-      adminUrl: 'postgres://postgres:x@localhost:5432/postgres',
-    });
-    const p = r.json();
+    // buildPlan is pure; the HTTP route also inspects roles (see "role inspection fails closed").
+    const r = buildPlan(
+      { mode: 'recommended', adminUrl: 'postgres://postgres:x@localhost:5432/postgres' },
+      3000,
+    );
+    if (!('plan' in r)) throw new Error('plan expected');
+    const p = r.plan;
     expect(p).toMatchObject({
       database: 'kilo',
       ownerRole: 'kilo_owner',
@@ -162,6 +163,35 @@ describe('precheck', () => {
     expect((await post(app, '/setup/precheck', setup.token, { adminUrl: 'x' })).statusCode).toBe(
       400,
     );
+  });
+});
+
+describe('role inspection fails closed', () => {
+  it('plan and apply refuse with a 400 naming the error when the inspection fails', async () => {
+    const { app, setup } = await make();
+    const body = {
+      mode: 'recommended',
+      adminUrl: 'postgres://admin:SECRETPW@127.0.0.1:1/postgres',
+      database: 'kilo',
+      ownerRole: 'kilo_owner',
+      appRole: 'kilo_app',
+    };
+    const plan = await post(app, '/setup/plan', setup.token, body);
+    expect(plan.statusCode).toBe(400);
+    expect(plan.json().reason).toContain('role inspection failed');
+    const applied = await post(app, '/setup/apply', setup.token, {
+      adminUrl: body.adminUrl,
+      plan: {
+        mode: 'recommended',
+        database: 'kilo',
+        ownerRole: 'kilo_owner',
+        appRole: 'kilo_app',
+        ownerPassword: 'a'.repeat(32),
+        appPassword: 'b'.repeat(32),
+      },
+    });
+    expect(applied.statusCode).toBe(400);
+    expect(applied.json().reason).toContain('role inspection failed');
   });
 });
 

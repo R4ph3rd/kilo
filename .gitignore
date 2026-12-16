@@ -23,3 +23,6 @@ test-results/
 # Backups written by the runbook (`kilo-YYYY-MM-DD.jsonl`, `kilo-backup-*.jsonl`) hold every event.
 kilo-server.json
 kilo-*.jsonl
+
+# Packaged server output (K-PLT-072, K-PLT-074)
+apps/server/release/
