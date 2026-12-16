@@ -189,6 +189,7 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-kv>div{display:flex;justify-content:space-between;gap:var(--space-4);padding:6px 0;border-bottom:1px solid var(--line)}
 .kl-kv dt{color:var(--ink-muted)}
 .kl-kv dd{font-weight:600}
+.kl-kv--compact>div{padding:var(--space-1) 0}
 .kl-kv .is-total dt,.kl-kv .is-total dd{color:var(--ink);font-weight:700;font-size:var(--text-size-body-lg)}
 .kl-scan{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;padding:var(--space-5);border:2px dashed var(--line-strong);border-radius:var(--radius-lg);background:var(--surface)}
 .kl-scan>div{flex:1;display:flex;flex-direction:column;min-width:200px}
