@@ -16,9 +16,6 @@ import { labelErrorMessage } from './errors';
 import { PrintHistory } from './PrintHistory';
 import { useLabelPrinting } from './usePrinting';
 
-/** A queue row. `reprintOf` is set on a reprint queued by a price change (the label to replace). */
-type Item = QueueItem & { reprintOf?: string | null };
-
 function reasonOf(item: QueueItem): string {
   const parts: string[] = [];
   if (item.netGrams !== null) parts.push(`${formatGrams(item.netGrams)} ${t('unit.kg')}`);
@@ -43,13 +40,13 @@ export function PrintQueue({
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<QueueItem | null>(null);
   if (!items) return null;
-  const rows: Item[] = items;
+  const rows = items;
   const toReplace = rows.filter((i) => i.reprintOf && i.status !== 'printed');
   const blocked = rows.filter((i) => i.status === 'blocked' && !i.reprintOf);
   const allReady = rows.filter((i) => i.status === 'ready');
   const ready = allReady.filter((i) => !i.reprintOf);
   const replaceReady = toReplace.filter((i) => i.status === 'ready');
-  const printed = items.filter((i) => i.status === 'printed');
+  const printed = rows.filter((i) => i.status === 'printed');
 
   const run = async (ids: string[]) => {
     setBusy(true);
