@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Kilo",
-  "version": "0.6.0",
+  "version": "0.0.1",
   "identifier": "fr.kilo.caisse",
   "build": {
     "frontendDist": "../dist",
