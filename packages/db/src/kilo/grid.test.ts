@@ -302,6 +302,47 @@ describe('grid.computed', () => {
     expect((await kilo.queries.stockFlags()).out).toBe('out');
   });
 
+  it('a product of the grid that runs out leaves it at once, trigger stock', async () => {
+    const { kilo, store, ctl } = await setup();
+    await kilo.recomputeGrid('opening');
+    const ids = (await kilo.queries.currentGrid())!.tiles.map((t) => t.productId);
+    expect(ids).toContain('lent');
+    ctl.now = '2026-03-10T09:30:00.000Z';
+    await kilo.recordInventory({ productId: 'lent', countedQty: 0 });
+    const grid = (await kilo.queries.currentGrid())!;
+    expect(grid.trigger).toBe('stock');
+    expect(grid.tiles.map((t) => t.productId)).not.toContain('lent');
+    // the other tiles are still scored
+    expect(grid.tiles.map((t) => t.productId)).toContain('tom');
+    // replay (and a reversed replay) gives the same grid
+    const events = await store.all();
+    expect(KiloState.rebuild(events).gridState.current?.payload).toEqual(grid);
+    expect(KiloState.rebuild([...events].reverse()).gridState.current?.payload).toEqual(grid);
+  });
+
+  it('a stock loss that empties a product of the grid also recomputes', async () => {
+    const { kilo, ctl } = await setup();
+    await kilo.recomputeGrid('opening');
+    ctl.now = '2026-03-10T09:30:00.000Z';
+    await kilo.recordLoss({ lotId: 'lent1', qty: 30_000, reason: 'casse' });
+    const grid = (await kilo.queries.currentGrid())!;
+    expect(grid.trigger).toBe('stock');
+    expect(grid.tiles.map((t) => t.productId)).not.toContain('lent');
+  });
+
+  it('adds no event when the product is not in the grid or keeps stock', async () => {
+    const { kilo, store, ctl } = await setup();
+    await kilo.recomputeGrid('opening');
+    const count = async () => (await store.all()).filter((x) => x.type === 'grid.computed').length;
+    expect(await count()).toBe(1);
+    ctl.now = '2026-03-10T09:30:00.000Z';
+    await kilo.recordInventory({ productId: 'lent', countedQty: 10_000 }); // still in stock
+    expect(await count()).toBe(1);
+    // "out" is already out and not in the grid
+    await kilo.recordInventory({ productId: 'out', countedQty: 0 });
+    expect(await count()).toBe(1);
+  });
+
   it('replay of the event log gives the same current grid', async () => {
     const { kilo, store, ctl } = await setup();
     await kilo.recomputeGrid('opening');

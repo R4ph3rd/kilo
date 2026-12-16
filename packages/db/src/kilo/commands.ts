@@ -344,7 +344,34 @@ export function createKilo(config: KiloConfig) {
     const all = [...drafts, ...drafts.flatMap(techFor)];
     const out = all.length === 1 ? [await store.append(all[0]!)] : await store.appendMany(all);
     for (const e of out) state.apply(e);
+    await dropOutOfStockTiles(drafts);
     return out.slice(0, drafts.length);
+  }
+
+  /**
+   * Invariant 8: a product of the current grid whose stock fell to zero (sale, inventory, loss,
+   * correction) leaves the grid at once. The grid is recomputed with the `stock` trigger, which
+   * excludes out-of-stock products. A product outside the grid causes no event. The business event
+   * is final: a grid failure never undoes it (the nightly recompute catches up).
+   */
+  async function dropOutOfStockTiles(drafts: EventDraft[]): Promise<void> {
+    const current = state.gridState.current;
+    if (!current) return;
+    const inGrid = new Set(current.payload.tiles.map((t) => t.productId));
+    let gone = false;
+    for (const d of drafts) {
+      if (d.type !== 'stock.moved') continue;
+      const id = (d.payload as { productId: Id }).productId;
+      if (inGrid.has(id) && (state.stockByProduct.get(id) ?? 0) <= 0) gone = true;
+    }
+    if (!gone) return;
+    try {
+      const g = gridDraft(state, clock(), 'stock', actor);
+      const ev = await store.append(g);
+      state.apply(ev);
+    } catch {
+      // ignored on purpose
+    }
   }
 
   /** FISCAL: register the signer's public key when the device has none or a different one. */
@@ -672,7 +699,8 @@ export function createKilo(config: KiloConfig) {
      */
     recomputeGrid(trigger: GridTrigger): Promise<EventOf<'grid.computed'>> {
       return command(async (s) => {
-        if (!GRID_TRIGGERS.includes(trigger)) bad('trigger must be opening, delivery or nightly');
+        if (!GRID_TRIGGERS.includes(trigger))
+          bad('trigger must be opening, delivery, nightly or stock');
         const [e] = await emit([gridDraft(s, clock(), trigger, actor)]);
         return e as EventOf<'grid.computed'>;
       });
