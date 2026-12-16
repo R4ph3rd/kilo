@@ -50,6 +50,8 @@ export interface ServerKeyRecord {
 
 export interface ArchiveRecord {
   storeId: string;
+  /** The register whose month closure this archive covers (one archive per register and month). */
+  deviceId: string;
   /** YYYY-MM. */
   month: string;
   eventCount: number;
@@ -64,10 +66,10 @@ export interface ArchiveRecord {
 export interface ArchiveStore {
   /** Returns the stored key pair, or stores `candidate` when none exists (first writer wins). */
   getOrCreateServerKey(candidate: ServerKeyRecord): Promise<ServerKeyRecord>;
-  /** Stores the archive unless one exists for (store, month). True when stored, false if it existed. */
+  /** Stores the archive unless one exists for (store, device, month). True when stored. */
   saveArchive(record: ArchiveRecord): Promise<boolean>;
-  findArchive(storeId: string, month: string): Promise<ArchiveRecord | undefined>;
-  /** Archives of a store, oldest month first, without the file body. */
+  findArchive(storeId: string, month: string, deviceId: string): Promise<ArchiveRecord | undefined>;
+  /** Archives of a store, oldest month first then by device, without the file body. */
   listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]>;
 }
 
@@ -92,6 +94,8 @@ export interface ServerEventRepository extends DeviceRegistry, ArchiveStore {
   withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T>;
   /** Every event of a store, grouped by device and sorted by seq. */
   byDevice(storeId: string): Promise<Map<string, KiloEvent[]>>;
+  /** Every `month.closed` event of the store, in server order. */
+  monthClosures(storeId: string): Promise<KiloEvent[]>;
 }
 
 /** In-process FIFO lock per key. */
@@ -144,23 +148,28 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   }
 
   async saveArchive(record: ArchiveRecord): Promise<boolean> {
-    const key = `${record.storeId}#${record.month}`;
+    const key = `${record.storeId}#${record.deviceId}#${record.month}`;
     if (this.archives.has(key)) return false;
     this.archives.set(key, { ...record });
     return true;
   }
 
-  async findArchive(storeId: string, month: string): Promise<ArchiveRecord | undefined> {
-    const r = this.archives.get(`${storeId}#${month}`);
+  async findArchive(
+    storeId: string,
+    month: string,
+    deviceId: string,
+  ): Promise<ArchiveRecord | undefined> {
+    const r = this.archives.get(`${storeId}#${deviceId}#${month}`);
     return r && { ...r };
   }
 
   async listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]> {
     return [...this.archives.values()]
       .filter((r) => r.storeId === storeId)
-      .sort((a, b) => (a.month < b.month ? -1 : 1))
+      .sort((a, b) => `${a.month}#${a.deviceId}`.localeCompare(`${b.month}#${b.deviceId}`))
       .map((r) => ({
         storeId: r.storeId,
+        deviceId: r.deviceId,
         month: r.month,
         eventCount: r.eventCount,
         createdAt: r.createdAt,
@@ -246,6 +255,12 @@ export class MemoryServerEventRepository implements ServerEventRepository {
 
   async head(storeId: string): Promise<number> {
     return this.heads.get(storeId) ?? 0;
+  }
+
+  async monthClosures(storeId: string): Promise<KiloEvent[]> {
+    return this.log
+      .filter((r) => r.storeId === storeId && r.event.type === 'month.closed')
+      .map((r) => structuredClone(r.event));
   }
 
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {

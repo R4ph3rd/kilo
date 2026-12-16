@@ -151,7 +151,10 @@ async function setup() {
   const repository = await newRepo();
   const app = buildApp({
     repository,
-    tokens: new DeviceTokens({ 'tok-A': { storeId: 'S', deviceId: 'A' } }),
+    tokens: new DeviceTokens({
+      'tok-A': { storeId: 'S', deviceId: 'A' },
+      'tok-B': { storeId: 'S', deviceId: 'B' },
+    }),
     adminToken: 'admin-secret',
     now: () => NOW,
     softwareVersion: '9.9.9',
@@ -163,7 +166,14 @@ async function setup() {
       headers: device,
       payload: { deviceId: 'A', events },
     });
-  return { repository, app, push };
+  const pushB = (events: KiloEvent[]) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/stores/S/events',
+      headers: { authorization: 'Bearer tok-B' },
+      payload: { deviceId: 'B', events },
+    });
+  return { repository, app, push, pushB };
 }
 
 describeRepos('monthly archive', () => {
@@ -178,6 +188,7 @@ describeRepos('monthly archive', () => {
     expect(archives).toHaveLength(1);
     expect(archives[0]).toMatchObject({
       month: '2026-03',
+      deviceId: 'A',
       eventCount: 7,
       createdAt: new Date(NOW).toISOString(),
     });
@@ -187,7 +198,7 @@ describeRepos('monthly archive', () => {
   it('is idempotent: pushing again, or building twice, keeps the first archive', async () => {
     const { repository, app, push } = await setup();
     await push(chain);
-    const first = (await repository.findArchive('S', '2026-03'))!;
+    const first = (await repository.findArchive('S', '2026-03', 'A'))!;
     await push(chain); // duplicates
     const closure = chain.find((e) => e.type === 'month.closed') as MonthClosedEvent;
     const again = await ensureMonthArchive(repository, 'S', closure, {
@@ -209,7 +220,9 @@ describeRepos('monthly archive', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('application/x-ndjson');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="kilo-S-2026-03.jsonl"');
+    expect(res.headers['content-disposition']).toBe(
+      'attachment; filename="kilo-S-2026-03-A.jsonl"',
+    );
     const lines = res.body.trim().split('\n');
     expect(lines).toHaveLength(8);
     const manifest = JSON.parse(lines[0]!);
@@ -398,11 +411,83 @@ describeRepos('monthly archive', () => {
   });
 });
 
+describeRepos('archives per register and month (K-PLT-048)', () => {
+  it('rebuilds a missing archive at the next push, whatever the event pushed', async () => {
+    const { repository, app, push } = await setup();
+    const real = repository.saveArchive.bind(repository);
+    let fail = true;
+    repository.saveArchive = async (r) => {
+      if (fail) {
+        fail = false;
+        throw new Error('transient');
+      }
+      return real(r);
+    };
+    expect((await push(chain.slice(0, 7))).statusCode).toBe(200); // up to the closure + JET
+    expect(await repository.findArchive('S', '2026-03', 'A')).toBeUndefined();
+    expect((await push(chain.slice(7))).statusCode).toBe(200); // an unrelated event
+    expect(await repository.findArchive('S', '2026-03', 'A')).toBeDefined();
+    const list = await app.inject({ method: 'GET', url: '/v1/stores/S/archives', headers: device });
+    expect((list.json() as { archives: unknown[] }).archives).toHaveLength(1);
+  });
+
+  it('archives the closure of each register, and each file holds that register only', async () => {
+    const { app, push, pushB } = await setup();
+    const chainB = await marchChain('B');
+    await push(chain);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/stores/S/archives', headers: device })).json(),
+    ).toMatchObject({ archives: [{ month: '2026-03', deviceId: 'A' }] });
+    // B syncs later, with its own closure
+    expect((await pushB(chainB)).statusCode).toBe(200);
+    const list = (
+      await app.inject({ method: 'GET', url: '/v1/stores/S/archives', headers: device })
+    ).json() as { archives: { month: string; deviceId: string }[] };
+    expect(list.archives.map((a) => `${a.month}/${a.deviceId}`)).toEqual([
+      '2026-03/A',
+      '2026-03/B',
+    ]);
+    const get = (url: string) => app.inject({ method: 'GET', url, headers: device });
+    for (const dev of ['A', 'B']) {
+      const res = await get(`/v1/stores/S/archives/2026-03/${dev}`);
+      expect(res.statusCode).toBe(200);
+      const viaQuery = await get(`/v1/stores/S/archives/2026-03?deviceId=${dev}`);
+      expect(viaQuery.body).toBe(res.body);
+      const manifest = JSON.parse(res.body.split('\n')[0]!);
+      expect(Object.keys(manifest.devices)).toEqual([dev]);
+      expect(manifest.closure.deviceId).toBe(dev);
+      expect(await verifyArchive(res.body)).toMatchObject({ ok: true, errors: [] });
+    }
+    // without a device, two registers is ambiguous
+    const amb = await get('/v1/stores/S/archives/2026-03');
+    expect(amb.statusCode).toBe(409);
+    expect(amb.json()).toEqual({ error: 'device_required', devices: ['A', 'B'] });
+    expect((await get('/v1/stores/S/archives/2026-03/C')).statusCode).toBe(404);
+    expect((await get('/v1/stores/S/archives/2026-03/bad%20id')).statusCode).toBe(400);
+  });
+
+  it('loads the server signer once', async () => {
+    const { repository, push, pushB } = await setup();
+    let calls = 0;
+    const real = repository.getOrCreateServerKey.bind(repository);
+    repository.getOrCreateServerKey = async (c) => {
+      calls++;
+      return real(c);
+    };
+    await push(chain);
+    await pushB(await marchChain('B'));
+    await loadServerSigner(repository);
+    await loadServerSigner(repository);
+    expect(calls).toBe(1);
+  });
+});
+
 describe.skipIf(!TEST_DATABASE_URL)('archive tables are append-only [postgres]', () => {
   it('refuses UPDATE, DELETE and TRUNCATE; a second insert of a month is ignored', async () => {
     const repo = await newPostgresRepository();
     const rec = {
       storeId: 'S',
+      deviceId: 'A',
       month: '2026-03',
       eventCount: 1,
       createdAt: new Date(NOW).toISOString(),
@@ -410,10 +495,16 @@ describe.skipIf(!TEST_DATABASE_URL)('archive tables are append-only [postgres]',
       file: 'x\n',
     };
     await loadServerSigner(repo);
+    await repo.rawPool.query(
+      `INSERT INTO month_archives VALUES ('S', '2026-03', 1, 'now', 'sig', 'x')`,
+    );
     expect(await repo.saveArchive(rec)).toBe(true);
     expect(await repo.saveArchive({ ...rec, file: 'y\n' })).toBe(false);
-    expect((await repo.findArchive('S', '2026-03'))!.file).toBe('x\n');
+    expect((await repo.findArchive('S', '2026-03', 'A'))!.file).toBe('x\n');
     for (const sql of [
+      "UPDATE device_month_archives SET file = 'z'",
+      'DELETE FROM device_month_archives',
+      'TRUNCATE device_month_archives',
       "UPDATE month_archives SET file = 'z'",
       'DELETE FROM month_archives',
       'TRUNCATE month_archives',
@@ -421,6 +512,45 @@ describe.skipIf(!TEST_DATABASE_URL)('archive tables are append-only [postgres]',
       'DELETE FROM server_keys',
     ]) {
       await expect(repo.rawPool.query(sql)).rejects.toThrow(/append-only/);
+    }
+  });
+
+  it('migration 0004 carries over an archive built before it, with its register', async () => {
+    const { mkdtemp, copyFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const pg = (await import('pg')).default;
+    const { runMigrations, MIGRATIONS_DIR } = await import('./migrate');
+    const schema = `t_mig_${Math.random().toString(16).slice(2, 10)}`;
+    const pool = new pg.Pool({
+      connectionString: TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    const admin = new pg.Client({ connectionString: TEST_DATABASE_URL });
+    await admin.connect();
+    try {
+      await admin.query(`CREATE SCHEMA ${schema}`);
+      const dir = await mkdtemp(join(tmpdir(), 'kilo-mig-'));
+      for (const f of ['0001_events.sql', '0002_devices.sql', '0003_archives.sql']) {
+        await copyFile(new URL(f, MIGRATIONS_DIR), join(dir, f));
+      }
+      await runMigrations(pool, dir);
+      const manifest = JSON.stringify({ closure: { deviceId: 'A' } });
+      await pool.query(`INSERT INTO month_archives VALUES ('S', '2026-03', 1, 'now', 'sig', $1)`, [
+        `${manifest}\n{}\n`,
+      ]);
+      const res = await runMigrations(pool);
+      expect(res.applied).toEqual(['0004_device_archives.sql']);
+      const { rows } = await pool.query(
+        'SELECT store_id, device_id, month, manifest_signature FROM device_month_archives',
+      );
+      expect(rows).toEqual([
+        { store_id: 'S', device_id: 'A', month: '2026-03', manifest_signature: 'sig' },
+      ]);
+    } finally {
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
     }
   });
 

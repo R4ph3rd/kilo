@@ -67,31 +67,37 @@ export class PostgresRepository implements ServerEventRepository {
 
   async saveArchive(r: ArchiveRecord): Promise<boolean> {
     const res = await this.pool.query(
-      `INSERT INTO month_archives
-         (store_id, month, event_count, created_at, manifest_signature, file)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (store_id, month) DO NOTHING`,
-      [r.storeId, r.month, r.eventCount, r.createdAt, r.manifestSignature, r.file],
+      `INSERT INTO device_month_archives
+         (store_id, device_id, month, event_count, created_at, manifest_signature, file)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (store_id, device_id, month) DO NOTHING`,
+      [r.storeId, r.deviceId, r.month, r.eventCount, r.createdAt, r.manifestSignature, r.file],
     );
     return (res.rowCount ?? 0) > 0;
   }
 
-  async findArchive(storeId: string, month: string): Promise<ArchiveRecord | undefined> {
+  async findArchive(
+    storeId: string,
+    month: string,
+    deviceId: string,
+  ): Promise<ArchiveRecord | undefined> {
     const { rows } = await this.pool.query<{
       event_count: number;
       created_at: string;
       manifest_signature: string;
       file: string;
     }>(
-      `SELECT event_count, created_at, manifest_signature, file FROM month_archives
-       WHERE store_id = $1 AND month = $2`,
-      [storeId, month],
+      `SELECT event_count, created_at, manifest_signature, file FROM device_month_archives
+       WHERE store_id = $1 AND month = $2 AND device_id = $3`,
+      [storeId, month, deviceId],
     );
     const row = rows[0];
     if (!row) return undefined;
     return {
       storeId,
+      deviceId,
       month,
-      eventCount: row.event_count,
+      eventCount: Number(row.event_count),
       createdAt: row.created_at,
       manifestSignature: row.manifest_signature,
       file: row.file,
@@ -100,19 +106,21 @@ export class PostgresRepository implements ServerEventRepository {
 
   async listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]> {
     const { rows } = await this.pool.query<{
+      device_id: string;
       month: string;
       event_count: number;
       created_at: string;
       manifest_signature: string;
     }>(
-      `SELECT month, event_count, created_at, manifest_signature FROM month_archives
-       WHERE store_id = $1 ORDER BY month`,
+      `SELECT device_id, month, event_count, created_at, manifest_signature
+       FROM device_month_archives WHERE store_id = $1 ORDER BY month, device_id`,
       [storeId],
     );
     return rows.map((r) => ({
       storeId,
+      deviceId: r.device_id,
       month: r.month,
-      eventCount: r.event_count,
+      eventCount: Number(r.event_count),
       createdAt: r.created_at,
       manifestSignature: r.manifest_signature,
     }));
@@ -303,6 +311,15 @@ export class PostgresRepository implements ServerEventRepository {
       [storeId],
     );
     return rows[0]?.head ?? 0;
+  }
+
+  async monthClosures(storeId: string): Promise<KiloEvent[]> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      `SELECT event FROM events WHERE store_id = $1 AND event->>'type' = 'month.closed'
+       ORDER BY server_seq`,
+      [storeId],
+    );
+    return rows.map((r) => r.event);
   }
 
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {
