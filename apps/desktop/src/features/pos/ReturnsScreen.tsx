@@ -61,7 +61,7 @@ export function refundAmountOf(l: RefundableLine, units: number): number {
 }
 
 export function ReturnsScreen() {
-  const { kilo, devices } = useServices();
+  const { kilo, devices, reportError } = useServices();
   const print = usePrint();
   // Default day: the current business day (it moves on after a Z), until the user picks another.
   const [picked, setPicked] = useState<string | null>(null);
@@ -109,7 +109,10 @@ export function ReturnsScreen() {
   const duplicate = async () => {
     if (!ticket) return;
     try {
-      const profile = storeProfile(await kilo.queries.settings());
+      // Store header as of the sale; current settings only when the sale has no history (null).
+      const profile = storeProfile(
+        (await kilo.queries.saleSettings(ticket.sale.id)) ?? (await kilo.queries.settings()),
+      );
       const copy = await kilo.duplicateReceipt(ticket.sale.id);
       const doc = await withReceiptExtras(
         kilo,
@@ -119,7 +122,13 @@ export function ReturnsScreen() {
         ticket.sale.id,
         copy,
       );
-      print.printTicket(doc);
+      if (devices.printer) {
+        const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
+        if (r === 'unavailable') {
+          setError(t('pos.print.unavailable'));
+          void reportError('print', 'duplicate printer unavailable');
+        }
+      } else print.printTicket(doc);
     } catch (e) {
       setError(errorMessage(e));
     }
