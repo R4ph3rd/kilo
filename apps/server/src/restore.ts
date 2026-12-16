@@ -1,0 +1,172 @@
+// CLI: `node dist/restore.js <file>` (pnpm --filter @kilo/server restore <file>).
+// Reads KILO_MIGRATION_DATABASE_URL, else KILO_DATABASE_URL. Restores into an EMPTY database only.
+// Exit codes: 0 ok, 1 invalid backup (or chain audit failed after restore), 2 usage,
+// 3 database error, 4 target not empty (nothing was written).
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { auditEvents, type KiloEvent } from '@kilo/core';
+import pg from 'pg';
+import {
+  BACKUP_TABLES,
+  InvalidBackupError,
+  JSON_COLUMNS,
+  TABLE_NAMES,
+  checkSchemaVersion,
+  parseBackup,
+  type BackupSnapshot,
+} from './backup-format.js';
+import { runMigrations } from './migrate.js';
+import { PostgresRepository } from './postgres-repository.js';
+import type { ServerEventRepository } from './repository.js';
+import { verifyDeviceChain } from './verify.js';
+
+export class TargetNotEmptyError extends Error {}
+
+export interface StoreAudit {
+  storeId: string;
+  eventCount: number;
+  ok: boolean;
+  problems: string[];
+}
+
+const RESTORE_LOCK = 702_029;
+
+async function tablesWithData(q: pg.Pool | pg.PoolClient): Promise<string[]> {
+  const found: string[] = [];
+  for (const t of TABLE_NAMES) {
+    const exists = await q.query<{ r: string | null }>('SELECT to_regclass($1) AS r', [t]);
+    if (!exists.rows[0]?.r) continue;
+    const { rows } = await q.query(`SELECT 1 FROM ${t} LIMIT 1`);
+    if (rows.length > 0) found.push(t);
+  }
+  return found;
+}
+
+/** Inserts the snapshot into an empty PostgreSQL database (migrations are applied first). */
+export async function restorePostgres(pool: pg.Pool, snapshot: BackupSnapshot): Promise<void> {
+  await checkSchemaVersion(snapshot.migrations);
+  const before = await tablesWithData(pool);
+  if (before.length > 0) {
+    throw new TargetNotEmptyError(`target database already holds Kilo data (${before.join(', ')})`);
+  }
+  await runMigrations(pool);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [RESTORE_LOCK]);
+    const now = await tablesWithData(client);
+    if (now.length > 0) {
+      throw new TargetNotEmptyError(`target database already holds Kilo data (${now.join(', ')})`);
+    }
+    for (const t of TABLE_NAMES) {
+      const cols = BACKUP_TABLES[t];
+      const marks = cols.map((c, i) => (JSON_COLUMNS.has(c) ? `$${i + 1}::jsonb` : `$${i + 1}`));
+      const sql = `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${marks.join(', ')})`;
+      for (const row of snapshot.tables[t]) {
+        await client.query(
+          sql,
+          cols.map((c) => {
+            const v = row[c];
+            return JSON_COLUMNS.has(c) ? JSON.stringify(v) : v;
+          }),
+        );
+      }
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** FISCAL: chain audit of every store of the snapshot, run on the restored repository. */
+export async function auditRestored(
+  repo: ServerEventRepository,
+  snapshot: BackupSnapshot,
+): Promise<StoreAudit[]> {
+  const stores = [...new Set(snapshot.tables.events.map((r) => r.store_id as string))].sort();
+  const out: StoreAudit[] = [];
+  for (const storeId of stores) {
+    const byDevice = await repo.byDevice(storeId);
+    const problems: string[] = [];
+    let count = 0;
+    const all: KiloEvent[] = [];
+    for (const [deviceId, events] of byDevice) {
+      count += events.length;
+      all.push(...events);
+      const r = await verifyDeviceChain(deviceId, events);
+      if (!r.ok) problems.push(`${deviceId}: ${r.error?.reason ?? 'chain broken'}`);
+    }
+    const audit = await auditEvents(all);
+    if (!audit.ok) {
+      for (const i of audit.items)
+        if (i.severity === 'blocking') problems.push(`[${i.check}] ${i.message}`);
+      if (problems.length === 0) problems.push('audit reported blocking findings');
+    }
+    out.push({ storeId, eventCount: count, ok: problems.length === 0, problems });
+  }
+  return out;
+}
+
+export const RESTORE_EXIT = { ok: 0, invalid: 1, usage: 2, database: 3, notEmpty: 4 } as const;
+const USAGE = 'usage: restore <file>   (reads KILO_MIGRATION_DATABASE_URL, else KILO_DATABASE_URL)';
+
+export async function runRestoreCli(
+  argv: string[],
+  env: Record<string, string | undefined> = process.env,
+): Promise<number> {
+  const file = argv.filter((a) => a !== '--')[0];
+  const url = env.KILO_MIGRATION_DATABASE_URL ?? env.KILO_DATABASE_URL;
+  if (!file || file.startsWith('--') || !url) {
+    console.error(USAGE + (url ? '' : '\nERROR: no database URL set'));
+    return RESTORE_EXIT.usage;
+  }
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch {
+    console.error(`ERROR: backup unreadable: ${file}`);
+    return RESTORE_EXIT.usage;
+  }
+  let parsed: ReturnType<typeof parseBackup>;
+  try {
+    parsed = parseBackup(text);
+    await checkSchemaVersion(parsed.snapshot.migrations);
+  } catch (err) {
+    console.error(`ERROR: invalid backup: ${(err as Error).message}`);
+    return RESTORE_EXIT.invalid;
+  }
+  const pool = new pg.Pool({ connectionString: url, max: 2 });
+  const repo = new PostgresRepository({ connectionString: url });
+  try {
+    await restorePostgres(pool, parsed.snapshot);
+    console.log(`restored from ${file} (created ${parsed.manifest.createdAt})`);
+    for (const [t, n] of Object.entries(parsed.manifest.counts)) console.log(`  ${t}: ${n}`);
+    const audits = await auditRestored(repo, parsed.snapshot);
+    for (const a of audits) {
+      console.log(`  store ${a.storeId}: ${a.eventCount} events, audit ${a.ok ? 'OK' : 'FAILED'}`);
+      for (const p of a.problems) console.error(`    ${p}`);
+    }
+    return audits.every((a) => a.ok) ? RESTORE_EXIT.ok : RESTORE_EXIT.invalid;
+  } catch (err) {
+    if (err instanceof TargetNotEmptyError) {
+      console.error(`ERROR: ${err.message}. Nothing was written.`);
+      return RESTORE_EXIT.notEmpty;
+    }
+    if (err instanceof InvalidBackupError) {
+      console.error(`ERROR: invalid backup: ${err.message}`);
+      return RESTORE_EXIT.invalid;
+    }
+    console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+    return RESTORE_EXIT.database;
+  } finally {
+    await repo.close();
+    await pool.end();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await runRestoreCli(process.argv.slice(2));
+}

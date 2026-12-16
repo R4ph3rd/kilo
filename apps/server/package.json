@@ -12,6 +12,8 @@
     "build": "pnpm --filter @kilo/core build && tsc -p tsconfig.build.json",
     "verify-archive": "pnpm run build && node dist/verify-archive.js",
     "pair": "pnpm run build && node dist/pair.js",
+    "backup": "pnpm run build && node dist/backup.js",
+    "restore": "pnpm run build && node dist/restore.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
