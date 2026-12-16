@@ -324,6 +324,8 @@ Pour réassocier un appareil légitime : émettre un nouveau code (paragraphe 14
 - Un grand total par caisse peut passer sous zéro après le remboursement d'une vente d'une autre caisse (F10).
 - Pas de terminal de paiement intégré : le vendeur saisit le montant.
 - Audit mensuel de 6 000 tickets : environ 3,3 s seul, plus lent quand la machine est chargée (R3).
+- Caisses et serveur échangent en HTTP clair sur le réseau du magasin : **Décision provisoire (M6-6)**, réseau de
+  confiance uniquement. HTTPS par reverse proxy recommandé (install.md paragraphe 11).
 
 Liste complète des points ouverts : [../plans/post-mvp-checklist.md](../plans/post-mvp-checklist.md).
 
@@ -390,3 +392,4 @@ supprimer pour « réparer » : Kilo n'a pas de suppression, les corrections se 
 | M5-3 | Sauvegardes | Fichier en clair, chiffrement, copie hors site et conservation à la charge de l'exploitant |
 | M5-4 | Jeu d'essai | Seulement sur un magasin vide, journalisé, magasin marqué « d'essai » |
 | M5-8 | Comptes d'essai | PIN de démonstration publics (dépôt et runbook), à changer avant tout usage réel |
+| M6-6 | HTTP sur le réseau du magasin | HTTP clair accepté vers adresses privées, lien local et `.local` ; HTTP public refusé ; réseau de confiance uniquement, HTTPS par reverse proxy recommandé |

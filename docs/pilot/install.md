@@ -174,6 +174,8 @@ Setup token (one time, keep it private): <le code d'installation>
 - Après 5 codes erronés, le serveur refuse les essais suivants pendant quelques minutes.
 - **L'adresse** à saisir dans l'application est celle de la ligne « Server address to enter » (adresse de base,
   sans `/setup`). L'installateur est un écran de l'application Kilo (« Installer le serveur du magasin »).
+  Sur les autres caisses, saisissez cette adresse réseau du serveur (par exemple `http://192.168.1.20:3000`) ;
+  `localhost` ne désigne que le poste du serveur lui-même.
 
 Vérification rapide, depuis n'importe quelle machine du réseau :
 
@@ -181,6 +183,12 @@ Vérification rapide, depuis n'importe quelle machine du réseau :
 curl http://<adresse du serveur>:3000/setup/status
 # {"configured":false,"version":"0.6.0","setupTokenRequired":true}
 ```
+
+**Pare-feu Windows.** Si le serveur tourne sous Windows, le premier démarrage affiche une demande du pare-feu pour
+`node.exe`. Cochez **« Réseaux privés »** et autorisez l'accès. Le profil du réseau du poste doit être « Privé ». Si
+la demande a été refusée, ou si le profil est « Public », les caisses des autres postes reçoivent « Le serveur ne
+répond pas » alors que `localhost` fonctionne. Dans ce cas, autorisez `node.exe` dans le pare-feu Windows, ou passez
+le réseau du magasin en « Privé ».
 
 ## 6. L'installateur guidé, étape par étape
 
@@ -280,10 +288,16 @@ corrigez, puis relancez.
 
 ## 11. Reverse proxy et `KILO_TRUST_PROXY`
 
-Les caisses refusent une adresse `http://` autre que `localhost` (message « Adresse non sécurisée : utilisez https »).
-Sur le réseau du magasin, pour que les caisses joignent le serveur autrement que par `localhost`, placez un reverse
-proxy qui fournit le HTTPS (nginx, Caddy, Traefik...) devant le port 3000. La configuration du proxy dépend du
-produit choisi et n'est pas couverte ici ; elle doit transmettre l'en-tête `X-Forwarded-For`.
+Les caisses acceptent `http://` vers un serveur du réseau local du magasin : adresse privée (`10.x`, `172.16.x` à
+`172.31.x`, `192.168.x`), lien local (`169.254.x`) ou nom `.local`. Elles refusent `http://` vers une adresse publique
+(message « Adresse non sécurisée : utilisez https »).
+
+**Décision provisoire (M6-6), réseau de confiance uniquement.** Entre les caisses et le serveur, le trafic en HTTP
+n'est pas chiffré : les jetons et les données circulent en clair sur le réseau. Cela n'est acceptable que sur un
+réseau local maîtrisé, sans Wi-Fi ouvert ni appareil inconnu. Pour chiffrer ce trafic, placez devant le port 3000 un
+reverse proxy qui fournit le HTTPS (nginx, Caddy, Traefik...). C'est recommandé : les caisses saisissent alors
+l'adresse `https://` du proxy. La configuration du proxy dépend du produit choisi et n'est pas couverte ici ; elle
+doit transmettre l'en-tête `X-Forwarded-For`.
 
 Dans ce cas, démarrez le serveur avec `KILO_TRUST_PROXY` :
 
