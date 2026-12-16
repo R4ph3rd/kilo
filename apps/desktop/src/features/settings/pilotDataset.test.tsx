@@ -8,7 +8,7 @@ import { CASHIER, makeRig, renderPos } from '../../test/pos';
 import { CLOCK, makeStore, renderApp, seedKilo } from '../../test/helpers';
 import { MANAGER } from '../../test/helpers';
 import { ServicesProvider, useServices } from '../../app/services';
-import { mondayOf } from './TrialDatasetPanel';
+import { mondayOf, TrialDatasetPanel } from './TrialDatasetPanel';
 
 const fixtures = vi.hoisted(() => ({ fail: false, corrupt: false }));
 
@@ -185,6 +185,103 @@ function Probe() {
   }, [kilo, setClockOverride]);
   return null;
 }
+
+describe('trial load blocking and accounts', () => {
+  const confirmLoad = async (user: ReturnType<typeof userEvent.setup>) => {
+    const panel = within(await screen.findByTestId('trial-panel'));
+    await user.click(panel.getByRole('button', { name: t('trial.load') }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: t('trial.confirm.action'),
+      }),
+    );
+  };
+
+  it('covers the app with a non-dismissable dialog during the load, then lists the accounts', async () => {
+    const user = userEvent.setup();
+    const { container } = renderApp(makeStore(), 'settings');
+    await confirmLoad(user);
+    const blocker = await screen.findByTestId('trial-blocker');
+    expect(blocker).toHaveAttribute('role', 'dialog');
+    expect(screen.getByText(/Chargement en cours/)).toBeInTheDocument();
+    // the rest of the document (navigation, till) is inert, Escape and the buttons do nothing
+    expect(container).toHaveAttribute('inert');
+    expect(within(blocker).getAllByRole('button')).toHaveLength(2);
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('trial-blocker')).toBeInTheDocument();
+    // after the load: unblocked, accounts and notice shown
+    await waitFor(() => expect(screen.queryByTestId('trial-blocker')).toBeNull(), waitUi);
+    expect(container).not.toHaveAttribute('inert');
+    expect(await screen.findByTestId('provisional-m58')).toBeInTheDocument();
+    for (const [name, pin] of [
+      ['Alex Gérant', '482913'],
+      ['Sam Caisse', '275846'],
+      ['Lou Caisse', '630519'],
+    ] as const) {
+      const row = within(screen.getByTestId('trial-panel')).getByText(name).closest('tr')!;
+      expect(within(row).getByText(pin)).toBeInTheDocument();
+    }
+    expect(
+      within(screen.getByTestId('trial-panel')).getByText(t('auth.role.manager')),
+    ).toBeInTheDocument();
+  }, 120000);
+
+  it('unblocks and clears the dataset clock after a failure', async () => {
+    fixtures.corrupt = true;
+    const user = userEvent.setup();
+    const { container } = renderApp(makeStore(), 'settings');
+    await confirmLoad(user);
+    expect(
+      await screen.findByText(/n’a pas pu être chargé/, undefined, waitUi),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('trial-blocker')).toBeNull();
+    expect(container).not.toHaveAttribute('inert');
+    expect(screen.queryByTestId('provisional-m58')).toBeNull();
+  }, 120000);
+});
+
+describe('clock after the trial load', () => {
+  const stampedAfter = async (corrupt: boolean) => {
+    fixtures.corrupt = corrupt;
+    const user = userEvent.setup();
+    const store = makeStore();
+    const grabbed: { kilo?: ReturnType<typeof useServices>['kilo'] } = {};
+    const Grab = () => {
+      const { kilo } = useServices();
+      useEffect(() => {
+        grabbed.kilo = kilo;
+      }, [kilo]);
+      return null;
+    };
+    render(
+      <ServicesProvider store={store} clock={CLOCK} initialUser={MANAGER} device={store.deviceId}>
+        <Grab />
+        <TrialDatasetPanel />
+      </ServicesProvider>,
+    );
+    const panel = within(await screen.findByTestId('trial-panel'));
+    await user.click(panel.getByRole('button', { name: t('trial.load') }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: t('trial.confirm.action'),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('trial-blocker')).toBeNull(), waitUi);
+    await screen.findByText(corrupt ? /n’a pas pu/ : /Jeu d’essai chargé/, undefined, waitUi);
+    const k = grabbed.kilo!;
+    const productId = [...(await k.state()).products.keys()][0]!;
+    await k.setManualPrice(productId, 40_000_000);
+    return [...(await k.state()).snapshots.values()].at(-1)!.at;
+  };
+
+  it('is the real clock again after a success', async () => {
+    expect(await stampedAfter(false)).toBe(CLOCK());
+  }, 120000);
+
+  it('is the real clock again after a failure', async () => {
+    expect(await stampedAfter(true)).toBe(CLOCK());
+  }, 120000);
+});
 
 describe('store clock override', () => {
   it('stamps commands with the dataset time, then goes back to the store clock', async () => {

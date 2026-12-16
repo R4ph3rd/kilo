@@ -1,14 +1,16 @@
 import {
   Banner,
   Button,
+  DataTable,
   Dialog,
   Panel,
   ProvisionalNotice,
   SegmentedControl,
   Stack,
 } from '@kilo/design-system';
-import { loadPilotDataset, type Kilo, type KiloState } from '@kilo/db';
-import { useState } from 'react';
+import { loadPilotDataset, type Kilo, type KiloState, type PilotDataset } from '@kilo/db';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
@@ -50,8 +52,46 @@ type Phase =
   | { name: 'idle' }
   | { name: 'asking' }
   | { name: 'loading'; done: number; total: number }
-  | { name: 'done'; tickets: number; deliveries: number; closures: number }
+  | {
+      name: 'done';
+      tickets: number;
+      deliveries: number;
+      closures: number;
+      accounts: PilotDataset['users'];
+    }
   | { name: 'failed'; reason: string };
+
+/**
+ * Modal, non-dismissable progress dialog. It is portalled out of the app tree and the rest of the
+ * document is made inert for its lifetime: navigation, scanner focus and the till are unreachable.
+ */
+function LoadBlocker({ done, total }: { done: number; total: number }) {
+  const [host] = useState(() => document.createElement('div'));
+  useEffect(() => {
+    const blocked = Array.from(document.body.children).filter((el) => !el.hasAttribute('inert'));
+    for (const el of blocked) el.setAttribute('inert', '');
+    document.body.appendChild(host);
+    return () => {
+      host.remove();
+      for (const el of blocked) el.removeAttribute('inert');
+    };
+  }, [host]);
+  return createPortal(
+    <Dialog
+      title={t('trial.progress.title')}
+      confirmLabel={t('trial.progress.wait')}
+      cancelLabel={t('trial.progress.wait')}
+      confirmDisabled
+      data-testid="trial-blocker"
+    >
+      <Banner
+        tone="info"
+        title={total > 0 ? t('trial.progress', { done, total }) : t('trial.progress.setup')}
+      />
+    </Dialog>,
+    host,
+  );
+}
 
 /** Réglages, manager: loads a pilot dataset into an empty store (« magasin d'essai », M5-4). */
 export function TrialDatasetPanel() {
@@ -79,6 +119,7 @@ export function TrialDatasetPanel() {
         tickets: result.tickets,
         deliveries: result.deliveries,
         closures: result.closures,
+        accounts: dataset.users,
       });
     } catch (e) {
       setPhase({ name: 'failed', reason: errorMessage(e) });
@@ -112,18 +153,33 @@ export function TrialDatasetPanel() {
             })}
           />
         )}
+        {phase.name === 'done' && (
+          <>
+            <ProvisionalNotice
+              compact
+              title={t('provisional.title')}
+              tag={t('provisional.tag')}
+              data-testid="provisional-m58"
+            >
+              {t('provisional.m58')}
+            </ProvisionalNotice>
+            <DataTable
+              caption={t('trial.accounts.title')}
+              columns={[
+                { key: 'name', label: t('trial.accounts.name') },
+                { key: 'role', label: t('trial.accounts.role') },
+                { key: 'pin', label: t('trial.accounts.pin') },
+              ]}
+              rows={phase.accounts.map((u) => ({
+                name: u.name,
+                role: t(`auth.role.${u.role}`),
+                pin: u.pin,
+              }))}
+            />
+          </>
+        )}
         {phase.name === 'failed' && (
           <Banner tone="danger" title={t('trial.failed', { reason: phase.reason })} />
-        )}
-        {loading && (
-          <Banner
-            tone="info"
-            title={
-              phase.total > 0
-                ? t('trial.progress', { done: phase.done, total: phase.total })
-                : t('trial.progress.setup')
-            }
-          />
         )}
         {!trial.trial && trial.empty && phase.name !== 'done' && (
           <>
@@ -148,6 +204,7 @@ export function TrialDatasetPanel() {
           <small className="caption">{t('trial.notEmpty')}</small>
         )}
       </Stack>
+      {phase.name === 'loading' && <LoadBlocker done={phase.done} total={phase.total} />}
       {phase.name === 'asking' && (
         <Dialog
           title={t('trial.confirm.title', { kind: t(`trial.kind.${kind}`) })}
