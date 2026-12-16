@@ -30,7 +30,8 @@ export type KiloErrorCode =
   | 'already_closed'
   | 'months_not_closed'
   | 'period_not_ended'
-  | 'signer_required';
+  | 'signer_required'
+  | 'store_not_empty';
 
 export class KiloError extends Error {
   constructor(

@@ -61,6 +61,13 @@ export interface TicketCopyRecord {
   eventId: Id;
 }
 
+/**
+ * Settings key of the trial-store flag (« magasin d'essai »). Written once by the pilot dataset
+ * loader (K-PLT-057); its value names the dataset. The write is journaled in the JET
+ * (`settings_changed`) like any setting.
+ */
+export const TRIAL_STORE_KEY = 'store.trial';
+
 /** One entry of the technical events journal (`tech.event`). */
 export interface TechRecord {
   eventId: Id;
@@ -323,6 +330,12 @@ export class KiloState {
    * state fields invalidates it too (see `projectionVersion`).
    */
   static readonly PROJECTION_VERSION = 1;
+
+  /** True on a store loaded with a pilot dataset (« magasin d'essai »). Derived from settings. */
+  get trialStore(): boolean {
+    const v = this.settings.get(TRIAL_STORE_KEY);
+    return typeof v === 'string' && v !== '';
+  }
 
   /** Own data of the projection, structured-cloneable (Maps and Sets), without the prototype. */
   toSnapshot(): object {
