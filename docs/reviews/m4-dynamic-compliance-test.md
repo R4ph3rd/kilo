@@ -78,3 +78,7 @@ Golden vectors: pricing (116), scoring (134), closing (22) and checkout (87) reg
 Audit timing: the simulated month (6,000 tickets) audits in 3.3 s alone against a 5 s budget; it exceeded 5 s while several agents ran test suites in parallel. Watch it in CI.
 
 Fix tasks merged: K-POS-026, K-POS-027, K-PLT-048, K-PLT-049, K-PLT-050, K-PLT-050b (Retours and Clôture also locked without a signing key), K-PLT-051, K-PLT-052, K-PLT-053; module docs updated (F10).
+
+## Rerun after review round 2 fixes (K-PLT-054, K-POS-028)
+
+Orchestrator run on the merged branch: typecheck, lint, format clean; core 645; design-system 372; db 447 + 1 ENV skip; server 262 (PostgreSQL, migration 0005); desktop 289 (twice in a row); analytics pytest 147; build OK; verify-archive smoke exit 2; e2e 25 passed.
