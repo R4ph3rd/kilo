@@ -2,6 +2,12 @@ import { Button, Inline, Panel, ProvisionalNotice, Stack } from '@kilo/design-sy
 import { useState } from 'react';
 import { BUILD_INFO, SOFTWARE_VERSION } from '../../app/version';
 import { t } from '../../i18n';
+import { frDate } from '../../lib/format';
+
+/** A full instant is shown as its Europe/Paris day; a bare day (older builds) is kept as is. */
+function buildDay(date: string): string {
+  return date.includes('T') ? frDate(date) : date;
+}
 
 /** Réglages « À propos »: version, channel, build and release notes address. Every role. */
 export function AboutPanel({ build: info = BUILD_INFO }: { build?: typeof BUILD_INFO } = {}) {
@@ -18,7 +24,7 @@ export function AboutPanel({ build: info = BUILD_INFO }: { build?: typeof BUILD_
   const build =
     info.date || info.commit
       ? t('about.build.value', {
-          date: info.date ?? '–',
+          date: info.date ? buildDay(info.date) : '–',
           commit: info.commit ?? '–',
         })
       : t('about.build.unknown');

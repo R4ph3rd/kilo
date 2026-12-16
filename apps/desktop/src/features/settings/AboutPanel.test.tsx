@@ -11,7 +11,7 @@ describe('À propos', () => {
     render(<AboutPanel build={{ date: null, commit: null }} />);
     expect(screen.getByTestId('about-version')).toHaveTextContent(SOFTWARE_VERSION);
     expect(within(screen.getByTestId('about-details')).getByText('pilote')).toBeInTheDocument();
-    // no build info injected under vitest: the safe fallback shows
+    // no build info passed in: the safe fallback shows
     expect(screen.getByTestId('about-build')).toHaveTextContent(t('about.build.unknown'));
     expect(screen.getByTestId('provisional-about')).toHaveTextContent('APK de débogage');
     expect(screen.getByTestId('provisional-about')).toHaveTextContent('simulateur');
@@ -23,6 +23,12 @@ describe('À propos', () => {
   it('shows the injected build date and short commit', () => {
     render(<AboutPanel build={{ date: '2026-12-16', commit: 'abc1234' }} />);
     expect(screen.getByTestId('about-build')).toHaveTextContent('2026-12-16, commit abc1234');
+  });
+
+  it('shows a build instant as its Europe/Paris day', () => {
+    // 23:30 UTC on 15 December is already 16 December in Paris
+    render(<AboutPanel build={{ date: '2026-12-15T23:30:00.000Z', commit: 'abc1234' }} />);
+    expect(screen.getByTestId('about-build')).toHaveTextContent('16/12/2026, commit abc1234');
   });
 
   it('copies the release notes address', async () => {
