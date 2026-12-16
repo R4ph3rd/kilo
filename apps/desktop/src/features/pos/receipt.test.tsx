@@ -103,7 +103,8 @@ describe('buildTicketDocument', () => {
     expect(d.ticketNumber).toBe('7');
   });
   it('still builds with missing mentions', () => {
-    const d = buildTicketDocument(sale(), names, storeProfile({}), label);
+    const p = storeProfile({ 'store.name': 'Épicerie du Marché' });
+    const d = buildTicketDocument(sale(), names, p, label);
     expect(d.header).toEqual({ name: 'Épicerie du Marché', addressLines: [] });
     expect(d.footer).toBeUndefined();
     expect(missingMentions(storeProfile({}))).toEqual(['name', 'address', 'siret', 'vatNumber']);

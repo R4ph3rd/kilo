@@ -23,7 +23,6 @@ import {
   milliUnits,
   newId,
 } from '@kilo/core';
-import { t } from '../../i18n';
 import { type CatalogueItem, type Kilo } from '@kilo/db';
 import { type ReceiptDocument, type StoreProfile } from './receipt';
 
@@ -316,7 +315,7 @@ export function buildTicketDocument(
     ticketNumber: String(sale.ticketNumber ?? ''),
     issuedAt: sale.at,
     header: {
-      name: store.name !== '' ? store.name : t('app.store'),
+      name: store.name,
       addressLines:
         store.address === ''
           ? []

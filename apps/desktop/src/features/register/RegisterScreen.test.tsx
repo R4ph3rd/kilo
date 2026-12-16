@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
 import { todayParis } from '../../lib/format';
 import { seedDelivered } from '../../test/delivered';
-import { makeStore, renderApp, seedKilo } from '../../test/helpers';
+import { createKilo } from '@kilo/db';
+import { CLOCK, makeStore, renderApp, seedKilo } from '../../test/helpers';
 
 const download = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/download', () => ({ downloadText: download }));
@@ -150,7 +151,11 @@ describe('Register screen', () => {
     await seedDelivered(kilo);
     const lots = await kilo.queries.register({});
     const bin = await kilo.createContainer({ code: 'BIN1' });
-    await kilo.fillContainer({ containerId: bin.id, lotId: lotOf(lots, 'LOT1'), qty: 5_000 });
+    await createKilo({ store, clock: CLOCK, actor: 'recv', role: 'receiver' }).fillContainer({
+      containerId: bin.id,
+      lotId: lotOf(lots, 'LOT1'),
+      qty: 5_000,
+    });
     const user = userEvent.setup();
     renderApp(store, 'register');
     await user.click(await screen.findByRole('cell', { name: 'LOT1' }));
