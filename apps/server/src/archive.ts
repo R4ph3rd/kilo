@@ -84,8 +84,7 @@ export async function ensureMonthArchive(
   const existing = await repo.findArchive(storeId, month, closure.deviceId);
   if (existing) return existing;
 
-  const byDevice = await repo.byDevice(storeId);
-  const own = byDevice.get(closure.deviceId) ?? [];
+  const own = await repo.deviceEvents(storeId, closure.deviceId);
   const events = selectArchiveEvents(new Map([[closure.deviceId, own]]), month, {
     deviceId: closure.deviceId,
     seq: closure.seq,

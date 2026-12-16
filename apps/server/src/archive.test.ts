@@ -213,6 +213,25 @@ describeRepos('monthly archive', () => {
     expect((list.json() as { archives: unknown[] }).archives).toHaveLength(1);
   });
 
+  it('builds an archive from the closing device events only (R2-F2)', async () => {
+    const { repository, push } = await setup();
+    await push(chain);
+    const spy = vi.spyOn(repository, 'byDevice');
+    const deviceSpy = vi.spyOn(repository, 'deviceEvents');
+    const closure = chain.find((e) => e.type === 'month.closed') as MonthClosedEvent;
+    await ensureMonthArchive(
+      repository,
+      'S',
+      { ...closure, payload: { ...closure.payload, month: '2026-04' } },
+      {
+        now: () => NOW,
+        softwareVersion: 'x',
+      },
+    ).catch(() => undefined);
+    expect(spy).not.toHaveBeenCalled();
+    expect(deviceSpy).toHaveBeenCalledWith('S', 'A');
+  });
+
   it('downloads one ndjson file, manifest first; 404 when none; auth is enforced', async () => {
     const { app, push } = await setup();
     await push(chain);
@@ -614,7 +633,11 @@ describe.skipIf(!TEST_DATABASE_URL)('archive tables are append-only [postgres]',
         `${manifest}\n{}\n`,
       ]);
       const res = await runMigrations(pool);
-      expect(res.applied).toEqual(['0004_device_archives.sql']);
+      expect(res.applied).toEqual(['0004_device_archives.sql', '0005_month_closed_index.sql']);
+      const idx = await pool.query(
+        "SELECT 1 FROM pg_indexes WHERE indexname = 'events_month_closed_idx'",
+      );
+      expect(idx.rowCount).toBeGreaterThan(0);
       const { rows } = await pool.query(
         'SELECT store_id, device_id, month, manifest_signature FROM device_month_archives',
       );

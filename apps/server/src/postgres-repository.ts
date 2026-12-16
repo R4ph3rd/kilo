@@ -322,6 +322,14 @@ export class PostgresRepository implements ServerEventRepository {
     return rows.map((r) => r.event);
   }
 
+  async deviceEvents(storeId: string, deviceId: string): Promise<KiloEvent[]> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      'SELECT event FROM events WHERE store_id = $1 AND device_id = $2 ORDER BY seq',
+      [storeId, deviceId],
+    );
+    return rows.map((r) => r.event);
+  }
+
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {
     const { rows } = await this.pool.query<{ device_id: string; event: KiloEvent }>(
       'SELECT device_id, event FROM events WHERE store_id = $1 ORDER BY device_id, seq',

@@ -53,6 +53,16 @@ describeRepos('repository contract', () => {
     expect(by.get('A')!.map((e) => e.seq)).toEqual([1, 2, 3]);
   });
 
+  it('returns the events of one device only, in seq order', async () => {
+    const repo = await newRepo();
+    const a = await makeChain('A', 3);
+    await repo.addAll('S', [a[2]!, a[0]!, a[1]!]);
+    await repo.addAll('S', await makeChain('B', 2));
+    expect((await repo.deviceEvents('S', 'A')).map((e) => e.seq)).toEqual([1, 2, 3]);
+    expect(await repo.deviceEvents('S', 'Z')).toEqual([]);
+    expect(await repo.deviceEvents('other', 'A')).toEqual([]);
+  });
+
   it('serialises withDeviceLock tasks of the same device', async () => {
     const repo = await newRepo();
     const order: string[] = [];
