@@ -5,7 +5,7 @@
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
 - M4 Dynamic register and compliance: DONE. Review round 4 APPROVE; human packet `docs/reviews/m4-dynamic-compliance-human-packet.md` (15 fiscal questions open); merged to the working branch and main (main CI run 49786506359 green, 6 jobs). Next: M5.
-- M5 Pilot readiness: IN_REVIEW. All tasks merged on `kilo/m5-pilot` (1af1c4e); full verify green (e2e 29); review round 1 running.
+- M5 Pilot readiness: IN_REVIEW. All tasks merged on `kilo/m5-pilot` (1af1c4e); full verify green (e2e 29); review round 1 CHANGES_REQUESTED (`docs/reviews/m5-pilot-round-1.md`); fix wave K-PLT-067 to 070 running.
 - Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
 - Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
 - Human rule (2026-12-16, git): every merge the orchestrator makes (task branch into a feature branch, feature branch into the working branch, working branch into main) is made under the human's GitHub profile: `git -c user.name=R4ph3rd -c user.email=43202876+R4ph3rd@users.noreply.github.com merge --no-ff ...` (GitHub no-reply address, never the private email). Task commits by agents keep their own identity.
@@ -136,3 +136,7 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-065 | backend-builder | sonnet | DONE (fde97e5) |
 | K-PLT-063b | backend-builder | haiku | DONE (31a9010) |
 | K-PLT-066 | backend-builder | sonnet | DONE (69141d7) |
+| K-PLT-067 | build-agent | sonnet | TODO |
+| K-PLT-068 | backend-builder | sonnet | TODO |
+| K-PLT-069 | frontend-builder | sonnet | TODO |
+| K-PLT-070 | build-agent | haiku | TODO |

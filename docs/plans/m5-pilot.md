@@ -119,6 +119,10 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | K-PLT-065 | platform | backend-builder | sonnet | K-PLT-062 | backup and restore read the server config and use the owner account; restore refuses when roles are missing; setup console message; portable start scripts |
 | K-PLT-063b | platform | backend-builder | haiku | K-PLT-063 | `KILO_SOFTWARE_VERSION` and packages/db version 0.5.0; `pnpm --filter @kilo/db test` green |
 | K-PLT-066 | platform | backend-builder | sonnet | K-PLT-061b | CORS on the server for the app shells and configured origins; e2e passes without the CORS shim |
+| K-PLT-067 | platform | build-agent | sonnet | review R1-F1 | CI e2e job has PostgreSQL and the test URLs; CI log shows M5 test C passed and test B ran backup and restore |
+| K-PLT-068 | platform | backend-builder | sonnet | review R1-F2, F3, F4 | negative test of the append-only check; privileged or admin roles refused in recommended mode; restore replays grants for the configured app account |
+| K-PLT-069 | platform | frontend-builder | sonnet | review R1-F6 (and M5-8 hint) | blocking progress dialog while the trial loads; clock restored after success and failure; trial accounts shown after the load |
+| K-PLT-070 | platform | build-agent | haiku | review R1-F5, F7 | runbook §9 with the real labels and the trial accounts |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
 ## Waves
