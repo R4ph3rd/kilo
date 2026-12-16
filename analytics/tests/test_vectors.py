@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from kilo_analytics import vectors
 from kilo_analytics.pricing import compute_from_inputs
-from kilo_analytics.scoring import score_products
+from kilo_analytics.scoring import low_stock_flags, score_products, tiles
 
 
 def test_counts_and_fields():
@@ -48,7 +48,12 @@ def test_committed_fixtures_match_oracle():
         exp = {k: v for k, v in c["expected"].items() if k != "minimum_price_ttc"}
         assert compute_from_inputs(c["inputs"]) == exp
     for c in json.loads((root / "scoring_vectors.json").read_text()):
-        assert score_products(c["inputs"]) == c["expected"]
+        if c.get("kind") == "low_stock":
+            assert low_stock_flags(c["inputs"]) == c["expected"]
+        elif c.get("kind") == "reason":
+            assert tiles(c["inputs"]) == c["expected"]
+        else:
+            assert score_products(c["inputs"]) == c["expected"]
 
 
 def test_pricing_margin_never_below_target_in_vectors():
