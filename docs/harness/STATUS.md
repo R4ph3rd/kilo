@@ -148,7 +148,7 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | ID | Owner | Model | State |
 | --- | --- | --- | --- |
 | K-DSY-017 | design-system-agent | sonnet | DONE (557339b) |
-| K-PLT-072 | backend-builder | sonnet | TODO |
+| K-PLT-072 | backend-builder | sonnet | DONE (98e02d0) |
 | K-PLT-073 | backend-builder | sonnet | TODO |
 | K-PLT-074 | build-agent | sonnet | TODO |
 | K-PLT-075 | frontend-builder | sonnet | TODO |
