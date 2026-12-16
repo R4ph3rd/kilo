@@ -154,6 +154,14 @@ describe('Vente', () => {
     await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
     if (layout === 'weight')
       await user.click(screen.getByRole('button', { name: t('pos.labels.layout.weight') }));
+    // The item code and the layout are saved asynchronously: wait for both to be stored before
+    // leaving the screen, or the scan below can run against the previous layout (K-PLT-071).
+    await waitFor(async () =>
+      expect(await rig.kilo.queries.productByItemCode('12345')).toMatchObject({
+        id: rig.seed.tomates,
+      }),
+    );
+    if (layout === 'weight') await screen.findByText(t('pos.labels.layoutSaved'));
     unmount();
     renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
