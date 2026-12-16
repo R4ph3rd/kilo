@@ -13,7 +13,8 @@ The spec's six phases map to six milestones. Phase 0 is partly field work (store
 | M2 | Checkout: unit, weight, tare, free amount, weighed-label scan, ticket, payments, FEFO, offline, hold, return, discount, Z closing | 2 | `docs/plans/m2-checkout.md` | A replayed day of sales with zero cash gap; 4 h offline loses no sale | TODO |
 | M3 | Pricing and labels: price engine, rule hierarchy, floor, price review queue, three label templates, print queue, snapshots | 3 | `docs/plans/m3-pricing-labels.md` | Real margin ≥ target after rounding on 50+ golden vectors | DONE |
 | M4 | Dynamic register and compliance: scores, zones, stock rules, grid stability, closures, archive, chain audit, register export, NF525 requirements | 4 | `docs/plans/m4-dynamic-compliance.md` | Property test: grid never changes during an open ticket; chain audit passes | DONE |
-| M5 | Pilot readiness: synthetic store data, acceptance scenarios end to end, backup restore, pilot runbook, guided server installer (two-account database setup recommended, custom install possible) | 5 | `docs/plans/m5-pilot.md` | Cross-cutting acceptance criteria of the spec automated | IN_PROGRESS |
+| M5 | Pilot readiness: synthetic store data, acceptance scenarios end to end, backup restore, pilot runbook, guided server installer (two-account database setup recommended, custom install possible) | 5 | `docs/plans/m5-pilot.md` | Cross-cutting acceptance criteria of the spec automated | DONE |
+| M6 | First release: release workflow on a version tag publishing a GitHub Release with the Windows, web, Android and iOS builds and a packaged server, changelog, version and channel shown in the app, download links in the install guide, M5 review leftovers and design-system polish | 6 | `docs/plans/m6-release.md` | A published GitHub Release whose assets install and pair with a server installed from the same release | TODO |
 
 ## Decisions taken to unblock the build (to confirm by the human)
 

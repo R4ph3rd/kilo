@@ -3,7 +3,7 @@
 - Slug: m5-pilot
 - Date: 2026-12-16
 - Branch: kilo/m5-pilot
-- Status: APPROVED (human, 2026-12-16: "Go for next milestone"; fiscal and security questions deferred)
+- Status: DONE (review round 2 APPROVE, 2026-12-16)
 
 ## Goal
 
@@ -126,7 +126,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | K-PLT-071 | platform | frontend-builder | sonnet | CI run 49841338162 | flaky desktop tests (outdatedLabel, SaleScreen weighed label, LabelsScreen print queue) made deterministic; 5 consecutive full runs green |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
-Deferred to M6 (UX polish, not blocking): a blocking `Dialog` variant without action buttons and a `ProgressBar` in the design system, then the trial load dialog uses them (today two disabled « Patientez » buttons and text progress); a shared app-blocking mechanism if other long operations appear.
+Deferred to M6 (UX polish and review round 2 leftovers, not blocking): a blocking `Dialog` variant without action buttons and a `ProgressBar` in the design system, then the trial load dialog uses them (today two « Patientez » buttons, one disabled and one focusable that does nothing, and text progress), runbook §9 updated to match (R2-F1); restore says so when it falls back to `kilo_app` (R2-F2); the trial blocker also stops global key listeners and nodes added during the load (R2-F3); `roleRefusals` fails closed or documents why open is safe (R2-F4); a shared app-blocking mechanism if other long operations appear.
 
 ## Waves
 
