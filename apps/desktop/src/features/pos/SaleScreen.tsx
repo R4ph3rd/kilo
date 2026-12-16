@@ -173,7 +173,12 @@ export function SaleScreen() {
   const order = stableOrder(open ? frozen : null, naturalIds);
 
   // Same rule for the dynamic zone: a grid recomputed while a ticket is open is applied after it.
-  const liveGrid = useMemo(() => data?.grid?.tiles ?? [], [data]);
+  // Invariant 8: out-of-stock tiles are removed from the live grid BEFORE it is frozen, so the grid
+  // frozen at ticket open never brings back a product that ran out through synced events.
+  const liveGrid = useMemo(() => {
+    const stock = new Map((data?.items ?? []).map((i) => [i.product.id, i.stockState]));
+    return (data?.grid?.tiles ?? []).filter((g) => stock.get(g.productId) !== 'out');
+  }, [data]);
   const [frozenGrid, setFrozenGrid] = useState<GridTile[] | null>(null);
   const nextFrozenGrid = freezeGrid(frozenGrid, open && !!data, liveGrid);
   if (nextFrozenGrid !== frozenGrid) setFrozenGrid(nextFrozenGrid);
@@ -486,11 +491,10 @@ export function SaleScreen() {
     .join(', ');
   const weighItem = weighId ? byId.get(weighId) : undefined;
 
-  // Invariant 8 for every source of stock change (events synced from another register too): with
-  // no ticket open, a live tile whose product is out of stock leaves the zone; the others keep
-  // their order. An open ticket keeps its frozen grid (invariant 7), the tile greyed « Rupture ».
+  // Invariant 8 for every source of stock change (events synced from another register too): the
+  // live grid is filtered before freezing (see liveGrid). A product that runs out during an open
+  // ticket keeps its frozen slot, greyed « Rupture », until the ticket ends (invariant 7).
   const dynamic = dynamicTiles
-    .filter((g) => open || byId.get(g.productId)?.stockState !== 'out')
     .map((g) => ({ g, item: byId.get(g.productId) }))
     .filter((x): x is { g: GridTile; item: NonNullable<typeof x.item> } => !!x.item?.price);
 

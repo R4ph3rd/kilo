@@ -281,3 +281,68 @@ describe('Property: grid view and recompute', () => {
     }
   });
 });
+
+describe('Zone dynamique, split depletion (R3-F1, R3-F2)', () => {
+  /** Two registers each remove half of the stock: neither writes a grid.computed. */
+  async function splitDeplete(productId: string) {
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
+    await other.importRemote(await rig.store.all());
+    const otherKilo = managerKilo(other);
+    const total = (await rig.kilo.queries.stockByProduct()).find((p) => p.productId === productId)!
+      .quantity;
+    const half = Math.floor(total / 2);
+    await otherKilo.recordInventory({ productId, countedQty: total - half });
+    await act(async () => {
+      await rig.kilo.recordInventory({ productId, countedQty: half });
+    });
+    const known = new Set((await rig.store.all()).map((e) => e.id));
+    const fresh = (await other.all()).filter((e) => !known.has(e.id));
+    expect(fresh.map((e) => e.type)).not.toContain('grid.computed');
+    await act(async () => {
+      await rig.store.importRemote(fresh);
+    });
+    const grid = (await rig.kilo.queries.currentGrid())!;
+    expect(grid.tiles.some((g) => g.productId === productId)).toBe(true);
+  }
+
+  it('(a) drops the tile with no ticket open', async () => {
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await dyn(rig.seed.tomates);
+    const before = dynIds(zone);
+    await splitDeplete(rig.seed.tomates);
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.tomates}`));
+    expect(dynIds(zone)).toEqual(before.filter((id) => id !== `dyn-${rig.seed.tomates}`));
+  });
+
+  it('(b) keeps the tile absent and the order unchanged when a ticket opens', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await dyn(rig.seed.tomates);
+    await splitDeplete(rig.seed.tomates);
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.tomates}`));
+    const hidden = dynIds(zone);
+    await user.click(screen.getByTestId(`dyn-${rig.seed.lentilles}`));
+    await within(screen.getByTestId('ticket-panel')).findByText('Lentilles vertes 500 g');
+    expect(screen.queryByTestId(`dyn-${rig.seed.tomates}`)).toBeNull();
+    expect(dynIds(zone)).toEqual(hidden);
+  });
+
+  it('(c) keeps the tile in place, greyed, while a ticket is open, until it is held', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await dyn(rig.seed.tomates);
+    const before = dynIds(zone);
+    await user.click(await dyn(rig.seed.lentilles));
+    await splitDeplete(rig.seed.tomates);
+    const el = await dyn(rig.seed.tomates);
+    await waitFor(() => expect(el.dataset.stock).toBe('out'));
+    expect(dynIds(zone)).toEqual(before);
+    await user.click(
+      within(screen.getByTestId('ticket-panel')).getByRole('button', { name: /En attente/ }),
+    );
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.tomates}`));
+  });
+});
