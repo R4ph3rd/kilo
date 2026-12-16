@@ -94,6 +94,8 @@ export interface ServerEventRepository extends DeviceRegistry, ArchiveStore {
   withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T>;
   /** Every event of a store, grouped by device and sorted by seq. */
   byDevice(storeId: string): Promise<Map<string, KiloEvent[]>>;
+  /** The events of one device of a store, sorted by seq. */
+  deviceEvents(storeId: string, deviceId: string): Promise<KiloEvent[]>;
   /** Every `month.closed` event of the store, in server order. */
   monthClosures(storeId: string): Promise<KiloEvent[]>;
 }
@@ -261,6 +263,13 @@ export class MemoryServerEventRepository implements ServerEventRepository {
     return this.log
       .filter((r) => r.storeId === storeId && r.event.type === 'month.closed')
       .map((r) => structuredClone(r.event));
+  }
+
+  async deviceEvents(storeId: string, deviceId: string): Promise<KiloEvent[]> {
+    return this.log
+      .filter((r) => r.storeId === storeId && r.event.deviceId === deviceId)
+      .map((r) => structuredClone(r.event))
+      .sort((a, b) => a.seq - b.seq);
   }
 
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {

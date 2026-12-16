@@ -128,6 +128,40 @@ describe('receipt data and duplicates', () => {
     expect(await kilo.receiptData('nope')).toBeNull();
   });
 
+  it('the root manifest version equals the software version (R2-F4)', () => {
+    const root = JSON.parse(
+      readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
+    );
+    expect(KILO_SOFTWARE_VERSION).toBe(root.version);
+  });
+
+  it('journals a key replacement with both fingerprints, and a first key without entry', async () => {
+    const a = new SimulatedSigner('register-1');
+    const b = new SimulatedSigner('register-2');
+    const p1 = makePos({ start: '2026-03-10T09:00:00.000Z', signer: a });
+    await p1.kilo.reportError('x', 'first command registers the key');
+    expect(await p1.kilo.techJournal({ kind: 'settings_changed' })).toHaveLength(0);
+    const p2 = makePos({ start: '2026-03-10T09:00:00.000Z', signer: b, store: p1.store });
+    await p2.kilo.reportError('x', 'second command, new key');
+    const entries = await p2.kilo.techJournal({ kind: 'settings_changed' });
+    expect(entries).toHaveLength(1);
+    const fp = (s: SimulatedSigner) =>
+      signatureFingerprint(
+        JSON.stringify({
+          crv: s.publicKeyJwk.crv,
+          kty: s.publicKeyJwk.kty,
+          x: s.publicKeyJwk.x,
+          y: s.publicKeyJwk.y,
+        }),
+      );
+    expect(JSON.stringify(entries[0])).toContain(
+      `device key replaced ${await fp(a)} -> ${await fp(b)}`,
+    );
+    // the same key again adds nothing
+    await p2.kilo.reportError('x', 'again');
+    expect(await p2.kilo.techJournal({ kind: 'settings_changed' })).toHaveLength(1);
+  });
+
   it('default version equals the package version', () => {
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     expect(KILO_SOFTWARE_VERSION).toBe(pkg.version);

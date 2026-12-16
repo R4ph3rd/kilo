@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DYNAMIC_PARAMS, type DynamicParams, type EventDraft } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo } from './commands.js';
@@ -340,6 +340,24 @@ describe('grid.computed', () => {
     const grid = (await kilo.queries.currentGrid())!;
     expect(grid.trigger).toBe('stock');
     expect(grid.tiles.map((t) => t.productId)).not.toContain('lent');
+  });
+
+  it('a failed stock recompute keeps the loss and writes a JET error (R2-F5)', async () => {
+    const { kilo, store, ctl } = await setup();
+    await kilo.recomputeGrid('opening');
+    ctl.now = '2026-03-10T09:30:00.000Z';
+    const real = store.append.bind(store);
+    const spy = vi.spyOn(store, 'append').mockImplementation(async (d) => {
+      if (d.type === 'grid.computed') throw new Error('disk full');
+      return real(d);
+    });
+    await kilo.recordLoss({ lotId: 'lent1', qty: 30_000, reason: 'casse' });
+    spy.mockRestore();
+    const events = await store.all();
+    expect(events.some((e) => e.type === 'stock.moved')).toBe(true);
+    const errors = await kilo.techJournal({ kind: 'error' });
+    expect(errors).toHaveLength(1);
+    expect(JSON.stringify(errors[0])).toContain('grid stock recompute failed: disk full');
   });
 
   it('adds no event when the product is not in the grid or keeps stock', async () => {

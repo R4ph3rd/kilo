@@ -12,6 +12,7 @@ import {
   matchScan,
   micros,
   newId,
+  signatureFingerprint,
   validateLine,
   type CodeAlias,
   type CodeType,
@@ -369,8 +370,19 @@ export function createKilo(config: KiloConfig) {
       const g = gridDraft(state, clock(), 'stock', actor);
       const ev = await store.append(g);
       state.apply(ev);
-    } catch {
-      // ignored on purpose
+    } catch (err) {
+      // The sale stays final, but the failure leaves a trace in the JET (R2-F5).
+      try {
+        const msg = err instanceof Error ? err.message : String(err);
+        const ev = await store.append({
+          type: 'tech.event',
+          actor,
+          payload: { kind: 'error', detail: `grid stock recompute failed: ${msg}`.slice(0, 200) },
+        });
+        state.apply(ev);
+      } catch {
+        // the journal write failed too: nothing more can be done here
+      }
     }
   }
 
@@ -390,7 +402,7 @@ export function createKilo(config: KiloConfig) {
       last.y === jwk.y
     )
       return;
-    await emit([
+    const drafts: EventDraft[] = [
       {
         type: 'device.key_registered',
         actor,
@@ -400,7 +412,21 @@ export function createKilo(config: KiloConfig) {
           algorithm: signer.algorithm,
         },
       },
-    ]);
+    ];
+    // FISCAL: a replaced key is journaled (JET), in the same write as the registration.
+    if (last) {
+      const keyPrint = (k: { kty?: unknown; crv?: unknown; x?: unknown; y?: unknown }) =>
+        signatureFingerprint(JSON.stringify({ crv: k.crv, kty: k.kty, x: k.x, y: k.y }));
+      drafts.push({
+        type: 'tech.event',
+        actor,
+        payload: {
+          kind: 'settings_changed',
+          detail: `device key replaced ${await keyPrint(last)} -> ${await keyPrint(jwk)}`,
+        },
+      });
+    }
+    await emit(drafts);
   }
 
   async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
