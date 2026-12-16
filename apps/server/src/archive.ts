@@ -17,11 +17,28 @@ const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const;
 
 export type MonthClosedEvent = Extract<KiloEvent, { type: 'month.closed' }>;
 
-/** Signs with the server private key (kept as JWK in PostgreSQL, see migration 0003). */
-export async function loadServerSigner(
+const signers = new WeakMap<ArchiveStore, Promise<Signer>>();
+
+/**
+ * Signs with the server private key (kept as JWK in PostgreSQL, see migration 0003). Loaded once
+ * per store handle and cached; a failed load is not cached, so the next call retries.
+ */
+export function loadServerSigner(
   store: ArchiveStore,
   now: () => number = Date.now,
 ): Promise<Signer> {
+  let cached = signers.get(store);
+  if (!cached) {
+    cached = createServerSigner(store, now);
+    signers.set(store, cached);
+    cached.catch(() => {
+      if (signers.get(store) === cached) signers.delete(store);
+    });
+  }
+  return cached;
+}
+
+async function createServerSigner(store: ArchiveStore, now: () => number): Promise<Signer> {
   const pair = await globalThis.crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
   const candidate = {
     publicKeyJwk: await globalThis.crypto.subtle.exportKey('jwk', pair.publicKey),
@@ -53,8 +70,9 @@ export interface ArchiveContext {
 }
 
 /**
- * Builds, signs and stores the archive of the month closed by `closure`, unless one exists
- * (idempotent: the first archive of a month is kept, a second call returns it unchanged).
+ * Builds, signs and stores the archive of the month closed by `closure`, unless one exists for
+ * that register and month (idempotent: the first one is kept). One archive per register (D-F3):
+ * it holds that register's chain only, from seq 1 to its closure.
  */
 export async function ensureMonthArchive(
   repo: ServerEventRepository,
@@ -63,11 +81,12 @@ export async function ensureMonthArchive(
   ctx: ArchiveContext,
 ): Promise<ArchiveRecord> {
   const month = closure.payload.month;
-  const existing = await repo.findArchive(storeId, month);
+  const existing = await repo.findArchive(storeId, month, closure.deviceId);
   if (existing) return existing;
 
   const byDevice = await repo.byDevice(storeId);
-  const events = selectArchiveEvents(byDevice, month, {
+  const own = byDevice.get(closure.deviceId) ?? [];
+  const events = selectArchiveEvents(new Map([[closure.deviceId, own]]), month, {
     deviceId: closure.deviceId,
     seq: closure.seq,
   });
@@ -85,6 +104,7 @@ export async function ensureMonthArchive(
   const manifest: ArchiveManifest = { ...body, signature };
   const record: ArchiveRecord = {
     storeId,
+    deviceId: closure.deviceId,
     month,
     eventCount: events.length,
     createdAt: body.createdAt,
@@ -92,5 +112,30 @@ export async function ensureMonthArchive(
     file: serializeArchive(manifest, events),
   };
   await repo.saveArchive(record);
-  return (await repo.findArchive(storeId, month)) ?? record;
+  return (await repo.findArchive(storeId, month, closure.deviceId)) ?? record;
+}
+
+/**
+ * Builds every archive that is missing: each `month.closed` the server holds whose (register,
+ * month) has no archive yet. Called on every accepted push, so a build that failed (or a closure
+ * that arrived before this code ran) is rebuilt at the next push of any event. Each build is
+ * independent: one failure does not stop the others. Returns the errors, for logging.
+ */
+export async function ensureMissingArchives(
+  repo: ServerEventRepository,
+  storeId: string,
+  ctx: ArchiveContext,
+): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  const done = new Set((await repo.listArchives(storeId)).map((a) => `${a.deviceId}#${a.month}`));
+  for (const e of await repo.monthClosures(storeId)) {
+    const closure = e as MonthClosedEvent;
+    if (done.has(`${closure.deviceId}#${closure.payload.month}`)) continue;
+    try {
+      await ensureMonthArchive(repo, storeId, closure, ctx);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  return errors;
 }
