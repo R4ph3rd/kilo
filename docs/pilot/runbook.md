@@ -5,8 +5,8 @@ français (« ... »). Installation du serveur : [install.md](install.md). Déci
 ouvertes : [../plans/post-mvp-checklist.md](../plans/post-mvp-checklist.md).
 
 Les passages marqués **Décision provisoire** décrivent un comportement de remplacement, en attente de validation
-après le MVP (référence entre parenthèses, par exemple F1 ou M5-3). Les passages marqués **À vérifier sur l'écran**
-décrivent une fonction en cours de construction au moment de la rédaction : confirmer le libellé exact en réel.
+après le MVP (référence entre parenthèses, par exemple F1 ou M5-3). Les libellés cités sont ceux de l'écran tel qu'il
+est livré (paragraphe 9 pour le jeu d'essai).
 
 Le pilote vise deux magasins (un vrac, un primeur) pendant quatre semaines, avec un suivi quotidien (paragraphe 12).
 
@@ -244,21 +244,50 @@ Après chacun de ces cas : lancer « Audit de la chaîne » et noter l'événeme
 
 ## 9. Jeu d'essai
 
-**À vérifier sur l'écran.** La fonction est livrée avec la tâche K-PLT-060 ; la description ci-dessous vient du plan
-(`docs/plans/m5-pilot.md`) et de la fiche de cette tâche. Confirmer les libellés et les conditions sur le poste.
+Réservé au gérant. Le panneau « Jeu d'essai » se trouve dans « Réglages » ; il n'apparaît pas pour un caissier.
 
-- **À quoi il sert.** Réglages, action « Charger un jeu d'essai » : remplit un magasin **vide** avec des données
-  réalistes pour s'entraîner, faire une démonstration ou former les équipes avant l'ouverture : produits, réceptions
-  avec lots et dates limites, remplissages de bacs, prix, 28 jours de ventes et leurs clôtures. Deux jeux : « Épicerie
-  de vrac » (environ 300 produits) ou « Primeur » (environ 120 produits).
+- **À quoi il sert.** Remplit un magasin **vide** avec des données réalistes pour s'entraîner, faire une démonstration ou
+  former les équipes avant l'ouverture : produits, réceptions avec lots et dates limites, remplissages de bacs, prix,
+  28 jours de ventes et leurs clôtures. Le panneau propose deux types de magasin, choisis dans le sélecteur « Type de
+  magasin » : « Épicerie de vrac » (300 produits) ou « Primeur » (120 produits).
+- **Comment.** Bouton « Charger un jeu d'essai », puis confirmation par la fenêtre « Charger le jeu d'essai « Épicerie
+  de vrac » ? » (ou « Primeur ») avec le bouton « Charger le jeu d'essai ». La fenêtre précise que le magasin sera marqué
+  « magasin d'essai » et que l'opération ne peut pas être annulée.
+- **Pendant le chargement.** Une fenêtre « Chargement du jeu d'essai » bloque l'application jusqu'à la fin : pas de
+  navigation, pas de vente, pas de scan. Elle affiche « Chargement en cours : préparation du magasin… », puis
+  « Chargement en cours : X sur Y. Ne fermez pas l'application. », et son bouton reste grisé « Patientez ». Ne pas
+  forcer la fermeture : attendre la fin.
+- **Fin du chargement.** Une bannière verte affiche « Jeu d'essai chargé : N tickets, N livraisons, N clôtures ».
+  Le panneau affiche aussi le tableau **« Comptes d'essai créés »** (colonnes Nom, Rôle, PIN) : voir ci-dessous.
+  Le tableau reste affiché jusqu'à la sortie de « Réglages » ; il ne réapparaît pas ensuite, d'où ce paragraphe.
+- **Échec.** Une bannière rouge affiche « Le jeu d'essai n'a pas pu être chargé : <raison> ». Signaler le problème
+  (paragraphe 13) avant toute nouvelle tentative.
 - **Quand.** Seulement avant la première vraie vente, sur un magasin sans aucune donnée métier. Le serveur et les
   caisses d'essai ne doivent pas être ceux du magasin réel, sauf décision de l'accompagnant.
+- **Magasin non vide.** Le bouton n'est pas proposé ; le panneau affiche « Le magasin contient déjà des données : un
+  jeu d'essai ne peut pas être chargé. » La même règle est appliquée côté chargement.
 - **Ce qui est irréversible.** Les écritures du jeu d'essai entrent dans la chaîne signée comme les autres et **ne
   peuvent pas être défaites** : il n'existe aucune suppression dans Kilo. Un magasin chargé avec un jeu d'essai
-  reste un « magasin d'essai » (badge « Magasin d'essai » affiché dans l'en-tête de tous les écrans). Pour repartir
-  d'un magasin réel, il faut une installation neuve (nouvelle base) : ne jamais charger le jeu d'essai sur le magasin
-  du pilote réel.
-- L'action est refusée si le magasin contient déjà des données (erreur « le magasin n'est pas vide »). Réservée au gérant.
+  reste un « magasin d'essai » : le bandeau « Magasin d'essai » s'affiche dans l'en-tête de tous les écrans, et le
+  panneau rappelle « Ce magasin est un magasin d'essai : ses données servent à essayer Kilo. » Pour repartir d'un
+  magasin réel, il faut une installation neuve (nouvelle base) : ne jamais charger le jeu d'essai sur le magasin du
+  pilote réel.
+
+### Comptes d'essai
+
+Chaque jeu d'essai crée les mêmes trois comptes (fichiers `analytics/fixtures/pilot_bulk.json` et
+`analytics/fixtures/pilot_greengrocer.json`, clé `users`) :
+
+| Nom | Rôle | PIN de démonstration |
+| --- | --- | --- |
+| Alex Gérant | Gérant | 482913 |
+| Sam Caisse | Caissier | 275846 |
+| Lou Caisse | Caissier | 630519 |
+
+- **Décision provisoire (M5-8).** Les PIN de démonstration sont **publics** : ils figurent dans le dépôt du code et
+  dans ce runbook. Ils ne doivent servir que sur un magasin d'essai. **Changer les PIN avant tout usage réel** : dans
+  « Réglages », « Utilisateurs », action « Changer le code » pour chacun des trois comptes, ou ne jamais utiliser le
+  magasin d'essai pour une vente réelle. Le formateur doit savoir que ces comptes existent après un chargement.
 - **Décision provisoire (M5-4).** Un jeu d'essai dans une vraie chaîne n'est autorisé que sur un magasin vide ; il est
   inscrit au journal technique.
 
@@ -358,3 +387,4 @@ supprimer pour « réparer » : Kilo n'a pas de suppression, les corrections se 
 | M5-2 | Installation du serveur | Code d'installation dans la console, secrets montrés une fois, configuration non chiffrée |
 | M5-3 | Sauvegardes | Fichier en clair, chiffrement, copie hors site et conservation à la charge de l'exploitant |
 | M5-4 | Jeu d'essai | Seulement sur un magasin vide, journalisé, magasin marqué « d'essai » |
+| M5-8 | Comptes d'essai | PIN de démonstration publics (dépôt et runbook), à changer avant tout usage réel |
