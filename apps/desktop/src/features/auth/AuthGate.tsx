@@ -5,6 +5,8 @@ import { homeRoute, canOpen } from '../../app/access';
 import { navigate, parseHash, ROUTES } from '../../app/router';
 import { useServices } from '../../app/services';
 import { useSync } from '../../app/sync';
+import { RestoreScreen } from '../restore/RestoreScreen';
+import { useRestoreActive } from '../restore/restoreSession';
 import { FirstRunScreen } from '../sync/FirstRunScreen';
 import { t } from '../../i18n';
 import { StorageError } from './StorageError';
@@ -22,9 +24,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .then(setUsers)
       .catch(() => setUsers([]));
   }, [store]);
+  const restoring = useRestoreActive();
+  // Reloaded when a restore ends: the users were pulled meanwhile.
   useEffect(() => {
     if (!session.user) load();
-  }, [load, session.user]);
+  }, [load, session.user, restoring]);
 
   if (session.user) return <>{children}</>;
   const frame = (content: ReactNode) => (
@@ -51,6 +55,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </EmptyState>,
     );
   }
+  if (restoring) return frame(<RestoreScreen />);
   if (identity === null) return frame(<FirstRunScreen />);
   if (users.length === 0) return frame(<BootstrapScreen store={store} onCreated={() => load()} />);
   return frame(

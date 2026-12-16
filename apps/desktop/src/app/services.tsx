@@ -75,6 +75,14 @@ export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
 export interface SyncInfo {
   state: 'synced' | 'syncing' | 'offline';
   pending: number;
+  /** End of the last successful cycle of the current engine (the restore screen waits for it). */
+  lastSyncAt?: string;
+  /** Last failure message while offline. */
+  error?: string;
+  /** Chain conflict: needs a human, not a retry. */
+  conflict?: boolean;
+  /** Remote events refused on import this session (hash or chain mismatch). */
+  rejected?: number;
 }
 
 export interface Session {
@@ -152,6 +160,11 @@ export interface Services {
   recordFailedPin: (userId: string | null) => Promise<void>;
   /** JET: an application error (kind and short detail). Best effort, never throws. */
   reportError: (kind: string, detail: string) => Promise<void>;
+  /**
+   * Restore (M5-1, placeholder): journals that this new register replaces the register
+   * `replacedDeviceId` of the store. No user is needed (it happens before sign-in). Returns false on failure.
+   */
+  recordRestoreChoice: (replacedDeviceId: string) => Promise<boolean>;
 }
 
 const offlineLookup: ProductLookup = {
@@ -193,6 +206,7 @@ const ServicesContext = createContext<Services>({
   archives: null,
   recordFailedPin: async () => {},
   reportError: async () => {},
+  recordRestoreChoice: async () => false,
 });
 
 const SYNC_INTERVAL_MS = 15_000;
@@ -569,6 +583,24 @@ export function ServicesProvider({
       // an error report never raises another one
     }
   }, []);
+  const recordRestoreChoice = useCallback(
+    async (replacedDeviceId: string) => {
+      if (!current) return false;
+      try {
+        await createKilo({
+          store: current,
+          clock: clock ?? (() => new Date().toISOString()),
+          actor: 'system',
+          deviceId,
+          softwareVersion: SOFTWARE_VERSION,
+        }).reportError('restore', `ce poste remplace la caisse ${replacedDeviceId}`);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [current, clock, deviceId],
+  );
   const archives = useMemo<ArchiveClient | null>(
     () =>
       paired && usableUrl(settings.url)
@@ -585,6 +617,10 @@ export function ServicesProvider({
     () => ({
       state: configured ? status.state : 'offline',
       pending: status.pending,
+      ...(status.lastSyncAt ? { lastSyncAt: status.lastSyncAt } : {}),
+      ...(status.error ? { error: status.error } : {}),
+      ...(status.conflict ? { conflict: true } : {}),
+      ...(status.rejected ? { rejected: status.rejected } : {}),
     }),
     [configured, status],
   );
@@ -617,6 +653,7 @@ export function ServicesProvider({
         archives,
         recordFailedPin,
         reportError,
+        recordRestoreChoice,
       }}
     >
       {children}
