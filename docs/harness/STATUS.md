@@ -8,6 +8,7 @@
 - M5 Pilot readiness: IN_REVIEW. All tasks merged on `kilo/m5-pilot` (1af1c4e); full verify green (e2e 29); review round 1 running.
 - Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
 - Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
+- Human rule (2026-12-16, git): every merge the orchestrator makes (task branch into a feature branch, feature branch into the working branch, working branch into main) is made under the human's GitHub profile: `git -c user.name=R4ph3rd -c user.email=43202876+R4ph3rd@users.noreply.github.com merge --no-ff ...` (GitHub no-reply address, never the private email). Task commits by agents keep their own identity.
 - Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
