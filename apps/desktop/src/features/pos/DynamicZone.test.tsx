@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createKilo } from '@kilo/db';
+import { createKilo, MemoryEventStore } from '@kilo/db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
 import { App } from '../../App';
 import { MANAGER } from '../../test/helpers';
-import { CASHIER, makeRig, renderPos, type Rig } from '../../test/pos';
+import { CASHIER, makeRig, managerKilo, renderPos, type Rig } from '../../test/pos';
 import { freezeGrid, shownGrid, type GridTile } from './model';
 
 let rig: Rig;
@@ -62,6 +62,54 @@ describe('Zone dynamique', () => {
     const before = dynIds(zone);
     await act(async () => {
       await rig.kilo.recordInventory({ productId: rig.seed.lentilles, countedQty: 0 });
+    });
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.lentilles}`));
+    expect(dynIds(zone)).toEqual(before.filter((id) => id !== `dyn-${rig.seed.lentilles}`));
+  });
+
+  it('drops a product emptied by events synced from another register, only when no ticket is open', async () => {
+    const user = userEvent.setup();
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
+    await other.importRemote(await rig.store.all());
+    const otherKilo = managerKilo(other);
+    const remoteEmpty = async (productId: string) => {
+      await otherKilo.recordInventory({ productId, countedQty: 0 });
+      const known = new Set((await rig.store.all()).map((e) => e.id));
+      const fresh = (await other.all()).filter((e) => !known.has(e.id));
+      await act(async () => {
+        await rig.store.importRemote(fresh);
+      });
+    };
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await dyn(rig.seed.lentilles);
+    const before = dynIds(zone);
+    // Ticket open: the frozen grid keeps the tile, greyed.
+    await user.click(await dyn(rig.seed.lentilles));
+    await remoteEmpty(rig.seed.lentilles);
+    const tileEl = await dyn(rig.seed.lentilles);
+    await waitFor(() => expect(tileEl.dataset.stock).toBe('out'));
+    expect(dynIds(zone)).toEqual(before);
+    await user.click(
+      within(screen.getByTestId('ticket-panel')).getByRole('button', { name: /En attente/ }),
+    );
+    await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.lentilles}`));
+    expect(dynIds(zone)).toEqual(before.filter((id) => id !== `dyn-${rig.seed.lentilles}`));
+  });
+
+  it('drops a product emptied by a remote register at once when no ticket is open', async () => {
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'd2' });
+    await other.importRemote(await rig.store.all());
+    const otherKilo = managerKilo(other);
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await dyn(rig.seed.lentilles);
+    const before = dynIds(zone);
+    await otherKilo.recordInventory({ productId: rig.seed.lentilles, countedQty: 0 });
+    const known = new Set((await rig.store.all()).map((e) => e.id));
+    const fresh = (await other.all()).filter((e) => !known.has(e.id));
+    await act(async () => {
+      await rig.store.importRemote(fresh);
     });
     await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.lentilles}`));
     expect(dynIds(zone)).toEqual(before.filter((id) => id !== `dyn-${rig.seed.lentilles}`));

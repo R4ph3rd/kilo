@@ -486,7 +486,11 @@ export function SaleScreen() {
     .join(', ');
   const weighItem = weighId ? byId.get(weighId) : undefined;
 
+  // Invariant 8 for every source of stock change (events synced from another register too): with
+  // no ticket open, a live tile whose product is out of stock leaves the zone; the others keep
+  // their order. An open ticket keeps its frozen grid (invariant 7), the tile greyed « Rupture ».
   const dynamic = dynamicTiles
+    .filter((g) => open || byId.get(g.productId)?.stockState !== 'out')
     .map((g) => ({ g, item: byId.get(g.productId) }))
     .filter((x): x is { g: GridTile; item: NonNullable<typeof x.item> } => !!x.item?.price);
 
