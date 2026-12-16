@@ -1,4 +1,7 @@
 // FISCAL: signed monthly archive and offline verification (K-PLT-038).
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   GENESIS_HASH,
   WebCryptoSigner,
@@ -15,11 +18,11 @@ import {
   type Sale,
   type UnhashedEvent,
 } from '@kilo/core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ensureMonthArchive, loadServerSigner, type MonthClosedEvent } from './archive';
 import { buildApp } from './app';
 import { DeviceTokens } from './auth';
-import { verifyArchive } from './verify-archive';
+import { runVerifyArchiveCli, verifyArchive } from './verify-archive';
 import { TEST_DATABASE_URL, describeRepos, newPostgresRepository, newRepo } from './test-support';
 
 const admin = { authorization: 'Bearer admin-secret' };
@@ -276,6 +279,77 @@ describeRepos('monthly archive', () => {
     expect(await verifyArchive(file, { trustedPublicKey: other })).toMatchObject({
       ok: false,
       keyTrusted: false,
+    });
+  });
+
+  describe('verify-archive CLI exit codes (D-F9)', () => {
+    let dir: string;
+    let archivePath: string;
+    let keyPath: string;
+    let badKeyPath: string;
+    let forgedPath: string;
+
+    beforeAll(async () => {
+      const { app, push } = await setup();
+      await push(chain);
+      const file = (
+        await app.inject({ method: 'GET', url: '/v1/stores/S/archives/2026-03', headers: device })
+      ).body;
+      const key = (await app.inject({ method: 'GET', url: '/v1/server-key' })).json() as {
+        publicKeyJwk: JsonWebKey;
+      };
+      dir = await mkdtemp(join(tmpdir(), 'verify-archive-'));
+      archivePath = join(dir, 'archive.jsonl');
+      keyPath = join(dir, 'server-key.json');
+      badKeyPath = join(dir, 'other-key.json');
+      forgedPath = join(dir, 'forged.jsonl');
+      await writeFile(archivePath, file);
+      await writeFile(keyPath, JSON.stringify(key));
+      await writeFile(badKeyPath, JSON.stringify((await WebCryptoSigner.generate()).publicKeyJwk));
+      const lines = file.trim().split('\n');
+      await writeFile(forgedPath, `${lines.slice(0, -1).join('\n')}\n`);
+    });
+
+    /** Runs the CLI with the console captured; returns the exit code and the stdout text. */
+    async function cli(args: string[]): Promise<{ code: number; out: string }> {
+      const logs: string[] = [];
+      const log = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
+        logs.push(a.join(' '));
+      });
+      const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        return { code: await runVerifyArchiveCli(args), out: logs.join('\n') };
+      } finally {
+        log.mockRestore();
+        err.mockRestore();
+      }
+    }
+
+    it('exits 3 with the French message when the archive is intact but no key is given', async () => {
+      const res = await cli([archivePath]);
+      expect(res.code).toBe(3);
+      expect(res.out).toContain('archive intègre, origine non vérifiée (clé serveur non fournie)');
+    });
+
+    it('exits 0 only when the given key is the trusted server key', async () => {
+      expect(await cli([archivePath, '--key', keyPath])).toMatchObject({ code: 0 });
+    });
+
+    it('exits 1 when the archive is tampered, with or without a key', async () => {
+      expect((await cli([forgedPath])).code).toBe(1);
+      expect((await cli([forgedPath, '--key', keyPath])).code).toBe(1);
+    });
+
+    it('exits 1 when the key given does not match the archive key', async () => {
+      expect((await cli([archivePath, '--key', badKeyPath])).code).toBe(1);
+    });
+
+    it('exits 2 on usage errors and unreadable inputs', async () => {
+      expect((await cli([])).code).toBe(2);
+      expect((await cli(['--key', keyPath])).code).toBe(2);
+      expect((await cli([archivePath, '--key'])).code).toBe(2);
+      expect((await cli([archivePath, '--key', join(dir, 'missing.json')])).code).toBe(2);
+      expect((await cli([join(dir, 'missing.jsonl')])).code).toBe(2);
     });
   });
 
