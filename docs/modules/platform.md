@@ -46,6 +46,23 @@ Built to the publicly known NF525 requirements. Certification itself is done by 
 
 Open fiscal questions are listed in each milestone's human packet.
 
+## Server installation (K-PLT-055)
+
+The server never blocks at startup. With no `KILO_DATABASE_URL` and no `kilo-server.json` it starts in setup mode
+(in-memory repository, warning, one-time setup token and installer URL printed in the console). The installer UI
+(K-PLT-058) drives `/setup/*`; the typed contract is `packages/core/src/setup/` (`SetupStatus`, `SetupPlan`,
+`SetupApplyResult`, i18n keys in `SETUP_MESSAGE_KEYS`).
+
+- `GET /setup/status` (no token), then with the token (`Authorization: Bearer` or `X-Kilo-Setup-Token`):
+  `POST /setup/precheck`, `/setup/plan`, `/setup/apply`. 401 without token, 403 once configured, 429 after 5 wrong tokens.
+- Recommended plan: database `kilo`, owner role `kilo_owner` (schema, migrations), app role `kilo_app` (only the
+  grants of the migrations, append-only on `events`), generated passwords. Custom plan: own URLs, one account allowed (warn).
+- Apply is idempotent and never drops or deletes. It verifies the app role cannot UPDATE, DELETE or TRUNCATE `events`,
+  writes `kilo-server.json` (mode 0600, `KILO_CONFIG` or next to the server, never the administrator password), and
+  switches the running server to PostgreSQL when the in-memory repository holds nothing, else `restartRequired`.
+- Env wins over the config file. Admin token and first pairing code are returned once.
+- Placeholder M5-2 (post-MVP checklist): config unencrypted, owner-only permissions; passwords shown once.
+
 ## Acceptance (module level)
 
 - Simulated 4-hour network cut, then resync, with zero lost sale and zero duplicate event

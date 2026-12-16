@@ -15,6 +15,7 @@ import {
   safeEqual,
   sha256Hex,
 } from './pairing.js';
+import { registerSetupRoutes, type SetupController } from './setup.js';
 import { verifyDeviceChain } from './verify.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
@@ -37,6 +38,8 @@ export interface AppOptions {
   trustProxy?: boolean | number | string | string[];
   /** Written in the archive manifests. Defaults to `KILO_SOFTWARE_VERSION`, else `dev`. */
   softwareVersion?: string;
+  /** Guided installer (`/setup/*`). Its generated admin token is used when none is configured. */
+  setup?: SetupController;
 }
 
 /**
@@ -64,7 +67,9 @@ export function buildApp(options: AppOptions = {}) {
   const repo = options.repository ?? new MemoryServerEventRepository();
   const tokens = options.tokens ?? DeviceTokens.fromEnv(process.env.KILO_DEVICE_TOKENS);
 
-  const adminToken = options.adminToken ?? process.env.KILO_ADMIN_TOKEN;
+  const currentAdminToken = (): string | undefined =>
+    options.adminToken ?? process.env.KILO_ADMIN_TOKEN ?? options.setup?.adminToken();
+  if (options.setup) registerSetupRoutes(app, options.setup);
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
@@ -162,6 +167,7 @@ export function buildApp(options: AppOptions = {}) {
   function adminAuthorized(req: FastifyRequest, reply: FastifyReply): boolean {
     const header = req.headers.authorization;
     const match = typeof header === 'string' ? /^Bearer (.+)$/.exec(header) : null;
+    const adminToken = currentAdminToken();
     if (!adminToken) {
       void reply.code(503).send({ error: 'admin_disabled' });
       return false;

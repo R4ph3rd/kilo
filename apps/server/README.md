@@ -30,6 +30,25 @@ server is reachable directly: with it on, a client can forge `X-Forwarded-For`.
 - Pushes are serialised per device (in process, then an advisory lock across processes), so the chain checks and
   the append are atomic.
 
+## Guided installer and config file
+
+Without `KILO_DATABASE_URL` and without `kilo-server.json` the server starts in **setup mode**: in-memory repository
+(warning kept), plus a one-time setup token and the installer URL in the console. `/setup/*` (see
+`docs/modules/platform.md` and the contract in `packages/core/src/setup/`) creates the roles and database, runs the
+migrations as the owner, checks `kilo_app` cannot UPDATE/DELETE `events`, writes the config file and switches to
+PostgreSQL live (or reports `restartRequired` when the in-memory repository already holds data).
+
+`kilo-server.json` (`KILO_CONFIG`, else next to the server package, mode 0600): `databaseUrl`,
+`migrationDatabaseUrl`, `adminToken`, `storeId`, `port`. **Env wins**: `KILO_DATABASE_URL`, `KILO_MIGRATION_DATABASE_URL`,
+`KILO_ADMIN_TOKEN`, `PORT` override the file. Note: PostgreSQL with `log_statement=ddl` logs the role passwords of
+`CREATE ROLE`; keep that setting off during installation.
+
+Installer integration test: needs a throwaway cluster superuser in `KILO_TEST_ADMIN_DATABASE_URL`
+(skipped with a warning when unset). Locally, after `scripts/dev-postgres.sh`:
+`sudo -u postgres psql -c "CREATE ROLE kilo_setup_admin SUPERUSER LOGIN PASSWORD 'kilo_setup_admin'"` and
+`export KILO_TEST_ADMIN_DATABASE_URL=postgres://kilo_setup_admin:kilo_setup_admin@localhost:5432/postgres`.
+The test creates suffixed roles and a database and drops them afterwards.
+
 ## Devices
 
 - `POST /admin/pairing-codes` issues a single-use code; `POST /pair` exchanges it for a token (only hashes stored).
