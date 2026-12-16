@@ -119,7 +119,7 @@ export interface LabelBinding {
   eventId: Id;
 }
 
-/** One `grid.computed` event, kept as the current grid when it is the latest by (at, event id). */
+/** One `grid.computed` event, kept as the current grid when it is the latest by `at`, then by log order. */
 export interface GridRecord {
   at: string;
   eventId: Id;
@@ -743,7 +743,9 @@ export class KiloState {
       case 'grid.computed': {
         const cur = this.gridState.current;
         const at = event.payload.at;
-        if (!cur || cur.at < at || (cur.at === at && cur.eventId < event.id))
+        // latest `at` wins; on a tie the later event in log order wins (monotonic, so a
+        // constant clock never lets an earlier grid beat a later recompute)
+        if (!cur || cur.at <= at)
           this.gridState.current = { at, eventId: event.id, payload: event.payload };
         break;
       }

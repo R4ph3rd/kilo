@@ -1,4 +1,5 @@
 import {
+  type AuditOptions,
   computePrice,
   costChangeProposesRounded,
   decodeScan,
@@ -91,6 +92,8 @@ export interface KiloConfig {
    * closure is signed. Without it, Zs stay unsigned and month and year closures are refused.
    */
   signer?: Signer;
+  /** Verifier factory for `auditChain()` (default: WebCrypto ECDSA P-256; tests inject a simulator). */
+  auditVerifier?: AuditOptions['makeVerifier'];
   /**
    * Software version printed on receipts and recorded in the technical events journal by
    * `recordStart()` (a change since the last recorded one writes a `software_version` event).
@@ -1212,6 +1215,8 @@ export function createKilo(config: KiloConfig) {
 
   const fiscal = createFiscalCommands({
     command,
+    store,
+    ...(config.auditVerifier ? { makeVerifier: config.auditVerifier } : {}),
     emit,
     actor,
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,

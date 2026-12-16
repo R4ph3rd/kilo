@@ -1,4 +1,4 @@
-import type { EventDraft, Signer, UserRole } from '@kilo/core';
+import type { AuditOptions, EventDraft, Signer, UserRole } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo, type Kilo } from './commands.js';
 
@@ -84,6 +84,7 @@ export function makePos(
     start?: string;
     store?: MemoryEventStore;
     signer?: Signer;
+    auditVerifier?: AuditOptions['makeVerifier'];
   } = {},
 ) {
   let n = 0;
@@ -107,6 +108,7 @@ export function makePos(
     deviceId,
     newId: () => `${deviceId}-id${++k}`,
     ...(opts.signer ? { signer: opts.signer } : {}),
+    ...(opts.auditVerifier ? { auditVerifier: opts.auditVerifier } : {}),
   });
   return { kilo, store, ctl };
 }

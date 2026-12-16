@@ -1,3 +1,4 @@
+import { auditEvents } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ingestEvents } from './ingest.js';
@@ -165,6 +166,22 @@ export function buildApp(options: AppOptions = {}) {
       expiresAt,
     });
     return { code, expiresAt: new Date(expiresAt).toISOString() };
+  });
+
+  /**
+   * FISCAL: audit of the events ingested for a store (same rules as the local `auditChain`):
+   * chains, ticket numbering, signatures, Z, month and year totals, JET, corrections. Read only.
+   * Admin bearer token. 200 with `{ ok, items }` whether or not the audit passes.
+   */
+  app.get<{ Params: { storeId: string } }>('/admin/stores/:storeId/audit', async (req, reply) => {
+    if (!adminAuthorized(req, reply)) return reply;
+    if (!/^[A-Za-z0-9._-]{1,64}$/.test(req.params.storeId)) {
+      return reply.code(400).send({ error: 'invalid_store' });
+    }
+    const byDevice = await repo.byDevice(req.params.storeId);
+    const events = [...byDevice.values()].flat();
+    const result = await auditEvents(events);
+    return { storeId: req.params.storeId, eventCount: events.length, ...result };
   });
 
   app.post<{ Body: unknown }>('/pair', async (req, reply) => {
