@@ -8,9 +8,10 @@ Python reference implementations (the oracle for `packages/core`) and golden vec
 cd analytics
 uv run pytest                          # tests, incl. 10 000-case property loop and determinism check
 uv run python -m kilo_analytics.vectors  # regenerate fixtures/pricing_vectors.json and scoring_vectors.json
+uv run python -m kilo_analytics.closing_vectors  # regenerate fixtures/closing_vectors.json (needs sales_day.json)
 ```
 
-Fixtures: `fixtures/pricing_vectors.json` (116 cases), `fixtures/scoring_vectors.json` (50 cases). Each case has `id`, `inputs`, `expected`, `rationale`. Decimals are JSON strings.
+Fixtures: `fixtures/pricing_vectors.json` (116 cases), `fixtures/scoring_vectors.json` (134 cases, K-ANA-005), `fixtures/closing_vectors.json` (22 cases). Each case has `id`, `inputs`, `expected`, `rationale`. Decimals are JSON strings.
 When TypeScript disagrees with a vector, report it; do not edit the vector to match the code.
 
 ## Pricing: quantisation rules
@@ -48,7 +49,39 @@ The module docs are silent on these; each is a choice.
 9. Eligibility: `stock_qty > 0` (negative theoretical stock is out of stock). Ineligible products get `eligible=false` and null component/score values and do not enter normalisation or ranks.
 10. `select_dynamic`: sorted by score desc then id asc, top `n` (default 18, allowed 12..18).
 11. Weights: defaults 0.5/0.3/0.2, overridable per vector (`weights`).
+13. Low stock (`low_stock(product)`, same rule as `lowStock` in `packages/core/src/pos/score.ts`): false when `stock_qty <= 0` (out of stock is a separate state). Otherwise true when `low_stock_threshold` is given and `stock < threshold`, or `daily_avg > 0` and `stock < daily_avg * cover_days` (`cover_days` default 1). The two tests are alternatives (OR), both strict (equal is not low). `daily_avg` is the product's average daily sales (same unit as stock); absent or 0 never flags.
+15. Reason chip (`tiles`, same as `reasonOf` in score.ts): for each selected tile, the largest weighted component: `w_pop*popularity` -> `top`, `w_arr*arrival` -> `new`, `w_clr*clearance` -> `expiring`. Exact ties resolve top, then new, then expiring (all-zero gives top).
+14. Custom thresholds: optional input `thresholds` = `{"fresh": days, "dry": days}`, merged over the defaults (3 and 10), partial allowed. Weights are merged the same way (`{"pop": "0.7"}` keeps 0.3 and 0.2); weights are used as given, not rescaled.
 12. Expired lots (days_to_dlc < 0) stay eligible with clearance 1. Whether expired lots must be blocked from the grid is a product question, not decided here.
+
+## Scoring vector format (K-ANA-005)
+
+`scoring_vectors.json`: the first 50 cases are the K-ANA-001 originals, unchanged. Each case `{id, inputs, expected, rationale}` plus an optional `kind`:
+
+- absent (110 cases): `inputs = {store_history_days, products[], weights?, thresholds?, n?}`, product `{id, category, dlc_class, stock_qty, qty_last_14[14], hours_since_delivery|null, days_to_dlc|null, weekday_avg?, daily_avg?}`. `expected = {products: [{id, eligible, popularity, arrival, clearance, score}], dynamic: [ids]}`; ineligible rows carry null components. Numbers are 1e-6 strings, the order uses the exact score.
+- `"reason"` (11 cases): same `inputs` as a score case; `expected = {tiles: [{id, reason, score}]}` in zone order, `reason` in `top|new|expiring` (rule 15).
+- `"low_stock"` (13 cases): `inputs = {products: [{id, stock_qty, low_stock_threshold?, daily_avg?, cover_days?}]}`, `expected = {low_stock: [{id, low_stock: bool}]}` in input order. Rule 13. Kept out of the score rows so the original 50 expected values did not change.
+
+New cases by group (id prefix): `stock-*` 8, `low-*` 13, `reason-*` 11, `zone-*` 19 (n = 12 to 18, fewer eligible than n, exact ties, quantised-equal scores), `cold-*` 10 (13, 14, 15 days), `weekday-*` 10 (55 to 58 days, caps), `weights-*` 8, `thresholds-*` 5.
+
+## Closing vectors (K-ANA-005)
+
+`fixtures/closing_vectors.json`, 22 cases, one case per line. Source: `sales_day.json` tickets (276) and refunds (11) spread over business days, plus hand-made tickets. Synthetic. All money integer micro-euros. Case `{id, kind, inputs, expected, rationale}`.
+
+Common input pieces:
+
+- ticket `{number, totalMicros, changeMicros, payments: [{method, amountMicros}], vat: [{vatBps, baseHtMicros, vatMicros, ttcMicros}]}`
+- refund `{number, ticketNumber, method, amountMicros, vat: [...]}`
+- day `{businessDate, closedAt (UTC ISO), tickets[], refunds[]}`; the order of `days` is the Z sequence order.
+- grand totals `{salesMicros, refundsMicros, netMicros}`.
+
+Kinds:
+
+- `grand_totals`: `inputs = {priorGrandTotals, days[]}`; `expected = {zs: [{businessDate, late, ticketCount, refundCount, salesTotalMicros, refundsTotalMicros, netTotalMicros, grandTotals}], grandTotals}`. `grandTotals` after each Z = previous + that day's sales, refunds, and net = sales - refunds. Never reset. `late` = the Z was closed in a later Paris calendar month than its business date.
+- `month_closure` / `year_closure`: `inputs = {closure: {kind, period ("2026-11" or "2026")}, priorGrandTotals, days[], openDays? (month: every date needing a Z), closedPeriods?, closedMonths? (year)}`. `days` may include days of other periods (they feed the grand totals). `expected` on success: `{kind, period, dayCount, lateZDates, ticketCount, refundCount, salesTotalMicros, refundsTotalMicros, netTotalMicros, byVat (net), byVatSales, byVatRefunds, byMethod, grandTotals, months? (year only: per month ticketCount, refundCount, sales, refunds, net)}`. `grandTotals` = grand totals after the last Z of the period. On refusal `expected = {error, ...}`: `already_closed`, `missing_z` + `missingDates`, `months_not_closed` + `missingPeriods`.
+- `late_z`: `inputs = {closedPeriods, z: {businessDate}}`; `expected = {error: "month_already_closed"}` or `{accepted: true}`.
+
+Rules chosen (the docs are silent): closure VAT is the sum of the per-ticket and per-refund VAT rows, never re-extracted from the period total (rounding differs). Cash sales are net of change given. A refund adds to the refund total and lowers net, never to a negative sales total. A Z belongs to its business month whatever its close time, so a late Z (any hour, even in the next month) is accepted until that month is closed, then refused. The closed-day order for grand totals is Z sequence order. Error codes are proposals; K-PLT-036 may rename them with a vector update.
 
 ## Synthetic data
 
