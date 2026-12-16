@@ -31,6 +31,7 @@ import { PostgresRepository } from './postgres-repository.js';
 import type { SwitchableRepository } from './switchable-repository.js';
 
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
+export const IDENT_PATTERN = IDENT;
 const STORE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const PASSWORD = /^[A-Za-z0-9_-]{24,128}$/;
 
@@ -131,6 +132,93 @@ function names(b: Record<string, unknown>) {
   };
 }
 
+// ---------- role safety ----------
+
+export interface RoleInfo {
+  exists: boolean;
+  superuser: boolean;
+  createRole: boolean;
+  /** Owns a database other than the target one. */
+  ownsOtherDatabases: boolean;
+}
+
+export type RoleRefusal = 'administrator' | 'superuser' | 'createrole' | 'ownsDatabases';
+
+/**
+ * Recommended mode sets a generated password on a role that already exists. Refuse the ones where
+ * that would lock someone out or take over a role used elsewhere: the connecting administrator,
+ * a superuser, a role with CREATEROLE, or the owner of other databases. Pure.
+ */
+export function roleRefusal(name: string, admin: string, info: RoleInfo): RoleRefusal | undefined {
+  if (name === admin) return 'administrator';
+  if (!info.exists) return undefined;
+  if (info.superuser) return 'superuser';
+  if (info.createRole) return 'createrole';
+  if (info.ownsOtherDatabases) return 'ownsDatabases';
+  return undefined;
+}
+
+async function inspectRoles(
+  client: pg.Client,
+  roles: string[],
+  database: string,
+): Promise<{ admin: string; info: Map<string, RoleInfo> }> {
+  const me = (await client.query<{ me: string }>('SELECT current_user AS me')).rows[0]!.me;
+  const { rows } = await client.query<{
+    rolname: string;
+    rolsuper: boolean;
+    rolcreaterole: boolean;
+    other: boolean;
+  }>(
+    `SELECT r.rolname, r.rolsuper, r.rolcreaterole,
+            EXISTS (SELECT 1 FROM pg_database d WHERE d.datdba = r.oid AND d.datname <> $2) AS other
+       FROM pg_roles r WHERE r.rolname = ANY($1::text[])`,
+    [roles, database],
+  );
+  const info = new Map<string, RoleInfo>();
+  for (const r of rows) {
+    info.set(r.rolname, {
+      exists: true,
+      superuser: r.rolsuper,
+      createRole: r.rolcreaterole,
+      ownsOtherDatabases: r.other,
+    });
+  }
+  return { admin: me, info };
+}
+
+const NO_ROLE: RoleInfo = {
+  exists: false,
+  superuser: false,
+  createRole: false,
+  ownsOtherDatabases: false,
+};
+
+/**
+ * Role names of a recommended plan that must be refused, as `role: reason`. Empty when the
+ * administrator cannot be reached (the precheck step of apply reports that).
+ */
+export async function roleRefusals(
+  adminUrl: URL,
+  n: { database: string; ownerRole: string; appRole: string },
+): Promise<string[]> {
+  let client: pg.Client | undefined;
+  try {
+    client = await connect(adminUrl.toString());
+    const { admin, info } = await inspectRoles(client, [n.ownerRole, n.appRole], n.database);
+    const out: string[] = [];
+    for (const role of [n.ownerRole, n.appRole]) {
+      const why = roleRefusal(role, admin, info.get(role) ?? NO_ROLE);
+      if (why) out.push(`${role}: ${why}`);
+    }
+    return out;
+  } catch {
+    return [];
+  } finally {
+    await client?.end().catch(() => undefined);
+  }
+}
+
 // ---------- precheck ----------
 
 function portFree(port: number): Promise<boolean> {
@@ -190,27 +278,29 @@ export async function runPrecheck(
       messageKey: canDb ? 'setup.check.createDatabase.ok' : 'setup.check.createDatabase.fail',
       details: { account: r.me },
     });
-    const ex = (
-      await client.query<{ d: number; o: number; a: number }>(
-        `SELECT (SELECT count(*) FROM pg_database WHERE datname = $1)::int AS d,
-                (SELECT count(*) FROM pg_roles WHERE rolname = $2)::int AS o,
-                (SELECT count(*) FROM pg_roles WHERE rolname = $3)::int AS a`,
-        [n.database, n.ownerRole, n.appRole],
-      )
-    ).rows[0]!;
-    const exists = (
-      id: 'databaseExists' | 'ownerRoleExists' | 'appRoleExists',
-      yes: boolean,
-      name: string,
-    ): SetupCheckItem => ({
-      id,
-      level: yes ? 'warn' : 'ok',
-      messageKey: `setup.check.${id}.${yes ? 'warn' : 'ok'}` as SetupCheckItem['messageKey'],
-      details: { name, exists: yes },
+    const dbExists =
+      (await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [n.database])).rowCount! >
+      0;
+    items.push({
+      id: 'databaseExists',
+      level: dbExists ? 'warn' : 'ok',
+      messageKey: `setup.check.databaseExists.${dbExists ? 'warn' : 'ok'}`,
+      details: { name: n.database, exists: dbExists },
     });
-    items.push(exists('databaseExists', ex.d > 0, n.database));
-    items.push(exists('ownerRoleExists', ex.o > 0, n.ownerRole));
-    items.push(exists('appRoleExists', ex.a > 0, n.appRole));
+    const { admin, info } = await inspectRoles(client, [n.ownerRole, n.appRole], n.database);
+    const roleItem = (id: 'ownerRoleExists' | 'appRoleExists', name: string): SetupCheckItem => {
+      const i = info.get(name) ?? NO_ROLE;
+      const why = roleRefusal(name, admin, i);
+      const level = why ? 'fail' : i.exists ? 'warn' : 'ok';
+      return {
+        id,
+        level,
+        messageKey: `setup.check.${id}.${level}` as SetupCheckItem['messageKey'],
+        details: { name, exists: i.exists, reason: why ?? null },
+      };
+    };
+    items.push(roleItem('ownerRoleExists', n.ownerRole));
+    items.push(roleItem('appRoleExists', n.appRole));
   } catch (err) {
     items.push({
       id: 'connection',
@@ -373,7 +463,7 @@ export async function verifyAppendOnly(appUrl: string, singleAccount: boolean): 
  * exactly those GRANT statements (and nothing else) for it. Only plain `GRANT privs ON tables TO
  * kilo_app;` statements are replayed, privileges and tables matched against a strict pattern.
  */
-async function replayAppGrants(pool: pg.Pool, appRole: string): Promise<number> {
+export async function replayAppGrants(pool: pg.Pool, appRole: string): Promise<number> {
   const files = (await readdir(MIGRATIONS_DIR))
     .filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f))
     .sort();
@@ -659,6 +749,19 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
     if (!b) return reply;
     const r = buildPlan(b as unknown as SetupPlanRequest & Record<string, unknown>, ctl.opts.port);
     if ('error' in r) return err(reply, 400, { error: 'invalid_body', reason: r.error });
+    if (r.plan.mode === 'recommended') {
+      const refused = await roleRefusals(parsePgUrl(b.adminUrl)!, {
+        database: r.plan.database!,
+        ownerRole: r.plan.ownerRole!,
+        appRole: r.plan.appRole!,
+      });
+      if (refused.length > 0) {
+        return err(reply, 400, {
+          error: 'invalid_body',
+          reason: `role refused (${refused.join(', ')})`,
+        });
+      }
+    }
     return r.plan;
   });
 
@@ -668,6 +771,21 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
     if (!b) return reply;
     const plan = validatePlan(b.plan);
     if (typeof plan === 'string') return err(reply, 400, { error: 'invalid_body', reason: plan });
+    if (plan.mode === 'recommended') {
+      const adminUrl = parsePgUrl(b.adminUrl);
+      if (!adminUrl) return err(reply, 400, { error: 'invalid_body', reason: 'invalid adminUrl' });
+      const refused = await roleRefusals(adminUrl, {
+        database: plan.database!,
+        ownerRole: plan.ownerRole!,
+        appRole: plan.appRole!,
+      });
+      if (refused.length > 0) {
+        return err(reply, 400, {
+          error: 'invalid_body',
+          reason: `role refused (${refused.join(', ')})`,
+        });
+      }
+    }
     if (ctl.applying)
       return err(reply, 409, { error: 'apply_in_progress', messageKey: 'setup.apply.inProgress' });
     ctl.applying = true;

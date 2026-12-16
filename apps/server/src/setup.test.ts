@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { parseConfig, readConfig, writeConfig } from './config';
 import { MemoryServerEventRepository } from './repository';
-import { SetupController, buildPlan, generateSecret, parsePgUrl, validatePlan } from './setup';
+import {
+  SetupController,
+  buildPlan,
+  generateSecret,
+  parsePgUrl,
+  roleRefusal,
+  validatePlan,
+} from './setup';
 import { switchableRepository } from './switchable-repository';
 
 async function make(opts: { configured?: boolean } = {}) {
@@ -182,5 +189,22 @@ describe('config file and switchable repository', () => {
     expect(repository.dirty).toBe(true);
     repository.switchTo(new MemoryServerEventRepository());
     expect(repository.dirty).toBe(false);
+  });
+});
+
+describe('role safety (recommended mode)', () => {
+  const ordinary = { exists: true, superuser: false, createRole: false, ownsOtherDatabases: false };
+  const absent = { ...ordinary, exists: false };
+  it('refuses the administrator own role, even when it is not in the catalog flags', () => {
+    expect(roleRefusal('postgres', 'postgres', absent)).toBe('administrator');
+  });
+  it('refuses superusers, CREATEROLE roles and owners of other databases', () => {
+    expect(roleRefusal('r', 'a', { ...ordinary, superuser: true })).toBe('superuser');
+    expect(roleRefusal('r', 'a', { ...ordinary, createRole: true })).toBe('createrole');
+    expect(roleRefusal('r', 'a', { ...ordinary, ownsOtherDatabases: true })).toBe('ownsDatabases');
+  });
+  it('accepts a new role and an existing ordinary role', () => {
+    expect(roleRefusal('kilo_app', 'a', absent)).toBeUndefined();
+    expect(roleRefusal('kilo_app', 'a', ordinary)).toBeUndefined();
   });
 });
