@@ -8,6 +8,7 @@ export type Action =
   | 'price.validate'
   | 'label.print'
   | 'day.close'
+  | 'period.close'
   | 'register.export'
   | 'settings';
 
@@ -20,6 +21,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Action[]>> = {
     'price.validate',
     'label.print',
     'day.close',
+    'period.close',
     'register.export',
     'settings',
   ],

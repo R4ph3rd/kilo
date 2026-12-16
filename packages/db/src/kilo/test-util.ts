@@ -1,4 +1,4 @@
-import type { EventDraft, UserRole } from '@kilo/core';
+import type { EventDraft, Signer, UserRole } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo, type Kilo } from './commands.js';
 
@@ -78,7 +78,13 @@ export async function seedCatalogue(kilo: Kilo) {
 
 /** A Kilo with a movable clock, a role and a device id, for POS tests. */
 export function makePos(
-  opts: { role?: UserRole; deviceId?: string; start?: string; store?: MemoryEventStore } = {},
+  opts: {
+    role?: UserRole;
+    deviceId?: string;
+    start?: string;
+    store?: MemoryEventStore;
+    signer?: Signer;
+  } = {},
 ) {
   let n = 0;
   let t = 0;
@@ -100,6 +106,7 @@ export function makePos(
     role: opts.role ?? 'manager',
     deviceId,
     newId: () => `${deviceId}-id${++k}`,
+    ...(opts.signer ? { signer: opts.signer } : {}),
   });
   return { kilo, store, ctl };
 }

@@ -15,6 +15,7 @@ import {
   type CodeAlias,
   type CodeType,
   type Container,
+  type Signer,
   type DecodedScan,
   type Delivery,
   type DeliveryLine,
@@ -37,6 +38,7 @@ import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
 import { createLabelCommands } from './label-commands.js';
+import { createClosureCommands } from './closure-commands.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
@@ -75,6 +77,12 @@ export interface KiloConfig {
   /** Chain id of this device. Defaults to `store.deviceId`, then 'local'. */
   deviceId?: string;
   newId?: () => Id;
+  /**
+   * FISCAL: register signing key (injected; `SimulatedSigner` in tests). With it, the public key
+   * is registered by `device.key_registered` at the first command and every Z, month and year
+   * closure is signed. Without it, Zs stay unsigned and month and year closures are refused.
+   */
+  signer?: Signer;
 }
 
 export interface CreateSupplierInput {
@@ -281,8 +289,41 @@ export function createKilo(config: KiloConfig) {
     return out;
   }
 
+  /** FISCAL: register the signer's public key when the device has none or a different one. */
+  async function ensureKey(s: KiloState): Promise<void> {
+    const signer = config.signer;
+    if (!signer) return;
+    const id = config.deviceId ?? store.deviceId ?? 'local';
+    const keys = s.deviceKeys.get(id);
+    const last = keys?.[keys.length - 1]?.publicKeyJwk;
+    const jwk = signer.publicKeyJwk;
+    if (
+      last &&
+      last.kty === jwk.kty &&
+      last.crv === jwk.crv &&
+      last.x === jwk.x &&
+      last.y === jwk.y
+    )
+      return;
+    await emit([
+      {
+        type: 'device.key_registered',
+        actor,
+        payload: {
+          deviceId: id,
+          publicKeyJwk: { ...jwk } as Record<string, unknown>,
+          algorithm: signer.algorithm,
+        },
+      },
+    ]);
+  }
+
   async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
-    return exclusive(async () => fn(await sync()));
+    return exclusive(async () => {
+      const s = await sync();
+      await ensureKey(s);
+      return fn(s);
+    });
   }
 
   function needSettings(s: KiloState, action: Action): void {
@@ -1032,6 +1073,19 @@ export function createKilo(config: KiloConfig) {
     clock,
     deviceId,
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    ...(config.signer ? { signer: config.signer } : {}),
+  });
+
+  const closure = createClosureCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    ...(config.signer ? { signer: config.signer } : {}),
   });
 
   const price = createPriceCommands({
@@ -1059,6 +1113,7 @@ export function createKilo(config: KiloConfig) {
   return {
     ...commands,
     ...pos,
+    ...closure,
     ...price,
     ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */

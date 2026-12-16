@@ -24,7 +24,13 @@ export type KiloErrorCode =
   | 'label_not_printed'
   | 'template_invalid'
   | 'label_build_failed'
-  | 'store_not_configured';
+  | 'store_not_configured'
+  | 'month_already_closed'
+  | 'missing_z'
+  | 'already_closed'
+  | 'months_not_closed'
+  | 'period_not_ended'
+  | 'signer_required';
 
 export class KiloError extends Error {
   constructor(
@@ -40,6 +46,8 @@ export class KiloError extends Error {
       /** `template_invalid`: mandatory fields the template lacks (other problems in `problems`). */
       missing?: string[];
       problems?: string[];
+      /** `missing_z`: business days still to close. `months_not_closed`: months still open. */
+      dates?: string[];
     },
   ) {
     super(message);
