@@ -117,7 +117,10 @@ export function catalogueEvents(spec: {
   prices?: { id: string; productId: string; unitPriceMicros: number; from: string }[];
 }): EventDraft[] {
   const actor = 'seed';
-  const d: EventDraft[] = [];
+  // A store name is required to sell: seed one with the catalogue.
+  const d: EventDraft[] = [
+    { type: 'settings.changed', actor, payload: { key: 'store.name', value: 'Boutique test' } },
+  ];
   for (const p of spec.products)
     d.push({
       type: 'product.created',

@@ -30,6 +30,7 @@ import {
   type UserRole,
   type Supplier,
   type SupplierProduct,
+  STORE_SETTING_KEYS,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
@@ -510,6 +511,8 @@ export function createKilo(config: KiloConfig) {
           (typeof value === 'number' && Number.isSafeInteger(value))
         ))
           bad('setting value must be a string, an integer, a boolean or null');
+        if (key === STORE_SETTING_KEYS.name && (typeof value !== 'string' || value.trim() === ''))
+          bad('store name is required');
         if (s.settings.has(key) && s.settings.get(key) === value) return;
         await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
       });

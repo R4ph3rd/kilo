@@ -15,6 +15,9 @@ import {
   type Sale,
   type SaleUnit,
   type SettingValue,
+  type StoreSetup,
+  storeSetup as coreStoreSetup,
+  defaultLegalMentions,
   type ZTotals,
 } from '@kilo/core';
 import { addDays, daysBetween, isoWeek, parisDay } from './dates.js';
@@ -566,6 +569,11 @@ export function createQueries(
     return Object.fromEntries(state.settings);
   }
 
+  /** Store profile completeness. Only a missing store name blocks sales. */
+  function storeSetup(): StoreSetup {
+    return coreStoreSetup(Object.fromEntries(state.settings));
+  }
+
   /** Product with this weighed-label item code (exact string match), or null. */
   function productByItemCode(code: string): Product | null {
     const id = state.productByItemCode.get(code);
@@ -808,6 +816,8 @@ export function createQueries(
     stockState,
     catalogue,
     settings,
+    storeSetup,
+    defaultLegalMentions,
     productByItemCode,
     nextTicketNumber,
     currentBusinessDay,

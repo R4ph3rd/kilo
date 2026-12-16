@@ -10,6 +10,11 @@ const DAY = '2026-03-10T09:00:00.000Z'; // Tuesday, ISO week 11
 async function setup(role: 'manager' | 'cashier' | 'receiver' = 'manager') {
   const p = makePos({ role, start: DAY });
   const { kilo } = p;
+  await p.store.append({
+    type: 'settings.changed',
+    actor: 'seed',
+    payload: { key: 'store.name', value: 'Boutique test' },
+  });
   const supplier = await kilo.createSupplier({ name: 'Terres du Sud' });
   const lentils = await kilo.createProduct({
     name: 'Lentilles vertes vrac',
