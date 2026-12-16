@@ -108,7 +108,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
   pairing a register, Z and month closures, backup and restore drill, lot recall, what to do when offline or a
   key is lost, daily follow-up sheet for the pilot, how to report a problem) and a link to the post-MVP
   checklist. Ownership: this plan assigns `docs/pilot/` to build-agent.
-- **K-PLT-063.** Version 0.5.0, CI picks up the new tests (PostgreSQL service already present), full verify.
+- **K-PLT-063.** Version 0.5.0, CI picks up the new tests (PostgreSQL service already present, plus a superuser URL `KILO_TEST_ADMIN_DATABASE_URL` for the installer integration test, also created by `scripts/dev-postgres.sh`), `kilo-server.json` in `.gitignore`, full verify.
 
 ## Added during the build
 
@@ -116,6 +116,7 @@ automated end to end, and a pilot runbook. Fiscal and security questions do not 
 | --- | --- | --- | --- | --- | --- |
 | K-PLT-064 | platform | backend-builder | sonnet | K-PLT-059 | `pnpm --filter @kilo/db test`: JET kind `register.replaced` with a role-free command, `SyncStatus.received` (events imported this cycle and in total) |
 | K-PLT-061b | platform | frontend-builder | sonnet | K-PLT-058, K-PLT-059b, K-PLT-060 | e2e `m5-acceptance.spec.ts` (offline sales, restore on a blank context, installer and trial dataset) |
+| K-PLT-065 | platform | backend-builder | sonnet | K-PLT-062 | backup and restore read the server config and use the owner account; restore refuses when roles are missing; setup console message; portable start scripts |
 | K-PLT-059b | platform | frontend-builder | sonnet | K-PLT-064 | restore journals `register.replaced`, shows received counts, persists the restore-in-progress flag so a reload cannot skip a blocking audit |
 
 ## Waves
