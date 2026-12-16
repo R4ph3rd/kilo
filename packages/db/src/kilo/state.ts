@@ -46,6 +46,13 @@ export interface SaleRecord {
   pos: number;
 }
 
+/** One `settings.changed` in a key's history (FISCAL). */
+export interface SettingChange {
+  ms: number;
+  id: string;
+  value: SettingValue;
+}
+
 /** A reprint of a ticket (`ticket.duplicated`). */
 export interface TicketCopyRecord {
   copyNumber: number;
@@ -265,6 +272,11 @@ export class KiloState {
   readonly abandonedByTicket = new Map<Id, KiloEvent>();
   /** Current settings (`settings.changed`), last write wins by event order. */
   readonly settings = new Map<string, SettingValue>();
+  /**
+   * FISCAL: append-only history of `settings.changed` per key, kept sorted by (at ms, event id)
+   * so the result does not depend on arrival order. Read by `settingsAt`.
+   */
+  readonly settingsHistory = new Map<string, SettingChange[]>();
   /** Product id by in-store weighed-label item code (first claim wins). */
   readonly productByItemCode = new Map<string, Id>();
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
@@ -559,6 +571,19 @@ export class KiloState {
       case 'settings.changed': {
         const { key, value } = event.payload;
         this.settings.set(key, value);
+        {
+          const ms = Date.parse(event.at);
+          let h = this.settingsHistory.get(key);
+          if (!h) this.settingsHistory.set(key, (h = []));
+          const entry: SettingChange = { ms: Number.isNaN(ms) ? 0 : ms, id: event.id, value };
+          let i = h.length;
+          while (
+            i > 0 &&
+            (h[i - 1]!.ms > entry.ms || (h[i - 1]!.ms === entry.ms && h[i - 1]!.id > entry.id))
+          )
+            i--;
+          h.splice(i, 0, entry);
+        }
         if (key.startsWith(LOW_STOCK_PREFIX) && typeof value === 'number')
           this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
         break;

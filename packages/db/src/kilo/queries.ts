@@ -618,6 +618,34 @@ export function createQueries(
     return Object.fromEntries(state.settings);
   }
 
+  /**
+   * FISCAL: settings in force at `at`: per key, the last change with event time <= `at`
+   * (a change at exactly `at` counts; ties by event id). Keys never set by then are absent.
+   * Binary search per key over the projected history, no event-log scan.
+   */
+  function settingsAt(at: string): Record<string, SettingValue> {
+    const ms = Date.parse(at);
+    const out: Record<string, SettingValue> = {};
+    if (Number.isNaN(ms)) return out;
+    for (const [key, h] of state.settingsHistory) {
+      let lo = 0;
+      let hi = h.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (h[mid]!.ms <= ms) lo = mid + 1;
+        else hi = mid;
+      }
+      if (lo > 0) out[key] = h[lo - 1]!.value;
+    }
+    return out;
+  }
+
+  /** FISCAL: settings in force at the sale's instant, or null for an unknown sale. */
+  function saleSettings(saleId: Id): Record<string, SettingValue> | null {
+    const rec = state.salesById.get(saleId);
+    return rec ? settingsAt(rec.sale.at) : null;
+  }
+
   /** Store profile completeness. Only a missing store name blocks sales. */
   function storeSetup(): StoreSetup {
     return coreStoreSetup(Object.fromEntries(state.settings));
@@ -904,6 +932,8 @@ export function createQueries(
     needsNightlyRecompute,
     catalogue,
     settings,
+    settingsAt,
+    saleSettings,
     storeSetup,
     defaultLegalMentions,
     productByItemCode,
