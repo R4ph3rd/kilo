@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextField } from '@kilo/design-system';
 import { useScanner } from './useScanner';
@@ -16,6 +17,26 @@ function type(target: Element, text: string, gapMs = 0) {
 }
 
 describe('useScanner', () => {
+  it('uses the callback of the latest commit for a scan landing before passive effects flush', () => {
+    vi.useRealTimers();
+    const stale = vi.fn();
+    const fresh = vi.fn();
+    function Scanning({ onScan, fire }: { onScan: (c: string) => void; fire: boolean }) {
+      useScanner(onScan);
+      // Runs after useScanner's layout effect and before any passive effect of this commit.
+      useLayoutEffect(() => {
+        if (!fire) return;
+        for (const ch of '1234') fireEvent.keyDown(document.body, { key: ch });
+        fireEvent.keyDown(document.body, { key: 'Enter' });
+      });
+      return null;
+    }
+    const { rerender } = render(<Scanning onScan={stale} fire={false} />);
+    rerender(<Scanning onScan={fresh} fire />);
+    expect(stale).not.toHaveBeenCalled();
+    expect(fresh).toHaveBeenCalledWith('1234');
+  });
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
