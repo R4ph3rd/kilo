@@ -1,4 +1,5 @@
-import { isKiloEventType, type KiloEventType } from './types.js';
+import { validateDynamicParams } from '../pos/score.js';
+import { isKiloEventType, TECH_EVENT_KINDS, type KiloEventType } from './types.js';
 
 /**
  * Per-type payload guards for untrusted events (remote import, server ingest, local append).
@@ -95,6 +96,7 @@ const productFields: Shape = {
   itemCode: optional((v) =>
     typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
   ),
+  lowStockThreshold: optional(nonNegInt),
 };
 const { id: _pid, ...productChangeFields } = productFields;
 void _pid;
@@ -153,6 +155,8 @@ const saleLine = obj({
   discountMicros: optional(int),
   categoryId: optional(anyStr),
   quantityDerived: optional(bool),
+  ean13: optional(anyStr),
+  labelPriceOutdated: optional(bool),
   stockFlag: optional(oneOf('no_price_snapshot')),
 });
 const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
@@ -178,6 +182,9 @@ const sale = obj({
   vat: optional(arrayOf(vatLine)),
   changeMicros: optional(int),
   cashierId: optional(str),
+  grandTotalMicros: optional(int),
+  signature: optional(str),
+  prevSignature: optional(anyStr),
 });
 const zTotals: Check = (v) => {
   if (!isObj(v)) return 'object';
@@ -201,6 +208,30 @@ const zTotals: Check = (v) => {
   const bv = arrayOf(vatLine)(v.byVat);
   return bv ? `byVat: ${bv}` : undefined;
 };
+const byMethodRows = arrayOf(
+  obj({ method: paymentMethod, salesMicros: int, refundsMicros: int, netMicros: int }),
+);
+const closureTotals = obj({
+  salesCount: nonNegInt,
+  refundsCount: nonNegInt,
+  abandonedCount: nonNegInt,
+  salesTotalMicros: int,
+  refundsTotalMicros: int,
+  netTotalMicros: int,
+  byMethod: byMethodRows,
+  byVat: arrayOf(vatLine),
+});
+const grandTotals = obj({
+  salesCount: nonNegInt,
+  refundsCount: nonNegInt,
+  salesTotalMicros: nonNegInt,
+  refundsTotalMicros: nonNegInt,
+  netTotalMicros: int,
+});
+const signatureFields: Shape = {
+  signature: optional(str),
+  prevSignature: optional(anyStr),
+};
 const credential = obj({
   algo: oneOf('PBKDF2-SHA256'),
   iterations: posInt,
@@ -218,6 +249,7 @@ const printJob = obj({
   kind: optional(oneOf('shelf', 'weighed', 'repack')),
   copies: optional(posInt),
   netGrams: optional(posInt),
+  reprintOf: optional(str),
   ingredients: optional(anyStr),
 });
 const finiteNum: Check = (v) =>
@@ -341,6 +373,8 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     businessDay: optional(str),
     deviceId: optional(str),
     restocked: optional(arrayOf(str)),
+    grandTotalMicros: optional(int),
+    ...signatureFields,
   }),
   'sale.abandoned': obj({
     ticketId: str,
@@ -362,8 +396,52 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     countedCashMicros: optional(int),
     cashGapMicros: optional(int),
     deviceId: optional(str),
+    grand: optional(grandTotals),
+    ...signatureFields,
   }),
-  'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
+  'month.closed': obj({
+    month: (v) =>
+      typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? undefined : 'YYYY-MM',
+    salesCount: nonNegInt,
+    totalMicros: int,
+    headHash: str,
+    totals: optional(closureTotals),
+    grand: optional(grandTotals),
+    deviceId: optional(str),
+    ...signatureFields,
+  }),
+  'year.closed': obj({
+    year: (v) => (typeof v === 'string' && /^\d{4}$/.test(v) ? undefined : 'YYYY'),
+    salesCount: nonNegInt,
+    totalMicros: int,
+    headHash: str,
+    totals: optional(closureTotals),
+    grand: optional(grandTotals),
+    deviceId: optional(str),
+    ...signatureFields,
+  }),
+  'device.key_registered': obj({
+    deviceId: str,
+    publicKeyJwk: (v) =>
+      isObj(v) &&
+      v.kty === 'EC' &&
+      v.crv === 'P-256' &&
+      str(v.x) === undefined &&
+      str(v.y) === undefined
+        ? undefined
+        : 'EC P-256 JWK',
+    algorithm: oneOf('ECDSA-P256-SHA256'),
+  }),
+  'ticket.duplicated': obj({ saleId: str, copyNumber: posInt }),
+  'archive.created': obj({
+    period: str,
+    eventCount: nonNegInt,
+    firstHash: str,
+    lastHash: str,
+    manifestHash: str,
+    signature: str,
+  }),
+  'tech.event': obj({ kind: oneOf(...TECH_EVENT_KINDS), detail: optional(anyStr) }),
   'label.queued': obj({ job: printJob }),
   'label.bound': obj({ jobId: str, snapshotId: str }),
   'label.printed': obj({
@@ -384,6 +462,26 @@ const GUARDS: { [T in KiloEventType]: Check } = {
       v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isSafeInteger(v)
         ? undefined
         : 'string|integer|boolean|null',
+  }),
+  'grid.computed': obj({
+    trigger: oneOf('opening', 'delivery', 'nightly', 'stock'),
+    at: str,
+    params: (v) => {
+      if (!isObj(v)) return 'object';
+      try {
+        const errs = validateDynamicParams(v as never);
+        return errs.length ? `params: ${errs[0]!.field}: ${errs[0]!.message}` : undefined;
+      } catch {
+        return 'params: malformed';
+      }
+    },
+    tiles: arrayOf(
+      obj({
+        productId: str,
+        reason: oneOf('top', 'new', 'expiring'),
+        score: (v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? undefined : 'decimal'),
+      }),
+    ),
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
 };

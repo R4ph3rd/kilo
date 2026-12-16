@@ -39,6 +39,22 @@ describe('Vente', () => {
     expect(rig.drawer.opens).toEqual(['sale']);
   });
 
+  it('keeps the till closed for a cashier while the store name is not set', async () => {
+    rig = await makeRig('');
+    renderPos(rig, 'sale', { id: 'u-cashier', name: 'Caissier', role: 'cashier' });
+    expect(await screen.findByTestId('setup-incomplete')).toBeInTheDocument();
+    expect(screen.getByText(t('setup.incomplete.title'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Encaisser/ })).toBeNull();
+    expect(await sales()).toHaveLength(0);
+  });
+
+  it('guides a manager to the store setup instead of opening the till', async () => {
+    rig = await makeRig('');
+    renderPos(rig, 'sale');
+    expect(await screen.findByTestId('store-setup')).toBeInTheDocument();
+    expect(screen.queryByTestId('catalogue-grid')).toBeNull();
+  });
+
   it('adds a quantity chosen with the stepper', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');

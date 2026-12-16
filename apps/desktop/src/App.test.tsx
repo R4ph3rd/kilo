@@ -35,9 +35,8 @@ describe('App shell', () => {
 
   it('navigation switches sections', async () => {
     renderApp();
-    expect(
-      await screen.findByRole('heading', { name: t('pos.catalogue.empty.title') }),
-    ).toBeInTheDocument();
+    // No store name yet: the till shows the guided setup to a manager.
+    expect(await screen.findByTestId('store-setup')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Stock/ }));
     expect(
       await screen.findByRole('heading', { name: t('empty.stock.title') }),

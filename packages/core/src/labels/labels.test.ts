@@ -91,6 +91,13 @@ describe('templates', () => {
     for (const t of Object.values(DEFAULT_TEMPLATES))
       expect(validateTemplate(t, { hasBin: true })).toEqual([]);
   });
+  it('bounds the logo at 64 KiB', () => {
+    const t = { ...DEFAULT_TEMPLATES.weighed };
+    expect(validateTemplate({ ...t, logo: 'x'.repeat(65_536) })).toEqual([]);
+    expect(validateTemplate({ ...t, logo: 'x'.repeat(65_537) })).toEqual([
+      { code: 'logo_too_large' },
+    ]);
+  });
   it('refuses hiding mandatory fields and lists them', () => {
     const t: LabelTemplateConfig = { ...DEFAULT_TEMPLATES.weighed, fields: ['name', 'netWeight'] };
     expect(validateTemplate(t)).toEqual([

@@ -212,3 +212,13 @@ async function mockSyncServer(
     },
   };
 }
+
+/** The manager sets the store name in the guided setup of Réglages: the till stays closed without it. */
+export async function setStoreName(page: Page, name = 'Épicerie du Marché') {
+  await page.getByRole('navigation').getByRole('button', { name: 'Réglages' }).click();
+  const guide = page.getByTestId('store-setup');
+  await guide.getByLabel(/Nom du magasin/).fill(name);
+  await guide.getByRole('button', { name: 'Enregistrer le magasin' }).click();
+  await expect(guide.getByText('Magasin enregistré.')).toBeVisible();
+  await page.getByRole('navigation').getByRole('button', { name: 'Vente' }).click();
+}

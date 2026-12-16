@@ -25,7 +25,8 @@ import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
 import { SyncPanel } from '../sync/SyncPanel';
-import { StoreMentions } from './StoreMentions';
+import { DynamicSettings } from './DynamicSettings';
+import { StoreSetupGuide } from './StoreSetupGuide';
 
 type PinForm = { mode: 'create' } | { mode: 'change'; user: UserRecord } | null;
 
@@ -172,7 +173,8 @@ export function SettingsScreen() {
         onChange={(on) => setTheme(on ? 'dark' : 'light')}
       />
       <Users />
-      <StoreMentions />
+      <StoreSetupGuide />
+      <DynamicSettings />
       <SyncPanel />
       {storybook && (
         <Inline align="start">

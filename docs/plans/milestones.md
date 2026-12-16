@@ -12,7 +12,7 @@ The spec's six phases map to six milestones. Phase 0 is partly field work (store
 | M1 | Platform and receiving: event store with hash chain, projections, sync server, users, GS1 decoding, matching cascade, lots, bins, register, recall search | 1 | `docs/plans/m1-receiving.md` | Simulator scenario: 20-line delivery under 5 min; lot recall lists sales | TODO |
 | M2 | Checkout: unit, weight, tare, free amount, weighed-label scan, ticket, payments, FEFO, offline, hold, return, discount, Z closing | 2 | `docs/plans/m2-checkout.md` | A replayed day of sales with zero cash gap; 4 h offline loses no sale | TODO |
 | M3 | Pricing and labels: price engine, rule hierarchy, floor, price review queue, three label templates, print queue, snapshots | 3 | `docs/plans/m3-pricing-labels.md` | Real margin ≥ target after rounding on 50+ golden vectors | DONE |
-| M4 | Dynamic register and compliance: scores, zones, stock rules, grid stability, closures, archive, chain audit, register export | 4 | `docs/plans/m4-dynamic-compliance.md` | Property test: grid never changes during an open ticket; chain audit passes | TODO |
+| M4 | Dynamic register and compliance: scores, zones, stock rules, grid stability, closures, archive, chain audit, register export, NF525 requirements | 4 | `docs/plans/m4-dynamic-compliance.md` | Property test: grid never changes during an open ticket; chain audit passes | DONE |
 | M5 | Pilot readiness: synthetic store data, acceptance scenarios end to end, backup restore, pilot runbook, guided server installer (two-account database setup recommended, custom install possible) | 5 | `docs/plans/m5-pilot.md` | Cross-cutting acceptance criteria of the spec automated | TODO |
 
 ## Decisions taken to unblock the build (to confirm by the human)

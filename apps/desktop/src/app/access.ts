@@ -12,6 +12,7 @@ const SECTION_ACTION: Record<Route, Action> = {
   prices: 'price.validate',
   labels: 'label.print',
   register: 'register.export',
+  compliance: 'chain.audit',
   settings: 'settings',
 };
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { signInAsManager } from './helpers';
+import { setStoreName, signInAsManager } from './helpers';
 
 const sections = [
   ['Vente', 'Aucun produit à vendre'],
@@ -11,6 +11,7 @@ const sections = [
   ['Prix', 'Aucun produit'],
   ['Étiquettes', 'Aucune étiquette à imprimer'],
   ['Registre', 'Registre vide'],
+  ['Conformité', 'Audit de la chaîne'],
 ] as const;
 
 test('app loads with title Kilo', async ({ page }) => {
@@ -21,6 +22,8 @@ test('app loads with title Kilo', async ({ page }) => {
 test('each nav item shows its section', async ({ page }) => {
   await page.goto('/');
   await signInAsManager(page);
+  // The till stays closed until the store name is set (guided setup).
+  await setStoreName(page);
   for (const [nav, heading] of sections) {
     await page.getByRole('navigation').getByRole('button', { name: nav }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();

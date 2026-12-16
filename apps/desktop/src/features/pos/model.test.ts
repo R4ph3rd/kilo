@@ -52,6 +52,7 @@ describe('draft', () => {
 
 const data = (settings: PosData['settings']): PosData => ({
   items: [],
+  grid: null,
   snapshotPrice: {},
   codes: {},
   containers: [],

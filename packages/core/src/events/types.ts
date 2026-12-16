@@ -1,7 +1,9 @@
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
+import type { ClosureTotals, GrandTotals } from '../fiscal/totals.js';
 import type { ZTotals } from '../pos/closing.js';
+import type { DynamicParams, TileReason } from '../pos/score.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
   CodeAlias,
@@ -35,6 +37,20 @@ export interface PinCredential {
 
 export type PriceRuleLevel = 'product' | 'category' | 'store';
 
+export const TECH_EVENT_KINDS = [
+  'sign_in',
+  'sign_out',
+  'pin_failed',
+  'closure',
+  'archive',
+  'audit',
+  'export',
+  'settings_changed',
+  'software_version',
+  'error',
+] as const;
+export type TechEventKind = (typeof TECH_EVENT_KINDS)[number];
+
 export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
 
 /** Payload per event type. Single source of truth for the KiloEvent union. */
@@ -43,7 +59,11 @@ export interface EventPayloads {
   'product.created': { product: Product };
   'product.updated': {
     productId: Id;
-    changes: Partial<Omit<Product, 'id' | 'itemCode'>> & { itemCode?: string | null };
+    changes: Partial<Omit<Product, 'id' | 'itemCode' | 'lowStockThreshold'>> & {
+      itemCode?: string | null;
+      /** null clears the threshold. */
+      lowStockThreshold?: number | null;
+    };
   };
   'supplier_product.created': { supplierProduct: SupplierProduct };
   'supplier_product.price_updated': {
@@ -110,6 +130,10 @@ export interface EventPayloads {
     deviceId?: string;
     /** Per refunded line: true when the goods went back to stock. */
     restocked?: Id[];
+    /** FISCAL: perpetual net grand total after this refund, and the signature chain. */
+    grandTotalMicros?: Micros;
+    signature?: string;
+    prevSignature?: string;
   };
   // FISCAL: abandoned tickets with lines are recorded, never dropped.
   'sale.abandoned': {
@@ -135,8 +159,54 @@ export interface EventPayloads {
     countedCashMicros?: Micros;
     cashGapMicros?: Micros;
     deviceId?: string;
+    /** FISCAL: perpetual grand totals after this Z, and the signature chain. Absent before M4. */
+    grand?: GrandTotals;
+    signature?: string;
+    prevSignature?: string;
   };
-  'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
+  // FISCAL: month closure. All fields after `headHash` are absent on events written before M4.
+  'month.closed': {
+    month: string;
+    salesCount: number;
+    totalMicros: Micros;
+    headHash: string;
+    totals?: ClosureTotals;
+    grand?: GrandTotals;
+    deviceId?: string;
+    signature?: string;
+    prevSignature?: string;
+  };
+  // FISCAL: calendar year closure, same shape as the month closure. `year` is YYYY.
+  'year.closed': {
+    year: string;
+    salesCount: number;
+    totalMicros: Micros;
+    headHash: string;
+    totals?: ClosureTotals;
+    grand?: GrandTotals;
+    deviceId?: string;
+    signature?: string;
+    prevSignature?: string;
+  };
+  // FISCAL: public key of a register; its signatures are verified against it.
+  'device.key_registered': {
+    deviceId: string;
+    publicKeyJwk: Record<string, unknown>;
+    algorithm: 'ECDSA-P256-SHA256';
+  };
+  // FISCAL: a receipt reprint, marked DUPLICATA n° copyNumber.
+  'ticket.duplicated': { saleId: Id; copyNumber: number };
+  // FISCAL: signed archive of a closed period.
+  'archive.created': {
+    period: string;
+    eventCount: number;
+    firstHash: string;
+    lastHash: string;
+    manifestHash: string;
+    signature: string;
+  };
+  // FISCAL: technical events journal (JET) entry.
+  'tech.event': { kind: TechEventKind; detail?: string | null };
   'label.queued': { job: PrintJob };
   /**
    * Binds a queued job to a validated price snapshot (a `NO_SNAPSHOT` job whose price was pending).
@@ -163,6 +233,14 @@ export interface EventPayloads {
   'user.created': { user: User; credential?: PinCredential };
   'user.pin_changed': { userId: Id; credential: PinCredential };
   'settings.changed': { key: string; value: string | number | boolean | null };
+  /** Result of one dynamic grid recompute (K-POS-022): replayable, the latest one is shown. */
+  'grid.computed': {
+    /** `stock`: a product of the grid ran out (additive, M4 fix; older events stay valid). */
+    trigger: 'opening' | 'delivery' | 'nightly' | 'stock';
+    at: IsoDate;
+    params: DynamicParams;
+    tiles: { productId: Id; reason: TileReason; score: string }[];
+  };
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
 }
 
@@ -192,6 +270,11 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'cash.drawer_opened': true,
   'day.closed': true,
   'month.closed': true,
+  'year.closed': true,
+  'device.key_registered': true,
+  'ticket.duplicated': true,
+  'archive.created': true,
+  'tech.event': true,
   'label.queued': true,
   'label.bound': true,
   'label.printed': true,
@@ -199,6 +282,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'user.created': true,
   'user.pin_changed': true,
   'settings.changed': true,
+  'grid.computed': true,
   'correction.recorded': true,
 };
 

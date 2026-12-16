@@ -17,6 +17,8 @@ export interface PriceReviewCardTexts {
   cost?: string;
   current?: string;
   proposed?: string;
+  /** Shown in place of the current price when `oldPrice` is absent (default « aucun »). */
+  none?: string;
   accept?: string;
   adjust?: string;
   ignore?: string;
@@ -33,8 +35,8 @@ export interface PriceReviewCardProps extends CommonProps {
   product: string;
   cause: string;
   costChange: string;
-  /** Integer micro-euros. */
-  oldPrice: number;
+  /** Integer micro-euros. Absent for a product with no price yet: shows `labels.none`. */
+  oldPrice?: number;
   /** Integer micro-euros. */
   newPrice: number;
   unit?: string;
@@ -102,7 +104,7 @@ export function PriceReviewCard({
       <div className="kl-review__prices">
         <span>
           <small>{labels?.current ?? 'Actuel'}</small>
-          <s>{eur(oldPrice)}</s>
+          {oldPrice === undefined ? <b>{labels?.none ?? 'aucun'}</b> : <s>{eur(oldPrice)}</s>}
         </span>
         <Icon name="chevron-right" />
         <span>

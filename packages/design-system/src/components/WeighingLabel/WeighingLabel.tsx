@@ -19,7 +19,7 @@ export interface WeighingLabelTexts {
   lot?: string;
 }
 
-export interface WeighingLabelProps extends CommonProps, LabelTemplateProps {
+interface WeighingLabelBaseProps extends CommonProps, LabelTemplateProps {
   name: string;
   weight: string;
   /** Integer micro-euros. */
@@ -28,19 +28,30 @@ export interface WeighingLabelProps extends CommonProps, LabelTemplateProps {
   total: number;
   dlc: string;
   lot: string;
-  /** 5-digit item code embedded in the EAN-13 (prefix 21 + item code + total in cents). */
-  itemCode: string;
-  /**
-   * Exact 13-digit code to print (valid check digit), as built by core `encodeEmbeddedEan13`.
-   * When given, it is rendered as is: no code is built, `itemCode` is not checked and no upper
-   * price limit applies. Throws a RangeError on a malformed code or a wrong check digit.
-   */
-  ean13?: string;
   /** Visible fields. Everything shows by default. Name and total always print. */
   fields?: WeighingLabelFields;
   /** Visible text overrides (French defaults). */
   labels?: WeighingLabelTexts;
 }
+
+/** One of `itemCode` and `ean13` is required. */
+export type WeighingLabelProps = WeighingLabelBaseProps &
+  (
+    | {
+        /** 5-digit item code embedded in the EAN-13 (prefix 21 + item code + total in cents). */
+        itemCode: string;
+        ean13?: string;
+      }
+    | {
+        itemCode?: string;
+        /**
+         * Exact 13-digit code to print (valid check digit), as built by core `encodeEmbeddedEan13`.
+         * Rendered as is: no code is built, `itemCode` is not checked and no upper price limit
+         * applies. Throws a RangeError on a malformed code or a wrong check digit.
+         */
+        ean13: string;
+      }
+  );
 
 export function WeighingLabel({
   name,
@@ -70,8 +81,8 @@ export function WeighingLabel({
     }
     code = givenEan13;
   } else {
-    if (!/^\d{5}$/.test(itemCode)) {
-      throw new RangeError(`itemCode must be exactly 5 digits, got "${itemCode}"`);
+    if (itemCode === undefined || !/^\d{5}$/.test(itemCode)) {
+      throw new RangeError(`itemCode must be exactly 5 digits, got "${itemCode ?? ''}"`);
     }
     if (totalCents < 0 || totalCents > 99_999) {
       throw new RangeError('total does not fit the 5-digit price field of the EAN-13');

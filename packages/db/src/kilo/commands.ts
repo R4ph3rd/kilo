@@ -1,4 +1,5 @@
 import {
+  type AuditOptions,
   computePrice,
   costChangeProposesRounded,
   decodeScan,
@@ -11,10 +12,12 @@ import {
   matchScan,
   micros,
   newId,
+  signatureFingerprint,
   validateLine,
   type CodeAlias,
   type CodeType,
   type Container,
+  type Signer,
   type DecodedScan,
   type Delivery,
   type DeliveryLine,
@@ -30,12 +33,22 @@ import {
   type UserRole,
   type Supplier,
   type SupplierProduct,
+  STORE_SETTING_KEYS,
+  POS_DYNAMIC_PARAMS_KEY,
+  validateDynamicParams,
+  type DynamicParams,
+  type EventOf,
+  type TechEventKind,
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
+import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
 import { createLabelCommands } from './label-commands.js';
+import { createClosureCommands } from './closure-commands.js';
+import { createFiscalCommands } from './fiscal-commands.js';
+import { KILO_SOFTWARE_VERSION } from './version.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
@@ -74,6 +87,20 @@ export interface KiloConfig {
   /** Chain id of this device. Defaults to `store.deviceId`, then 'local'. */
   deviceId?: string;
   newId?: () => Id;
+  /**
+   * FISCAL: register signing key (injected; `SimulatedSigner` in tests). With it, the public key
+   * is registered by `device.key_registered` at the first command and every Z, month and year
+   * closure is signed. Without it, Zs stay unsigned and month and year closures are refused.
+   */
+  signer?: Signer;
+  /** Verifier factory for `auditChain()` (default: WebCrypto ECDSA P-256; tests inject a simulator). */
+  auditVerifier?: AuditOptions['makeVerifier'];
+  /**
+   * Software version printed on receipts and recorded in the technical events journal by
+   * `recordStart()` (a change since the last recorded one writes a `software_version` event).
+   * Default: `KILO_SOFTWARE_VERSION` (the package version).
+   */
+  softwareVersion?: string;
 }
 
 export interface CreateSupplierInput {
@@ -178,6 +205,19 @@ const DLC_KINDS: DlcKind[] = ['DLC', 'DDM', 'none'];
 function bad(msg: string): never {
   throw new KiloError('invalid_input', msg);
 }
+/** Parameters of the dynamic grid, or `invalid_input` carrying every error as `data.problems`. */
+function checkedDynamicParams(v: unknown): DynamicParams {
+  if (typeof v !== 'object' || v === null) bad('dynamic params must be an object');
+  const errors = validateDynamicParams(v as DynamicParams);
+  if (errors.length > 0)
+    throw new KiloError(
+      'invalid_input',
+      `invalid dynamic params: ${errors.map((e) => e.field).join(', ')}`,
+      undefined,
+      { problems: errors.map((e) => `${e.field}: ${e.message}`) },
+    );
+  return v as DynamicParams;
+}
 function nonEmpty(v: unknown, name: string): string {
   if (typeof v !== 'string' || v.trim() === '') bad(`${name} is required`);
   return v.trim();
@@ -273,15 +313,128 @@ export function createKilo(config: KiloConfig) {
     return run;
   }
 
+  const softwareVersion = config.softwareVersion ?? KILO_SOFTWARE_VERSION;
+
+  /**
+   * FISCAL: technical events journal entries caused by a draft, appended in the same write:
+   * one per `settings.changed` and per Z, month or year closure. Remote events imported by
+   * sync are never passed through here, so they are not journaled twice.
+   */
+  function techFor(d: EventDraft): EventDraft[] {
+    const t = (kind: TechEventKind, detail: string): EventDraft => ({
+      type: 'tech.event',
+      actor,
+      payload: { kind, detail },
+    });
+    switch (d.type) {
+      case 'settings.changed':
+        return [t('settings_changed', (d.payload as { key: string }).key)];
+      case 'day.closed':
+        return [t('closure', `day ${(d.payload as { day: string }).day}`)];
+      case 'month.closed':
+        return [t('closure', `month ${(d.payload as { month: string }).month}`)];
+      case 'year.closed':
+        return [t('closure', `year ${(d.payload as { year: string }).year}`)];
+      default:
+        return [];
+    }
+  }
+
+  /** Appends the drafts (and their journal entries, last); returns the events of the drafts. */
   async function emit(drafts: EventDraft[]): Promise<KiloEvent[]> {
-    const out =
-      drafts.length === 1 ? [await store.append(drafts[0]!)] : await store.appendMany(drafts);
+    const all = [...drafts, ...drafts.flatMap(techFor)];
+    const out = all.length === 1 ? [await store.append(all[0]!)] : await store.appendMany(all);
     for (const e of out) state.apply(e);
-    return out;
+    await dropOutOfStockTiles(drafts);
+    return out.slice(0, drafts.length);
+  }
+
+  /**
+   * Invariant 8: a product of the current grid whose stock fell to zero (sale, inventory, loss,
+   * correction) leaves the grid at once. The grid is recomputed with the `stock` trigger, which
+   * excludes out-of-stock products. A product outside the grid causes no event. The business event
+   * is final: a grid failure never undoes it (the nightly recompute catches up).
+   */
+  async function dropOutOfStockTiles(drafts: EventDraft[]): Promise<void> {
+    const current = state.gridState.current;
+    if (!current) return;
+    const inGrid = new Set(current.payload.tiles.map((t) => t.productId));
+    let gone = false;
+    for (const d of drafts) {
+      if (d.type !== 'stock.moved') continue;
+      const id = (d.payload as { productId: Id }).productId;
+      if (inGrid.has(id) && (state.stockByProduct.get(id) ?? 0) <= 0) gone = true;
+    }
+    if (!gone) return;
+    try {
+      const g = gridDraft(state, clock(), 'stock', actor);
+      const ev = await store.append(g);
+      state.apply(ev);
+    } catch (err) {
+      // The sale stays final, but the failure leaves a trace in the JET (R2-F5).
+      try {
+        const msg = err instanceof Error ? err.message : String(err);
+        const ev = await store.append({
+          type: 'tech.event',
+          actor,
+          payload: { kind: 'error', detail: `grid stock recompute failed: ${msg}`.slice(0, 200) },
+        });
+        state.apply(ev);
+      } catch {
+        // the journal write failed too: nothing more can be done here
+      }
+    }
+  }
+
+  /** FISCAL: register the signer's public key when the device has none or a different one. */
+  async function ensureKey(s: KiloState): Promise<void> {
+    const signer = config.signer;
+    if (!signer) return;
+    const id = config.deviceId ?? store.deviceId ?? 'local';
+    const keys = s.deviceKeys.get(id);
+    const last = keys?.[keys.length - 1]?.publicKeyJwk;
+    const jwk = signer.publicKeyJwk;
+    if (
+      last &&
+      last.kty === jwk.kty &&
+      last.crv === jwk.crv &&
+      last.x === jwk.x &&
+      last.y === jwk.y
+    )
+      return;
+    const drafts: EventDraft[] = [
+      {
+        type: 'device.key_registered',
+        actor,
+        payload: {
+          deviceId: id,
+          publicKeyJwk: { ...jwk } as Record<string, unknown>,
+          algorithm: signer.algorithm,
+        },
+      },
+    ];
+    // FISCAL: a replaced key is journaled (JET), in the same write as the registration.
+    if (last) {
+      const keyPrint = (k: { kty?: unknown; crv?: unknown; x?: unknown; y?: unknown }) =>
+        signatureFingerprint(JSON.stringify({ crv: k.crv, kty: k.kty, x: k.x, y: k.y }));
+      drafts.push({
+        type: 'tech.event',
+        actor,
+        payload: {
+          kind: 'settings_changed',
+          detail: `device key replaced ${await keyPrint(last)} -> ${await keyPrint(jwk)}`,
+        },
+      });
+    }
+    await emit(drafts);
   }
 
   async function command<T>(fn: (s: KiloState) => Promise<T>): Promise<T> {
-    return exclusive(async () => fn(await sync()));
+    return exclusive(async () => {
+      const s = await sync();
+      await ensureKey(s);
+      return fn(s);
+    });
   }
 
   function needSettings(s: KiloState, action: Action): void {
@@ -510,8 +663,81 @@ export function createKilo(config: KiloConfig) {
           (typeof value === 'number' && Number.isSafeInteger(value))
         ))
           bad('setting value must be a string, an integer, a boolean or null');
+        if (key === STORE_SETTING_KEYS.name && (typeof value !== 'string' || value.trim() === ''))
+          bad('store name is required');
+        if (key === POS_DYNAMIC_PARAMS_KEY) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(typeof value === 'string' ? value : '');
+          } catch {
+            bad('dynamic params must be a JSON string');
+          }
+          checkedDynamicParams(parsed);
+        }
         if (s.settings.has(key) && s.settings.get(key) === value) return;
         await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
+      });
+    },
+
+    /**
+     * Manager only. Stores the dynamic grid parameters (`pos.dynamic.params`). Invalid parameters
+     * are refused with `invalid_input` and the list of errors in `data.problems`.
+     */
+    saveDynamicParams(params: DynamicParams): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(POS_DYNAMIC_PARAMS_KEY));
+        const value = JSON.stringify(checkedDynamicParams(params));
+        if (s.settings.get(POS_DYNAMIC_PARAMS_KEY) === value) return;
+        await emit([
+          { type: 'settings.changed', actor, payload: { key: POS_DYNAMIC_PARAMS_KEY, value } },
+        ]);
+      });
+    },
+
+    /**
+     * Manager only. Low-stock threshold of a product (grams or milli-units), or null to clear it,
+     * via `product.updated`.
+     */
+    saveLowStockThreshold(productId: Id, threshold: number | null): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        if (threshold !== null && (!Number.isSafeInteger(threshold) || threshold < 0))
+          bad('threshold must be a non-negative integer');
+        const next = threshold === 0 ? null : threshold;
+        if ((p.lowStockThreshold ?? null) === next) return p;
+        await emit([
+          {
+            type: 'product.updated',
+            actor,
+            payload: { productId, changes: { lowStockThreshold: next } },
+          },
+          // FISCAL: every settings change is journaled (JET), the detail names the product
+          {
+            type: 'tech.event',
+            actor,
+            payload: {
+              kind: 'settings_changed',
+              detail: `lowStockThreshold ${p.name} (${productId}): ${p.lowStockThreshold ?? 'none'} -> ${next ?? 'none'}`,
+            },
+          },
+        ]);
+        return s.products.get(productId)!;
+      });
+    },
+
+    /**
+     * Recomputes the dynamic grid and appends `grid.computed`. Any role: the register opening and
+     * the nightly recompute are not manager actions (the UI applies the result only when no ticket
+     * is open, invariant 7).
+     */
+    recomputeGrid(trigger: GridTrigger): Promise<EventOf<'grid.computed'>> {
+      return command(async (s) => {
+        if (!GRID_TRIGGERS.includes(trigger))
+          bad('trigger must be opening, delivery, nightly or stock');
+        const [e] = await emit([gridDraft(s, clock(), trigger, actor)]);
+        return e as EventOf<'grid.computed'>;
       });
     },
 
@@ -855,6 +1081,12 @@ export function createKilo(config: KiloConfig) {
         }
         drafts.push({ type: 'delivery.validated', actor, payload: { deliveryId } });
         const events = await emit(drafts);
+        try {
+          // The delivery is final; a grid failure never undoes it (the nightly recompute catches up).
+          await emit([gridDraft(s, clock(), 'delivery', actor)]);
+        } catch {
+          // ignored on purpose
+        }
         return { ok: true, events, warnings };
       });
     },
@@ -884,6 +1116,7 @@ export function createKilo(config: KiloConfig) {
     /** A new fill with a different lot closes the previous lot of the bin (state `lotClosedAt`). */
     fillContainer(input: { containerId: Id; lotId: Id; qty: number }): Promise<KiloEvent> {
       return command(async (s) => {
+        needSettings(s, 'receive'); // receiver or manager
         const c = s.containers.get(input.containerId);
         if (!c) throw new KiloError('not_found', `container ${input.containerId}`);
         const lot = s.lots.get(input.lotId);
@@ -1028,6 +1261,31 @@ export function createKilo(config: KiloConfig) {
     clock,
     deviceId,
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    ...(config.signer ? { signer: config.signer } : {}),
+  });
+
+  const closure = createClosureCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    ...(config.signer ? { signer: config.signer } : {}),
+  });
+
+  const fiscal = createFiscalCommands({
+    command,
+    store,
+    ...(config.auditVerifier ? { makeVerifier: config.auditVerifier } : {}),
+    emit,
+    actor,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+    softwareVersion,
+    deviceId,
+    registerCsv: (s, filter) => createQueries(s, { deviceId, now: clock }).registerCsv(filter),
   });
 
   const price = createPriceCommands({
@@ -1055,6 +1313,8 @@ export function createKilo(config: KiloConfig) {
   return {
     ...commands,
     ...pos,
+    ...closure,
+    ...fiscal,
     ...price,
     ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */

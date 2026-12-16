@@ -1,4 +1,5 @@
 import {
+  priceLine,
   divRound,
   paidLineTotals,
   realMarginPpm,
@@ -15,9 +16,12 @@ import {
   type Sale,
   type SaleUnit,
   type SettingValue,
+  type StoreSetup,
+  storeSetup as coreStoreSetup,
+  defaultLegalMentions,
   type ZTotals,
 } from '@kilo/core';
-import { addDays, daysBetween, isoWeek, parisDay } from './dates.js';
+import { daysBetween, isoWeek, parisDay } from './dates.js';
 import {
   approachBps,
   effectiveRule as effectiveRuleOf,
@@ -30,6 +34,13 @@ import {
   type ProposalView,
 } from './pricing.js';
 import { KiloError } from './errors.js';
+import {
+  computeGrid,
+  dynamicParamsOf,
+  stockFlagOf,
+  type GridResult,
+  type StockFlag,
+} from './grid.js';
 import { businessDayAt, computeDayZ, oldestUnclosedDay } from './day.js';
 import {
   activeTemplate,
@@ -66,6 +77,27 @@ export interface PrintQueueItem {
   queuedAt: string | null;
   /** Number of prints and reprints so far. */
   printCount: number;
+  /** Source job of a reprint queued after a price change, else null. */
+  reprintOf: Id | null;
+}
+
+/** The print record of a scanned price-embedded label (K-PRC-017). */
+export interface PrintedLabelInfo {
+  ean13: string;
+  jobId: Id;
+  /** Snapshot the label was printed with, null when unknown. */
+  snapshotId: Id | null;
+  /** Price per kg TTC printed on the label, null when unknown. */
+  unitPriceMicros: number | null;
+  netGrams: number;
+  /** Price to pay TTC printed on the label. */
+  priceToPayMicros: number;
+  /** When the label was first printed (ISO UTC). */
+  printedAt: string;
+  /** Price to pay today for the same net weight, null when the product has no current price. */
+  currentPriceToPayMicros: number | null;
+  /** True when the printed price differs from the current one (what `labelPriceOutdated` flags). */
+  outdated: boolean;
 }
 
 export interface RegisterFilter {
@@ -184,6 +216,8 @@ export interface RefundableLine {
   /** Paid for the line after line and ticket discounts. */
   paidTotalMicros: number;
   remainingPaidMicros: number;
+  /** The sold line had no price snapshot (label-price line left unallocated): shown as a marker. */
+  stockFlag?: 'no_price_snapshot';
 }
 
 export interface CatalogueItem {
@@ -515,6 +549,7 @@ export function createQueries(
         remainingQuantity: sold - qty,
         paidTotalMicros: paid[i] as number,
         remainingPaidMicros: (paid[i] as number) - amt,
+        ...(l.stockFlag ? { stockFlag: l.stockFlag } : {}),
       };
     });
   }
@@ -529,17 +564,34 @@ export function createQueries(
    * one day of average sales over the 14 previous days, else `ok`.
    */
   function stockState(productId: Id): ProductStockState {
-    const qty = state.stockByProduct.get(productId) ?? 0;
-    if (qty <= 0) return 'out';
-    const threshold = state.lowStockThreshold.get(productId) ?? 0;
-    if (threshold > 0 && qty < threshold) return 'low';
-    const today = parisDay(ctx.now());
-    let sold = 0;
-    for (let d = 1; d <= 14; d++) {
-      for (const e of state.salesByProductDay.get(`${productId}|${addDays(today, -d)}`) ?? [])
-        sold += e.quantity;
-    }
-    return sold > 0 && qty * 14 < sold ? 'low' : 'ok';
+    const p = state.products.get(productId);
+    if (!p) return (state.stockByProduct.get(productId) ?? 0) <= 0 ? 'out' : 'ok';
+    return stockFlagOf(state, p, ctx.now());
+  }
+
+  /** Stock flag of every product (`out`, `low` by the core rule, or `ok`). */
+  function stockFlags(): Record<Id, StockFlag> {
+    const at = ctx.now();
+    const params = dynamicParamsOf(state);
+    const out: Record<Id, StockFlag> = {};
+    for (const p of state.products.values()) out[p.id] = stockFlagOf(state, p, at, params);
+    return out;
+  }
+
+  /** Grid the store would show now, computed from the projection (no event). */
+  function dynamicGrid(at: string = ctx.now()): GridResult {
+    return computeGrid(state, at, 'opening');
+  }
+
+  /** The latest recorded `grid.computed`: what the till shows. Replaying the log gives the same. */
+  function currentGrid(): GridResult | null {
+    return state.gridState.current?.payload ?? null;
+  }
+
+  /** True when no grid was computed yet today (Europe/Paris): the nightly recompute is due. */
+  function needsNightlyRecompute(at: string = ctx.now()): boolean {
+    const cur = state.gridState.current;
+    return cur === null || parisDay(cur.at) < parisDay(at);
   }
 
   /** Products of a category (name) matching a search (accent and case insensitive), with price and stock state. */
@@ -564,6 +616,39 @@ export function createQueries(
   /** Current settings as a plain key/value map (last write wins by event order). */
   function settings(): Record<string, SettingValue> {
     return Object.fromEntries(state.settings);
+  }
+
+  /**
+   * FISCAL: settings in force at `at`: per key, the last change with event time <= `at`
+   * (a change at exactly `at` counts; ties by event id). Keys never set by then are absent.
+   * Binary search per key over the projected history, no event-log scan.
+   */
+  function settingsAt(at: string): Record<string, SettingValue> {
+    const ms = Date.parse(at);
+    const out: Record<string, SettingValue> = {};
+    if (Number.isNaN(ms)) return out;
+    for (const [key, h] of state.settingsHistory) {
+      let lo = 0;
+      let hi = h.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (h[mid]!.ms <= ms) lo = mid + 1;
+        else hi = mid;
+      }
+      if (lo > 0) out[key] = h[lo - 1]!.value;
+    }
+    return out;
+  }
+
+  /** FISCAL: settings in force at the sale's instant, or null for an unknown sale. */
+  function saleSettings(saleId: Id): Record<string, SettingValue> | null {
+    const rec = state.salesById.get(saleId);
+    return rec ? settingsAt(rec.sale.at) : null;
+  }
+
+  /** Store profile completeness. Only a missing store name blocks sales. */
+  function storeSetup(): StoreSetup {
+    return coreStoreSetup(Object.fromEntries(state.settings));
   }
 
   /** Product with this weighed-label item code (exact string match), or null. */
@@ -692,15 +777,14 @@ export function createQueries(
     const costOf = (unitCost: number, quantity: number): number =>
       Number(divRound(BigInt(unitCost) * BigInt(quantity), 1000n, 'halfEven'));
     const usable = (line: Sale['lines'][number]) => {
-      if (line.kind === 'free' || line.kind === 'label_price' || line.kind === 'label_weight')
-        return null;
+      if (line.kind === 'free') return null;
       const snap = state.snapshots.get(line.priceSnapshotId);
       return snap && snap.costMicros > 0 ? snap : null;
     };
     for (const rec of state.salesById.values()) {
       for (const line of rec.sale.lines) {
         if (line.productId !== productId) continue;
-        const w = at(isoWeek(parisDay(rec.sale.at)));
+        const w = at(isoWeek(rec.businessDay));
         const snap = usable(line);
         if (!snap) {
           w.skippedLines++;
@@ -762,9 +846,44 @@ export function createQueries(
         reason: status === 'blocked' ? PENDING_PRICE_REASON : null,
         queuedAt: state.printJobAt.get(j.id)?.at ?? null,
         printCount: state.printRecords.get(j.id)?.length ?? 0,
+        reprintOf: j.reprintOf ?? null,
       });
     }
     return out;
+  }
+
+  /**
+   * Print record of a scanned label by EAN-13, only when printed for this product. O(1) on
+   * `state.printedByEan`. `outdated` matches `completeSale`: the printed price to pay differs from
+   * the current price for the same net weight.
+   */
+  function printedLabel(ean13: string, productId: Id): PrintedLabelInfo | null {
+    const rec = state.printedByEan.get(ean13);
+    if (!rec || state.printJobs.get(rec.jobId)?.productId !== productId) return null;
+    const product = state.products.get(productId);
+    const snap = state.currentSnapshot(productId, ctx.now());
+    let current: number | null = null;
+    if (product && snap) {
+      const r = priceLine({
+        kind: 'label_weight',
+        productId,
+        grams: rec.netGrams,
+        pricePerKgMicros: snap.unitPriceMicros,
+        vatBps: product.vatBps,
+      } as never);
+      if (r.ok) current = r.value.grossTotalMicros as number;
+    }
+    return {
+      ean13,
+      jobId: rec.jobId,
+      snapshotId: rec.snapshotId,
+      unitPriceMicros: rec.unitPriceMicros,
+      netGrams: rec.netGrams,
+      priceToPayMicros: rec.priceToPayMicros,
+      printedAt: rec.at,
+      currentPriceToPayMicros: current,
+      outdated: current !== null && current !== rec.priceToPayMicros,
+    };
   }
 
   /** Every print and reprint of a job with the snapshot, template and values frozen at the time. */
@@ -783,6 +902,7 @@ export function createQueries(
 
   return {
     printQueue,
+    printedLabel,
     printRecords,
     labelTemplates,
     pendingProposals,
@@ -806,8 +926,16 @@ export function createQueries(
     refundableLines,
     priceOf,
     stockState,
+    stockFlags,
+    dynamicGrid,
+    currentGrid,
+    needsNightlyRecompute,
     catalogue,
     settings,
+    settingsAt,
+    saleSettings,
+    storeSetup,
+    defaultLegalMentions,
     productByItemCode,
     nextTicketNumber,
     currentBusinessDay,

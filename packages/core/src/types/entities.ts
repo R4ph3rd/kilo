@@ -36,6 +36,11 @@ export interface Product {
   itemCode?: string;
   /** Expected loss (freinte), bps in [0, 10000). Absent means 0. Feeds the cost of the product. */
   lossBps?: Bps;
+  /**
+   * Low-stock threshold in the stock unit (grams for kg products, milli-units for pieces),
+   * integer >= 0. Absent: only the average-sales rule applies (K-POS-022).
+   */
+  lowStockThreshold?: number;
 }
 
 export interface SupplierProduct {
@@ -198,6 +203,10 @@ export interface SaleLine {
    * amount and the price per kg, NOT a scale reading (invariant 4).
    */
   quantityDerived?: boolean;
+  /** Label lines: the EAN-13 scanned (a label with this code counts as sold). */
+  ean13?: string;
+  /** Label lines: the label showed another price than the current one, which was charged. */
+  labelPriceOutdated?: boolean;
   /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
   stockFlag?: 'no_price_snapshot';
 }
@@ -220,6 +229,11 @@ export interface Sale {
   /** Change given back, from cash only. */
   changeMicros?: Micros;
   cashierId?: Id;
+  /** FISCAL: perpetual grand total (net, micro-EUR) after this ticket. Part of the signed content. */
+  grandTotalMicros?: Micros;
+  /** FISCAL: register signature (base64url) and the previous ticket signature in the chain. */
+  signature?: string;
+  prevSignature?: string;
 }
 
 export type PosZone = 'pinned' | 'dynamic' | 'catalog';
@@ -256,6 +270,8 @@ export interface PrintJob {
   netGrams?: number;
   /** Ingredients text (repack jobs). */
   ingredients?: string;
+  /** Reprint queued by a price validation: the printed job whose label it replaces. */
+  reprintOf?: Id;
 }
 
 export interface User {

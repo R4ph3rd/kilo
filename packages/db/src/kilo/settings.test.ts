@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { decodePinned, encodePinned } from '@kilo/core';
 import { KiloState } from './state.js';
 import { KiloError } from './errors.js';
+import { MemoryEventStore } from '../memory-store.js';
+import { createKilo } from './commands.js';
 import { catalogueEvents, makePos } from './test-util.js';
 
 const DAY1 = '2026-03-10T09:00:00.000Z';
@@ -202,5 +204,103 @@ describe('business-day queries', () => {
       }),
     );
     expect(await p.kilo.queries.priceOf('a')).toBeNull();
+  });
+});
+
+describe('settingsAt / saleSettings (FISCAL)', () => {
+  async function timed() {
+    const ctl = { now: '2026-03-10T09:00:00.000Z' };
+    let n = 0;
+    const store = new MemoryEventStore({
+      storeId: 'S',
+      deviceId: 'D',
+      now: () => ctl.now,
+      newId: () => `ev${++n}`,
+    });
+    let k = 0;
+    const kilo = createKilo({
+      store,
+      clock: () => ctl.now,
+      actor: 'u1',
+      role: 'manager',
+      deviceId: 'D',
+      newId: () => `id${++k}`,
+    });
+    await store.appendMany(
+      catalogueEvents({
+        products: [{ id: 'a', kind: 'bulk', unit: 'kg', vatBps: 550 }],
+        lots: [
+          { id: 'la', productId: 'a', expiry: null, receivedAt: '2026-03-01T08:00:00Z', qty: 9000 },
+        ],
+        prices: [
+          { id: 's1', productId: 'a', unitPriceMicros: 10_000_000, from: '2026-03-01T00:00:00Z' },
+        ],
+      }),
+    );
+    return { kilo, ctl, store };
+  }
+  const sell = (kilo: Awaited<ReturnType<typeof timed>>['kilo'], id: string) =>
+    kilo.completeSale({
+      id,
+      lines: [{ kind: 'label_weight', productId: 'a', grams: 500 }],
+      payments: [{ method: 'cash', amountMicros: 5_000_000 }],
+    });
+
+  it('returns the mention in force at the sale, not the current one', async () => {
+    const { kilo, ctl, store } = await timed();
+    await kilo.setSetting('store.receiptFooter', 'old');
+    ctl.now = '2026-03-10T10:00:00.000Z';
+    await sell(kilo, 't1');
+    ctl.now = '2026-03-10T11:00:00.000Z';
+    await kilo.setSetting('store.receiptFooter', 'new');
+    await kilo.setSetting('store.address', '1 rue X');
+    expect((await kilo.queries.saleSettings('t1'))?.['store.receiptFooter']).toBe('old');
+    // key never set at the sale instant is absent
+    expect(await kilo.queries.saleSettings('t1')).not.toHaveProperty('store.address');
+    expect((await kilo.queries.settings())['store.receiptFooter']).toBe('new');
+    expect(await kilo.queries.settingsAt('2026-03-10T12:00:00.000Z')).toMatchObject({
+      'store.receiptFooter': 'new',
+      'store.address': '1 rue X',
+    });
+    expect(
+      (await kilo.queries.settingsAt('2026-03-01T00:00:00.000Z'))['store.receiptFooter'],
+    ).toBeUndefined();
+    expect(await kilo.queries.saleSettings('nope')).toBeNull();
+    // survives a rebuild
+    const rebuilt = KiloState.rebuild((await store.since(0)).events);
+    expect(rebuilt.settingsHistory.get('store.receiptFooter')?.map((c) => c.value)).toEqual([
+      'old',
+      'new',
+    ]);
+  });
+
+  it('a change at exactly the sale instant is in force (at or before)', async () => {
+    const { kilo, ctl } = await timed();
+    ctl.now = '2026-03-10T10:00:00.000Z';
+    await kilo.setSetting('store.receiptFooter', 'same-instant');
+    await sell(kilo, 't1');
+    expect((await kilo.queries.saleSettings('t1'))?.['store.receiptFooter']).toBe('same-instant');
+    expect(
+      (await kilo.queries.settingsAt('2026-03-10T09:59:59.999Z'))['store.receiptFooter'],
+    ).toBeUndefined();
+  });
+
+  it('is independent of event arrival order', async () => {
+    const { kilo, store } = await timed();
+    await kilo.setSetting('k', 'a');
+    const evs = (await store.since(0)).events.filter((e) => e.type === 'settings.changed');
+    const mk = (list: typeof evs) => {
+      const s = new KiloState();
+      for (const e of list) s.apply(e);
+      return s.settingsHistory.get('k');
+    };
+    const e2 = {
+      ...evs[0]!,
+      id: 'zz',
+      at: '2026-03-10T08:00:00.000Z',
+      payload: { key: 'k', value: 'b' },
+    };
+    expect(mk([evs[0]!, e2])).toEqual(mk([e2, evs[0]!]));
+    expect(mk([evs[0]!, evs[0]!, e2])).toEqual(mk([e2, evs[0]!]));
   });
 });

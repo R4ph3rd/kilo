@@ -19,6 +19,9 @@ import { RecoveryContext } from './app/recovery';
 import { PrintProvider, usePrint } from './app/print';
 import { ASIDE_ID } from './app/aside';
 import type { Devices } from './app/services';
+import type { KeyPairStore } from './app/signer';
+import type { ArchiveFetch } from './features/compliance/archives';
+import type { Signer } from '@kilo/core';
 import { ServicesProvider, useKiloQuery, useServices } from './app/services';
 import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
@@ -27,6 +30,9 @@ import { AuthGate } from './features/auth/AuthGate';
 import { StorageError } from './features/auth/StorageError';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
+import { ComplianceScreen } from './features/compliance/ComplianceScreen';
+import { ErrorBoundary } from './features/compliance/ErrorBoundary';
+import { StoreSetupGuide } from './features/settings/StoreSetupGuide';
 import { RegisterScreen } from './features/register/RegisterScreen';
 import { ClosingScreen } from './features/pos/ClosingScreen';
 import { PricingScreen } from './features/pricing/PricingScreen';
@@ -45,12 +51,14 @@ const ICONS: Record<Route, IconName> = {
   prices: 'tag',
   labels: 'printer',
   register: 'list',
+  compliance: 'file-text',
   settings: 'settings',
 };
 
 function Section({ route }: { route: Route }) {
   const t = useT();
   const { session } = useServices();
+  const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   if (!session.user || !canOpen(session.user.role, route)) {
     return (
       <EmptyState icon="lock" title={t('auth.denied.title')}>
@@ -58,6 +66,17 @@ function Section({ route }: { route: Route }) {
       </EmptyState>
     );
   }
+  // The till stays closed until the store name is set: the manager is guided, others are told.
+  if (route === 'sale' && setup && !setup.complete) {
+    return canOpen(session.user.role, 'settings') ? (
+      <StoreSetupGuide />
+    ) : (
+      <EmptyState icon="lock" title={t('setup.incomplete.title')} data-testid="setup-incomplete">
+        {t('setup.incomplete.body')}
+      </EmptyState>
+    );
+  }
+  if (route === 'compliance') return <ComplianceScreen />;
   if (route === 'settings') return <SettingsScreen />;
   if (route === 'reception') return <ReceivingScreen />;
   if (route === 'stock') return <StockScreen />;
@@ -78,7 +97,8 @@ function Shell() {
   const t = useT();
   const route = useRoute();
   const sync = useSync();
-  const { session, kilo, drafts } = useServices();
+  const { session, kilo, drafts, reportError } = useServices();
+  const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   const { printing, ticket } = usePrint();
   useTheme();
   const pendingPrices = useKiloQuery(async (k) => (await k.queries.pendingProposals()).length);
@@ -136,6 +156,24 @@ function Shell() {
       >
         <Stack gap={4}>
           <StorageError />
+          {setup &&
+            setup.missing.length > 0 &&
+            route !== 'settings' &&
+            !(route === 'sale' && !setup.complete) &&
+            role !== undefined &&
+            canOpen(role, 'settings') && (
+              <Banner
+                tone="warning"
+                title={t('setup.banner.title')}
+                action={
+                  <Button variant="secondary" onClick={() => navigate('settings')}>
+                    {t('setup.banner.action')}
+                  </Button>
+                }
+              >
+                {t('setup.banner.body')}
+              </Banner>
+            )}
           {recoveredNotice && (
             <Banner
               tone="info"
@@ -147,7 +185,9 @@ function Shell() {
               }
             />
           )}
-          <Section route={route} />
+          <ErrorBoundary key={route} onError={(k, d) => void reportError(k, d)}>
+            <Section route={route} />
+          </ErrorBoundary>
         </Stack>
       </PageLayout>
     </RecoveryContext.Provider>
@@ -166,6 +206,9 @@ export function App({
   fetch,
   requireIdentityChoice,
   identityStore,
+  signer,
+  keyStore,
+  archiveFetch,
 }: {
   store?: EventStore;
   lookup?: ProductLookup;
@@ -185,6 +228,12 @@ export function App({
   requireIdentityChoice?: boolean;
   /** Test hook: replaces the IndexedDB meta store holding the paired identity. */
   identityStore?: IdentityStore;
+  /** Test hook: the register signer (an injected store otherwise runs unsigned). */
+  signer?: Signer | null;
+  /** Test hook: key store of the production signer path. */
+  keyStore?: KeyPairStore;
+  /** Test hook: fetch of the archive endpoints. */
+  archiveFetch?: ArchiveFetch;
 }) {
   return (
     <ServicesProvider
@@ -199,6 +248,9 @@ export function App({
       fetch={fetch}
       requireIdentityChoice={requireIdentityChoice}
       identityStore={identityStore}
+      signer={signer}
+      keyStore={keyStore}
+      archiveFetch={archiveFetch}
     >
       <PrintProvider>
         <AuthGate>

@@ -97,4 +97,14 @@ describe('WeighingLabel ean13 prop', () => {
   it('still throws above 999,99 EUR without ean13', () => {
     expect(() => render(<WeighingLabel {...base} />)).toThrow(RangeError);
   });
+  it('accepts ean13 alone, without itemCode', () => {
+    const rest = { ...props, itemCode: undefined };
+    render(<WeighingLabel {...rest} ean13="2100123004676" />);
+    expect(screen.getByRole('img', { name: /Code EAN-13/ })).toBeInTheDocument();
+  });
+  it('throws without ean13 and without a valid itemCode', () => {
+    const rest = { ...props, itemCode: undefined };
+    // @ts-expect-error one of itemCode and ean13 is required by the type
+    expect(() => render(<WeighingLabel {...rest} />)).toThrow(RangeError);
+  });
 });

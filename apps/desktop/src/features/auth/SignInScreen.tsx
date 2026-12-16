@@ -2,6 +2,7 @@ import { Banner, Button, Grid, Inline, Panel, Stack } from '@kilo/design-system'
 import { signInById, type UserRecord } from '@kilo/db';
 import type { User } from '@kilo/core';
 import { useEffect, useState } from 'react';
+import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { PinPad } from './PinPad';
 
@@ -19,6 +20,7 @@ export function SignInScreen({
   users: UserRecord[];
   onSignedIn: (user: User) => void;
 }) {
+  const { recordFailedPin } = useServices();
   const [selected, setSelected] = useState<string | null>(users.length === 1 ? users[0]!.id : null);
   const [pin, setPin] = useState('');
   const [failures, setFailures] = useState(0);
@@ -40,6 +42,8 @@ export function SignInScreen({
     setBusy(false);
     setPin('');
     if (result.ok) return onSignedIn(result.user);
+    // JET: the failure and the user, never the PIN.
+    void recordFailedPin(user.id);
     const n = failures + 1;
     if (n < LOCK_AFTER) setFailures(n);
     else {

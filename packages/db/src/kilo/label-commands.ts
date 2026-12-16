@@ -139,7 +139,15 @@ export function createLabelCommands(deps: PosDeps) {
           if (typeof id !== 'string' || id === '') bad('job id must be a non-empty string');
           return job(s, id);
         });
-        const blocked = jobs.filter((j) => jobStatus(s, j) === 'blocked');
+        // A blocked job binds to the product's validated snapshot when one exists now, even when
+        // that price was validated on another device (the binding event is written with the print).
+        const bindings = new Map<Id, Id>();
+        for (const j of jobs) {
+          if (jobStatus(s, j) !== 'blocked') continue;
+          const latest = s.latestSnapshotByProduct.get(j.productId);
+          if (latest && s.snapshots.has(latest)) bindings.set(j.id, latest);
+        }
+        const blocked = jobs.filter((j) => jobStatus(s, j) === 'blocked' && !bindings.has(j.id));
         if (blocked.length > 0)
           throw new KiloError(
             'label_blocked',
@@ -151,8 +159,10 @@ export function createLabelCommands(deps: PosDeps) {
         if (printed) bad(`label ${printed.id} is already printed, use reprint`);
         const batches: LabelPrintBatch[] = [];
         const drafts: EventDraft[] = [];
+        for (const [jobId, snapshotId] of bindings)
+          drafts.push({ type: 'label.bound', actor, payload: { jobId, snapshotId } });
         for (const j of jobs) {
-          const snapshotId = effectiveSnapshotId(s, j);
+          const snapshotId = bindings.get(j.id) ?? effectiveSnapshotId(s, j);
           const { document, template } = render(s, j, snapshotId);
           const copies = j.copies ?? 1;
           batches.push({

@@ -29,6 +29,23 @@ Event log, local database, synchronization, hardware access and compliance found
 - No data deletion path in the application.
 - Retention durations are to be confirmed with the certification body. Until then nothing is deleted.
 
+## Fiscal chain (M4, NF525-oriented; FISCAL)
+
+Built to the publicly known NF525 requirements. Certification itself is done by the certification body after an audit.
+
+- **Device key.** Each register holds a non-extractable ECDSA P-256 key (WebCrypto, kept in the IndexedDB database `kilo-keys`). Its public key is registered by a `device.key_registered` event in the device chain. A lost key cannot be recovered: a new key is created and registered, and old signatures stay valid for the old key. Without a key the till is closed (review decision D-F5).
+- **Signatures.** Signing input is `canonical text + "\n" + previous signature` (`packages/core/src/devices/signer.ts`, `fiscal/canonical.ts`). Tickets and refunds form one signature chain per device (`prevSignature`, first is empty). Closures (Z, month, year) form their own chain and sign `headHash`, the hash of the event just before them. Every ticket, refund and closure must be signed; an unsigned one is blocking in the audit (D-F4).
+- **Grand totals.** Every ticket and refund carries the perpetual net grand total of its device (`grandTotalMicros`). Every Z, month and year closure carries the perpetual grand totals; an empty month carries them forward, they never reset.
+- **Closures.** Z per business day (Europe/Paris), allowed at any hour. `closeMonth` needs a Z for every day with activity and refuses a period not yet over (`period_not_ended`), an already closed one, and a late Z after the month closure. `closeYear` (calendar year) needs the 12 months closed, empty ones included. Manager action `period.close`.
+- **Receipts.** Signature fingerprint (first 8 hex characters, upper case, of SHA-256 of the signature) and software version. `TicketDocument` carries `fiscal`, `duplicate` and `legalMentions`; `renderTicketText` prints them. A reprint writes `ticket.duplicated` and prints « DUPLICATA n° k »; it reproduces the store header and mentions in force at the sale (`saleSettings`).
+- **Technical events journal (JET).** `tech.event` with `TECH_EVENT_KINDS`: sign-in and sign-out, failed PIN (never the PIN), closures, archives, exports, settings changes, software version changes (`recordStart`), errors (`reportError`) and audits. Chained like every event, never deleted. Query `techJournal`.
+- **Chain audit.** `auditEvents` in `packages/core/src/fiscal/audit.ts`, used by `kilo.auditChain()` (manager, action `chain.audit`), by the server (`GET /admin/stores/:storeId/audit`, `GET /v1/stores/:storeId/audit`) and by `verify-archive`. Checks: hash chain, sequence, ticket numbering, ticket and closure signature chains, Z totals, month and year totals, grand totals, signatures, JET, traced corrections, forbidden event types. Each item is blocking or a warning.
+- **Archives.** The server builds a signed archive (`kilo-archive/1`: canonical JSON lines, manifest first) per register and month at month closure (D-F3): the closing register's chain from seq 1 to its closure. Stored append-only in PostgreSQL (`device_month_archives`), and any missing archive is built at the next accepted push. Routes: `GET /v1/stores/:storeId/archives` (list with `deviceId`), `GET /v1/stores/:storeId/archives/:month/:deviceId` (download, also `?deviceId=`), admin equivalents. The server key is ECDSA P-256; its public key is served at `GET /v1/server-key`. `pnpm --filter @kilo/server verify-archive <file> --key <server-key.json>` verifies offline: exit 0 valid and trusted, 3 valid but origin not checked (no key given), 1 invalid, 2 usage.
+- **Store setup.** The store name is required before any sale (`store_not_configured`); default legal mentions are proposed and editable (guided form in Réglages).
+- **Software version.** The root `package.json` version, injected at build time, is printed on receipts and recorded in the JET.
+
+Open fiscal questions are listed in each milestone's human packet.
+
 ## Acceptance (module level)
 
 - Simulated 4-hour network cut, then resync, with zero lost sale and zero duplicate event

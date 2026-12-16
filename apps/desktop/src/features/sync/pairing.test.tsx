@@ -67,7 +67,9 @@ describe('pairing in Réglages', () => {
   it('unpairs without deleting events', async () => {
     const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'register-1' });
     await seedKilo(store).createSupplier({ name: 'Terres du Sud' });
-    const before = (await store.all()).length;
+    // The JET records the software version at start: only business events are compared.
+    const business = async () => (await store.all()).filter((e) => e.type !== 'tech.event');
+    const before = (await business()).length;
     localStorage.setItem('kilo.sync', JSON.stringify({ url: URL_OK, ...GRANT }));
     render(<App store={store} initialUser={MANAGER} fetch={fakeFetch(() => new Error('down'))} />);
     fireEvent.click(await screen.findByRole('button', { name: t('settings.sync.unpair') }));
@@ -77,7 +79,7 @@ describe('pairing in Réglages', () => {
       storeId: 'store-1',
       deviceId: 'register-1',
     });
-    expect((await store.all()).length).toBe(before);
+    expect((await business()).length).toBe(before);
   });
 
   it.each([
@@ -336,8 +338,11 @@ describe('desktop engine against the real server', () => {
         url: '/v1/stores/store-1/events?after=0&limit=100',
         headers: { authorization: `Bearer ${creds.token}` },
       });
-      const onServer = (serverEvents.json() as { events: { deviceId: string }[] }).events;
-      expect(onServer.filter((e) => e.deviceId === 'register-1')).toHaveLength(1);
+      const onServer = (serverEvents.json() as { events: { deviceId: string; type: string }[] })
+        .events;
+      expect(
+        onServer.filter((e) => e.deviceId === 'register-1' && e.type !== 'tech.event'),
+      ).toHaveLength(1);
       expect((await store.all()).some((e) => e.deviceId === 'register-2')).toBe(true);
     }, waitUi);
     within(screen.getByRole('banner')).getByRole('status');

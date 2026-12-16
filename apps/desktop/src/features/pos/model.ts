@@ -23,8 +23,7 @@ import {
   milliUnits,
   newId,
 } from '@kilo/core';
-import { t } from '../../i18n';
-import { type CatalogueItem, type Kilo } from '@kilo/db';
+import { type CatalogueItem, type GridResult, type Kilo } from '@kilo/db';
 import { type ReceiptDocument, type StoreProfile } from './receipt';
 
 export interface PosContainer {
@@ -43,16 +42,24 @@ export interface PosData {
   categories: string[];
   /** Synced till settings (`settings.changed`, last write wins). */
   settings: Record<string, SettingValue>;
+  /** Latest recorded dynamic grid (K-POS-022), null before the first compute. */
+  grid: GridResult | null;
 }
+
+export type GridTile = GridResult['tiles'][number];
 
 const pad14 = (g: string) => g.padStart(14, '0');
 
 export async function readPos(kilo: Kilo): Promise<PosData> {
-  const [items, s, settings] = await Promise.all([
+  const [catalogue, s, settings, flags, grid] = await Promise.all([
     kilo.queries.catalogue(),
     kilo.state(),
     kilo.queries.settings(),
+    kilo.queries.stockFlags(),
+    kilo.queries.currentGrid(),
   ]);
+  // One source for the stock states: the grid flags (they use the store's low-stock parameters).
+  const items = catalogue.map((i) => ({ ...i, stockState: flags[i.product.id] ?? i.stockState }));
   const snapshotPrice: Record<string, number> = {};
   for (const [id, snap] of s.snapshots) snapshotPrice[id] = snap.unitPriceMicros;
   const codes: Record<string, string> = {};
@@ -74,6 +81,7 @@ export async function readPos(kilo: Kilo): Promise<PosData> {
     codes,
     containers,
     settings,
+    grid,
     categories: [...new Set(items.map((i) => i.product.category))].sort((a, b) =>
       a.localeCompare(b, 'fr'),
     ),
@@ -88,6 +96,24 @@ export function stableOrder(frozen: string[] | null, current: string[]): string[
   const known = new Set(kept);
   return [...kept, ...current.filter((id) => !known.has(id))];
 }
+
+/**
+ * Invariant 7 for the dynamic zone: the tiles seen when a ticket opened stay (same products, same
+ * order) until it is completed, held or cancelled. Returns the frozen list to keep (null when no
+ * ticket is open).
+ */
+export function freezeGrid(
+  frozen: GridTile[] | null,
+  open: boolean,
+  live: GridTile[],
+): GridTile[] | null {
+  if (!open) return null;
+  return frozen ?? live;
+}
+
+/** The tiles to render: the frozen ones while a ticket is open, else the live grid. */
+export const shownGrid = (frozen: GridTile[] | null, live: GridTile[]): GridTile[] =>
+  frozen ?? live;
 
 export const emptyDraft = (): TicketDraft => ({ lines: [] });
 
@@ -145,6 +171,14 @@ export interface PreviewLine {
   origin: string | null;
   /** Label-price line on a kg product with no price to estimate the stock draw (stockFlag). */
   stockCheck: boolean;
+  /** The scanned label showed another price than the current one, which is charged. */
+  labelOutdated: boolean;
+}
+
+/** What the print records say about a printed weighed label (looked up by its EAN-13). */
+export interface PrintedLabel {
+  netGrams: number;
+  priceToPayMicros: number;
 }
 
 export interface Preview {
@@ -153,7 +187,11 @@ export interface Preview {
 }
 
 /** Live pricing of an open ticket with core rules; prices come from the pinned snapshots. */
-export function previewDraft(draft: TicketDraft, data: PosData): Preview {
+export function previewDraft(
+  draft: TicketDraft,
+  data: PosData,
+  printed: Readonly<Record<string, PrintedLabel>> = {},
+): Preview {
   const byId = new Map(data.items.map((i) => [i.product.id, i]));
   const cancelled = new Set(draft.cancelledLineIndexes ?? []);
   const lines: PreviewLine[] = [];
@@ -164,6 +202,7 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
     let name = '';
     let origin: string | null = null;
     let stockCheck = false;
+    let shown: number | null = null;
     let r: ReturnType<typeof priceLine> | null = null;
     if (l.kind === 'free') {
       name = l.categoryId;
@@ -184,7 +223,22 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
             ? (data.snapshotPrice[l.snapshotId] ?? item.price?.unitPriceMicros)
             : item.price?.unitPriceMicros;
         const vat = item.product.vatBps;
-        if (l.kind === 'label_price') {
+        const rec =
+          (l.kind === 'label_price' || l.kind === 'label_weight') && l.ean13
+            ? printed[l.ean13]
+            : undefined;
+        if (l.kind === 'label_price' && rec && item.product.saleUnit === 'kg' && item.price) {
+          // Found in the print records: charged at the current price for the printed net weight.
+          shown = l.amountMicros;
+          r = priceLine({
+            kind: 'label_weight',
+            productId: l.productId,
+            grams: rec.netGrams,
+            pricePerKgMicros: item.price.unitPriceMicros,
+            vatBps: vat,
+            ...disc,
+          });
+        } else if (l.kind === 'label_price') {
           stockCheck =
             item.product.saleUnit === 'kg' &&
             labelPriceGrams(l.amountMicros, item.price?.unitPriceMicros ?? null) === null;
@@ -231,7 +285,18 @@ export function previewDraft(draft: TicketDraft, data: PosData): Preview {
     }
     const pl = r && r.ok ? r.value : null;
     if (!pl) failed = true;
-    lines.push({ index: i, name, cancelled: cancelled.has(i), priced: pl, origin, stockCheck });
+    if (shown === null && l.kind === 'label_weight' && l.ean13 && printed[l.ean13])
+      shown = printed[l.ean13]!.priceToPayMicros;
+    const labelOutdated = shown !== null && pl !== null && shown !== Number(pl.grossTotalMicros);
+    lines.push({
+      index: i,
+      name,
+      cancelled: cancelled.has(i),
+      priced: pl,
+      origin,
+      stockCheck,
+      labelOutdated,
+    });
     priced.push(pl as PricedLine);
   });
   if (failed) return { lines, totals: null };
@@ -254,8 +319,8 @@ export function discountPreview(
 
 export type ScanOutcome =
   | { kind: 'product'; productId: string }
-  | { kind: 'label_price'; productId: string; amountMicros: number }
-  | { kind: 'label_weight'; productId: string; grams: number }
+  | { kind: 'label_price'; productId: string; amountMicros: number; ean13?: string }
+  | { kind: 'label_weight'; productId: string; grams: number; ean13?: string }
   | { kind: 'ticket'; saleId: string }
   | { kind: 'unknown' };
 
@@ -290,9 +355,11 @@ export async function resolveScan(
   if (d.embedded) {
     const productId = await byItemCode(d.embedded.itemCode);
     if (!productId) return { kind: 'unknown' };
+    // The scanned EAN-13 travels with the line so the till finds the print record of the label.
+    const ean = /^\d{13}$/.test(raw) ? { ean13: raw } : {};
     return d.embedded.type === 'price'
-      ? { kind: 'label_price', productId, amountMicros: d.embedded.value }
-      : { kind: 'label_weight', productId, grams: d.embedded.value };
+      ? { kind: 'label_price', productId, amountMicros: d.embedded.value, ...ean }
+      : { kind: 'label_weight', productId, grams: d.embedded.value, ...ean };
   }
   if (d.gtin) {
     const productId = data.codes[d.gtin];
@@ -316,7 +383,7 @@ export function buildTicketDocument(
     ticketNumber: String(sale.ticketNumber ?? ''),
     issuedAt: sale.at,
     header: {
-      name: store.name !== '' ? store.name : t('app.store'),
+      name: store.name,
       addressLines:
         store.address === ''
           ? []

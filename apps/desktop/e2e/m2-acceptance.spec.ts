@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signInAsManager } from './helpers';
+import { setStoreName, signInAsManager } from './helpers';
 import {
   events,
   fillBin,
@@ -45,6 +45,7 @@ async function openRegister(page: Page) {
   await page.clock.install({ time: new Date(START) });
   await page.goto('/?sim=1#/sale');
   const server = await signInAsManager(page);
+  await setStoreName(page);
   await seed(page, seedEvents(day));
   await expect(page.getByTestId('catalogue-grid')).toBeVisible();
   return server;
@@ -245,6 +246,7 @@ test('M2 (c): add-line p95 under 300 ms, validation under 3 s after the last sca
   await page.route(/openfoodfacts\.org/, (route) => route.abort());
   await page.goto('/?sim=1#/sale');
   await signInAsManager(page);
+  await setStoreName(page);
   await seed(page, seedEvents(day));
   await setLayout(page, 'price');
   await expect(page.getByTestId('catalogue-grid')).toBeVisible();

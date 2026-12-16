@@ -18,11 +18,16 @@ import {
 } from '@kilo/design-system';
 import { type RefundableLine, type TicketView } from '@kilo/db';
 import { useCallback, useEffect, useState } from 'react';
+import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
+import { withReceiptExtras } from '../compliance/receiptExtras';
+import { buildTicketDocument } from './model';
+import { storeProfile } from './receipt';
+import { TillLocked } from './TillLocked';
 
 const TOAST_MS = 4000;
 
@@ -57,7 +62,8 @@ export function refundAmountOf(l: RefundableLine, units: number): number {
 }
 
 export function ReturnsScreen() {
-  const { kilo, devices } = useServices();
+  const { kilo, devices, reportError, tillLocked } = useServices();
+  const print = usePrint();
   // Default day: the current business day (it moves on after a Z), until the user picks another.
   const [picked, setPicked] = useState<string | null>(null);
   const businessDay = useKiloQuery((k) => k.queries.currentBusinessDay(), []);
@@ -99,6 +105,36 @@ export function ReturnsScreen() {
     (v) => search.trim() === '' || String(v.sale.ticketNumber ?? '').startsWith(search.trim()),
   );
 
+  // FISCAL: a reprint is a duplicate. The duplicate is recorded first (numbered 1, 2, ...), then
+  // the receipt prints from the frozen sale with « DUPLICATA n° k ».
+  const duplicate = async () => {
+    if (!ticket) return;
+    try {
+      // Store header as of the sale; current settings only when the sale has no history (null).
+      const profile = storeProfile(
+        (await kilo.queries.saleSettings(ticket.sale.id)) ?? (await kilo.queries.settings()),
+      );
+      const copy = await kilo.duplicateReceipt(ticket.sale.id);
+      const doc = await withReceiptExtras(
+        kilo,
+        buildTicketDocument(ticket.sale, new Map(Object.entries(names ?? {})), profile, (m) =>
+          t(`pos.method.${m}`),
+        ),
+        ticket.sale.id,
+        copy,
+      );
+      if (devices.printer) {
+        const r = await devices.printer.print(doc).catch(() => 'unavailable' as const);
+        if (r === 'unavailable') {
+          setError(t('pos.print.unavailable'));
+          void reportError('print', 'duplicate printer unavailable');
+        }
+      } else print.printTicket(doc);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
   const confirm = async (value: RefundQuantities) => {
     if (!ticket || !refundable) return;
     const lines = refundable
@@ -127,6 +163,8 @@ export function ReturnsScreen() {
       setError(errorMessage(e));
     }
   };
+
+  if (tillLocked) return <TillLocked />;
 
   return (
     <Stack gap={4}>
@@ -194,6 +232,9 @@ export function ReturnsScreen() {
                 <Button variant="ghost" icon="arrow-left" onClick={() => setSaleId(null)}>
                   {t('pos.returns.back')}
                 </Button>
+                <Button variant="secondary" icon="printer" onClick={() => void duplicate()}>
+                  {t('pos.returns.duplicate')}
+                </Button>
               </Inline>
             </Stack>
           </Panel>
@@ -217,6 +258,7 @@ export function ReturnsScreen() {
                     : 0
                   : Math.floor(l.refundedQuantity / 1000),
                 weighed: u.whole,
+                ...(l.stockFlag ? { marker: t('pos.line.stockCheck') } : {}),
               };
             })}
             amountOf={(id, q) => {

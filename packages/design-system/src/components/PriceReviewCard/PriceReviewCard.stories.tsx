@@ -32,3 +32,6 @@ export const FloorRefusal: Story = {
 export const FloorRefusalInForm: Story = {
   args: { ...Default.args, minPrice: 5_700_000, refused: true, defaultAdjusting: true },
 };
+export const NoCurrentPrice: Story = {
+  args: { ...Default.args, oldPrice: undefined },
+};

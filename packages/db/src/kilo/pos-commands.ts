@@ -25,7 +25,16 @@ import {
   type TicketTotals,
   type UserRole,
   type VatBreakdownLine,
+  type Signer,
   type ZTotals,
+  addToGrandTotals,
+  canonicalClosure,
+  canonicalRefund,
+  canonicalTicket,
+  type EventPayloads,
+  lateZAllowed,
+  signRecord,
+  storeSetup,
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
@@ -47,6 +56,8 @@ export interface PosDeps {
   clock: () => string;
   deviceId: string;
   role: (s: KiloState) => UserRole | null;
+  /** FISCAL: signs the Z when present. */
+  signer?: Signer;
 }
 
 export interface RefundRequest {
@@ -93,6 +104,19 @@ function nonNegInt(v: unknown, name: string): number {
   return v;
 }
 
+/** EAN-13 of a scanned label line: absent, or exactly 13 digits. */
+function scannedEan(v: unknown, i: number): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'string' || !/^\d{13}$/.test(v)) bad(`line ${i}: ean13 must be 13 digits`);
+  return v;
+}
+
+/** Print record of a scanned label, only when it was printed for this product. */
+function printedLabel(state: KiloState, ean: string, productId: string) {
+  const rec = state.printedByEan.get(ean);
+  return rec && state.printJobs.get(rec.jobId)?.productId === productId ? rec : null;
+}
+
 /** Prices every line of a draft from frozen snapshots and computes the ticket totals. */
 export function priceDraft(
   state: KiloState,
@@ -122,6 +146,10 @@ export function priceDraft(
     let snapshotId: string;
     let productId: string;
     let labelKg: { grams: number | null } | null = null;
+    let labelEan: string | undefined;
+    // Printed price in the print records of the scanned label, when it is found there.
+    let printedPrice: number | null = null;
+    let amountOnLabel: number | null = null;
     switch (l.kind) {
       case 'unit': {
         const p = product(l.productId);
@@ -163,6 +191,8 @@ export function priceDraft(
       case 'label_weight': {
         const p = product(l.productId);
         const snap = snapshotFor(p.id, l.snapshotId);
+        labelEan = scannedEan(l.ean13, i);
+        if (labelEan) printedPrice = printedLabel(state, labelEan, p.id)?.priceToPayMicros ?? null;
         input = {
           kind: 'label_weight',
           productId: p.id,
@@ -177,6 +207,24 @@ export function priceDraft(
       }
       case 'label_price': {
         const p = product(l.productId);
+        const snap = state.currentSnapshot(p.id, nowIso);
+        labelEan = scannedEan(l.ean13, i);
+        const printed = labelEan ? printedLabel(state, labelEan, p.id) : null;
+        if (printed && snap && p.saleUnit === 'kg') {
+          // Found in the print records: charged at the current price for the printed net weight.
+          amountOnLabel = l.amountMicros;
+          input = {
+            kind: 'label_weight',
+            productId: p.id,
+            grams: printed.netGrams,
+            pricePerKgMicros: snap.unitPriceMicros,
+            vatBps: p.vatBps,
+            ...disc,
+          };
+          snapshotId = snap.id;
+          productId = p.id;
+          break;
+        }
         input = {
           kind: 'label_price',
           productId: p.id,
@@ -184,7 +232,6 @@ export function priceDraft(
           vatBps: p.vatBps,
           ...disc,
         };
-        const snap = state.currentSnapshot(p.id, nowIso);
         snapshotId = snap?.id ?? 'label';
         productId = p.id;
         if (p.saleUnit === 'kg') {
@@ -236,6 +283,11 @@ export function priceDraft(
       line.tareGrams = pl.tareGrams as never;
     }
     if (pl.discountMicros > 0) line.discountMicros = pl.discountMicros;
+    if (labelEan) {
+      line.ean13 = labelEan;
+      const shown = amountOnLabel ?? printedPrice;
+      if (shown !== null && shown !== pl.grossTotalMicros) line.labelPriceOutdated = true;
+    }
     if (labelKg) {
       if (labelKg.grams === null) line.stockFlag = 'no_price_snapshot';
       else line.quantityDerived = true;
@@ -304,6 +356,11 @@ export function createPosCommands(deps: PosDeps) {
     const role = deps.role(s);
     if (!role || !can(role, action))
       throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
+  }
+
+  function requireStoreName(s: KiloState): void {
+    if (!storeSetup(Object.fromEntries(s.settings)).complete)
+      throw new KiloError('store_not_configured', 'the store name must be set before selling');
   }
 
   async function abandon(
@@ -378,6 +435,7 @@ export function createPosCommands(deps: PosDeps) {
     completeSale(draft: TicketDraft): Promise<CompleteSaleResult> {
       return command(async (s) => {
         need(s, 'sell');
+        requireStoreName(s);
         const now = clock();
         const pd = priceDraft(s, draft, now);
         if (pd.priced.length === pd.cancelled.size) throw new KiloError('empty_ticket', 'no line');
@@ -452,8 +510,24 @@ export function createPosCommands(deps: PosDeps) {
         };
         for (const p of sale.payments)
           if (!PAYMENT_METHODS.includes(p.method)) bad(`payment method ${p.method} not offered`);
-        const events = await emit([{ type: 'sale.completed', actor, payload: { sale } }, ...moves]);
-        return { sale, events, lineIds };
+        // FISCAL: with a signer, the ticket carries the perpetual net grand total after it and a
+        // signature chained to the previous ticket or refund of the device.
+        let signed: Sale = sale;
+        if (deps.signer) {
+          const prevSignature = s.lastTicketSignature.get(deviceId) ?? '';
+          const grandTotalMicros = micros((s.netByDevice.get(deviceId) ?? 0) + sale.totalMicros);
+          const body: Sale = { ...sale, grandTotalMicros };
+          signed = {
+            ...body,
+            prevSignature,
+            signature: await signRecord(deps.signer, canonicalTicket(body), prevSignature),
+          };
+        }
+        const events = await emit([
+          { type: 'sale.completed', actor, payload: { sale: signed } },
+          ...moves,
+        ]);
+        return { sale: signed, events, lineIds };
       });
     },
 
@@ -567,22 +641,33 @@ export function createPosCommands(deps: PosDeps) {
               });
           }
         }
+        const refundBody: EventPayloads['sale.refunded'] = {
+          refundId,
+          saleId,
+          lines: r.value.lines as never,
+          totalMicros: r.value.totalMicros,
+          method,
+          vat,
+          businessDay: businessDayAt(s, deviceId, clock()),
+          deviceId,
+          ...(restocked.length ? { restocked } : {}),
+        };
+        // FISCAL: same ticket chain as completeSale; the grand total is the net after the refund.
+        let refundPayload = refundBody;
+        if (deps.signer) {
+          const prevSignature = s.lastTicketSignature.get(deviceId) ?? '';
+          const withTotal = {
+            ...refundBody,
+            grandTotalMicros: micros((s.netByDevice.get(deviceId) ?? 0) - r.value.totalMicros),
+          };
+          refundPayload = {
+            ...withTotal,
+            prevSignature,
+            signature: await signRecord(deps.signer, canonicalRefund(withTotal), prevSignature),
+          };
+        }
         const events = await emit([
-          {
-            type: 'sale.refunded',
-            actor,
-            payload: {
-              refundId,
-              saleId,
-              lines: r.value.lines as never,
-              totalMicros: r.value.totalMicros,
-              method,
-              vat,
-              businessDay: businessDayAt(s, deviceId, clock()),
-              deviceId,
-              ...(restocked.length ? { restocked } : {}),
-            },
-          },
+          { type: 'sale.refunded', actor, payload: refundPayload },
           ...moves,
         ]);
         return { event: events[0] as KiloEvent, events };
@@ -678,6 +763,15 @@ export function createPosCommands(deps: PosDeps) {
             'earlier_day_unclosed',
             `day ${oldest} has unclosed activity and must be closed first`,
           );
+        // FISCAL: a Z belongs to its business month; refused once that month (or year) is closed.
+        const closedPeriods: string[] = [];
+        for (const rec of s.periodClosures.values())
+          if (rec.deviceId === deviceId) closedPeriods.push(rec.period);
+        if ('error' in lateZAllowed(closedPeriods, target))
+          throw new KiloError(
+            'month_already_closed',
+            `day ${target} belongs to ${target.slice(0, 7)}, which is already closed`,
+          );
         const key = dayKey(deviceId, target);
         const last = s.lastClosedDay.get(deviceId);
         const active =
@@ -694,20 +788,38 @@ export function createPosCommands(deps: PosDeps) {
         const z = computeDayZ(s, deviceId, target, openingFloatMicros);
         const gap = countedCashMicros - z.cashExpectedMicros;
         const head = await store.head();
+        // FISCAL: perpetual grand totals after this Z, then the signature chained to the
+        // previous closure signature of the device (day, month or year).
+        const grand = addToGrandTotals(s.grandByDevice.get(deviceId), {
+          salesCount: z.salesCount,
+          refundsCount: z.refundsCount,
+          salesTotalMicros: z.salesTotalMicros,
+          refundsTotalMicros: z.refundsTotalMicros,
+        });
+        const body = {
+          day: target,
+          salesCount: z.salesCount,
+          totalMicros: z.salesTotalMicros,
+          headHash: head.hash,
+          z,
+          countedCashMicros: micros(countedCashMicros),
+          cashGapMicros: micros(gap),
+          deviceId,
+          grand,
+        };
+        let signing: { signature: string; prevSignature: string } | undefined;
+        if (deps.signer) {
+          const prevSignature = s.lastClosureSignature.get(deviceId) ?? '';
+          signing = {
+            signature: await signRecord(deps.signer, canonicalClosure('day', body), prevSignature),
+            prevSignature,
+          };
+        }
         const [event] = await emit([
           {
             type: 'day.closed',
             actor,
-            payload: {
-              day: target,
-              salesCount: z.salesCount,
-              totalMicros: z.salesTotalMicros,
-              headHash: head.hash,
-              z,
-              countedCashMicros: micros(countedCashMicros),
-              cashGapMicros: micros(gap),
-              deviceId,
-            },
+            payload: { ...body, ...signing },
           },
         ]);
         return {

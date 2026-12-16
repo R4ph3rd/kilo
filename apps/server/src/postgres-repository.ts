@@ -2,6 +2,8 @@ import pg from 'pg';
 import type { KiloEvent } from '@kilo/core';
 import {
   KeyedMutex,
+  type ArchiveRecord,
+  type ServerKeyRecord,
   type PairingCodeRecord,
   type ServerEventRepository,
   type StoredEvent,
@@ -38,6 +40,90 @@ export class PostgresRepository implements ServerEventRepository {
 
   async close(): Promise<void> {
     await Promise.all([this.pool.end(), this.lockPool.end()]);
+  }
+
+  async getOrCreateServerKey(candidate: ServerKeyRecord): Promise<ServerKeyRecord> {
+    await this.pool.query(
+      `INSERT INTO server_keys (slot, public_jwk, private_jwk, created_at)
+       VALUES (1, $1::jsonb, $2::jsonb, $3) ON CONFLICT (slot) DO NOTHING`,
+      [
+        JSON.stringify(candidate.publicKeyJwk),
+        JSON.stringify(candidate.privateKeyJwk),
+        candidate.createdAt,
+      ],
+    );
+    const { rows } = await this.pool.query<{
+      public_jwk: JsonWebKey;
+      private_jwk: JsonWebKey;
+      created_at: number;
+    }>('SELECT public_jwk, private_jwk, created_at FROM server_keys WHERE slot = 1');
+    const row = rows[0]!;
+    return {
+      publicKeyJwk: row.public_jwk,
+      privateKeyJwk: row.private_jwk,
+      createdAt: row.created_at,
+    };
+  }
+
+  async saveArchive(r: ArchiveRecord): Promise<boolean> {
+    const res = await this.pool.query(
+      `INSERT INTO device_month_archives
+         (store_id, device_id, month, event_count, created_at, manifest_signature, file)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (store_id, device_id, month) DO NOTHING`,
+      [r.storeId, r.deviceId, r.month, r.eventCount, r.createdAt, r.manifestSignature, r.file],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async findArchive(
+    storeId: string,
+    month: string,
+    deviceId: string,
+  ): Promise<ArchiveRecord | undefined> {
+    const { rows } = await this.pool.query<{
+      event_count: number;
+      created_at: string;
+      manifest_signature: string;
+      file: string;
+    }>(
+      `SELECT event_count, created_at, manifest_signature, file FROM device_month_archives
+       WHERE store_id = $1 AND month = $2 AND device_id = $3`,
+      [storeId, month, deviceId],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    return {
+      storeId,
+      deviceId,
+      month,
+      eventCount: Number(row.event_count),
+      createdAt: row.created_at,
+      manifestSignature: row.manifest_signature,
+      file: row.file,
+    };
+  }
+
+  async listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]> {
+    const { rows } = await this.pool.query<{
+      device_id: string;
+      month: string;
+      event_count: number;
+      created_at: string;
+      manifest_signature: string;
+    }>(
+      `SELECT device_id, month, event_count, created_at, manifest_signature
+       FROM device_month_archives WHERE store_id = $1 ORDER BY month, device_id`,
+      [storeId],
+    );
+    return rows.map((r) => ({
+      storeId,
+      deviceId: r.device_id,
+      month: r.month,
+      eventCount: Number(r.event_count),
+      createdAt: r.created_at,
+      manifestSignature: r.manifest_signature,
+    }));
   }
 
   async savePairingCode(r: PairingCodeRecord): Promise<void> {
@@ -225,6 +311,23 @@ export class PostgresRepository implements ServerEventRepository {
       [storeId],
     );
     return rows[0]?.head ?? 0;
+  }
+
+  async monthClosures(storeId: string): Promise<KiloEvent[]> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      `SELECT event FROM events WHERE store_id = $1 AND event->>'type' = 'month.closed'
+       ORDER BY server_seq`,
+      [storeId],
+    );
+    return rows.map((r) => r.event);
+  }
+
+  async deviceEvents(storeId: string, deviceId: string): Promise<KiloEvent[]> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      'SELECT event FROM events WHERE store_id = $1 AND device_id = $2 ORDER BY seq',
+      [storeId, deviceId],
+    );
+    return rows.map((r) => r.event);
   }
 
   async byDevice(storeId: string): Promise<Map<string, KiloEvent[]>> {

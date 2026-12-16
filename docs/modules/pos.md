@@ -24,7 +24,7 @@ score = 0.5 * popularity + 0.3 * arrival + 0.2 * clearance
 - arrival: 1 on the delivery day, linear decay to 0 after 72 hours
 - clearance: ramps 0 to 1 when the current lot's DLC falls under the category threshold (3 days fresh, 10 days dry)
 
-Weights and thresholds are store parameters. Initial values come from this file and are tuned during the pilot.
+Weights and thresholds are store parameters (`pos.dynamic.params`), editable by the manager in Réglages « Caisse dynamique » with validation and a reset; the weights need not sum to 1. Product low-stock thresholds are editable on the product. Every change is journaled in the JET. Initial values come from this file and are tuned during the pilot. Reference implementation and golden vectors: `analytics/` (`scoring_vectors.json`); core: `packages/core/src/pos/score.ts` (`scoreProducts`, `selectDynamic` with reason `top`, `new` or `expiring`, `lowStock`).
 
 ## Stock rules
 
@@ -34,7 +34,11 @@ Weights and thresholds are store parameters. Initial values come from this file 
 
 ## Grid stability (invariant 7)
 
-Recompute at register opening, after each validated delivery, and nightly. Apply changes only when no ticket is open. A tile never moves during a sale. Cold start with under 14 days of history: replace popularity by arrival order and manual pinning.
+Recompute at register opening, after each validated delivery, nightly, and when a product of the current grid runs out of stock (trigger `stock`). Each recompute is a `grid.computed` event with its result, so the grid shown can be replayed; on equal timestamps the latest in log order wins. Apply changes only when no ticket is open: a product that runs out during an open ticket stays greyed « Rupture » until the ticket is completed, held or cancelled, then leaves the zone. A tile never moves during a sale. Cold start with under 14 days of history: replace popularity by arrival order and manual pinning.
+
+## Outdated price labels
+
+A weighed label whose price differs from the current price is charged at the current price for its printed net weight, flagged `labelPriceOutdated`, and shows « Étiquette périmée : prix actuel appliqué ». A price change queues reprints of the printed unsold labels (« Étiquettes à remplacer »).
 
 ## Sales modes
 

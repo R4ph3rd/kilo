@@ -103,7 +103,8 @@ describe('buildTicketDocument', () => {
     expect(d.ticketNumber).toBe('7');
   });
   it('still builds with missing mentions', () => {
-    const d = buildTicketDocument(sale(), names, storeProfile({}), label);
+    const p = storeProfile({ 'store.name': 'Épicerie du Marché' });
+    const d = buildTicketDocument(sale(), names, p, label);
     expect(d.header).toEqual({ name: 'Épicerie du Marché', addressLines: [] });
     expect(d.footer).toBeUndefined();
     expect(missingMentions(storeProfile({}))).toEqual(['name', 'address', 'siret', 'vatNumber']);
@@ -178,5 +179,22 @@ describe('TicketPrintView', () => {
     const v = renderDoc(buildTicketDocument(sale(), names, storeProfile({}), label));
     expect(v.queryByText(/SIRET/)).toBeNull();
     expect(v.getByText('5,5 %')).toBeInTheDocument();
+  });
+});
+
+describe('TicketPrintView: fiscal fields of the document', () => {
+  it('prints duplicate, mentions, signature and footer from the document', () => {
+    const doc: ReceiptDocument = {
+      ...buildTicketDocument(sale(), new Map(), FULL, (m) => m),
+      duplicate: { copyNumber: 2 },
+      legalMentions: ['Prix TTC, TVA incluse'],
+      fiscal: { fingerprint: 'abcdef0123456789', softwareVersion: '1.2.3' },
+    };
+    const view = renderDoc(doc);
+    expect(view.getByTestId('ticket-duplicate')).toHaveTextContent(
+      t('pos.print.duplicate', { copy: 2 }),
+    );
+    expect(view.getByText('Prix TTC, TVA incluse')).toBeInTheDocument();
+    expect(view.getByText(/Signature : ABCDEF01 · Kilo version 1\.2\.3/)).toBeInTheDocument();
   });
 });

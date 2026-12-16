@@ -31,6 +31,13 @@ export { Badge } from './components/Badge/Badge';
 export type { Tone, BadgeProps } from './components/Badge/Badge';
 export { ReasonTag } from './components/ReasonTag/ReasonTag';
 export type { Reason, ReasonTagProps } from './components/ReasonTag/ReasonTag';
+export { AuditCheckRow } from './components/AuditCheckRow/AuditCheckRow';
+export type {
+  AuditCheckRowProps,
+  AuditCheckStatus,
+} from './components/AuditCheckRow/AuditCheckRow';
+export { AuditList } from './components/AuditCheckRow/AuditList';
+export type { AuditListProps } from './components/AuditCheckRow/AuditList';
 export { Banner } from './components/Banner/Banner';
 export type { BannerTone, BannerProps } from './components/Banner/Banner';
 export { Toast } from './components/Toast/Toast';

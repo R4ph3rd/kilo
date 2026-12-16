@@ -16,6 +16,7 @@ import {
 import type { DecodedScan, MatchResult, Product, SupplierProduct } from '@kilo/core';
 import type { Kilo, ProductLookup, ScanResult } from '@kilo/db';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
@@ -123,6 +124,7 @@ function defaultsFor(decoded: DecodedScan | null, name = ''): ProductDefaults {
 }
 
 export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: WorkspaceProps) {
+  const { session } = useServices();
   const deliveryId = info.delivery.id;
   const supplierId = info.delivery.supplierId;
   const [pending, setPending] = useState<Pending | null>(null);
@@ -406,6 +408,8 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         packSizeUnits: v.saleUnit === 'piece' ? v.packSizeAmount : null,
         purchasePriceHtMicros: v.priceMicros,
       });
+      if (v.lowStockThreshold !== null)
+        await kilo.saveLowStockThreshold(product.id, v.lowStockThreshold);
       setPending({
         kind: 'line',
         spId: sp.id,
@@ -678,6 +682,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           source={pending.source}
           defaults={pending.defaults}
           notice={pending.notice}
+          showLowStock={session.user?.role === 'manager'}
           onSubmit={(v) => void submitProduct(pending, v)}
           onCancel={() => {
             setPending(null);

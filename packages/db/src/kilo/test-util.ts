@@ -1,8 +1,8 @@
-import type { EventDraft, UserRole } from '@kilo/core';
+import type { AuditOptions, EventDraft, Signer, UserRole } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo, type Kilo } from './commands.js';
 
-export function makeKilo(opts: { clock?: () => string } = {}): {
+export function makeKilo(opts: { clock?: () => string; role?: UserRole } = {}): {
   kilo: Kilo;
   store: MemoryEventStore;
 } {
@@ -19,6 +19,7 @@ export function makeKilo(opts: { clock?: () => string } = {}): {
     store,
     clock: opts.clock ?? (() => '2026-01-05T09:00:00.000Z'),
     actor: 'u1',
+    role: opts.role ?? 'manager',
     newId: () => `id${++k}`,
   });
   return { kilo, store };
@@ -77,7 +78,14 @@ export async function seedCatalogue(kilo: Kilo) {
 
 /** A Kilo with a movable clock, a role and a device id, for POS tests. */
 export function makePos(
-  opts: { role?: UserRole; deviceId?: string; start?: string; store?: MemoryEventStore } = {},
+  opts: {
+    role?: UserRole;
+    deviceId?: string;
+    start?: string;
+    store?: MemoryEventStore;
+    signer?: Signer;
+    auditVerifier?: AuditOptions['makeVerifier'];
+  } = {},
 ) {
   let n = 0;
   let t = 0;
@@ -99,6 +107,8 @@ export function makePos(
     role: opts.role ?? 'manager',
     deviceId,
     newId: () => `${deviceId}-id${++k}`,
+    ...(opts.signer ? { signer: opts.signer } : {}),
+    ...(opts.auditVerifier ? { auditVerifier: opts.auditVerifier } : {}),
   });
   return { kilo, store, ctl };
 }
@@ -117,7 +127,10 @@ export function catalogueEvents(spec: {
   prices?: { id: string; productId: string; unitPriceMicros: number; from: string }[];
 }): EventDraft[] {
   const actor = 'seed';
-  const d: EventDraft[] = [];
+  // A store name is required to sell: seed one with the catalogue.
+  const d: EventDraft[] = [
+    { type: 'settings.changed', actor, payload: { key: 'store.name', value: 'Boutique test' } },
+  ];
   for (const p of spec.products)
     d.push({
       type: 'product.created',
