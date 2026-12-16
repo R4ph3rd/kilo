@@ -30,8 +30,14 @@ si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
 
 ## 3. Récupérer et construire le serveur
 
-Il n'existe pas encore de paquet serveur prêt à installer : le serveur se construit depuis le dépôt (CI :
-`docs/harness/CI.md`, les artefacts de la CI contiennent l'application, pas le serveur).
+**Paquet serveur (K-PLT-072).** Le dossier `kilo-server-<version>` est autonome : Node.js 22 ou plus récent suffit,
+sans dépôt ni `pnpm`. Extrayez l'archive, puis lancez `./start.sh` (Linux, macOS) ou `start.cmd` (Windows). Le
+`README.txt` du dossier résume le démarrage, le jeton de configuration, l'installateur et la sauvegarde. Les commandes
+de la suite s'écrivent alors `node dist/backup.js`, `node dist/restore.js`, `node dist/pair.js` et
+`node dist/verify-archive.js` au lieu de `pnpm --filter @kilo/server <commande>`. Pour fabriquer ce dossier depuis le
+dépôt : `pnpm --filter @kilo/server package` (résultat dans `apps/server/release/`).
+
+Construire depuis le dépôt reste possible (CI : `docs/harness/CI.md`) :
 
 ```bash
 git clone <adresse du dépôt Kilo> kilo
