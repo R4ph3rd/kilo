@@ -5,6 +5,7 @@
 - M2 Checkout: DONE. Review round 3 APPROVE; human packet `docs/reviews/m2-checkout-human-packet.md`; merged to the working branch and main. Next: M3 (pricing and labels).
 - M3 Pricing and labels: DONE. Review round 2 APPROVE; human packet `docs/reviews/m3-pricing-labels-human-packet.md`; merged to the working branch and main (main CI run 49673007902 green). Next: M4.
 - M4 Dynamic register and compliance: plan APPROVED (human, with amendments: default legal mentions, editable scoring parameters, NF525 requirements). Build DONE on `kilo/m4-dynamic-compliance` (all tasks of waves 1 to 4 plus K-POS-021b, K-PLT-035b, K-PLT-039b, K-PRC-017, K-PRC-018, K-DSY-015, K-PLT-042 to K-PLT-047 merged). Test phase green (`docs/reviews/m4-dynamic-compliance-test.md`). Next: `/review`.
+- Human rule (2026-12-16): keep looping review and fixes until the reviewer approves before returning to the human; the three-round cap no longer stops the loop.
 - Working branch: `claude/vibrant-rubin-wv6b4n`. Routing notes live here, not in review files.
 
 ## M0 tasks
