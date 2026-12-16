@@ -54,3 +54,5 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | --- | --- | --- | --- |
 | M6-1 | Code signing: Windows certificate, Tauri updater keys, Android release keystore and AAB, iOS signing, provisioning and TestFlight | Unsigned pilot builds (Windows SmartScreen warning, Android debug APK, iOS simulator only), stated in the release notes and the app | PLACEHOLDER-UI (Réglages, À propos) |
 | M6-2 | Automatic updates of the desktop app and the server | Manual download from the release page | OPEN |
+| M6-3 | Web app served to other machines needs HTTPS (browser cryptography only on HTTPS or localhost); no HTTPS server bundled | Use the Windows desktop app for tills, or serve the web build behind an HTTPS reverse proxy (install guide) | OPEN |
+| M6-4 | « À propos » (version) reachable only from Réglages, i.e. by the manager role | Cashiers ask the manager for the version | OPEN |
