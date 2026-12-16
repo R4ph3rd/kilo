@@ -1,4 +1,4 @@
-import { Button, Inline, Panel, ProvisionalNotice, Stack } from '@kilo/design-system';
+import { Button, Inline, KeyValueList, Panel, ProvisionalNotice, Stack } from '@kilo/design-system';
 import { useState } from 'react';
 import { BUILD_INFO, SOFTWARE_VERSION } from '../../app/version';
 import { t } from '../../i18n';
@@ -39,16 +39,27 @@ export function AboutPanel({ build: info = BUILD_INFO }: { build?: typeof BUILD_
         >
           {t('about.unsigned')}
         </ProvisionalNotice>
-        <dl data-testid="about-details">
-          <dt>{t('about.version')}</dt>
-          <dd data-testid="about-version">{SOFTWARE_VERSION}</dd>
-          <dt>{t('about.channel')}</dt>
-          <dd>{t('about.channel.value')}</dd>
-          <dt>{t('about.build')}</dt>
-          <dd data-testid="about-build">{build}</dd>
-          <dt>{t('about.notes')}</dt>
-          <dd data-testid="about-notes">{url}</dd>
-        </dl>
+        <KeyValueList
+          data-testid="about-details"
+          items={[
+            {
+              key: 'version',
+              label: t('about.version'),
+              value: <Inline data-testid="about-version">{SOFTWARE_VERSION}</Inline>,
+            },
+            { key: 'channel', label: t('about.channel'), value: t('about.channel.value') },
+            {
+              key: 'build',
+              label: t('about.build'),
+              value: <Inline data-testid="about-build">{build}</Inline>,
+            },
+            {
+              key: 'notes',
+              label: t('about.notes'),
+              value: <Inline data-testid="about-notes">{url}</Inline>,
+            },
+          ]}
+        />
         <Inline align="start">
           <Button variant="secondary" icon="copy" onClick={copy}>
             {copied ? t('about.copied') : t('about.copyNotes')}
