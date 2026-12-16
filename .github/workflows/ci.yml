@@ -234,6 +234,14 @@ jobs:
         run: |
           if [ ! -d ios ]; then pnpm exec cap add ios; fi
           pnpm exec cap sync ios
+          # Allow the plain-HTTP store server (ATS), idempotent Add-or-Set.
+          PLIST=ios/App/App/Info.plist
+          for KEY in NSAllowsArbitraryLoads NSAllowsLocalNetworking; do
+            /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:$KEY true" "$PLIST" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:$KEY bool true" "$PLIST" 2>/dev/null \
+              || { /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" \
+                   && /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:$KEY bool true" "$PLIST"; }
+          done
       - name: Build for simulator
         working-directory: apps/desktop
         run: |
