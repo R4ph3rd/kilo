@@ -95,11 +95,15 @@ function connectionString(base: URL, user: string, password: string, database: s
 }
 
 async function connect(url: string, database?: string): Promise<pg.Client> {
-  const client = new pg.Client({
-    connectionString: url,
-    ...(database ? { database } : {}),
-    connectionTimeoutMillis: 5000,
-  });
+  // The database must go in the URL: with a connection string, pg ignores a separate `database`
+  // option (that bug once ran the grants on the administrator's own database).
+  let target = url;
+  if (database) {
+    const u = new URL(url);
+    u.pathname = `/${database}`;
+    target = u.toString();
+  }
+  const client = new pg.Client({ connectionString: target, connectionTimeoutMillis: 5000 });
   client.on('error', () => undefined);
   await client.connect();
   return client;
