@@ -294,3 +294,45 @@ describe('logo size in templates', () => {
     });
   });
 });
+
+describe('K-PRC-017 reprint grouping and printed-label lookup', () => {
+  it('a reprint carries reprintOf, ordinary jobs null', async () => {
+    const c = await setup();
+    const { job } = await printedWeighed(c);
+    const plain = await c.kilo.queueWeighedLabel({
+      productId: 'tom',
+      lotId: 'tom1',
+      netGrams: 300,
+    });
+    await c.kilo.setManualPrice('tom', 5_000_000);
+    const q = await queue(c);
+    const reprint = q.find((j) => j.reprintOf === job.id);
+    expect(reprint).toMatchObject({ kind: 'weighed', status: 'ready', netGrams: 1234 });
+    expect(q.find((j) => j.id === job.id)!.reprintOf).toBeNull();
+    expect(q.find((j) => j.id === plain.id)!.reprintOf).toBeNull();
+  });
+
+  it('printedLabel: known, outdated and unknown EAN', async () => {
+    const c = await setup();
+    const { job, ean } = await printedWeighed(c);
+    const known = await c.kilo.queries.printedLabel(ean, 'tom');
+    expect(known).toMatchObject({
+      ean13: ean,
+      jobId: job.id,
+      snapshotId: 'snap-tom',
+      netGrams: 1234,
+      priceToPayMicros: 4_940_000,
+      currentPriceToPayMicros: 4_940_000,
+      outdated: false,
+    });
+    expect(typeof known!.printedAt).toBe('string');
+    await c.kilo.setManualPrice('tom', 5_000_000);
+    expect(await c.kilo.queries.printedLabel(ean, 'tom')).toMatchObject({
+      priceToPayMicros: 4_940_000,
+      currentPriceToPayMicros: 6_170_000,
+      outdated: true,
+    });
+    expect(await c.kilo.queries.printedLabel('2123459049400', 'tom')).toBeNull();
+    expect(await c.kilo.queries.printedLabel(ean, 'pk')).toBeNull();
+  });
+});
