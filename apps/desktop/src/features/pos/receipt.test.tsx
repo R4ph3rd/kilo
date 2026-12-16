@@ -181,3 +181,20 @@ describe('TicketPrintView', () => {
     expect(v.getByText('5,5 %')).toBeInTheDocument();
   });
 });
+
+describe('TicketPrintView: fiscal fields of the document', () => {
+  it('prints duplicate, mentions, signature and footer from the document', () => {
+    const doc: ReceiptDocument = {
+      ...buildTicketDocument(sale(), new Map(), FULL, (m) => m),
+      duplicate: { copyNumber: 2 },
+      legalMentions: ['Prix TTC, TVA incluse'],
+      fiscal: { fingerprint: 'abcdef0123456789', softwareVersion: '1.2.3' },
+    };
+    const view = renderDoc(doc);
+    expect(view.getByTestId('ticket-duplicate')).toHaveTextContent(
+      t('pos.print.duplicate', { copy: 2 }),
+    );
+    expect(view.getByText('Prix TTC, TVA incluse')).toBeInTheDocument();
+    expect(view.getByText(/Signature : ABCDEF01 · Kilo version 1\.2\.3/)).toBeInTheDocument();
+  });
+});

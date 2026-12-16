@@ -3,12 +3,12 @@ import { useEffect } from 'react';
 import { usePrint } from '../../app/print';
 import { t } from '../../i18n';
 import { fmtQty, frDateTime } from '../../lib/format';
-import { extraLines } from '../compliance/receiptExtras';
+import { signatureLine } from '../compliance/receiptExtras';
 import { fmtBps } from './model';
 
 /** The paper ticket: only the frozen snapshot of the validated sale. */
 export function TicketPrintView() {
-  const { ticket, extras, ticketPrinted } = usePrint();
+  const { ticket, ticketPrinted } = usePrint();
   useEffect(() => {
     if (!ticket) return;
     window.print();
@@ -18,9 +18,9 @@ export function TicketPrintView() {
   const { header } = ticket;
   return (
     <Stack gap={3} data-testid="ticket-print">
-      {extras?.duplicate !== undefined && (
+      {ticket.duplicate !== undefined && (
         <b className="heading" data-testid="ticket-duplicate">
-          {t('pos.print.duplicate', { copy: extras.duplicate })}
+          {t('pos.print.duplicate', { copy: ticket.duplicate.copyNumber })}
         </b>
       )}
       <h1 className="display-lg">{header.name}</h1>
@@ -79,13 +79,13 @@ export function TicketPrintView() {
           {t('pos.print.change', { change: eur(ticket.changeGiven) })}
         </small>
       )}
+      {ticket.legalMentions?.map((line, i) => (
+        <small className="caption" key={i}>
+          {line}
+        </small>
+      ))}
+      {ticket.fiscal && <small className="caption">{signatureLine(ticket.fiscal)}</small>}
       {ticket.footer && <small className="caption">{ticket.footer}</small>}
-      {extras &&
-        extraLines(extras).map((line, i) => (
-          <small className="caption" key={i}>
-            {line}
-          </small>
-        ))}
     </Stack>
   );
 }

@@ -582,21 +582,6 @@ export const fr = {
   'pos.print.vat.base': 'Base HT',
   'pos.print.vat.amount': 'TVA',
   'pos.print.vat.ttc': 'TTC',
-  'settings.store.title': 'Mentions légales du ticket',
-  'settings.store.name': 'Nom du magasin',
-  'settings.store.address': 'Adresse (séparez les lignes par un point-virgule)',
-  'settings.store.siret': 'SIRET',
-  'settings.store.vatNumber': 'N° TVA intracommunautaire',
-  'settings.store.footer': 'Pied de ticket (message libre)',
-  'settings.store.save': 'Enregistrer les mentions',
-  'settings.store.saved': 'Mentions enregistrées.',
-  'settings.store.fault': 'Enregistrement impossible. Réessayez.',
-  'settings.store.missing':
-    'Mentions manquantes sur le ticket : {list}. Le ticket s’imprime quand même.',
-  'settings.store.field.name': 'nom',
-  'settings.store.field.address': 'adresse',
-  'settings.store.field.siret': 'SIRET',
-  'settings.store.field.vatNumber': 'N° TVA',
   // K-PRC-005: Prix screen (calculator, review queue, rules, history)
   'pricing.tabs': 'Sections du prix',
   'pricing.tab.calc': 'Calculateur',
@@ -848,7 +833,7 @@ export const fr = {
   'error.period_not_ended': 'Cette période n’est pas terminée : attendez le jour suivant.',
   'error.signer_required':
     'La clé de signature de la caisse est absente : la clôture ne peut pas être signée.',
-  'setup.title': 'Configuration du magasin',
+  'setup.title': 'Magasin et mentions légales du ticket',
   'setup.intro': 'Renseignez votre magasin pour ouvrir la caisse.',
   'setup.blocked':
     'Le nom du magasin est obligatoire : tant qu’il manque, la caisse reste fermée. Les mentions du ticket sont préremplies, modifiez-les si besoin.',
@@ -868,6 +853,12 @@ export const fr = {
   'setup.banner.body':
     'Complétez le nom, l’adresse, le SIRET, le numéro de TVA et les mentions du ticket.',
   'setup.banner.action': 'Configurer le magasin',
+  'settings.store.field.name': 'nom',
+  'settings.store.field.address': 'adresse',
+  'settings.store.field.siret': 'SIRET',
+  'settings.store.field.vatNumber': 'N° TVA',
+  'setup.missing':
+    'Mentions obligatoires manquantes sur le ticket : {list}. Le ticket s’imprime quand même.',
   'setup.saved': 'Magasin enregistré.',
   'setup.save': 'Enregistrer le magasin',
   'setup.incomplete.title': 'Configuration du magasin incomplète',
@@ -893,6 +884,30 @@ export const fr = {
   'compliance.audit.clean': 'Aucune anomalie.',
   'compliance.audit.count': '{count} point(s)',
   'compliance.audit.more': 'et {count} autre(s)',
+  'compliance.audit.listLabel': 'Contrôles de conformité',
+  'compliance.audit.technical': 'Détail technique : {detail}',
+  'compliance.check.hash.why':
+    'Chaque événement porte une empreinte calculée sur son contenu : elle prouve qu’il n’a pas été modifié.',
+  'compliance.check.sequence.why': 'Les événements d’un appareil se suivent sans trou ni doublon.',
+  'compliance.check.chain.why':
+    'Chaque événement cite l’empreinte du précédent : un événement retiré ou modifié casse la chaîne.',
+  'compliance.check.ticket_numbering.why':
+    'Les tickets sont numérotés 1, 2, 3 sans trou ni répétition.',
+  'compliance.check.ticket_chain.why':
+    'Chaque ticket est lié au précédent par son empreinte, dans l’ordre des numéros.',
+  'compliance.check.z_totals.why':
+    'Le total de chaque clôture journalière (Z) correspond aux ventes de la journée.',
+  'compliance.check.period_totals.why':
+    'Les clôtures mensuelles et annuelles correspondent à la somme des Z de la période.',
+  'compliance.check.grand_totals.why':
+    'Le grand total perpétuel ne fait qu’augmenter et reprend exactement les Z précédents.',
+  'compliance.check.signature.why': 'Les signatures des tickets et des clôtures sont valides.',
+  'compliance.check.jet.why':
+    'Le journal des événements techniques (démarrages, réglages, clôtures) est complet.',
+  'compliance.check.corrections.why':
+    'Une correction (retour, annulation) renvoie à un ticket existant et ne le réécrit pas.',
+  'compliance.check.event_type.why':
+    'Tous les événements sont d’un type connu de cette version du logiciel.',
   'compliance.check.hash': 'Empreinte de chaque événement',
   'compliance.check.sequence': 'Séquence des événements',
   'compliance.check.chain': 'Chaîne de hachage',

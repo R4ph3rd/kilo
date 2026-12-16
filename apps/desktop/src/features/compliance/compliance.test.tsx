@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { MANAGER } from '../../test/helpers';
 import { makeRig, type Rig } from '../../test/pos';
 import type { ArchiveFetch } from './archives';
-import { rowOf } from './AuditPanel';
+import { AUDIT_CHECKS, rowOf } from './AuditPanel';
 import { closureError } from './ClosuresPanel';
 
 const download = vi.hoisted(() => vi.fn());
@@ -82,6 +82,21 @@ describe('Conformité: chain audit', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(12);
     expect(screen.getByText(/Aucune anomalie bloquante/)).toBeInTheDocument();
     expect(within(list).getAllByText(t('compliance.status.ok')).length).toBeGreaterThan(0);
+    // The list is the design-system AuditList, named and explained in French.
+    expect(list.tagName).toBe('UL');
+    expect(list).toHaveAccessibleName(t('compliance.audit.listLabel'));
+    expect(within(list).getByText(t('compliance.check.chain'))).toBeInTheDocument();
+    expect(within(list).getByText(new RegExp(t('compliance.check.chain.why')))).toBeInTheDocument();
+  });
+
+  it('explains every check in French and keeps the core message as technical detail', () => {
+    for (const c of AUDIT_CHECKS) {
+      expect(t(`compliance.check.${c}`)).not.toBe(`compliance.check.${c}`);
+      expect(t(`compliance.check.${c}.why`)).not.toBe(`compliance.check.${c}.why`);
+    }
+    const d = rowOf('chain', [{ check: 'chain', severity: 'blocking', message: 'prev mismatch' }]);
+    expect(d.detail).toContain(t('compliance.check.chain.why'));
+    expect(d.detail).toContain(t('compliance.audit.technical', { detail: 'prev mismatch' }));
   });
 
   it('maps blocking items to fail and warnings to a warning row', () => {
