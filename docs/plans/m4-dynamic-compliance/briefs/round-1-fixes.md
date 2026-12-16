@@ -52,3 +52,8 @@ Owned: `apps/server/`, `packages/db/`, `packages/core/` (tech event kinds only i
 - R2-F5: when the `stock` grid recompute fails, append a JET `error` entry (via the existing reportError path or equivalent), never failing the business write. Test.
 - Key replacement: when a device registers a key while it already has one, append a JET entry (kind `settings_changed` or a fitting existing kind, detail `device key replaced <old fingerprint> -> <new fingerprint>`). Test.
 Acceptance: `pnpm --filter @kilo/db test`, `pnpm --filter @kilo/server test` (KILO_TEST_DATABASE_URL), core test, typecheck, lint, prettier.
+
+# Round 3 fix (from docs/reviews/m4-dynamic-compliance-round-3.md)
+
+## K-POS-029 (frontend-builder, sonnet) — R3-F1 BLOCKER, R3-F2
+Owned: `apps/desktop/src/`, `apps/desktop/e2e/`. Apply the out-of-stock filter to the live grid before freezing it (so the grid frozen at ticket open never brings back an out tile), and drop the `open ||` exception; a product that runs out while a ticket is open stays in its slot greyed « Rupture » until the ticket ends. Tests use the split-stock scenario (two registers each remove half, synced events contain no `grid.computed` — assert it), covering: no ticket open, the tile leaves; then a tap that opens a ticket leaves the tile absent and the order unchanged; with a ticket already open, the tile stays greyed in place until the ticket ends. The first two must fail when the filter is removed (check it and say so). The reviewer's probe is at /tmp/claude-0/s/018977975287/scratchpad/m4r3/R3Probe2.test.tsx. Invariant 7 property test still passes. Acceptance: `pnpm --filter @kilo/desktop test && pnpm e2e --trace off`.
