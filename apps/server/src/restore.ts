@@ -165,6 +165,15 @@ export function roleOfUrl(raw: string | undefined): string | undefined {
   }
 }
 
+function rawUserOfUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    return decodeURIComponent(new URL(raw).username) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const USAGE =
   'usage: restore [--without-app-role] [--app-role <name>] <file>   (same configuration as the server: env, then kilo-server.json)';
 
@@ -196,6 +205,18 @@ export async function runRestoreCli(
   // App account: the flag, else the user of the configured application URL, else kilo_app.
   // A single-account install (same user for both URLs) keeps the default.
   const urlRole = roleOfUrl(settings.appUrl);
+  const rawAppUser = rawUserOfUrl(settings.appUrl);
+  if (
+    flagValue === undefined &&
+    urlRole === undefined &&
+    rawAppUser &&
+    rawAppUser !== rawUserOfUrl(settings.ownerUrl)
+  ) {
+    console.error(
+      `${USAGE}\nERROR: the configured application user "${rawAppUser}" is not a plain role name ([a-z_][a-z0-9_]*). Nothing was written. Pass --app-role <name> to choose the account that receives the grants.`,
+    );
+    return RESTORE_EXIT.usage;
+  }
   const appRole =
     flagValue ?? (urlRole && urlRole !== roleOfUrl(settings.ownerUrl) ? urlRole : APP_ROLE);
   if (!file || file.startsWith('--') || !url) {

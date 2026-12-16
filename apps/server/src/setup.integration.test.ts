@@ -6,7 +6,7 @@ import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { MemoryServerEventRepository } from './repository';
-import { SetupController, generateSecret, verifyAppendOnly } from './setup';
+import { SetupController, buildPlan, generateSecret, verifyAppendOnly } from './setup';
 import { switchableRepository } from './switchable-repository';
 
 /**
@@ -179,22 +179,27 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
       token: 'z',
     });
     const app = buildApp({ repository, setup });
-    const plan = (
-      await app.inject({
-        method: 'POST',
-        url: '/setup/plan',
-        headers: { authorization: 'Bearer z' },
-        payload: { mode: 'recommended', adminUrl: 'postgres://u:p@127.0.0.1:1/postgres', ...names },
-      })
-    ).json();
+    // Unreachable administrator: the role inspection fails closed, so plan and apply answer 400
+    // before any step runs (the precheck step still reports connection failures on its own route).
+    const unreachable = 'postgres://u:p@127.0.0.1:1/postgres';
+    const planRes = await app.inject({
+      method: 'POST',
+      url: '/setup/plan',
+      headers: { authorization: 'Bearer z' },
+      payload: { mode: 'recommended', adminUrl: unreachable, ...names },
+    });
+    expect(planRes.statusCode).toBe(400);
+    expect(planRes.json().reason).toContain('role inspection failed');
+    const built = buildPlan({ mode: 'recommended', adminUrl: unreachable, ...names }, 3000);
+    if (!('plan' in built)) throw new Error('plan expected');
     const r = await app.inject({
       method: 'POST',
       url: '/setup/apply',
       headers: { authorization: 'Bearer z' },
-      payload: { plan, adminUrl: 'postgres://u:p@127.0.0.1:1/postgres' },
+      payload: { plan: built.plan, adminUrl: unreachable },
     });
-    expect(r.statusCode).toBe(500);
-    expect(r.json()).toMatchObject({ error: 'apply_failed', failedStep: 'precheck' });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().reason).toContain('role inspection failed');
     expect((await app.inject({ url: '/setup/status' })).json().configured).toBe(false);
   });
 
