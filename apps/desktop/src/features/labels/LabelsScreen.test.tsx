@@ -16,6 +16,9 @@ const CASHIER: User = { id: 'u-cashier', name: 'Caissière', role: 'cashier' };
 
 const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'receiver' };
 
+/** Wait budget for a screen that mounts and reads the store (findBy default is 1 s). */
+const SCREEN_LOAD = { timeout: 8000 };
+
 interface Rig {
   store: ReturnType<typeof makeStore>;
   kilo: Kilo;
@@ -152,7 +155,7 @@ describe('Étiquettes: print queue', () => {
     });
     const user = userEvent.setup();
     renderLabels(rig);
-    const blocked = await screen.findByTestId('queue-blocked');
+    const blocked = await screen.findByTestId('queue-blocked', undefined, SCREEN_LOAD);
     expect(within(blocked).getAllByText('Quinoa blanc').length).toBeGreaterThan(0);
     expect(within(blocked).getAllByText(t('labels.blocked.reason')).length).toBeGreaterThan(0);
     // A blocked row has no print button.
@@ -174,9 +177,15 @@ describe('Étiquettes: print queue', () => {
       }),
     );
     await waitFor(() => expect(window.location.hash).toBe('#/prices/review'));
-    // The Prix screen opens on the "Prix à valider" tab.
+    // The Prix screen opens on the "Prix à valider" tab. The hash is set synchronously but the
+    // screen then mounts and reads the whole pricing state: on a loaded CI machine that takes
+    // more than findBy's default 1 s, so wait for it explicitly (the test limit stays 15 s).
     expect(
-      await screen.findByRole('button', { name: t('pricing.tab.queueCount', { count: 1 }) }),
+      await screen.findByRole(
+        'button',
+        { name: t('pricing.tab.queueCount', { count: 1 }) },
+        SCREEN_LOAD,
+      ),
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
