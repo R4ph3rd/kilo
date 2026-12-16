@@ -55,6 +55,16 @@ The sales screen shows a dynamic zone of 12 to 18 scored tiles, each with its re
 | K-PRC-016 | pricing-labels (UI) | frontend-builder | sonnet | K-PRC-015, K-DSY-014 | `pnpm --filter @kilo/desktop test`:<br>- after a price change, Étiquettes shows the labels to replace;<br>- at the till a scanned outdated label shows « Étiquette périmée : prix actuel appliqué » and the line is charged at the current price;<br>- the review card of a new product shows « aucun »;<br>- shelf weighing passes `ean13` without `itemCode`. |
 | K-POS-024 | pos and platform (e2e) | frontend-builder | sonnet | K-POS-023, K-PLT-040, K-PRC-016 | `pnpm e2e --trace off`, with `apps/desktop/e2e/m4-acceptance.spec.ts` covering:<br>- (a) the dynamic zone fills from synthetic history with reason chips, and an out-of-stock product never appears in it;<br>- (b) a delivery validated while a ticket is open changes nothing until the ticket closes, then the grid updates;<br>- (c) a simulated month with daily Z, then month closure, archive download and chain audit with no blocking item; a receipt shows its signature fingerprint, and a reprint shows « DUPLICATA »;<br>- (d) a store without a name cannot sell until the manager completes setup;<br>- (e) a price change queues label reprints, and a scanned outdated label is charged at the current price;<br>- (f) lot recall lists the sales in under 30 s. |
 
+## Added during the build
+
+| ID | Source | Owner | Model | Acceptance |
+| --- | --- | --- | --- | --- |
+| K-POS-021b | K-ANA-005 landed after K-POS-021: wire thresholds, partial weights, low stock and reason kinds | backend-builder | sonnet | `pnpm --filter @kilo/core test` with all 134 scoring cases |
+| K-PLT-035b | K-ANA-005 landed after K-PLT-035: closing vectors in core | backend-builder | sonnet | closing golden test, 22 cases |
+| K-PLT-039b | store name required and fillContainer role broke desktop tests and e2e | frontend-builder | sonnet | desktop tests and e2e green |
+
+Orchestrator decisions: scoring weights need not sum to 1 (reference semantics); K-PLT-040 also wires the production signer (`WebCryptoSigner` with a stored key pair) into the desktop `createKilo`. For the packet: `period_not_ended` refusal (a month or year closes only once it is over); a year closure needs every month closed, empty months included.
+
 ## Waves
 
 1. **Wave 1 (contracts, reference data, components):** K-ANA-005, K-POS-021, K-PLT-035, K-DSY-014, K-PLT-039 and K-PRC-015, in parallel. Three backend tasks touch `packages/db` (K-PLT-039, K-PRC-015) or core: they edit separate files and merge one after the other.
