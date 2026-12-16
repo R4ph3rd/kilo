@@ -144,6 +144,18 @@ describe('Prix: calculator', () => {
 });
 
 describe('Prix: queue', () => {
+  it('shows « aucun » as the current price of a product that has none yet', async () => {
+    await deliver(rig);
+    const user = userEvent.setup();
+    renderPrices(rig);
+    await user.click(
+      await screen.findByRole('button', { name: t('pricing.tab.queueCount', { count: 2 }) }),
+    );
+    const card = await screen.findByTestId('review-Tomates grappe');
+    expect(within(card).getByText('aucun')).toBeInTheDocument();
+    expect(within(card).queryByText(/^0,00\s*€/)).toBeNull();
+  });
+
   it('shows the count on the nav and in the tab, then accepts a proposal', async () => {
     await deliver(rig);
     const user = userEvent.setup();

@@ -78,7 +78,7 @@ export function ReviewQueue({ data }: { data: PricingData }) {
                 product={p.productName}
                 cause={t(`pricing.cause.${p.origin}`)}
                 costChange={costChangeText(p.previousCostMicros, p.costMicros) || t('pricing.new')}
-                oldPrice={p.previousPriceTtcMicros ?? 0}
+                {...(p.previousPriceTtcMicros ? { oldPrice: p.previousPriceTtcMicros } : {})}
                 newPrice={p.proposedPriceTtcMicros}
                 unit={unit}
                 minPrice={min}

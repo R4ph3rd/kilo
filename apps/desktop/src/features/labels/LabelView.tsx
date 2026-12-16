@@ -81,7 +81,6 @@ export function LabelView({
       total={document.priceToPayMicros ?? 0}
       dlc={date}
       lot={document.lotNumber ?? ''}
-      itemCode=""
       ean13={document.ean13}
       fields={{
         weight: has('netWeight'),
