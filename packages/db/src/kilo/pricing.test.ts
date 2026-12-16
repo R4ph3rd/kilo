@@ -542,6 +542,48 @@ describe('history', () => {
   });
 });
 
+describe('weekly margin, weighed-label lines and business days (review F9)', () => {
+  it('counts label_weight and label_price lines through their snapshot cost', async () => {
+    const c = await setup();
+    await rules(c);
+    await deliver(c, [{ sp: c.spL.id, price: 38_000_000 }]);
+    const snap = await c.kilo.acceptProposal((await pending(c))[0]!.proposalId);
+    c.ctl.now = '2026-03-10T10:00:00.000Z';
+    const r = await c.kilo.completeSale({
+      lines: [
+        { kind: 'label_weight', productId: c.lentils.id, grams: 1000 },
+        {
+          kind: 'label_price',
+          productId: c.lentils.id,
+          amountMicros: Math.round(snap.unitPriceMicros / 10_000) * 10_000,
+        },
+      ],
+      payments: [{ method: 'cash', amountMicros: 100_000_000 }],
+    });
+    expect(r.sale.lines.map((l) => l.kind)).toEqual(['label_weight', 'label_price']);
+    const [w] = await c.kilo.queries.marginByWeek(c.lentils.id);
+    expect(w).toMatchObject({ week: '2026-W11', skippedLines: 0 });
+    expect(w!.costMicros).toBeGreaterThan(0);
+    expect(w!.revenueHtMicros).toBeGreaterThan(w!.costMicros);
+    expect(w!.quantity).toBe(r.sale.lines[0]!.quantity + r.sale.lines[1]!.quantity);
+  });
+
+  it('buckets a sale by its business day, as refunds are', async () => {
+    const c = await setup();
+    await rules(c);
+    await deliver(c, [{ sp: c.spL.id, price: 38_000_000 }]);
+    await c.kilo.acceptProposal((await pending(c))[0]!.proposalId);
+    // Sunday 15 March (week 11) is closed, then a late sale: its business day is Monday (week 12).
+    c.ctl.now = '2026-03-15T08:00:00.000Z';
+    await c.kilo.closeDay(0, 0, '2026-03-15');
+    c.ctl.now = '2026-03-15T10:00:00.000Z';
+    const sale = await kg(c, c.lentils.id, 1000);
+    expect(sale.sale.businessDay).toBe('2026-03-16');
+    const weeks = await c.kilo.queries.marginByWeek(c.lentils.id);
+    expect(weeks.map((w) => [w.week, w.quantity])).toEqual([['2026-W12', 1000]]);
+  });
+});
+
 describe('event log properties', () => {
   it('rebuild equals the live projection; replay is idempotent; rules order-tolerant', async () => {
     const c = await setup();

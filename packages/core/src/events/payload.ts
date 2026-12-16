@@ -153,6 +153,8 @@ const saleLine = obj({
   discountMicros: optional(int),
   categoryId: optional(anyStr),
   quantityDerived: optional(bool),
+  ean13: optional(anyStr),
+  labelPriceOutdated: optional(bool),
   stockFlag: optional(oneOf('no_price_snapshot')),
 });
 const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
@@ -245,6 +247,7 @@ const printJob = obj({
   kind: optional(oneOf('shelf', 'weighed', 'repack')),
   copies: optional(posInt),
   netGrams: optional(posInt),
+  reprintOf: optional(str),
   ingredients: optional(anyStr),
 });
 const finiteNum: Check = (v) =>

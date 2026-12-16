@@ -2,7 +2,7 @@ import type { EventDraft, UserRole } from '@kilo/core';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo, type Kilo } from './commands.js';
 
-export function makeKilo(opts: { clock?: () => string } = {}): {
+export function makeKilo(opts: { clock?: () => string; role?: UserRole } = {}): {
   kilo: Kilo;
   store: MemoryEventStore;
 } {
@@ -19,6 +19,7 @@ export function makeKilo(opts: { clock?: () => string } = {}): {
     store,
     clock: opts.clock ?? (() => '2026-01-05T09:00:00.000Z'),
     actor: 'u1',
+    role: opts.role ?? 'manager',
     newId: () => `id${++k}`,
   });
   return { kilo, store };

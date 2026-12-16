@@ -29,12 +29,20 @@ export type DraftLine =
       snapshotId?: string;
     })
   | (DraftLineBase & { kind: 'free'; categoryId: string; amountMicros: number; vatBps: number })
-  | (DraftLineBase & { kind: 'label_price'; productId: string; amountMicros: number })
+  | (DraftLineBase & {
+      kind: 'label_price';
+      productId: string;
+      amountMicros: number;
+      /** EAN-13 as scanned: lets the till find the print record of the label. */
+      ean13?: string;
+    })
   | (DraftLineBase & {
       kind: 'label_weight';
       productId: string;
       grams: number;
       snapshotId?: string;
+      /** EAN-13 as scanned: lets the till find the print record of the label. */
+      ean13?: string;
     });
 
 export interface DraftPayment {

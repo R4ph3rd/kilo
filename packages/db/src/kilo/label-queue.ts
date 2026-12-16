@@ -66,8 +66,11 @@ export function orderedJobs(s: KiloState): PrintJob[] {
  * - every unprinted job of the product that is blocked gets bound to the new snapshot;
  * - every unprinted shelf job of the product is rebound to it too (an old shelf price is never
  *   worth printing; weighed and repack jobs keep the price they were weighed with);
- * - when no unprinted shelf job is left for the product, one shelf label is queued to redo.
- * Printed jobs are never touched (invariant 3).
+ * - when no unprinted shelf job is left for the product, one shelf label is queued to redo;
+ * - every printed weighed or repack label of the product that is not sold yet (its lot still has
+ *   stock, and no sale line carries its EAN) gets a new reprint job at the new price, unless one
+ *   is already waiting (it is bound to the new snapshot instead).
+ * Printed jobs and their records are never touched (invariant 3): a reprint is a new job.
  */
 export function labelDraftsForPrice(
   s: KiloState,
@@ -78,10 +81,52 @@ export function labelDraftsForPrice(
 ): EventDraft[] {
   const drafts: EventDraft[] = [];
   let shelfPending = false;
-  for (const job of orderedJobs(s)) {
-    if (job.productId !== productId) continue;
+  const jobs = orderedJobs(s).filter((j) => j.productId === productId);
+  const replaced = new Set<Id>();
+  const waitingReprint = new Map<Id, PrintJob>();
+  for (const j of jobs) {
+    if (!j.reprintOf) continue;
+    if (jobStatus(s, j) === 'printed') replaced.add(j.reprintOf);
+    else waitingReprint.set(j.reprintOf, j);
+  }
+  for (const job of jobs) {
     const status = jobStatus(s, job);
-    if (status === 'printed') continue;
+    if (status === 'printed') {
+      const kind = jobKind(job);
+      if (kind === 'shelf' || replaced.has(job.id)) continue;
+      const first = (s.printRecords.get(job.id) ?? []).find((r) => !r.reprint);
+      if (!first || first.snapshotId === snapshotId) continue;
+      const ean = first.document?.ean13;
+      if (ean && s.soldEans.has(ean)) continue;
+      if (!job.lotId || (s.stockByLot.get(job.lotId) ?? 0) <= 0) continue;
+      // A reprint already waiting is rebound by the unprinted-job branch below.
+      if (waitingReprint.has(job.id)) continue;
+      drafts.push({
+        type: 'label.queued',
+        actor,
+        payload: {
+          job: {
+            id: makeId(),
+            templateId: job.templateId,
+            productId,
+            priceSnapshotId: snapshotId,
+            lotId: job.lotId,
+            status: 'queued',
+            kind,
+            copies: job.copies ?? 1,
+            ...(job.netGrams !== undefined ? { netGrams: job.netGrams } : {}),
+            ...(job.ingredients !== undefined ? { ingredients: job.ingredients } : {}),
+            reprintOf: job.id,
+          },
+        },
+      });
+      continue;
+    }
+    if (job.reprintOf) {
+      if (effectiveSnapshotId(s, job) !== snapshotId)
+        drafts.push({ type: 'label.bound', actor, payload: { jobId: job.id, snapshotId } });
+      continue;
+    }
     const shelf = jobKind(job) === 'shelf';
     if (shelf) shelfPending = true;
     if ((status === 'blocked' || shelf) && effectiveSnapshotId(s, job) !== snapshotId)

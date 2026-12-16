@@ -94,7 +94,11 @@ export type TemplateError =
   | { code: 'missing_mandatory_fields'; missing: LabelField[] }
   | { code: 'invalid_paper' }
   | { code: 'invalid_font_scale' }
+  | { code: 'logo_too_large' }
   | { code: 'unknown_field'; field: string };
+
+/** Largest accepted logo (data URL or asset id), in bytes. */
+export const MAX_LOGO_BYTES = 64 * 1024;
 
 export interface ValidateTemplateOptions {
   /** Shelf labels: when a bin is given, the bin QR becomes mandatory. */
@@ -116,6 +120,8 @@ export function validateTemplate(
     t.fontScalePermille > 3000
   )
     errors.push({ code: 'invalid_font_scale' });
+  if (typeof t.logo === 'string' && new TextEncoder().encode(t.logo).length > MAX_LOGO_BYTES)
+    errors.push({ code: 'logo_too_large' });
   for (const f of t.fields) {
     if (!ALL_LABEL_FIELDS.includes(f)) errors.push({ code: 'unknown_field', field: String(f) });
   }
