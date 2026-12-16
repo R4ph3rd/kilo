@@ -72,3 +72,14 @@ Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certific
 - K-PLT-074: release workflow not runnable before merge to main; the first real run is the `v0.6.0` tag. CI push trigger ignores `v*` tags so only `release.yml` runs on a tag.
 - K-PLT-076: changelog maps M3 to 0.3.1 (M3 had no version of its own); accepted. `apps/server`, `apps/desktop` package.json and `Cargo.toml` stay 0.0.0: the app version comes from the root package.json, the packaged server writes the release version into its own package.json, the installer version from tauri.conf.json (now 0.6.0).
 - /test on a2c74a5: lint, typecheck, prettier clean; core 646, design-system 383, db 457+1 skipped, server 335 (PostgreSQL), desktop 336, scripts 5, pytest 166, build OK, e2e 29, packaged server smoke 0.6.0 OK.
+
+## Review round 1 fixes (CHANGES_REQUESTED, docs/reviews/m6-release-round-1.md)
+
+| ID | Owner | Model | Closes |
+| --- | --- | --- | --- |
+| K-PLT-077 | build-agent | sonnet | F1 BLOCKER (CI push filter), F6, N2 macOS, N3 CI.md |
+| K-PLT-078 | frontend-builder | sonnet | F2 MAJOR, N1, N3 desktop |
+| K-PLT-079 | backend-builder | haiku | F3, F4, N2 README/start.cmd, N3 restore |
+| K-DSY-018 | design-system-agent | sonnet | F5 (KeyValueList) |
+| K-PLT-080 | frontend-builder | sonnet | F5 (AboutPanel uses KeyValueList), after K-DSY-018 |
+| orchestrator | | | F7 (checklist M5-7 DONE) |
