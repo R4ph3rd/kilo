@@ -146,4 +146,14 @@ describe('RefundSelector', () => {
     render(<RefundSelector ticket="1" lines={lines} labels={{ selectLines: 'Pick lines' }} />);
     expect(screen.getByRole('button', { name: 'Pick lines' })).toBeDisabled();
   });
+  it('shows the marker of a line as an amber badge', () => {
+    render(
+      <RefundSelector
+        ticket="0148"
+        lines={[{ ...lines[1]!, marker: 'Contrôle de stock' }, lines[0]!]}
+      />,
+    );
+    expect(screen.getByText('Contrôle de stock')).toHaveClass('kl-tone-amber');
+    expect(screen.getAllByText(/Contrôle de stock/)).toHaveLength(1);
+  });
 });

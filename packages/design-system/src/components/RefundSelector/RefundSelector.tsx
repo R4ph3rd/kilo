@@ -21,6 +21,8 @@ export interface RefundLine {
   refunded?: number;
   /** Weighed line: refunded whole or not at all. */
   weighed?: boolean;
+  /** Short note under the line, same look as `TicketLine.marker` (for example « Contrôle de stock »). */
+  marker?: string;
 }
 
 export type RefundQuantities = Record<string, number>;
@@ -115,6 +117,11 @@ export function RefundSelector({
               <div>
                 <b>{l.name}</b>
                 <small>{l.detail}</small>
+                {l.marker && (
+                  <Badge tone="amber" icon="alert" className="kl-line__marker">
+                    {l.marker}
+                  </Badge>
+                )}
               </div>
               {max === 0 ? (
                 <Badge>{t.alreadyRefunded}</Badge>

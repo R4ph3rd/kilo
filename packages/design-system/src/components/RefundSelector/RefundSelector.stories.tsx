@@ -49,3 +49,9 @@ export const CustomLabels: Story = {
     labels: { title: 'Refund of ticket {ticket}', total: 'To refund', confirm: 'Refund {amount}' },
   },
 };
+export const WithMarker: Story = {
+  args: {
+    ticket: '0148',
+    lines: lines.map((l, i) => (i === 1 ? { ...l, marker: 'Contrôle de stock' } : l)),
+  },
+};

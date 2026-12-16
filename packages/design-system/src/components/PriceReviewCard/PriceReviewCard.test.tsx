@@ -79,4 +79,12 @@ describe('PriceReviewCard', () => {
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
     expect(screen.getByText('Cost +8 %')).toBeInTheDocument();
   });
+  it('without oldPrice shows « aucun » (or the label override)', () => {
+    const rest = { ...props, oldPrice: undefined };
+    const { rerender } = render(<PriceReviewCard {...rest} />);
+    expect(screen.getByText('aucun')).toBeInTheDocument();
+    expect(screen.queryByText('3,65 €')).toBeNull();
+    rerender(<PriceReviewCard {...rest} labels={{ none: 'nouveau' }} />);
+    expect(screen.getByText('nouveau')).toBeInTheDocument();
+  });
 });
