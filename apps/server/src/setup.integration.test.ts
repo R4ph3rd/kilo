@@ -30,12 +30,17 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
   };
 
   afterAll(async () => {
-    // Test cleanup of throwaway objects created by this test only.
+    // Throwaway objects created by this test only. Drop the database first, then anything the
+    // roles still own or are granted in the administrator's database, then the roles.
     const c = new pg.Client({ connectionString: ADMIN_URL });
     await c.connect();
     await c.query(`DROP DATABASE IF EXISTS ${names.database} WITH (FORCE)`);
-    await c.query(`DROP ROLE IF EXISTS ${names.appRole}`);
-    await c.query(`DROP ROLE IF EXISTS ${names.ownerRole}`);
+    for (const role of [names.appRole, names.ownerRole]) {
+      const exists = await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+      if (exists.rowCount === 0) continue;
+      await c.query(`DROP OWNED BY ${role}`);
+      await c.query(`DROP ROLE ${role}`);
+    }
     await c.end();
   });
 
@@ -191,5 +196,18 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
     expect(r.statusCode).toBe(500);
     expect(r.json()).toMatchObject({ error: 'apply_failed', failedStep: 'precheck' });
     expect((await app.inject({ url: '/setup/status' })).json().configured).toBe(false);
+  });
+
+  it('applies nothing outside the target database', async () => {
+    // Runs after the install test (file order): the admin database must hold no trace of the roles.
+    const c = new pg.Client({ connectionString: ADMIN_URL });
+    await c.connect();
+    const r = await c.query(
+      `SELECT count(*)::int AS n FROM pg_shdepend s JOIN pg_roles r ON r.oid = s.refobjid
+        WHERE r.rolname = ANY($1) AND s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+      [[names.appRole, names.ownerRole]],
+    );
+    await c.end();
+    expect(r.rows[0].n).toBe(0);
   });
 });
