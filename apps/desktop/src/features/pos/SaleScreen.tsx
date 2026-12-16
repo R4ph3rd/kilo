@@ -41,15 +41,18 @@ import {
   cancelLine,
   discountPreview,
   emptyDraft,
+  freezeGrid,
   layoutKind,
   pinnedOf,
   previewDraft,
   type PrintedLabel,
   readPos,
   resolveScan,
+  shownGrid,
   setLineDiscount,
   setTicketDiscount,
   stableOrder,
+  type GridTile,
   type PosData,
 } from './model';
 import { missingMentions, storeProfile } from './receipt';
@@ -59,6 +62,7 @@ import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
 
 const TOAST_MS = 4000;
+const GRID_CHECK_MS = 5 * 60_000;
 const ALL = '';
 type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
 type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value: string };
@@ -165,6 +169,32 @@ export function SaleScreen() {
   if (open && frozen === null && data) setFrozen(naturalIds);
   if (!open && frozen !== null) setFrozen(null);
   const order = stableOrder(open ? frozen : null, naturalIds);
+
+  // Same rule for the dynamic zone: a grid recomputed while a ticket is open is applied after it.
+  const liveGrid = useMemo(() => data?.grid?.tiles ?? [], [data]);
+  const [frozenGrid, setFrozenGrid] = useState<GridTile[] | null>(null);
+  const nextFrozenGrid = freezeGrid(frozenGrid, open && !!data, liveGrid);
+  if (nextFrozenGrid !== frozenGrid) setFrozenGrid(nextFrozenGrid);
+  const dynamicTiles = shownGrid(open ? nextFrozenGrid : null, liveGrid);
+
+  // Register opening and nightly recompute (also when the app stays open past Paris midnight).
+  // Never blocks the till: it is a plain event append, applied to the screen only with no ticket.
+  useEffect(() => {
+    if (!kilo || !recovered) return;
+    let live = true;
+    const check = (trigger: 'opening' | 'nightly') => {
+      void kilo.queries
+        .needsNightlyRecompute()
+        .then((due) => (live && due ? kilo.recomputeGrid(trigger) : undefined))
+        .catch(() => undefined);
+    };
+    check('opening');
+    const timer = setInterval(() => check('nightly'), GRID_CHECK_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [kilo, recovered]);
 
   const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.product.id, i])), [data]);
   // Print records of the scanned weighed labels, by EAN-13: the till charges the current price.
@@ -447,9 +477,13 @@ export function SaleScreen() {
     .join(', ');
   const weighItem = weighId ? byId.get(weighId) : undefined;
 
-  const tile = (i: (typeof shown)[number], isPinned: boolean) => (
+  const dynamic = dynamicTiles
+    .map((g) => ({ g, item: byId.get(g.productId) }))
+    .filter((x): x is { g: GridTile; item: NonNullable<typeof x.item> } => !!x.item?.price);
+
+  const tile = (i: (typeof shown)[number], isPinned: boolean, reason?: GridTile['reason']) => (
     <ProductTile
-      key={i.product.id}
+      key={reason ? `dyn-${i.product.id}` : i.product.id}
       name={i.product.name}
       price={i.price!.unitPriceMicros}
       unit={i.product.saleUnit === 'kg' ? 'kg' : t('pos.tile.piece')}
@@ -457,9 +491,10 @@ export function SaleScreen() {
         i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
       }
       stock={i.stockState}
+      {...(reason ? { reason } : {})}
       pinned={isPinned}
       selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
-      data-testid={`tile-${i.product.id}`}
+      data-testid={reason ? `dyn-${i.product.id}` : `tile-${i.product.id}`}
       onAdd={() => {
         if (pinEdit) void pinTile(i.product.id);
         else pick(i.product.id);
@@ -621,6 +656,17 @@ export function SaleScreen() {
                   onClose={() => setWeighId(null)}
                 />
               )}
+              <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
+                {dynamic.length === 0 ? (
+                  <small className="caption">{t('pos.zone.dynamic.empty')}</small>
+                ) : (
+                  <Inline>
+                    {dynamic.map(({ g, item }) =>
+                      tile(item, pinnedIds.includes(g.productId), g.reason),
+                    )}
+                  </Inline>
+                )}
+              </Panel>
               <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
                 <Stack gap={3}>
                   {isManager && (
@@ -632,9 +678,6 @@ export function SaleScreen() {
                     <Inline>{pinned.map((i) => tile(i, true))}</Inline>
                   )}
                 </Stack>
-              </Panel>
-              <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
-                <small className="caption">{t('pos.zone.dynamic.later')}</small>
               </Panel>
               <Panel
                 title={t('pos.zone.catalogue')}

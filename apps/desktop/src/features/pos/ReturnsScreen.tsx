@@ -217,6 +217,7 @@ export function ReturnsScreen() {
                     : 0
                   : Math.floor(l.refundedQuantity / 1000),
                 weighed: u.whole,
+                ...(l.stockFlag ? { marker: t('pos.line.stockCheck') } : {}),
               };
             })}
             amountOf={(id, q) => {

@@ -23,7 +23,7 @@ import {
   milliUnits,
   newId,
 } from '@kilo/core';
-import { type CatalogueItem, type Kilo } from '@kilo/db';
+import { type CatalogueItem, type GridResult, type Kilo } from '@kilo/db';
 import { type ReceiptDocument, type StoreProfile } from './receipt';
 
 export interface PosContainer {
@@ -42,16 +42,24 @@ export interface PosData {
   categories: string[];
   /** Synced till settings (`settings.changed`, last write wins). */
   settings: Record<string, SettingValue>;
+  /** Latest recorded dynamic grid (K-POS-022), null before the first compute. */
+  grid: GridResult | null;
 }
+
+export type GridTile = GridResult['tiles'][number];
 
 const pad14 = (g: string) => g.padStart(14, '0');
 
 export async function readPos(kilo: Kilo): Promise<PosData> {
-  const [items, s, settings] = await Promise.all([
+  const [catalogue, s, settings, flags, grid] = await Promise.all([
     kilo.queries.catalogue(),
     kilo.state(),
     kilo.queries.settings(),
+    kilo.queries.stockFlags(),
+    kilo.queries.currentGrid(),
   ]);
+  // One source for the stock states: the grid flags (they use the store's low-stock parameters).
+  const items = catalogue.map((i) => ({ ...i, stockState: flags[i.product.id] ?? i.stockState }));
   const snapshotPrice: Record<string, number> = {};
   for (const [id, snap] of s.snapshots) snapshotPrice[id] = snap.unitPriceMicros;
   const codes: Record<string, string> = {};
@@ -73,6 +81,7 @@ export async function readPos(kilo: Kilo): Promise<PosData> {
     codes,
     containers,
     settings,
+    grid,
     categories: [...new Set(items.map((i) => i.product.category))].sort((a, b) =>
       a.localeCompare(b, 'fr'),
     ),
@@ -87,6 +96,24 @@ export function stableOrder(frozen: string[] | null, current: string[]): string[
   const known = new Set(kept);
   return [...kept, ...current.filter((id) => !known.has(id))];
 }
+
+/**
+ * Invariant 7 for the dynamic zone: the tiles seen when a ticket opened stay (same products, same
+ * order) until it is completed, held or cancelled. Returns the frozen list to keep (null when no
+ * ticket is open).
+ */
+export function freezeGrid(
+  frozen: GridTile[] | null,
+  open: boolean,
+  live: GridTile[],
+): GridTile[] | null {
+  if (!open) return null;
+  return frozen ?? live;
+}
+
+/** The tiles to render: the frozen ones while a ticket is open, else the live grid. */
+export const shownGrid = (frozen: GridTile[] | null, live: GridTile[]): GridTile[] =>
+  frozen ?? live;
 
 export const emptyDraft = (): TicketDraft => ({ lines: [] });
 
