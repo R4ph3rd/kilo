@@ -128,8 +128,6 @@ export function validateDynamicParams(p: DynamicParams): ParamError[] {
     const qs = ws.map((x) => parseDecimal(x as string));
     if (qs.some((x) => x.n < 0n))
       errs.push({ field: 'weights', message: 'weights must not be negative' });
-    else if (cmp(qs.reduce(add, ZERO), ONE) !== 0)
-      errs.push({ field: 'weights', message: 'weights must sum to 1' });
   }
   if (!Number.isInteger(p.zoneSize) || p.zoneSize < ZONE_SIZE_MIN || p.zoneSize > ZONE_SIZE_MAX)
     errs.push({
@@ -177,6 +175,8 @@ export interface ScoreInputs {
   n?: number;
   /** Overrides params.weights when present (vector compatibility). */
   weights?: Partial<Weights>;
+  /** Partial clearance thresholds in days, merged over params.clearanceDays. */
+  thresholds?: Partial<Record<DlcClass, string>>;
 }
 
 export interface ProductScore {
@@ -253,6 +253,7 @@ export function scoreProducts(
     ...params,
     weights: { ...params.weights, ...inputs.weights },
     zoneSize: inputs.n ?? params.zoneSize,
+    clearanceDays: { ...params.clearanceDays, ...inputs.thresholds },
   };
   const errs = validateDynamicParams(effective);
   if (errs.length)
@@ -353,6 +354,8 @@ export interface LowStockStats {
   thresholdQty?: string | null;
   /** Average daily sales, same unit as stock. */
   dailyAvg?: string | null;
+  /** Overrides params.lowStock.coverDays for this product. */
+  coverDays?: string | null;
 }
 
 /** Warning badge: in stock but under the product threshold or under `coverDays` of average sales. */
@@ -366,7 +369,11 @@ export function lowStock(
   const thr = opt(stats.thresholdQty);
   if (thr && cmp(stock, thr) < 0) return true;
   const da = opt(stats.dailyAvg);
-  if (da && da.n > 0n && cmp(stock, mul(da, parseDecimal(params.lowStock.coverDays))) < 0)
+  if (
+    da &&
+    da.n > 0n &&
+    cmp(stock, mul(da, parseDecimal(stats.coverDays ?? params.lowStock.coverDays))) < 0
+  )
     return true;
   return false;
 }

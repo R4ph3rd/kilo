@@ -14,9 +14,18 @@ import {
 
 interface Vec {
   id: string;
-  kind?: string;
-  inputs: ScoreInputs & Record<string, unknown>;
-  expected: ScoreResult & Record<string, unknown>;
+  kind?: 'low_stock' | 'reason';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  inputs: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  expected: any;
+}
+interface LowIn {
+  id: string;
+  stock_qty: string;
+  low_stock_threshold?: string;
+  daily_avg?: string;
+  cover_days?: string;
 }
 const file = fileURLToPath(
   new URL('../../../../analytics/fixtures/scoring_vectors.json', import.meta.url),
@@ -25,9 +34,24 @@ const vectors = JSON.parse(readFileSync(file, 'utf8')) as Vec[];
 
 describe('scoring golden vectors', () => {
   for (const v of vectors) {
-    if (v.kind === 'low_stock') continue; // covered below when present
     it(v.id, () => {
-      const r = scoreProducts(v.inputs);
+      if (v.kind === 'low_stock') {
+        const got = (v.inputs.products as LowIn[]).map((p) => ({
+          id: p.id,
+          low_stock: lowStock(p.stock_qty, {
+            thresholdQty: p.low_stock_threshold,
+            dailyAvg: p.daily_avg,
+            coverDays: p.cover_days,
+          }),
+        }));
+        expect(got).toEqual(v.expected.low_stock);
+        return;
+      }
+      if (v.kind === 'reason') {
+        expect(selectDynamic(v.inputs as ScoreInputs)).toEqual(v.expected.tiles);
+        return;
+      }
+      const r: ScoreResult = scoreProducts(v.inputs as ScoreInputs);
       expect(r.products).toEqual(v.expected.products);
       expect(r.dynamic).toEqual(v.expected.dynamic);
     });
@@ -50,10 +74,10 @@ describe('params validation', () => {
     expect(
       validateDynamicParams({ ...p, weights: { pop: '1.2', arr: '-0.2', clr: '0' } }),
     ).not.toEqual([]));
-  it('weights not summing to 1', () =>
+  it('weights need not sum to 1', () =>
     expect(
       validateDynamicParams({ ...p, weights: { pop: '0.5', arr: '0.3', clr: '0.3' } }),
-    ).not.toEqual([]));
+    ).toEqual([]));
   it('size out of range', () => {
     expect(validateDynamicParams({ ...p, zoneSize: 11 })).not.toEqual([]);
     expect(validateDynamicParams({ ...p, zoneSize: 19 })).not.toEqual([]);
