@@ -69,7 +69,13 @@ describe.skipIf(!present)('sales_day.json replay', () => {
       deviceId: fx.deviceId,
       start: fx.tickets[0].validatedAt,
     });
-    const seed: EventDraft[] = [];
+    const seed: EventDraft[] = [
+      {
+        type: 'settings.changed',
+        actor: 'seed',
+        payload: { key: 'store.name', value: 'Boutique test' },
+      },
+    ];
     for (const p of fx.catalogue.products) {
       const isBin = fx.catalogue.bins.some((b: any) => b.productId === p.id);
       seed.push({

@@ -23,7 +23,8 @@ export type KiloErrorCode =
   | 'label_blocked'
   | 'label_not_printed'
   | 'template_invalid'
-  | 'label_build_failed';
+  | 'label_build_failed'
+  | 'store_not_configured';
 
 export class KiloError extends Error {
   constructor(

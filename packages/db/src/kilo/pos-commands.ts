@@ -26,6 +26,7 @@ import {
   type UserRole,
   type VatBreakdownLine,
   type ZTotals,
+  storeSetup,
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import type { EventStore } from '../event-store.js';
@@ -306,6 +307,11 @@ export function createPosCommands(deps: PosDeps) {
       throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot ${action}`);
   }
 
+  function requireStoreName(s: KiloState): void {
+    if (!storeSetup(Object.fromEntries(s.settings)).complete)
+      throw new KiloError('store_not_configured', 'the store name must be set before selling');
+  }
+
   async function abandon(
     s: KiloState,
     draft: TicketDraft,
@@ -378,6 +384,7 @@ export function createPosCommands(deps: PosDeps) {
     completeSale(draft: TicketDraft): Promise<CompleteSaleResult> {
       return command(async (s) => {
         need(s, 'sell');
+        requireStoreName(s);
         const now = clock();
         const pd = priceDraft(s, draft, now);
         if (pd.priced.length === pd.cancelled.size) throw new KiloError('empty_ticket', 'no line');
