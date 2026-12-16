@@ -9,6 +9,7 @@ export const ROUTES = [
   'prices',
   'labels',
   'register',
+  'compliance',
   'settings',
 ] as const;
 export type Route = (typeof ROUTES)[number];

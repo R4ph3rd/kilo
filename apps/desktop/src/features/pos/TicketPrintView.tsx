@@ -3,11 +3,12 @@ import { useEffect } from 'react';
 import { usePrint } from '../../app/print';
 import { t } from '../../i18n';
 import { fmtQty, frDateTime } from '../../lib/format';
+import { extraLines } from '../compliance/receiptExtras';
 import { fmtBps } from './model';
 
 /** The paper ticket: only the frozen snapshot of the validated sale. */
 export function TicketPrintView() {
-  const { ticket, ticketPrinted } = usePrint();
+  const { ticket, extras, ticketPrinted } = usePrint();
   useEffect(() => {
     if (!ticket) return;
     window.print();
@@ -17,6 +18,11 @@ export function TicketPrintView() {
   const { header } = ticket;
   return (
     <Stack gap={3} data-testid="ticket-print">
+      {extras?.duplicate !== undefined && (
+        <b className="heading" data-testid="ticket-duplicate">
+          {t('pos.print.duplicate', { copy: extras.duplicate })}
+        </b>
+      )}
       <h1 className="display-lg">{header.name}</h1>
       {header.addressLines.map((line, i) => (
         <small className="caption" key={i}>
@@ -74,6 +80,12 @@ export function TicketPrintView() {
         </small>
       )}
       {ticket.footer && <small className="caption">{ticket.footer}</small>}
+      {extras &&
+        extraLines(extras).map((line, i) => (
+          <small className="caption" key={i}>
+            {line}
+          </small>
+        ))}
     </Stack>
   );
 }

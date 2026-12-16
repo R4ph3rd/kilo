@@ -19,7 +19,7 @@ import {
 } from '@kilo/db';
 import type { UserRole } from '@kilo/core';
 import { useCallback, useEffect, useState } from 'react';
-import { useServices } from '../../app/services';
+import { useKiloQuery, useServices } from '../../app/services';
 import { storybookUrl } from '../../app/storybook';
 import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
@@ -27,6 +27,7 @@ import { PinPad } from '../auth/PinPad';
 import { SyncPanel } from '../sync/SyncPanel';
 import { DynamicSettings } from './DynamicSettings';
 import { StoreMentions } from './StoreMentions';
+import { StoreSetupGuide } from './StoreSetupGuide';
 
 type PinForm = { mode: 'create' } | { mode: 'change'; user: UserRecord } | null;
 
@@ -165,8 +166,10 @@ function Users() {
 export function SettingsScreen() {
   const { theme, setTheme } = useTheme();
   const storybook = storybookUrl();
+  const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   return (
     <Stack gap={6}>
+      {setup && setup.missing.length > 0 && <StoreSetupGuide />}
       <Toggle
         label={t('settings.theme.dark')}
         checked={theme === 'dark'}

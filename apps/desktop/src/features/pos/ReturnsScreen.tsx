@@ -18,11 +18,15 @@ import {
 } from '@kilo/design-system';
 import { type RefundableLine, type TicketView } from '@kilo/db';
 import { useCallback, useEffect, useState } from 'react';
+import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
+import { receiptExtras } from '../compliance/receiptExtras';
+import { buildTicketDocument } from './model';
+import { storeProfile } from './receipt';
 
 const TOAST_MS = 4000;
 
@@ -58,6 +62,7 @@ export function refundAmountOf(l: RefundableLine, units: number): number {
 
 export function ReturnsScreen() {
   const { kilo, devices } = useServices();
+  const print = usePrint();
   // Default day: the current business day (it moves on after a Z), until the user picks another.
   const [picked, setPicked] = useState<string | null>(null);
   const businessDay = useKiloQuery((k) => k.queries.currentBusinessDay(), []);
@@ -98,6 +103,25 @@ export function ReturnsScreen() {
   const rows = (tickets ?? []).filter(
     (v) => search.trim() === '' || String(v.sale.ticketNumber ?? '').startsWith(search.trim()),
   );
+
+  // FISCAL: a reprint is a duplicate. The duplicate is recorded first (numbered 1, 2, ...), then
+  // the receipt prints from the frozen sale with « DUPLICATA n° k ».
+  const duplicate = async () => {
+    if (!ticket) return;
+    try {
+      const profile = storeProfile(await kilo.queries.settings());
+      const copy = await kilo.duplicateReceipt(ticket.sale.id);
+      const doc = buildTicketDocument(
+        ticket.sale,
+        new Map(Object.entries(names ?? {})),
+        profile,
+        (m) => t(`pos.method.${m}`),
+      );
+      print.printTicket(doc, undefined, await receiptExtras(kilo, ticket.sale.id, copy));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
 
   const confirm = async (value: RefundQuantities) => {
     if (!ticket || !refundable) return;
@@ -193,6 +217,9 @@ export function ReturnsScreen() {
               <Inline>
                 <Button variant="ghost" icon="arrow-left" onClick={() => setSaleId(null)}>
                   {t('pos.returns.back')}
+                </Button>
+                <Button variant="secondary" icon="printer" onClick={() => void duplicate()}>
+                  {t('pos.returns.duplicate')}
                 </Button>
               </Inline>
             </Stack>
