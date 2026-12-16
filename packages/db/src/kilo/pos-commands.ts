@@ -25,7 +25,12 @@ import {
   type TicketTotals,
   type UserRole,
   type VatBreakdownLine,
+  type Signer,
   type ZTotals,
+  addToGrandTotals,
+  canonicalClosure,
+  lateZAllowed,
+  signRecord,
   storeSetup,
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
@@ -48,6 +53,8 @@ export interface PosDeps {
   clock: () => string;
   deviceId: string;
   role: (s: KiloState) => UserRole | null;
+  /** FISCAL: signs the Z when present. */
+  signer?: Signer;
 }
 
 export interface RefundRequest {
@@ -726,6 +733,15 @@ export function createPosCommands(deps: PosDeps) {
             'earlier_day_unclosed',
             `day ${oldest} has unclosed activity and must be closed first`,
           );
+        // FISCAL: a Z belongs to its business month; refused once that month (or year) is closed.
+        const closedPeriods: string[] = [];
+        for (const rec of s.periodClosures.values())
+          if (rec.deviceId === deviceId) closedPeriods.push(rec.period);
+        if ('error' in lateZAllowed(closedPeriods, target))
+          throw new KiloError(
+            'month_already_closed',
+            `day ${target} belongs to ${target.slice(0, 7)}, which is already closed`,
+          );
         const key = dayKey(deviceId, target);
         const last = s.lastClosedDay.get(deviceId);
         const active =
@@ -742,20 +758,38 @@ export function createPosCommands(deps: PosDeps) {
         const z = computeDayZ(s, deviceId, target, openingFloatMicros);
         const gap = countedCashMicros - z.cashExpectedMicros;
         const head = await store.head();
+        // FISCAL: perpetual grand totals after this Z, then the signature chained to the
+        // previous closure signature of the device (day, month or year).
+        const grand = addToGrandTotals(s.grandByDevice.get(deviceId), {
+          salesCount: z.salesCount,
+          refundsCount: z.refundsCount,
+          salesTotalMicros: z.salesTotalMicros,
+          refundsTotalMicros: z.refundsTotalMicros,
+        });
+        const body = {
+          day: target,
+          salesCount: z.salesCount,
+          totalMicros: z.salesTotalMicros,
+          headHash: head.hash,
+          z,
+          countedCashMicros: micros(countedCashMicros),
+          cashGapMicros: micros(gap),
+          deviceId,
+          grand,
+        };
+        let signing: { signature: string; prevSignature: string } | undefined;
+        if (deps.signer) {
+          const prevSignature = s.lastClosureSignature.get(deviceId) ?? '';
+          signing = {
+            signature: await signRecord(deps.signer, canonicalClosure('day', body), prevSignature),
+            prevSignature,
+          };
+        }
         const [event] = await emit([
           {
             type: 'day.closed',
             actor,
-            payload: {
-              day: target,
-              salesCount: z.salesCount,
-              totalMicros: z.salesTotalMicros,
-              headHash: head.hash,
-              z,
-              countedCashMicros: micros(countedCashMicros),
-              cashGapMicros: micros(gap),
-              deviceId,
-            },
+            payload: { ...body, ...signing },
           },
         ]);
         return {

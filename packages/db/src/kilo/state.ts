@@ -6,6 +6,7 @@ import type {
   ContainerFill,
   Delivery,
   DeliveryLine,
+  GrandTotals,
   Id,
   KiloEvent,
   LabelDocument,
@@ -19,9 +20,15 @@ import type {
   Supplier,
   SupplierProduct,
   User,
+  ZTotals,
 } from '@kilo/core';
 import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
-import { LOW_STOCK_PREFIX, validateEventPayload, type SettingValue } from '@kilo/core';
+import {
+  addToGrandTotals,
+  LOW_STOCK_PREFIX,
+  validateEventPayload,
+  type SettingValue,
+} from '@kilo/core';
 import { parisDay } from './dates.js';
 
 export type RefundRecord = EventPayloads['sale.refunded'] & {
@@ -42,6 +49,26 @@ export interface ClosureRecord {
   at: string;
   deviceId: string;
   payload: EventPayloads['day.closed'];
+  /** FISCAL: perpetual grand totals of the device after this Z (stored, or folded from the Zs). */
+  grandAfter?: GrandTotals;
+}
+
+/** A month or year closure of a device. */
+export interface PeriodClosureRecord {
+  kind: 'month' | 'year';
+  /** YYYY-MM or YYYY. */
+  period: string;
+  at: string;
+  deviceId: string;
+  payload: EventPayloads['month.closed'] | EventPayloads['year.closed'];
+}
+
+/** A public key registered for a device (`device.key_registered`), oldest first. */
+export interface DeviceKeyRecord {
+  eventId: Id;
+  at: string;
+  publicKeyJwk: Record<string, unknown>;
+  algorithm: 'ECDSA-P256-SHA256';
 }
 
 export interface PriceRuleRecord {
@@ -210,6 +237,14 @@ export class KiloState {
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
   readonly lowStockThreshold = new Map<Id, number>();
   readonly closures = new Map<string, ClosureRecord>();
+  /** FISCAL: month and year closures, key `deviceId|period`, in event order. */
+  readonly periodClosures = new Map<string, PeriodClosureRecord>();
+  /** FISCAL: registered public keys per device. */
+  readonly deviceKeys = new Map<string, DeviceKeyRecord[]>();
+  /** FISCAL: last closure signature per device (day, month or year), the head of the chain. */
+  readonly lastClosureSignature = new Map<string, string>();
+  /** FISCAL: running perpetual grand totals per device, after the latest Z. */
+  readonly grandByDevice = new Map<string, GrandTotals>();
   /** Latest closed business day per device. */
   readonly lastClosedDay = new Map<string, string>();
   /** Events skipped because their payload is invalid (never thrown, kept for diagnosis). */
@@ -547,9 +582,44 @@ export class KiloState {
       case 'day.closed': {
         const p = event.payload;
         const deviceId = p.deviceId ?? event.deviceId;
-        this.closures.set(dayKey(deviceId, p.day), { at: event.at, deviceId, payload: p });
+        const prevGrand = this.grandByDevice.get(deviceId);
+        const grandAfter: GrandTotals | undefined =
+          p.grand ?? grandAfterLegacyZ(prevGrand, p.z, p.salesCount, p.totalMicros);
+        if (grandAfter) this.grandByDevice.set(deviceId, grandAfter);
+        this.closures.set(dayKey(deviceId, p.day), {
+          at: event.at,
+          deviceId,
+          payload: p,
+          ...(grandAfter ? { grandAfter } : {}),
+        });
+        if (p.signature) this.lastClosureSignature.set(deviceId, p.signature);
         const prev = this.lastClosedDay.get(deviceId);
         if (!prev || prev < p.day) this.lastClosedDay.set(deviceId, p.day);
+        break;
+      }
+      case 'month.closed':
+      case 'year.closed': {
+        const p = event.payload as EventPayloads['month.closed'] & EventPayloads['year.closed'];
+        const kind = event.type === 'month.closed' ? 'month' : 'year';
+        const period = kind === 'month' ? p.month : p.year;
+        const deviceId = p.deviceId ?? event.deviceId;
+        const key = `${deviceId}|${period}`;
+        // first closure of a period wins (a replayed or duplicate one never overrides it)
+        if (!this.periodClosures.has(key))
+          this.periodClosures.set(key, { kind, period, at: event.at, deviceId, payload: p });
+        if (p.signature) this.lastClosureSignature.set(deviceId, p.signature);
+        break;
+      }
+      case 'device.key_registered': {
+        const p = event.payload;
+        const list = this.deviceKeys.get(p.deviceId) ?? [];
+        list.push({
+          eventId: event.id,
+          at: event.at,
+          publicKeyJwk: p.publicKeyJwk,
+          algorithm: p.algorithm,
+        });
+        this.deviceKeys.set(p.deviceId, list);
         break;
       }
       case 'sale.completed': {
@@ -739,6 +809,25 @@ export class KiloState {
       lotIndex: sorted(this.lotIndex),
       salesByProductDay: sorted(this.salesByProductDay),
     };
+  }
+}
+
+/** Grand totals after a Z written before they were stored: fold its totals into the running ones. */
+function grandAfterLegacyZ(
+  prev: GrandTotals | undefined,
+  z: ZTotals | undefined,
+  salesCount: number,
+  totalMicros: number,
+): GrandTotals | undefined {
+  try {
+    return addToGrandTotals(prev, {
+      salesCount: z?.salesCount ?? salesCount,
+      refundsCount: z?.refundsCount ?? 0,
+      salesTotalMicros: z?.salesTotalMicros ?? totalMicros,
+      refundsTotalMicros: z?.refundsTotalMicros ?? 0,
+    });
+  } catch {
+    return prev;
   }
 }
 
