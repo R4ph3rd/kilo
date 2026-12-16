@@ -1,3 +1,4 @@
 export * from './ports.js';
 export * from './ticket-document.js';
 export * from './label-printer.js';
+export * from './signer.js';

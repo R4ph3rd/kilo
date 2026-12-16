@@ -1,4 +1,4 @@
-import { isKiloEventType, type KiloEventType } from './types.js';
+import { isKiloEventType, TECH_EVENT_KINDS, type KiloEventType } from './types.js';
 
 /**
  * Per-type payload guards for untrusted events (remote import, server ingest, local append).
@@ -180,6 +180,9 @@ const sale = obj({
   vat: optional(arrayOf(vatLine)),
   changeMicros: optional(int),
   cashierId: optional(str),
+  grandTotalMicros: optional(int),
+  signature: optional(str),
+  prevSignature: optional(anyStr),
 });
 const zTotals: Check = (v) => {
   if (!isObj(v)) return 'object';
@@ -202,6 +205,30 @@ const zTotals: Check = (v) => {
   if (by) return `byMethod: ${by}`;
   const bv = arrayOf(vatLine)(v.byVat);
   return bv ? `byVat: ${bv}` : undefined;
+};
+const byMethodRows = arrayOf(
+  obj({ method: paymentMethod, salesMicros: int, refundsMicros: int, netMicros: int }),
+);
+const closureTotals = obj({
+  salesCount: nonNegInt,
+  refundsCount: nonNegInt,
+  abandonedCount: nonNegInt,
+  salesTotalMicros: int,
+  refundsTotalMicros: int,
+  netTotalMicros: int,
+  byMethod: byMethodRows,
+  byVat: arrayOf(vatLine),
+});
+const grandTotals = obj({
+  salesCount: nonNegInt,
+  refundsCount: nonNegInt,
+  salesTotalMicros: nonNegInt,
+  refundsTotalMicros: nonNegInt,
+  netTotalMicros: int,
+});
+const signatureFields: Shape = {
+  signature: optional(str),
+  prevSignature: optional(anyStr),
 };
 const credential = obj({
   algo: oneOf('PBKDF2-SHA256'),
@@ -344,6 +371,8 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     businessDay: optional(str),
     deviceId: optional(str),
     restocked: optional(arrayOf(str)),
+    grandTotalMicros: optional(int),
+    ...signatureFields,
   }),
   'sale.abandoned': obj({
     ticketId: str,
@@ -365,8 +394,52 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     countedCashMicros: optional(int),
     cashGapMicros: optional(int),
     deviceId: optional(str),
+    grand: optional(grandTotals),
+    ...signatureFields,
   }),
-  'month.closed': obj({ month: str, salesCount: nonNegInt, totalMicros: int, headHash: str }),
+  'month.closed': obj({
+    month: (v) =>
+      typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? undefined : 'YYYY-MM',
+    salesCount: nonNegInt,
+    totalMicros: int,
+    headHash: str,
+    totals: optional(closureTotals),
+    grand: optional(grandTotals),
+    deviceId: optional(str),
+    ...signatureFields,
+  }),
+  'year.closed': obj({
+    year: (v) => (typeof v === 'string' && /^\d{4}$/.test(v) ? undefined : 'YYYY'),
+    salesCount: nonNegInt,
+    totalMicros: int,
+    headHash: str,
+    totals: optional(closureTotals),
+    grand: optional(grandTotals),
+    deviceId: optional(str),
+    ...signatureFields,
+  }),
+  'device.key_registered': obj({
+    deviceId: str,
+    publicKeyJwk: (v) =>
+      isObj(v) &&
+      v.kty === 'EC' &&
+      v.crv === 'P-256' &&
+      str(v.x) === undefined &&
+      str(v.y) === undefined
+        ? undefined
+        : 'EC P-256 JWK',
+    algorithm: oneOf('ECDSA-P256-SHA256'),
+  }),
+  'ticket.duplicated': obj({ saleId: str, copyNumber: posInt }),
+  'archive.created': obj({
+    period: str,
+    eventCount: nonNegInt,
+    firstHash: str,
+    lastHash: str,
+    manifestHash: str,
+    signature: str,
+  }),
+  'tech.event': obj({ kind: oneOf(...TECH_EVENT_KINDS), detail: optional(anyStr) }),
   'label.queued': obj({ job: printJob }),
   'label.bound': obj({ jobId: str, snapshotId: str }),
   'label.printed': obj({

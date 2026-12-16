@@ -1,6 +1,7 @@
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
+import type { ClosureTotals, GrandTotals } from '../fiscal/totals.js';
 import type { ZTotals } from '../pos/closing.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
@@ -34,6 +35,19 @@ export interface PinCredential {
 }
 
 export type PriceRuleLevel = 'product' | 'category' | 'store';
+
+export const TECH_EVENT_KINDS = [
+  'sign_in',
+  'sign_out',
+  'pin_failed',
+  'closure',
+  'archive',
+  'export',
+  'settings_changed',
+  'software_version',
+  'error',
+] as const;
+export type TechEventKind = (typeof TECH_EVENT_KINDS)[number];
 
 export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
 
@@ -110,6 +124,10 @@ export interface EventPayloads {
     deviceId?: string;
     /** Per refunded line: true when the goods went back to stock. */
     restocked?: Id[];
+    /** FISCAL: perpetual net grand total after this refund, and the signature chain. */
+    grandTotalMicros?: Micros;
+    signature?: string;
+    prevSignature?: string;
   };
   // FISCAL: abandoned tickets with lines are recorded, never dropped.
   'sale.abandoned': {
@@ -135,8 +153,54 @@ export interface EventPayloads {
     countedCashMicros?: Micros;
     cashGapMicros?: Micros;
     deviceId?: string;
+    /** FISCAL: perpetual grand totals after this Z, and the signature chain. Absent before M4. */
+    grand?: GrandTotals;
+    signature?: string;
+    prevSignature?: string;
   };
-  'month.closed': { month: string; salesCount: number; totalMicros: Micros; headHash: string };
+  // FISCAL: month closure. All fields after `headHash` are absent on events written before M4.
+  'month.closed': {
+    month: string;
+    salesCount: number;
+    totalMicros: Micros;
+    headHash: string;
+    totals?: ClosureTotals;
+    grand?: GrandTotals;
+    deviceId?: string;
+    signature?: string;
+    prevSignature?: string;
+  };
+  // FISCAL: calendar year closure, same shape as the month closure. `year` is YYYY.
+  'year.closed': {
+    year: string;
+    salesCount: number;
+    totalMicros: Micros;
+    headHash: string;
+    totals?: ClosureTotals;
+    grand?: GrandTotals;
+    deviceId?: string;
+    signature?: string;
+    prevSignature?: string;
+  };
+  // FISCAL: public key of a register; its signatures are verified against it.
+  'device.key_registered': {
+    deviceId: string;
+    publicKeyJwk: Record<string, unknown>;
+    algorithm: 'ECDSA-P256-SHA256';
+  };
+  // FISCAL: a receipt reprint, marked DUPLICATA n° copyNumber.
+  'ticket.duplicated': { saleId: Id; copyNumber: number };
+  // FISCAL: signed archive of a closed period.
+  'archive.created': {
+    period: string;
+    eventCount: number;
+    firstHash: string;
+    lastHash: string;
+    manifestHash: string;
+    signature: string;
+  };
+  // FISCAL: technical events journal (JET) entry.
+  'tech.event': { kind: TechEventKind; detail?: string | null };
   'label.queued': { job: PrintJob };
   /**
    * Binds a queued job to a validated price snapshot (a `NO_SNAPSHOT` job whose price was pending).
@@ -192,6 +256,11 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'cash.drawer_opened': true,
   'day.closed': true,
   'month.closed': true,
+  'year.closed': true,
+  'device.key_registered': true,
+  'ticket.duplicated': true,
+  'archive.created': true,
+  'tech.event': true,
   'label.queued': true,
   'label.bound': true,
   'label.printed': true,

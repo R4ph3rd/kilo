@@ -224,6 +224,11 @@ export interface Sale {
   /** Change given back, from cash only. */
   changeMicros?: Micros;
   cashierId?: Id;
+  /** FISCAL: perpetual grand total (net, micro-EUR) after this ticket. Part of the signed content. */
+  grandTotalMicros?: Micros;
+  /** FISCAL: register signature (base64url) and the previous ticket signature in the chain. */
+  signature?: string;
+  prevSignature?: string;
 }
 
 export type PosZone = 'pinned' | 'dynamic' | 'catalog';
