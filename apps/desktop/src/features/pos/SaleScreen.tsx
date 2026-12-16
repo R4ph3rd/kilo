@@ -27,7 +27,6 @@ import { useRecovered } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
-import { navigate } from '../../app/router';
 import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -35,6 +34,7 @@ import { errorMessage } from '../../lib/errors';
 import { fmtQty } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
 import { withReceiptExtras } from '../compliance/receiptExtras';
+import { TillLocked } from './TillLocked';
 import { FreeAmountPanel } from './FreeAmountPanel';
 import {
   activeCount,
@@ -589,19 +589,7 @@ export function SaleScreen() {
   );
 
   // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
-  if (tillLocked)
-    return (
-      <Banner tone="danger" title={t('pos.locked.title')} data-testid="till-locked">
-        <Stack gap={3}>
-          {isManager ? t('pos.locked.manager') : t('pos.locked.cashier')}
-          {isManager && (
-            <Button variant="primary" onClick={() => navigate('compliance')}>
-              {t('pos.locked.link')}
-            </Button>
-          )}
-        </Stack>
-      </Banner>
-    );
+  if (tillLocked) return <TillLocked />;
 
   return (
     <Stack gap={4}>

@@ -7,6 +7,7 @@ import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { frDate, inputToMicros } from '../../lib/format';
 import { fmtBps } from './model';
+import { TillLocked } from './TillLocked';
 
 const TOAST_MS = 4000;
 /** How often the open screen checks whether the Paris date moved on (no busy loop). */
@@ -24,7 +25,7 @@ interface ClosingData {
 }
 
 export function ClosingScreen() {
-  const { kilo, store, now } = useServices();
+  const { kilo, store, now, tillLocked } = useServices();
   const device = store?.deviceId ?? 'local';
   const [float, setFloat] = useState('');
   const [counted, setCounted] = useState(0);
@@ -73,6 +74,7 @@ export function ClosingScreen() {
     const timer = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
+  if (tillLocked) return <TillLocked />;
   if (!kilo || !data) return null;
 
   const show = data.closed ? data.closed.z : data.preview;

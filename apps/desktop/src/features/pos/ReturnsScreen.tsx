@@ -27,6 +27,7 @@ import { useScanner } from '../../lib/useScanner';
 import { withReceiptExtras } from '../compliance/receiptExtras';
 import { buildTicketDocument } from './model';
 import { storeProfile } from './receipt';
+import { TillLocked } from './TillLocked';
 
 const TOAST_MS = 4000;
 
@@ -61,7 +62,7 @@ export function refundAmountOf(l: RefundableLine, units: number): number {
 }
 
 export function ReturnsScreen() {
-  const { kilo, devices, reportError } = useServices();
+  const { kilo, devices, reportError, tillLocked } = useServices();
   const print = usePrint();
   // Default day: the current business day (it moves on after a Z), until the user picks another.
   const [picked, setPicked] = useState<string | null>(null);
@@ -162,6 +163,8 @@ export function ReturnsScreen() {
       setError(errorMessage(e));
     }
   };
+
+  if (tillLocked) return <TillLocked />;
 
   return (
     <Stack gap={4}>
