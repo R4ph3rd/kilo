@@ -39,6 +39,28 @@ describe('restore app role from the URL', () => {
       err.mockRestore();
     }
   });
+
+  it('does not refuse --without-app-role for a non-plain configured user (N3: no grants are given)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const config: ServerConfig = {
+        version: 1,
+        databaseUrl: 'postgres://KiloApp:pw@127.0.0.1:1/db',
+        migrationDatabaseUrl: 'postgres://kilo_owner:pw@127.0.0.1:1/db',
+      };
+      // The role check is skipped: the run gets as far as reading the file (exit 2 "backup unreadable"),
+      // and never reports the non-plain role name.
+      expect(await runRestoreCli(['--without-app-role', 'missing.jsonl'], {}, config)).toBe(2);
+      const msg = err.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(msg).toContain('backup unreadable');
+      expect(msg).not.toContain('is not a plain role name');
+      expect(msg).not.toContain('KiloApp');
+    } finally {
+      err.mockRestore();
+      warn.mockRestore();
+    }
+  });
 });
 
 describe.skipIf(!ADMIN_URL || !TEST_DATABASE_URL)('restore with a custom application role', () => {

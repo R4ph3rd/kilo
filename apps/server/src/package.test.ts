@@ -2,7 +2,7 @@
 // Slow (tsc build + pnpm deploy + server boot): about 30-60 s, hence the 240 s timeout.
 // Skipped, with a reason, when pnpm is not available.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +41,40 @@ async function waitFor(url: string, child: ChildProcess): Promise<Response> {
   throw new Error('server did not answer');
 }
 
+// F4: the packager refuses a target folder holding the server secrets or a backup, before any
+// build or deletion. No pnpm needed: the refusal happens first, so these run everywhere.
+describe('packager refuses a folder with kept files (F4)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kilo-pkg-keep-'));
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['kilo-server.json', { 'kilo-server.json': '{"version":1}' }],
+    ['a backup (*.jsonl)', { 'sauvegarde-2026.jsonl': '{"format":"kilo-backup/1"}\n' }],
+  ])('exits non-zero and deletes nothing when the folder holds %s', (_label, files) => {
+    const out = mkdtempSync(join(root, 'out-'));
+    const target = join(out, `kilo-server-${rootVersion}`);
+    mkdirSync(target, { recursive: true });
+    for (const [name, content] of Object.entries(files)) {
+      writeFileSync(join(target, name), content);
+    }
+    writeFileSync(join(target, 'start.sh'), 'keep me\n');
+    const r = spawnSync('node', ['scripts/package.mjs', '--out', out], {
+      cwd: serverDir,
+      encoding: 'utf8',
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('Rien n');
+    for (const [name, content] of Object.entries(files)) {
+      expect(readFileSync(join(target, name), 'utf8')).toBe(content);
+    }
+    expect(readFileSync(join(target, 'start.sh'), 'utf8')).toBe('keep me\n');
+    // Nothing was built: the staging folder is never created.
+    expect(existsSync(join(out, `.staging-${rootVersion}`))).toBe(false);
+  });
+});
+
 describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
   const out = mkdtempSync(join(tmpdir(), 'kilo-pkg-'));
   let child: ChildProcess | undefined;
@@ -62,10 +96,29 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       for (const f of ['dist/main.js', 'migrations', 'README.txt', 'start.sh', 'start.cmd']) {
         expect(existsSync(join(pkg, f)), f).toBe(true);
       }
-      expect(
-        (JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as { version: string })
-          .version,
-      ).toBe(rootVersion);
+      const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as {
+        version: string;
+        dependencies: Record<string, string>;
+      };
+      expect(manifest.version).toBe(rootVersion);
+      // F3: @kilo/core is bundled in node_modules, never declared for a registry lookup.
+      expect(manifest.dependencies).not.toHaveProperty('@kilo/core');
+      expect(existsSync(join(pkg, 'node_modules', '@kilo', 'core', 'package.json'))).toBe(true);
+
+      // N2: README commands match each CLI's usage.
+      const readme = readFileSync(join(pkg, 'README.txt'), 'utf8');
+      expect(readme).toContain('node dist/verify-archive.js archive.jsonl');
+      expect(readme).toMatch(/KILO_ADMIN_TOKEN=<jeton admin> node dist\/pair\.js --store /);
+      expect(readme).toContain('node dist/backup.js sauvegarde.jsonl');
+      expect(readme).toContain('node dist/restore.js sauvegarde.jsonl');
+      for (const f of ['backup', 'restore', 'pair', 'verify-archive']) {
+        expect(existsSync(join(pkg, 'dist', `${f}.js`)), f).toBe(true);
+      }
+      // N2: start.cmd keeps the window open when Node is missing or the server fails.
+      const cmd = readFileSync(join(pkg, 'start.cmd'), 'utf8');
+      expect(cmd.match(/^pause$/gm)?.length ?? 0).toBe(2);
+      expect(cmd).toContain('where node');
+      expect(cmd).toContain('if errorlevel 1 goto failed');
 
       const port = await freePort();
       const env: NodeJS.ProcessEnv = {

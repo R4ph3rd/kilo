@@ -204,9 +204,11 @@ export async function runRestoreCli(
   const url = settings.ownerUrl;
   // App account: the flag, else the user of the configured application URL, else kilo_app.
   // A single-account install (same user for both URLs) keeps the default.
+  // Only checked when grants will be given: --without-app-role skips them, so the name is not needed.
   const urlRole = roleOfUrl(settings.appUrl);
   const rawAppUser = rawUserOfUrl(settings.appUrl);
   if (
+    !withoutAppRole &&
     flagValue === undefined &&
     urlRole === undefined &&
     rawAppUser &&
