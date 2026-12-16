@@ -48,6 +48,7 @@ export const TECH_EVENT_KINDS = [
   'settings_changed',
   'software_version',
   'error',
+  'register.replaced',
 ] as const;
 export type TechEventKind = (typeof TECH_EVENT_KINDS)[number];
 
@@ -206,7 +207,13 @@ export interface EventPayloads {
     signature: string;
   };
   // FISCAL: technical events journal (JET) entry.
-  'tech.event': { kind: TechEventKind; detail?: string | null };
+  'tech.event': {
+    kind: TechEventKind;
+    detail?: string | null;
+    /** Kind `register.replaced`: the device id of the register this workstation replaces. */
+    replacedDeviceId?: string;
+    reason?: string | null;
+  };
   'label.queued': { job: PrintJob };
   /**
    * Binds a queued job to a validated price snapshot (a `NO_SNAPSHOT` job whose price was pending).

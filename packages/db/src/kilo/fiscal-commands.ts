@@ -216,6 +216,34 @@ export function createFiscalCommands(deps: FiscalDeps) {
       });
     },
 
+    /**
+     * JET: this workstation replaces the register `replacedDeviceId` (restore flow). No role
+     * needed (before any sign-in). Refuses an empty id and the device's own id. Idempotent per
+     * replaced id: a second call writes nothing and returns false.
+     */
+    recordRegisterReplaced(replacedDeviceId: string, reason?: string): Promise<boolean> {
+      return command(async (s) => {
+        const id = typeof replacedDeviceId === 'string' ? replacedDeviceId.trim() : '';
+        if (id === '') throw new KiloError('invalid_input', 'replacedDeviceId is required');
+        if (id === deps.deviceId)
+          throw new KiloError('invalid_input', 'a register cannot replace itself');
+        if (s.replacedDeviceIds.has(id)) return false;
+        const why = typeof reason === 'string' && reason.trim() !== '' ? clip(reason.trim()) : null;
+        await emit([
+          {
+            type: 'tech.event',
+            actor,
+            payload: {
+              kind: 'register.replaced',
+              replacedDeviceId: clip(id),
+              ...(why !== null ? { reason: why } : {}),
+            },
+          },
+        ]);
+        return true;
+      });
+    },
+
     /** JET: an error reported by the app (hardware, sync, printing, ...). */
     reportError(kind: string, detail: string): Promise<void> {
       return command(async () => {
