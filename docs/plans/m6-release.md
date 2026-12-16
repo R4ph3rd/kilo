@@ -83,3 +83,8 @@ Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certific
 | K-DSY-018 | design-system-agent | sonnet | F5 (KeyValueList) |
 | K-PLT-080 | frontend-builder | sonnet | F5 (AboutPanel uses KeyValueList), after K-DSY-018 |
 | orchestrator | | | F7 (checklist M5-7 DONE) |
+
+## Human test of the dry-run release, and review round 3
+
+- The human installed the 0.6.0 dry-run Windows app and server: the installer could not reach `http://<LAN IP>:3000` (Tauri CSP allowed only https). K-PLT-082 fixed the CSP, Android cleartext and iOS ATS.
+- Round 3 (CHANGES_REQUESTED): pairing and sync still refused http to a LAN address. Provisional decision under the human rule on deferred security (2026-12-16): option A, http allowed to LAN hosts only, UI hint « Décision provisoire (M6-6) ». Fixes: K-PLT-083 (backend, URL rule and banner), K-PLT-084 (frontend, pairing errors and hint), K-PLT-085 (iOS ATS, firewall and docs).
