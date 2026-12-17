@@ -1,3 +1,4 @@
+import { assertSecureServerUrl } from '@kilo/db';
 import type {
   SetupApplyRequest,
   SetupApplyResult,
@@ -23,6 +24,7 @@ export type InstallerFetch = (
 
 export type SetupFailureKind =
   | 'network'
+  | 'insecure'
   | 'unauthorized'
   | 'forbidden'
   | 'tooMany'
@@ -58,10 +60,30 @@ const KIND_BY_STATUS: Record<number, SetupFailureKind> = {
   400: 'invalid',
 };
 
+/**
+ * True when the address is refused by the M6-6 rule (plain http to a public host). A malformed
+ * address is not "insecure": it fails later as an unreachable server.
+ */
+export function isInsecureServerUrl(raw: string): boolean {
+  try {
+    new URL(raw.trim());
+  } catch {
+    return false;
+  }
+  try {
+    assertSecureServerUrl(raw.trim());
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** Typed client of `/setup/*`. The setup token lives in the closure only: never stored or logged. */
 export function createSetupApi(baseUrl: string, token: string, fetchFn: InstallerFetch) {
   const base = baseUrl.trim().replace(/\/+$/, '');
   async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    // Second guard: secrets travel in every call, so a public http address never gets a request.
+    if (isInsecureServerUrl(base)) throw new SetupApiError('insecure', 0);
     let res: Awaited<ReturnType<InstallerFetch>>;
     try {
       res = await fetchFn(`${base}${path}`, {
