@@ -65,3 +65,19 @@ export const KeyboardRows: Story = {
     rowLabel: (r) => `Ouvrir ${String(r.p)}`,
   },
 };
+/** Manual price list: product and price side by side (`fit`), whole row is the hover and click area. */
+export const PriceList: Story = {
+  args: {
+    columns: [
+      { key: 'name', label: 'Produit', fit: true },
+      { key: 'price', label: 'Prix' },
+    ],
+    rows: [
+      { name: 'Lentilles vertes', price: '6,30 €/kg' },
+      { name: 'Riz basmati', price: '4,80 €/kg' },
+      { name: 'Noix de cajou', price: 'aucun' },
+    ],
+    onRow: () => undefined,
+    rowLabel: (r) => `Modifier le prix de ${String(r.name)}`,
+  },
+};

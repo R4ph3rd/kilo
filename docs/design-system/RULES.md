@@ -58,6 +58,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 ## G. Motion, focus, states
 
 - **R-G1** Press scales to 0.97 in 80ms. Reduced motion removes every transition (`prefers-reduced-motion`).
+- **R-G1b** A tab-like control (`SegmentedControl`, `CategoryTabs`) moves its active pill to the new tab with a short spring bounce (`--kl-spring`, `--kl-slide-ms`). It does not animate on first paint, follows resizes, and is static under reduced motion.
 - **R-G2** Focus ring is 3px solid `focus`, never removed.
 - **R-G3** Disabled controls use `surface-sunken` with `ink-muted`.
 - **R-G4** State vocabulary is fixed: default, hover, pressed, focus, disabled, selected, error. Domain states: stock `ok|low|out`, sync `synced|syncing|offline`, scale `stable|settling`, expiry neutral, `J-n`, `Dépassée`, print `pending|printed|error`.

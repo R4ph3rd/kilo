@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
+import { useSlidingPill } from '../../internal/useSlidingPill';
 import { Icon, type IconName } from '../Icon/Icon';
 
 export interface SegmentedOption {
@@ -30,14 +31,18 @@ export function SegmentedControl({
 }: SegmentedControlProps) {
   const [v, setV] = useState(defaultValue ?? options[0]?.value);
   const cur = value ?? v;
+  const ref = useRef<HTMLDivElement>(null);
+  useSlidingPill(ref, 'button[aria-pressed=true]', [cur, options.length]);
   return (
     <div
-      className={cx('kl-seg', block && 'kl-block', className)}
+      ref={ref}
+      className={cx('kl-seg kl-slide', block && 'kl-block', className)}
       id={id}
       data-testid={testId}
       role="group"
       aria-label={label}
     >
+      <span className="kl-slide__pill" aria-hidden="true" />
       {options.map((o) => (
         <button
           type="button"
