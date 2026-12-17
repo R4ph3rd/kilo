@@ -29,6 +29,15 @@ export const Danger: Story = {
   },
 };
 
+export const Info: Story = {
+  args: {
+    inline: true,
+    info: true,
+    title: 'Pourquoi ce prix ?',
+    children: 'Prix calculé à partir du coût moyen pondéré et du taux de marque cible.',
+  },
+};
+
 export const Blocking: Story = {
   args: {
     inline: true,

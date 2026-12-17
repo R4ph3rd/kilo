@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 
 export interface DataTableColumn {
@@ -14,14 +14,20 @@ export interface DataTableProps extends CommonProps {
   columns: DataTableColumn[];
   rows: DataTableRow[];
   caption?: string;
+  /** Makes rows clickable and keyboard accessible (tabIndex 0, Enter and Space, focus ring). */
   onRow?: (row: DataTableRow) => void;
+  /** Accessible name of a clickable row (aria-label). Only used with `onRow`. */
+  rowLabel?: (row: DataTableRow) => string;
 }
+
+const NESTED = 'button, a, input, select, textarea, label, [role="button"], [role="link"]';
 
 export function DataTable({
   columns,
   rows,
   caption,
   onRow,
+  rowLabel,
   className,
   id,
   'data-testid': testId,
@@ -41,7 +47,33 @@ export function DataTable({
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} onClick={onRow ? () => onRow(r) : undefined}>
+            <tr
+              key={i}
+              className={onRow ? 'is-clickable' : undefined}
+              tabIndex={onRow ? 0 : undefined}
+              aria-label={onRow && rowLabel ? rowLabel(r) : undefined}
+              onClick={
+                onRow
+                  ? (e: MouseEvent<HTMLTableRowElement>) => {
+                      // A control inside a cell handles its own click.
+                      const inner = (e.target as HTMLElement).closest(NESTED);
+                      if (inner && inner !== e.currentTarget) return;
+                      onRow(r);
+                    }
+                  : undefined
+              }
+              onKeyDown={
+                onRow
+                  ? (e: KeyboardEvent<HTMLTableRowElement>) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRow(r);
+                      }
+                    }
+                  : undefined
+              }
+            >
               {columns.map((c) => (
                 <td key={c.key} className={c.num ? 'is-num' : ''}>
                   {r[c.key]}

@@ -58,6 +58,6 @@ describe('public API', () => {
   });
   it('exposes the token name lists and the icon names', () => {
     expect(ds.colorTokens).toContain('leaf');
-    expect(ds.iconNames).toHaveLength(47);
+    expect(ds.iconNames).toHaveLength(48);
   });
 });
