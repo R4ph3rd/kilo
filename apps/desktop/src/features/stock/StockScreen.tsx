@@ -1,14 +1,18 @@
 import {
+  ActionFeedback,
   BinCard,
   Banner,
   Button,
+  Chip,
   DataTable,
   DlcBadge,
   Dialog,
   EmptyState,
   Grid,
+  IconButton,
   Inline,
   Panel,
+  SearchField,
   Select,
   Stack,
   TextField,
@@ -17,6 +21,8 @@ import {
 import type { DlcAlert, Kilo, ProductStock } from '@kilo/db';
 import { daysBetween, KiloError } from '@kilo/db';
 import { useState } from 'react';
+import { parseSubRoute } from '../../app/router';
+import { ProductForm, type ProductValues } from '../receiving/ProductForm';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { errorMessage } from '../../lib/errors';
@@ -40,6 +46,8 @@ interface StockLot {
 interface StockProduct extends ProductStock {
   lowStockThreshold?: number;
   nearest: string | null;
+  /** Below the low-stock threshold (the same rule as the register tiles). */
+  low: boolean;
   lotDetails: StockLot[];
 }
 interface BinView {
@@ -68,12 +76,35 @@ async function readStock(kilo: Kilo): Promise<StockData> {
   const s = await kilo.state();
   const stock = await kilo.queries.stockByProduct();
   const alerts = await kilo.queries.dlcAlerts(today, ALERT_DAYS);
+  const flags = await kilo.queries.stockFlags();
   const products: StockProduct[] = stock.map((p) => {
     const lotDetails = p.lots.map((l) => ({ ...l, expiry: s.lots.get(l.lotId)?.expiry ?? null }));
     const dates = lotDetails.map((l) => l.expiry).filter((d): d is string => d !== null);
     const lowStockThreshold = s.products.get(p.productId)?.lowStockThreshold;
-    return { ...p, lotDetails, lowStockThreshold, nearest: dates.length ? dates.sort()[0]! : null };
+    return {
+      ...p,
+      lotDetails,
+      lowStockThreshold,
+      low: flags[p.productId] === 'low',
+      nearest: dates.length ? dates.sort()[0]! : null,
+    };
   });
+  // A product created without any delivery yet is listed at zero, so it shows up at once.
+  for (const pr of s.products.values()) {
+    if (products.some((p) => p.productId === pr.id)) continue;
+    products.push({
+      productId: pr.id,
+      productName: pr.name,
+      saleUnit: pr.saleUnit,
+      quantity: 0,
+      lots: [],
+      lowStockThreshold: pr.lowStockThreshold,
+      low: flags[pr.id] === 'low',
+      nearest: null,
+      lotDetails: [],
+    });
+  }
+  products.sort((a, b) => a.productName.localeCompare(b.productName, 'fr'));
   const bins: BinView[] = [];
   for (const c of s.containers.values()) {
     const lot = c.currentLotId ? s.lots.get(c.currentLotId) : undefined;
@@ -102,14 +133,66 @@ async function readStock(kilo: Kilo): Promise<StockData> {
   return { today, products, alerts, bins, lots };
 }
 
+export function visibleProducts(
+  products: StockProduct[],
+  query: string,
+  belowThreshold: boolean,
+  byDlc: boolean,
+): StockProduct[] {
+  const q = query.trim().toLocaleLowerCase('fr');
+  const list = products.filter(
+    (p) =>
+      (q === '' || p.productName.toLocaleLowerCase('fr').includes(q)) && (!belowThreshold || p.low),
+  );
+  if (!byDlc) return list;
+  // Expired first (oldest), then the nearest dates, then products without a date.
+  return [...list].sort((a, b) =>
+    a.nearest === b.nearest
+      ? 0
+      : a.nearest === null
+        ? 1
+        : b.nearest === null
+          ? -1
+          : a.nearest < b.nearest
+            ? -1
+            : 1,
+  );
+}
+
 export function StockScreen() {
   const { kilo, session } = useServices();
   const manager = session.user?.role === 'manager';
   const data = useKiloQuery(readStock);
   const [loss, setLoss] = useState<StockProduct | null>(null);
-  const [threshold, setThreshold] = useState<StockProduct | null>(null);
+  const [settings, setSettings] = useState<StockProduct | null>(null);
   const [refill, setRefill] = useState<BinView | null>(null);
+  const [query, setQuery] = useState('');
+  const [below, setBelow] = useState(false);
+  const [byDlc, setByDlc] = useState(false);
+  const [creating, setCreating] = useState(() => parseSubRoute(window.location.hash) === 'new');
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   if (!kilo || !data) return null;
+
+  const create = async (v: ProductValues) => {
+    try {
+      setCreateError(null);
+      await kilo.createProduct({
+        name: v.name,
+        category: v.category,
+        kind: v.kind,
+        saleUnit: v.saleUnit,
+        vatBps: v.vatBps,
+        allergens: v.allergens,
+        defaultOrigin: v.origin || null,
+      });
+      setCreating(false);
+      setFeedback(t('stock.new.done', { product: v.name }));
+    } catch (e) {
+      setCreateError(errorMessage(e));
+    }
+  };
+  const shown = visibleProducts(data.products, query, below, byDlc);
 
   return (
     <Stack gap={6}>
@@ -132,9 +215,60 @@ export function StockScreen() {
 
       <Stack gap={2}>
         <h2 className="title">{t('stock.products.title')}</h2>
+        <Inline align="center" gap={3}>
+          <SearchField
+            placeholder={t('stock.search.placeholder')}
+            aria-label={t('stock.search.placeholder')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Chip selected={below} onChange={setBelow}>
+            {t('stock.filter.below')}
+          </Chip>
+          <Chip selected={byDlc} onChange={setByDlc}>
+            {t('stock.filter.dlc')}
+          </Chip>
+          <Button
+            variant="secondary"
+            icon="plus"
+            onClick={() => {
+              setFeedback(null);
+              setCreating(true);
+            }}
+          >
+            {t('stock.new.open')}
+          </Button>
+        </Inline>
+        <ActionFeedback message={feedback ?? undefined} onDismiss={() => setFeedback(null)} />
+        {creating && (
+          <Stack gap={2}>
+            {createError && <Banner tone="danger" title={createError} />}
+            <ProductForm
+              standalone
+              source="new"
+              showLowStock={manager}
+              defaults={{
+                name: '',
+                category: t('receiving.product.category.default'),
+                kind: 'packaged',
+                saleUnit: 'piece',
+                allergens: [],
+                origin: '',
+                packSize: '',
+                price: '',
+              }}
+              onSubmit={(v) => void create(v)}
+              onCancel={() => setCreating(false)}
+            />
+          </Stack>
+        )}
         {data.products.length === 0 ? (
           <EmptyState icon="box" title={t('empty.stock.title')}>
             {t('empty.stock.body')}
+          </EmptyState>
+        ) : shown.length === 0 ? (
+          <EmptyState icon="search" title={t('stock.filter.none')}>
+            {t('stock.filter.noneBody')}
           </EmptyState>
         ) : (
           <DataTable
@@ -146,7 +280,7 @@ export function StockScreen() {
               { key: 'dlc', label: t('stock.col.dlc') },
               { key: 'actions', label: '' },
             ]}
-            rows={data.products.map((p): DataTableRow => ({
+            rows={shown.map((p): DataTableRow => ({
               product: p.productName,
               qty: fmtQty(p.quantity, p.saleUnit),
               lots: p.lots.length,
@@ -162,13 +296,20 @@ export function StockScreen() {
               actions: (
                 <Inline>
                   {manager && (
-                    <Button variant="secondary" icon="settings" onClick={() => setThreshold(p)}>
-                      {t('product.lowStock')}
-                    </Button>
+                    <IconButton
+                      icon="settings"
+                      variant="secondary"
+                      label={t('stock.settings.open', { product: p.productName })}
+                      onClick={() => setSettings(p)}
+                    />
                   )}
-                  <Button variant="secondary" icon="trash" onClick={() => setLoss(p)}>
-                    {t('stock.loss.open')}
-                  </Button>
+                  <IconButton
+                    icon="trend-down"
+                    variant="secondary"
+                    label={t('stock.loss.openFor', { product: p.productName })}
+                    disabled={p.lotDetails.length === 0}
+                    onClick={() => setLoss(p)}
+                  />
                 </Inline>
               ),
             }))}
@@ -226,12 +367,30 @@ export function StockScreen() {
         )}
       </Stack>
 
-      {threshold && (
-        <ThresholdDialog kilo={kilo} product={threshold} onClose={() => setThreshold(null)} />
+      {settings && (
+        <ThresholdDialog
+          kilo={kilo}
+          product={settings}
+          onClose={() => setSettings(null)}
+          onDone={() => setFeedback(t('stock.settings.done', { product: settings.productName }))}
+        />
       )}
-      {loss && <LossDialog kilo={kilo} product={loss} onClose={() => setLoss(null)} />}
+      {loss && (
+        <LossDialog
+          kilo={kilo}
+          product={loss}
+          onClose={() => setLoss(null)}
+          onDone={() => setFeedback(t('stock.loss.done', { product: loss.productName }))}
+        />
+      )}
       {refill && (
-        <RefillDialog kilo={kilo} bin={refill} lots={data.lots} onClose={() => setRefill(null)} />
+        <RefillDialog
+          kilo={kilo}
+          bin={refill}
+          lots={data.lots}
+          onClose={() => setRefill(null)}
+          onDone={() => setFeedback(t('stock.refill.done', { code: refill.code }))}
+        />
       )}
     </Stack>
   );
@@ -241,10 +400,12 @@ function NewBin({ kilo }: { kilo: Kilo }) {
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const create = async () => {
     try {
       setError(null);
       await kilo.createContainer({ code, label: label || null });
+      setDone(t('stock.bins.created', { code }));
       setCode('');
       setLabel('');
     } catch (e) {
@@ -271,6 +432,7 @@ function NewBin({ kilo }: { kilo: Kilo }) {
             {t('stock.bins.create')}
           </Button>
         </Inline>
+        <ActionFeedback message={done ?? undefined} onDismiss={() => setDone(null)} />
       </Stack>
     </Panel>
   );
@@ -280,10 +442,12 @@ function ThresholdDialog({
   kilo,
   product,
   onClose,
+  onDone,
 }: {
   kilo: Kilo;
   product: StockProduct;
   onClose: () => void;
+  onDone: () => void;
 }) {
   const [value, setValue] = useState(thresholdText(product.lowStockThreshold, product.saleUnit));
   const [error, setError] = useState<string | null>(null);
@@ -293,13 +457,14 @@ function ThresholdDialog({
     try {
       await kilo.saveLowStockThreshold(product.productId, parsed);
       onClose();
+      onDone();
     } catch (e) {
       setError(errorMessage(e));
     }
   };
   return (
     <Dialog
-      title={t('product.lowStock.title', { product: product.productName })}
+      title={t('stock.settings.title', { product: product.productName })}
       confirmLabel={t('product.lowStock.confirm')}
       onConfirm={() => void submit()}
       onCancel={onClose}
@@ -323,10 +488,12 @@ function LossDialog({
   kilo,
   product,
   onClose,
+  onDone,
 }: {
   kilo: Kilo;
   product: StockProduct;
   onClose: () => void;
+  onDone: () => void;
 }) {
   const labels = product.lotDetails.map(
     (l) => `${l.lotNumber} (${fmtQty(l.quantity, product.saleUnit)})`,
@@ -344,6 +511,7 @@ function LossDialog({
     try {
       await kilo.recordLoss({ lotId: chosen.lotId, qty: amount, reason: reason.trim() });
       onClose();
+      onDone();
     } catch (e) {
       setError(
         e instanceof KiloError && e.code === 'insufficient_stock'
@@ -389,11 +557,13 @@ function RefillDialog({
   bin,
   lots,
   onClose,
+  onDone,
 }: {
   kilo: Kilo;
   bin: BinView;
   lots: { lotId: string; label: string }[];
   onClose: () => void;
+  onDone: () => void;
 }) {
   const labels = lots.map((l) => l.label);
   const [lot, setLot] = useState(labels[0] ?? '');
@@ -407,6 +577,7 @@ function RefillDialog({
     try {
       await kilo.fillContainer({ containerId: bin.id, lotId: chosen.lotId, qty: grams });
       onClose();
+      onDone();
     } catch (e) {
       setError(errorMessage(e));
     }

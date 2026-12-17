@@ -112,7 +112,11 @@ describe('Seuil de stock bas', () => {
     await seedDelivered(kilo);
     const user = userEvent.setup();
     renderApp(store, 'stock');
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     let dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(t('product.lowStock')), '3');
     await user.click(dialog.getByRole('button', { name: t('product.lowStock.confirm') }));
@@ -121,7 +125,11 @@ describe('Seuil de stock bas', () => {
     // Piece product: units become milli-units.
     expect((await kilo.state()).products.get(p!.productId)?.lowStockThreshold).toBe(3000);
 
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     dialog = within(screen.getByRole('dialog'));
     const input = dialog.getByLabelText(t('product.lowStock'));
     expect(input).toHaveValue('3');
@@ -136,7 +144,11 @@ describe('Seuil de stock bas', () => {
     await seedDelivered(seedKilo(store));
     const user = userEvent.setup();
     renderApp(store, 'stock');
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(t('product.lowStock')), 'abc');
     await user.click(dialog.getByRole('button', { name: t('product.lowStock.confirm') }));

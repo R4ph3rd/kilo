@@ -1,5 +1,6 @@
 import {
   Badge,
+  ActionFeedback,
   Banner,
   Button,
   DataTable,
@@ -16,15 +17,26 @@ import { useState } from 'react';
 import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
 import { frDate, todayParis } from '../../lib/format';
+import { navigate } from '../../app/router';
+import { DeliveryDetail } from './DeliveryDetail';
 import { uniqueLabels, type ReceivingData } from './model';
 
 export interface DeliveryStartProps {
   kilo: Kilo;
   data: ReceivingData;
   onOpen: (deliveryId: string) => void;
+  /** Success confirmation of the last validation, shown under the start button. */
+  feedback?: string | null;
+  onFeedbackDismiss?: () => void;
 }
 
-export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
+export function DeliveryStart({
+  kilo,
+  data,
+  onOpen,
+  feedback,
+  onFeedbackDismiss,
+}: DeliveryStartProps) {
   const labels = uniqueLabels(data.suppliers.map((s) => s.name));
   const placeholder = t('receiving.start.choose');
   const [supplier, setSupplier] = useState(placeholder);
@@ -33,6 +45,7 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
   const [newSupplier, setNewSupplier] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
 
   const run = async (work: () => Promise<void>) => {
     try {
@@ -82,7 +95,9 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
           {t('receiving.list.resume')}
         </Button>
       ) : (
-        ''
+        <Button variant="secondary" icon="file-text" onClick={() => setDetail(d.delivery.id)}>
+          {t('receiving.list.detail')}
+        </Button>
       ),
     id: d.delivery.id,
   }));
@@ -130,7 +145,16 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
             <Button variant="primary" size="lg" icon="truck" onClick={() => void open()}>
               {t('receiving.start.open')}
             </Button>
+            <Button
+              variant="secondary"
+              icon="plus"
+              onClick={() => navigate('stock', 'new')}
+              data-testid="rcv-new-product"
+            >
+              {t('receiving.start.newProduct')}
+            </Button>
           </Inline>
+          <ActionFeedback message={feedback ?? undefined} onDismiss={onFeedbackDismiss} />
         </Stack>
       </Panel>
       {rows.length === 0 ? (
@@ -151,9 +175,17 @@ export function DeliveryStart({ kilo, data, onOpen }: DeliveryStartProps) {
           rows={rows}
           onRow={(r) => {
             const id = String(r.id);
-            if (data.deliveries.find((d) => d.delivery.id === id)?.delivery.status === 'open')
-              onOpen(id);
+            const d = data.deliveries.find((x) => x.delivery.id === id);
+            if (d?.delivery.status === 'open') onOpen(id);
+            else if (d) setDetail(id);
           }}
+        />
+      )}
+      {detail && data.deliveries.find((d) => d.delivery.id === detail) && (
+        <DeliveryDetail
+          info={data.deliveries.find((d) => d.delivery.id === detail)!}
+          data={data}
+          onClose={() => setDetail(null)}
         />
       )}
     </Stack>
