@@ -1,5 +1,5 @@
 import pg from 'pg';
-import type { KiloEvent } from '@kilo/core';
+import type { DeviceRole, KiloEvent } from '@kilo/core';
 import {
   KeyedMutex,
   type ArchiveRecord,
@@ -128,12 +128,13 @@ export class PostgresRepository implements ServerEventRepository {
 
   async savePairingCode(r: PairingCodeRecord): Promise<void> {
     await this.pool.query(
-      `INSERT INTO pairing_codes (code_hash, store_id, device_id, label, expires_at)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO pairing_codes (code_hash, store_id, device_id, label, expires_at, role)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (code_hash) DO UPDATE
          SET store_id = EXCLUDED.store_id, device_id = EXCLUDED.device_id,
-             label = EXCLUDED.label, expires_at = EXCLUDED.expires_at, consumed_at = NULL`,
-      [r.codeHash, r.storeId, r.deviceId, r.label ?? null, r.expiresAt],
+             label = EXCLUDED.label, expires_at = EXCLUDED.expires_at, role = EXCLUDED.role,
+             consumed_at = NULL`,
+      [r.codeHash, r.storeId, r.deviceId, r.label ?? null, r.expiresAt, r.role ?? 'manager'],
     );
   }
 
@@ -144,11 +145,12 @@ export class PostgresRepository implements ServerEventRepository {
       store_id: string;
       device_id: string;
       label: string | null;
+      role: DeviceRole;
       expires_at: number;
     }>(
       `UPDATE pairing_codes SET consumed_at = $2
        WHERE code_hash = $1 AND consumed_at IS NULL
-       RETURNING store_id, device_id, label, expires_at`,
+       RETURNING store_id, device_id, label, role, expires_at`,
       [codeHash, now],
     );
     const row = rows[0];
@@ -158,15 +160,16 @@ export class PostgresRepository implements ServerEventRepository {
       storeId: row.store_id,
       deviceId: row.device_id,
       ...(row.label === null ? {} : { label: row.label }),
+      role: row.role,
       expiresAt: row.expires_at,
     };
   }
 
   async saveToken(r: TokenRecord): Promise<void> {
     await this.pool.query(
-      `INSERT INTO device_tokens (token_hash, store_id, device_id, label, created_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [r.tokenHash, r.storeId, r.deviceId, r.label ?? null, r.createdAt],
+      `INSERT INTO device_tokens (token_hash, store_id, device_id, label, created_at, role)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [r.tokenHash, r.storeId, r.deviceId, r.label ?? null, r.createdAt, r.role ?? 'manager'],
     );
   }
 
@@ -175,9 +178,10 @@ export class PostgresRepository implements ServerEventRepository {
       store_id: string;
       device_id: string;
       label: string | null;
+      role: DeviceRole;
       created_at: number;
     }>(
-      `SELECT store_id, device_id, label, created_at FROM device_tokens
+      `SELECT store_id, device_id, label, role, created_at FROM device_tokens
        WHERE token_hash = $1 AND revoked_at IS NULL`,
       [tokenHash],
     );
@@ -188,6 +192,7 @@ export class PostgresRepository implements ServerEventRepository {
       storeId: row.store_id,
       deviceId: row.device_id,
       ...(row.label === null ? {} : { label: row.label }),
+      role: row.role,
       createdAt: row.created_at,
     };
   }

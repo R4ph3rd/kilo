@@ -1,8 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import type { DeviceRole } from '@kilo/core';
 
 export interface DeviceIdentity {
   storeId: string;
   deviceId: string;
+  /** Absent for static `KILO_DEVICE_TOKENS` entries: they hold no role and cannot issue codes. */
+  role?: DeviceRole;
 }
 
 const digest = (s: string) => createHash('sha256').update(s).digest();

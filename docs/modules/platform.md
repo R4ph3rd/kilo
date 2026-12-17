@@ -106,3 +106,10 @@ Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it
 - 100.64/10 (carrier-grade NAT, also used by Tailscale) is refused over http: it is shared across ISP customers, so it is not a private network. Use https there.
 - The bearer token travels in clear on the LAN: accepted risk until TLS on the store server is decided.
 - Setup banner (K-PLT-091): prints `http://localhost:<port>` first (this computer), then only the addresses for which `isLanHost` is true, each as `http://<address>:<port>` on its own line, private ranges first (192.168, 10, 172.16/12, others, link-local), and a line telling other tills to use the store-network address. Any other non-internal address (CGNAT / Tailscale 100.64/10, public) is listed apart as `<address> (https requis)` under a line saying plain http is refused, never as a usable http URL. No LAN line when no address is a LAN host. `isLanHost` now lives in `@kilo/core` (`packages/core/src/network/lan-host.ts`, pure); `@kilo/db` re-exports it.
+
+## Mobile setup QR (K-PLT-094, provisional, checklist M7-1)
+
+- Device tokens and pairing codes carry a `role` (`manager`, `register`, `mobile`; migration 0006, legacy rows are `manager`). Admin `POST /admin/pairing-codes` accepts an optional `role` (default `manager`).
+- `POST /v1/stores/:storeId/mobile-pairing-codes` (device bearer token, role `manager` only; static `KILO_DEVICE_TOKENS` entries, register and mobile devices get 403) returns `{ code, storeId, role: 'mobile', expiresAt }`. Single use, lifetime 5 minutes (`mobilePairingTtlMs`), device id `mobile-<uuid>`. The mobile app exchanges it on `POST /pair` and gets a `mobile` token.
+- `@kilo/core` `encodeSetupPayload` / `parseSetupPayload`: `kilo-setup:1?url=<server url>&code=<code>&store=<store id>`, URL under the pairing rule (https, or http on the LAN, no credentials). No long-lived token inside.
+- Backups made before 0006 restore with role `manager`.

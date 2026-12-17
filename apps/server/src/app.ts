@@ -1,4 +1,4 @@
-import { auditEvents } from '@kilo/core';
+import { DEVICE_ROLES, auditEvents, type DeviceRole } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
@@ -7,6 +7,7 @@ import { ingestEvents } from './ingest.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
   FailureLimiter,
+  MOBILE_PAIRING_TTL_MS,
   PAIRING_TTL_MS,
   generateDeviceId,
   generatePairingCode,
@@ -32,6 +33,8 @@ export interface AppOptions {
   /** Injectable clock (epoch ms), for expiry and lockout tests. */
   now?: () => number;
   pairingTtlMs?: number;
+  /** Lifetime of a mobile setup code. Default 5 minutes. */
+  mobilePairingTtlMs?: number;
   /**
    * Fastify `trustProxy`. Set it when running behind a reverse proxy so `req.ip` (the pairing
    * lockout key) is the real client and not the proxy. Defaults to `KILO_TRUST_PROXY`, else off.
@@ -82,6 +85,7 @@ export function buildApp(options: AppOptions = {}) {
   if (options.setup) registerSetupRoutes(app, options.setup);
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
+  const mobileTtl = options.mobilePairingTtlMs ?? MOBILE_PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
   const softwareVersion = options.softwareVersion ?? process.env.KILO_SOFTWARE_VERSION ?? 'dev';
   const storeIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
@@ -157,7 +161,13 @@ export function buildApp(options: AppOptions = {}) {
       identity = tokens.lookup(match[1]!);
       if (!identity) {
         const rec = await repo.findToken(sha256Hex(match[1]!));
-        if (rec) identity = { storeId: rec.storeId, deviceId: rec.deviceId };
+        if (rec) {
+          identity = {
+            storeId: rec.storeId,
+            deviceId: rec.deviceId,
+            role: rec.role ?? 'manager',
+          };
+        }
       }
     }
     if (!identity) {
@@ -217,7 +227,12 @@ export function buildApp(options: AppOptions = {}) {
 
   app.post<{ Body: unknown }>('/admin/pairing-codes', async (req, reply) => {
     if (!adminAuthorized(req, reply)) return reply;
-    const body = req.body as { storeId?: unknown; deviceId?: unknown; label?: unknown } | null;
+    const body = req.body as {
+      storeId?: unknown;
+      deviceId?: unknown;
+      label?: unknown;
+      role?: unknown;
+    } | null;
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {
       return reply.code(400).send({ error: 'invalid_body' });
     }
@@ -234,10 +249,14 @@ export function buildApp(options: AppOptions = {}) {
     if (body.label !== undefined && (typeof body.label !== 'string' || body.label.length > 100)) {
       return reply.code(400).send({ error: 'invalid_body', reason: 'invalid label' });
     }
+    if (body.role !== undefined && !(DEVICE_ROLES as readonly unknown[]).includes(body.role)) {
+      return reply.code(400).send({ error: 'invalid_body', reason: 'invalid role' });
+    }
     const code = generatePairingCode();
     const expiresAt = now() + ttl;
     await repo.savePairingCode({
       codeHash: sha256Hex(code),
+      role: (body.role as DeviceRole | undefined) ?? 'manager',
       storeId: body.storeId,
       deviceId: body.deviceId ?? generateDeviceId(),
       ...(body.label === undefined ? {} : { label: body.label }),
@@ -321,6 +340,39 @@ export function buildApp(options: AppOptions = {}) {
     return auditStore(identity.storeId);
   });
 
+  /**
+   * K-PLT-094: a paired manager device asks for a one-time code to set up the mobile app.
+   * Manager role only (static tokens and register/mobile devices get 403). Single use, short
+   * expiry (`mobilePairingTtlMs`, default 5 minutes). The code is exchanged on `/pair` like any
+   * other; the resulting token has role `mobile`. Body ignored.
+   */
+  app.post<{ Params: { storeId: string } }>(
+    '/v1/stores/:storeId/mobile-pairing-codes',
+    async (req, reply) => {
+      const identity = await authenticate(req, reply);
+      if (!identity) return reply;
+      if (identity.role !== 'manager') {
+        return reply.code(403).send({ error: 'forbidden', reason: 'manager role required' });
+      }
+      const code = generatePairingCode();
+      const expiresAt = now() + mobileTtl;
+      await repo.savePairingCode({
+        codeHash: sha256Hex(code),
+        storeId: identity.storeId,
+        deviceId: `mobile-${generateDeviceId()}`,
+        label: 'Mobile',
+        role: 'mobile',
+        expiresAt,
+      });
+      return {
+        code,
+        storeId: identity.storeId,
+        role: 'mobile',
+        expiresAt: new Date(expiresAt).toISOString(),
+      };
+    },
+  );
+
   app.post<{ Body: unknown }>('/pair', async (req, reply) => {
     const key = req.ip;
     const t = now();
@@ -350,6 +402,7 @@ export function buildApp(options: AppOptions = {}) {
       storeId: rec.storeId,
       deviceId: rec.deviceId,
       ...(rec.label === undefined ? {} : { label: rec.label }),
+      role: rec.role ?? 'manager',
       createdAt: t,
     });
     return { storeId: rec.storeId, deviceId: rec.deviceId, token };
