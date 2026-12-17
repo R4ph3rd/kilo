@@ -1,33 +1,39 @@
-import { Grid, TextField } from '@kilo/design-system';
+import { DateTimeField, Grid } from '@kilo/design-system';
 import { addDays } from '@kilo/db';
 import { t } from '../../i18n';
 import { todayParis } from '../../lib/format';
 import { parisFields, parisToUtc } from './time';
 
-/** A period typed as Europe/Paris wall-clock dates and times. */
+/** A period typed as Europe/Paris local date-times, `YYYY-MM-DDTHH:mm`. */
 export interface PeriodDraft {
-  fromDate: string;
-  fromTime: string;
-  toDate: string;
-  toTime: string;
+  from: string;
+  to: string;
 }
 
 /** From today 00:00 to `days` days later 23:59 (Paris). */
 export function defaultPeriod(days = 30, now: Date = new Date()): PeriodDraft {
   const today = todayParis(now);
-  return { fromDate: today, fromTime: '00:00', toDate: addDays(today, days), toTime: '23:59' };
+  return { from: `${today}T00:00`, to: `${addDays(today, days)}T23:59` };
 }
 
+const local = (iso: string): string => {
+  const p = parisFields(iso);
+  return p.date === '' ? '' : `${p.date}T${p.time}`;
+};
+
 export function periodOf(startsAt: string, endsAt: string): PeriodDraft {
-  const a = parisFields(startsAt);
-  const b = parisFields(endsAt);
-  return { fromDate: a.date, fromTime: a.time, toDate: b.date, toTime: b.time };
+  return { from: local(startsAt), to: local(endsAt) };
 }
+
+const utc = (v: string): string | null => {
+  const [d = '', h = ''] = v.split('T');
+  return parisToUtc(d, h);
+};
 
 /** UTC bounds of a period, or null when a field is invalid or the end is not after the start. */
 export function periodToUtc(p: PeriodDraft): { from: string; to: string } | null {
-  const from = parisToUtc(p.fromDate, p.fromTime);
-  const to = parisToUtc(p.toDate, p.toTime);
+  const from = utc(p.from);
+  const to = utc(p.to);
   if (from === null || to === null || Date.parse(to) <= Date.parse(from)) return null;
   return { from, to };
 }
@@ -41,33 +47,18 @@ export function PeriodFields({
   onChange: (next: PeriodDraft) => void;
   error?: string | undefined;
 }) {
-  const set = (patch: Partial<PeriodDraft>) => onChange({ ...value, ...patch });
   return (
     <Grid min="size-ticket-w" gap={4}>
-      <TextField
-        label={t('storefront.period.fromDate')}
-        type="date"
-        value={value.fromDate}
-        onChange={(e) => set({ fromDate: e.target.value })}
+      <DateTimeField
+        label={t('storefront.period.from')}
+        value={value.from}
+        onChange={(from) => onChange({ ...value, from })}
       />
-      <TextField
-        label={t('storefront.period.fromTime')}
-        type="time"
-        value={value.fromTime}
-        onChange={(e) => set({ fromTime: e.target.value })}
-      />
-      <TextField
-        label={t('storefront.period.toDate')}
-        type="date"
-        value={value.toDate}
+      <DateTimeField
+        label={t('storefront.period.to')}
+        value={value.to}
         error={error}
-        onChange={(e) => set({ toDate: e.target.value })}
-      />
-      <TextField
-        label={t('storefront.period.toTime')}
-        type="time"
-        value={value.toTime}
-        onChange={(e) => set({ toTime: e.target.value })}
+        onChange={(to) => onChange({ ...value, to })}
       />
     </Grid>
   );

@@ -1,11 +1,10 @@
 import {
   ActionFeedback,
-  Banner,
   Button,
   Inline,
   ProductImage,
   Stack,
-  TextField,
+  FileField,
   type StoreCategory,
 } from '@kilo/design-system';
 import { useState } from 'react';
@@ -68,21 +67,17 @@ export function ImagePicker({
   return (
     <Stack gap={3} data-testid="image-picker">
       <ProductImage src={src} alt={imageId ? alt : ''} category={category} ratio={ratio} />
-      {problem && <Banner tone="danger" title={t(`storefront.image.err.${problem}`)} />}
-      <TextField
+      <FileField
         label={label}
-        type="file"
         accept={ACCEPTED_IMAGES}
-        disabled={busy}
-        hint={busy ? t('storefront.image.busy') : t('storefront.image.hint')}
+        busy={busy}
+        hint={t('storefront.image.hint')}
+        error={problem ? t(`storefront.image.err.${problem}`) : undefined}
+        buttonLabel={t('storefront.image.pick')}
+        busyLabel={t('storefront.image.busy')}
+        dropLabel={t('storefront.image.drop')}
         data-testid="image-file"
-        onChange={(e) => {
-          const input = e.currentTarget;
-          const file = input.files?.[0];
-          void pick(file).finally(() => {
-            input.value = '';
-          });
-        }}
+        onFiles={(files) => void pick(files[0])}
       />
       <ActionFeedback message={done} triggerKey={shown} onDismiss={() => setDone('')} />
       {imageId && (

@@ -190,7 +190,7 @@ test.describe('K-PLT-118: Gestion > Boutique en ligne against a real server', ()
     await products.getByRole('button', { name: 'Modifier Lentilles vertes 500 g' }).click();
     const editor = page.getByTestId('product-editor');
     await editor.getByLabel('Description').fill('Lentilles vertes du Puy, cuisson 20 minutes.');
-    await editor.getByTestId('image-file').setInputFiles({
+    await editor.getByTestId('image-file').locator('input[type=file]').setInputFiles({
       name: 'lentilles.png',
       mimeType: 'image/png',
       buffer: PNG_1X1,

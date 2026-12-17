@@ -17,6 +17,7 @@ import {
   Panel,
   Select,
   Stack,
+  TextArea,
   TextField,
   Toggle,
 } from '@kilo/design-system';
@@ -210,14 +211,10 @@ export function BannersTab() {
               })}
               onChange={(e) => patch({ title: e.target.value })}
             />
-            <TextField
+            <TextArea
               label={t('storefront.banners.text')}
               maxLength={STOREFRONT_TEXT_MAX}
               value={editing.text}
-              hint={t('storefront.counter', {
-                count: editing.text.length,
-                max: STOREFRONT_TEXT_MAX,
-              })}
               onChange={(e) => patch({ text: e.target.value })}
             />
             <Select

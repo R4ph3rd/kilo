@@ -15,6 +15,7 @@ import {
   SegmentedControl,
   Select,
   Stack,
+  TextArea,
   TextField,
 } from '@kilo/design-system';
 import { useState } from 'react';
@@ -271,14 +272,10 @@ export function OffersTab() {
               })}
               onChange={(e) => patch({ title: e.target.value })}
             />
-            <TextField
+            <TextArea
               label={t('storefront.offers.description')}
               maxLength={STOREFRONT_DESCRIPTION_MAX}
               value={editing.description}
-              hint={t('storefront.counter', {
-                count: editing.description.length,
-                max: STOREFRONT_DESCRIPTION_MAX,
-              })}
               onChange={(e) => patch({ description: e.target.value })}
             />
 
