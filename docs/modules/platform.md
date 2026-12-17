@@ -174,3 +174,7 @@ Desktop editor of what the store site shows. Code: `apps/desktop/src/features/st
 - Retrait: store name, address, phone, hours, instructions; prefilled from `store.name` and `store.address` when nothing was saved.
 - Aperçu: `{server}/boutique/`, « Copier le lien », « Ouvrir » (`window.open`, new tab on web), explanation of the store network (D4) and of the next version, `Provisional` hint `m8d2` (D2).
 - Strings: `storefront.*` and `management.section*` in `i18n/fr.ts`. Tests: `features/storefront/*.test.ts(x)` and `e2e/storefront.spec.ts` (real server: publish, edit, photo, banner, basket, pickup, then `GET /v1/public/storefront` and the public image).
+
+### Landing de la boutique (K-PLT-122, M8)
+
+`apps/store/src/screens/Home.tsx`: `BrandHero` (h1 of the page, CTA scrolls to the offers), `TickerBand`, banners, offers, favourites, rayons (`CategoryTile` with the photo of a product of the aisle), `SectionIntro` and two `StoryBlock`s. Stats are computed from the storefront (count of products sold by the kilo, count of products), nothing invented. No kicker promises online ordering (D2). Demo photos: `apps/store/src/lib/demoPhotos.ts` (the 7 DS placeholders, imageIds `demo:<key>`), the one file to change when the K-ANA-011 manifest lands.
