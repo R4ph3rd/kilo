@@ -325,7 +325,11 @@ Pour réassocier un appareil légitime : émettre un nouveau code (paragraphe 14
 - Pas de terminal de paiement intégré : le vendeur saisit le montant.
 - Audit mensuel de 6 000 tickets : environ 3,3 s seul, plus lent quand la machine est chargée (R3).
 - Caisses et serveur échangent en HTTP clair sur le réseau du magasin : **Décision provisoire (M6-6)**, réseau de
-  confiance uniquement. HTTPS par reverse proxy recommandé (install.md paragraphe 11).
+  confiance uniquement. Hôtes acceptés en `http://` : adresse privée (`10.x.x.x`, `172.16.x.x` à `172.31.x.x`,
+  `192.168.x.x`), lien local (`169.254.x.x`), IPv6 ULA (`fc00::/7`) et lien local (`fe80::/10`), nom en `.local`, nom
+  court sans point (résolu par le DNS du poste, peut désigner une autre machine), `localhost`, `127.x.x.x` et `::1`.
+  `http://` vers toute autre adresse, publique ou `100.64.x.x`, est refusé partout, installateur compris. HTTPS par
+  reverse proxy recommandé (install.md paragraphe 11).
 
 Liste complète des points ouverts : [../plans/post-mvp-checklist.md](../plans/post-mvp-checklist.md).
 
@@ -392,4 +396,4 @@ supprimer pour « réparer » : Kilo n'a pas de suppression, les corrections se 
 | M5-3 | Sauvegardes | Fichier en clair, chiffrement, copie hors site et conservation à la charge de l'exploitant |
 | M5-4 | Jeu d'essai | Seulement sur un magasin vide, journalisé, magasin marqué « d'essai » |
 | M5-8 | Comptes d'essai | PIN de démonstration publics (dépôt et runbook), à changer avant tout usage réel |
-| M6-6 | HTTP sur le réseau du magasin | HTTP clair accepté vers adresses privées, lien local et `.local` ; HTTP public refusé ; réseau de confiance uniquement, HTTPS par reverse proxy recommandé |
+| M6-6 | HTTP sur le réseau du magasin | HTTP clair accepté vers adresses privées (10.x, 172.16.x à 172.31.x, 192.168.x), lien local (169.254.x, fe80::/10), IPv6 ULA (fc00::/7), noms en `.local`, noms courts sans point et localhost ; HTTP vers une adresse publique refusé partout, installateur compris ; réseau de confiance uniquement, HTTPS par reverse proxy recommandé |

@@ -159,12 +159,17 @@ pnpm --filter @kilo/server start
 
 (Équivalent direct : `node apps/server/dist/main.js`. Le port se règle avec `PORT`, 3000 par défaut.)
 
-La console affiche quatre lignes :
+La console affiche l'avertissement de mode installation, puis le bloc d'aide (les adresses réseau dépendent de la
+machine ; ici `192.168.1.20` et `10.154.229.27` sont des exemples) :
 
 ```text
 WARNING: KILO_DATABASE_URL is not set and no kilo-server.json found. Setup mode: ...
 Kilo setup mode. Open the Kilo app and choose « Installer le serveur du magasin » on the first screen.
-Server address to enter: http://<adresse de la machine>:3000
+Server address to enter on this computer (ce poste): http://localhost:3000
+Addresses on the network, for the other tills:
+  http://192.168.1.20:3000
+  http://10.154.229.27:3000
+On another till, use the address of the store network (usually 192.168.x.x or 10.x.x.x), not a virtual or VPN adapter.
 Setup token (one time, keep it private): <le code d'installation>
 ```
 
@@ -172,10 +177,13 @@ Setup token (one time, keep it private): <le code d'installation>
   mode installation, n'est écrit nulle part ailleurs et n'est valable que pour cette exécution. Si vous
   redémarrez le serveur avant la fin de l'installation, il change : copiez le nouveau.
 - Après 5 codes erronés, le serveur refuse les essais suivants pendant quelques minutes.
-- **L'adresse** à saisir dans l'application est celle de la ligne « Server address to enter » (adresse de base,
-  sans `/setup`). L'installateur est un écran de l'application Kilo (« Installer le serveur du magasin »).
-  Sur les autres caisses, saisissez cette adresse réseau du serveur (par exemple `http://192.168.1.20:3000`) ;
-  `localhost` ne désigne que le poste du serveur lui-même.
+- **L'adresse** à saisir dans l'application (adresse de base, sans `/setup`) dépend du poste où vous êtes :
+  - sur le poste du serveur, la ligne « Server address to enter on this computer (ce poste) », `http://localhost:3000` ;
+  - sur les autres caisses, une adresse de la liste « Addresses on the network, for the other tills », par exemple
+    `http://192.168.1.20:3000`, prise sur le réseau du magasin (pas une adresse d'un adaptateur virtuel ou VPN).
+
+  `localhost` ne désigne que le poste du serveur lui-même. L'installateur est un écran de l'application Kilo
+  (« Installer le serveur du magasin »).
 
 Vérification rapide, depuis n'importe quelle machine du réseau :
 
@@ -288,9 +296,18 @@ corrigez, puis relancez.
 
 ## 11. Reverse proxy et `KILO_TRUST_PROXY`
 
-Les caisses acceptent `http://` vers un serveur du réseau local du magasin : adresse privée (`10.x`, `172.16.x` à
-`172.31.x`, `192.168.x`), lien local (`169.254.x`) ou nom `.local`. Elles refusent `http://` vers une adresse publique
-(message « Adresse non sécurisée : utilisez https »).
+Les caisses acceptent `http://` seulement vers ces hôtes du réseau local :
+
+- adresse privée : `10.x.x.x`, `172.16.x.x` à `172.31.x.x`, `192.168.x.x` ;
+- lien local : `169.254.x.x` ;
+- IPv6 locale : `fc00::/7` (ULA) et `fe80::/10` (lien local) ;
+- nom en `.local` (par exemple `kilo-server.local`) ;
+- nom court sans point (par exemple `kilo-server`) : il est résolu avec le suffixe de recherche DNS du poste (ou
+  LLMNR et NetBIOS sous Windows), donc il peut désigner une autre machine que le serveur. Préférez l'adresse IP ;
+- `localhost`, `127.x.x.x` et `::1` (ce poste).
+
+Les caisses refusent `http://` vers toute autre adresse, en particulier une adresse publique et `100.64.x.x`
+(Tailscale, CGNAT) : message « Adresse non sécurisée : utilisez https ». Ce refus vaut aussi dans l'installateur.
 
 **Décision provisoire (M6-6), réseau de confiance uniquement.** Entre les caisses et le serveur, le trafic en HTTP
 n'est pas chiffré : les jetons et les données circulent en clair sur le réseau. Cela n'est acceptable que sur un
