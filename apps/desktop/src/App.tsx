@@ -29,6 +29,7 @@ import { useTheme } from './app/theme';
 import { canOpen, isMobileDeviceId } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
 import { StorageError } from './features/auth/StorageError';
+import { ManagementScreen } from './features/management/ManagementScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
 import { ComplianceScreen } from './features/compliance/ComplianceScreen';
@@ -53,6 +54,7 @@ const ICONS: Record<Route, IconName> = {
   labels: 'printer',
   register: 'list',
   compliance: 'file-text',
+  management: 'chart',
   settings: 'settings',
 };
 
@@ -80,6 +82,7 @@ function Section({ route }: { route: Route }) {
   }
   if (route === 'compliance') return <ComplianceScreen />;
   if (route === 'settings') return <SettingsScreen />;
+  if (route === 'management') return <ManagementScreen />;
   if (route === 'reception') return <ReceivingScreen />;
   if (route === 'stock') return <StockScreen />;
   if (route === 'register') return <RegisterScreen />;

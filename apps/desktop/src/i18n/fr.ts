@@ -8,6 +8,7 @@ export const fr = {
   'nav.labels': 'Étiquettes',
   'nav.register': 'Registre',
   'nav.settings': 'Réglages',
+  'nav.management': 'Gestion',
   'empty.sale.title': 'Aucune vente en cours',
   'empty.sale.body': 'Les produits à encaisser apparaîtront ici dès l’ouverture d’un ticket.',
   'empty.reception.title': 'Aucune réception en cours',
@@ -1374,6 +1375,34 @@ export const fr = {
   'installer.mobile.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
   'installer.mobile.error.camera':
     'Caméra indisponible : collez le texte de configuration ci-dessous.',
+  'management.presets.title': 'Remises prédéfinies',
+  'management.presets.intro':
+    'Remises nommées proposées en un geste à la caisse. Saisissez 10 pour 10 %, ou un montant en euros.',
+  'management.presets.empty': 'Aucune remise prédéfinie. Ajoutez-en une.',
+  'management.presets.label': 'Nom de la remise',
+  'management.presets.value': 'Remise',
+  'management.presets.mode': 'Type de remise',
+  'management.presets.mode.percent': 'Pourcentage',
+  'management.presets.mode.amount': 'Montant',
+  'management.presets.value.percent': 'Pourcentage de remise',
+  'management.presets.value.amount': 'Montant de la remise',
+  'management.presets.add': 'Ajouter une remise',
+  'management.presets.apply': 'Valider la remise',
+  'management.presets.save': 'Enregistrer les remises',
+  'management.presets.saved': 'Remises enregistrées.',
+  'management.presets.up': 'Monter {name}',
+  'management.presets.down': 'Descendre {name}',
+  'management.presets.edit': 'Modifier {name}',
+  'management.presets.remove': 'Supprimer {name}',
+  'management.presets.upShort': 'Monter',
+  'management.presets.downShort': 'Descendre',
+  'management.presets.editShort': 'Modifier',
+  'management.presets.removeShort': 'Supprimer',
+  'management.presets.err.label': 'Nom : saisissez un nom de 1 à 40 caractères.',
+  'management.presets.err.percent':
+    'Pourcentage : saisissez une valeur supérieure à 0 et au plus 100, par exemple 10.',
+  'management.presets.err.amount':
+    'Montant : saisissez un montant en euros supérieur à 0, au centime, par exemple 2,50.',
 } as const;
 
 export type MessageKey = keyof typeof fr;
