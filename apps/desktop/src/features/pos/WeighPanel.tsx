@@ -10,7 +10,7 @@ import {
   TextField,
   formatGrams,
 } from '@kilo/design-system';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../../i18n';
 import { parseMilli } from '../../lib/format';
 import type { PosContainer } from './model';
@@ -78,18 +78,6 @@ export function WeighPanel({
   const openManual = () => {
     if (trial) setManualOpen(true);
   };
-  // Double-click on the weight value types a weight (trial store only). ScaleReadout has no
-  // double-click prop, so the event is read at document level and scoped to its weight output;
-  // the button below is the keyboard and touch alternative.
-  useEffect(() => {
-    if (!trial) return;
-    const onDouble = (e: Event) => {
-      const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest('[data-testid="weight-readout"] output')) setManualOpen(true);
-    };
-    document.addEventListener('dblclick', onDouble);
-    return () => document.removeEventListener('dblclick', onDouble);
-  }, [trial]);
   const addManual = () => {
     if (!manualValid || manualGrams === null) return;
     onAdd({
@@ -125,6 +113,7 @@ export function WeighPanel({
           {...(total !== undefined ? { total } : {})}
           state={state}
           onAdd={add}
+          {...(trial ? { onWeightDoubleClick: openManual } : {})}
           data-testid="weight-readout"
         />
         {trial && !manualOpen && (

@@ -17,6 +17,7 @@ import {
   IconButton,
   Inline,
   Panel,
+  Grid,
   ProductTile,
   SearchField,
   SegmentedControl,
@@ -521,6 +522,7 @@ export function SaleScreen() {
         i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
       }
       stock={i.stockState}
+      fluid
       {...(reason ? { reason } : {})}
       pinned={isPinned}
       selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
@@ -714,11 +716,11 @@ export function SaleScreen() {
                 {dynamic.length === 0 ? (
                   <small className="caption">{t('pos.zone.dynamic.empty')}</small>
                 ) : (
-                  <Inline>
+                  <Grid min="size-tile-w" gap={3}>
                     {dynamic.map(({ g, item }) =>
                       tile(item, pinnedIds.includes(g.productId), g.reason),
                     )}
-                  </Inline>
+                  </Grid>
                 )}
               </Panel>
               <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
@@ -726,7 +728,9 @@ export function SaleScreen() {
                   {pinned.length === 0 ? (
                     <small className="caption">{t('pos.pin.empty')}</small>
                   ) : (
-                    <Inline>{pinned.map((i) => tile(i, true))}</Inline>
+                    <Grid min="size-tile-w" gap={3}>
+                      {pinned.map((i) => tile(i, true))}
+                    </Grid>
                   )}
                 </Stack>
               </Panel>
@@ -765,9 +769,9 @@ export function SaleScreen() {
                       {t('pos.catalogue.empty.body')}
                     </EmptyState>
                   ) : (
-                    <Inline data-testid="catalogue-grid">
+                    <Grid min="size-tile-w" gap={3} data-testid="catalogue-grid">
                       {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
-                    </Inline>
+                    </Grid>
                   )}
                 </Stack>
               </Panel>
@@ -804,9 +808,10 @@ export function SaleScreen() {
       {heldOpen && (
         <Dialog
           title={t('pos.held.title')}
+          info
           confirmLabel={t('pos.held.close')}
+          closeLabel={t('pos.held.close')}
           onCancel={() => setHeldOpen(false)}
-          onConfirm={() => setHeldOpen(false)}
         >
           <HeldTicketList
             tickets={(held ?? []).map((h, i) => ({

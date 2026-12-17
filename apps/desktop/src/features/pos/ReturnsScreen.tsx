@@ -202,6 +202,9 @@ export function ReturnsScreen() {
                   lines: v.sale.lines.length,
                   id: v.sale.id,
                 }))}
+                rowLabel={(r) =>
+                  t('pos.returns.row', { number: String(r.n), total: String(r.total) })
+                }
                 onRow={(r) => {
                   setSaleId(String(r.id));
                   setSelected({});
