@@ -9,6 +9,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const TypedWeightDoubleClick: Story = {
+  args: {
+    product: 'Lentilles vertes',
+    weight: '0,742',
+    pricePerKg: 6_300_000,
+    total: 4_670_000,
+    onWeightDoubleClick: () => undefined,
+  },
+};
 export const Stable: Story = {
   args: { product: 'Lentilles vertes', weight: '0,742', pricePerKg: 6_300_000, total: 4_670_000 },
 };

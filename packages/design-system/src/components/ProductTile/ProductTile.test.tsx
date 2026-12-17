@@ -11,6 +11,12 @@ describe('ProductTile', () => {
     expect(b).toHaveTextContent('/kg');
     expect(b).toHaveClass('kl-cat-bulk');
   });
+  it('fluid fills its grid cell; default is unchanged', () => {
+    const { rerender } = render(<ProductTile name="A" price={1_000_000} />);
+    expect(screen.getByRole('button')).not.toHaveClass('kl-tile--fluid');
+    rerender(<ProductTile name="A" price={1_000_000} fluid />);
+    expect(screen.getByRole('button')).toHaveClass('kl-tile--fluid');
+  });
   it('calls onAdd', async () => {
     const onAdd = vi.fn();
     render(<ProductTile name="Clémentines" price={4_200_000} onAdd={onAdd} />);
