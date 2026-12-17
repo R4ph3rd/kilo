@@ -39,12 +39,21 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 | K-PLT-119 | platform (store) | frontend-builder | sonnet | K-DSY-024, K-PLT-117 | brief; store tests, e2e desktop and mobile |
 | K-PLT-120 | platform (CI) | build-agent | sonnet | K-PLT-119 | brief; workflow checks |
 | K-PLT-121 | platform | build-agent | haiku | all | version 0.0.3, CHANGELOG, guide |
+| K-DSY-028 | design-system | design-system-agent | sonnet | - | feedback items 1, 2, 11, 12: ticket swipe actions, scrolling ticket, tile tap feedback, pin-edit icon |
+| K-DSY-029 | design-system | design-system-agent | sonnet | - | items 3, 5, 7, 8, 10: dialog scroll and close, sliding tabs, weighing and bag tares, bin and price row alignment |
+| K-DSY-030 | design-system | design-system-agent | sonnet | - | item 13: catchy storefront landing components |
+| K-POS-034 | pos (db) | backend-builder | sonnet | - | items 6, 9, 10: recover abandoned ticket, bag tare settings, trial data with bins and prices |
+| K-PLT-123 | platform (server, installer) | backend-builder | sonnet | - | item 14: « Repartir de zéro » archives existing data |
+| K-POS-033 | pos (desktop) | frontend-builder | sonnet | K-DSY-028, K-DSY-029, K-POS-034 | items 1-5, 7-12 in the till |
+| K-PLT-122 | platform (store) | frontend-builder | sonnet | K-DSY-030 | item 13: catchy landing in apps/store |
 
 ## Waves
 
 1. K-DSY-024, K-PLT-116, K-ANA-010
 2. K-PLT-117, then K-PLT-118, K-PLT-119, K-PLT-120
-3. K-PLT-121, `/test`, review loop until APPROVE, merge to the working branch and main, release 0.0.3.
+3. K-PLT-121
+4. Human feedback 2026-12-17 (14 items): K-DSY-028, K-DSY-029, K-DSY-030, K-POS-034, K-PLT-123, then K-POS-033 and K-PLT-122
+5. `/test`, review loop until APPROVE, merge to the working branch and main, release 0.0.3.
 
 ## Decisions taken by the orchestrator (provisional, listed in docs/plans/post-mvp-checklist.md as M8-x)
 
@@ -56,6 +65,8 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 - D6 Images: uploaded from the till (Gestion), resized in the browser before upload (no new dependency), stored by the server in PostgreSQL (additive migration), served with cache headers. Products without a photo show a category illustration from the design system.
 - D7 Offers (« paniers et offres en cours »): a named offer with a description, an image, a validity period and either a list of products with quantities and a TTC price (panier) or a percentage off listed products. Phase 1 displays them; the till does not apply them to sales yet (no fiscal impact). Applying offers at the till is a later decision (checklist).
 - D8 No new dependency: React, Vite and the design system already in the repo; routing by URL hash or the History API in a few lines.
+
+- D9 Installer « Repartir de zéro » (feedback item 14) archives the existing database, roles and config under a dated name instead of deleting them, because invariant 10 forbids deletion. True deletion needs the human to amend invariant 10 (M8-14).
 
 ## Risks
 

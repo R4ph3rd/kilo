@@ -78,3 +78,7 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-11 | Weighed items in the online cart are estimates (« ≈ », « Prix au poids réel »); a basket is one cart line at the displayed price, the final price is confirmed in store; pricing rule at pickup is a legal and commercial decision | Display only | PLACEHOLDER-UI (Boutique) |
 | M8-12 | Store opening hours are free text parsed heuristically for the site footer; a structured hours field would be cleaner | Heuristic parse | OPEN |
 | M8-13 | No real product photography is shipped; original SVG category illustrations are the fallback | Illustrations | OPEN |
+| M8-14 | Installer « Repartir de zéro » archives (renames) the existing database, roles and config; true deletion would need invariant 10 amended; archived databases use disk space (D9) | Archive, never delete | OPEN (human gate: invariant) |
+| M8-15 | Recovering an interrupted (abandoned) ticket: fiscal treatment of abandoned and recovered tickets (NF525) to confirm | New ticket linked to the abandoned one | PLACEHOLDER |
+| M8-16 | Default bag tares « Sac kraft » and « Sac plastique » are placeholders until weighed by the store | Set in Gestion | PLACEHOLDER |
+| M8-17 | « Ouvrir » on the shop link uses window.open; in the Tauri desktop app opening the system browser may need the opener plugin (new dependency, human gate); « Copier le lien » works everywhere | Copy link | OPEN |
