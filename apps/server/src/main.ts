@@ -1,7 +1,13 @@
 import pg from 'pg';
 import { buildApp } from './app.js';
 import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
-import { buildStatus, isLauncherMode, LauncherReporter, localAddresses } from './launcher.js';
+import {
+  buildStatus,
+  isLauncherMode,
+  LauncherReporter,
+  localAddresses,
+  watchStopRequests,
+} from './launcher.js';
 import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
@@ -81,6 +87,19 @@ try {
   });
   await app.listen({ port, host: '0.0.0.0' });
   if (launcher) {
+    // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
+    watchStopRequests(process.stdin, () => {
+      void (async () => {
+        try {
+          await app.close();
+          await (repository as { close?: () => Promise<void> }).close?.();
+        } catch (err) {
+          reporter.error(err);
+          process.exit(1);
+        }
+        process.exit(0);
+      })();
+    });
     // Launcher mode: the token only appears in the JSON status line, never in plain text.
     reportStatus();
   } else if (!url && setup.token) {
