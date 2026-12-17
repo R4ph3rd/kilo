@@ -4,17 +4,22 @@ import {
   Banner,
   Button,
   Inline,
+  KeyValueList,
   Panel,
   ProvisionalNotice,
   QrCode,
   Stack,
+  TextField,
 } from '@kilo/design-system';
 import { useEffect, useState } from 'react';
+import { normalizeServerUrl } from '../../app/serverUrl';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 
 interface Issued {
   payload: string;
+  url: string;
+  code: string;
   expiresAt: number;
 }
 type Problem = 'unpaired' | 'offline' | 'forbidden' | 'fault';
@@ -42,6 +47,9 @@ export function MobileSetupPanel({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [copied, setCopied] = useState('');
+  const [copyCount, setCopyCount] = useState(0);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [tick, setTick] = useState(() => nowMs());
 
   useEffect(() => {
@@ -54,10 +62,13 @@ export function MobileSetupPanel({
     if (busy) return;
     setProblem(null);
     setFeedback('');
+    setCopied('');
+    setCopyFailed(false);
     if (!paired) return setProblem('unpaired');
     setBusy(true);
     try {
-      const base = syncSettings.url.replace(/\/+$/, '');
+      const base = normalizeServerUrl(syncSettings.url);
+      if (base === null) return setProblem('fault');
       let res;
       try {
         res = await fetchFn(
@@ -78,11 +89,11 @@ export function MobileSetupPanel({
       }
       try {
         const payload = encodeSetupPayload({
-          url: syncSettings.url,
+          url: base,
           code: body.code,
           storeId: body.storeId ?? syncSettings.storeId,
         });
-        setIssued({ payload, expiresAt: Date.parse(body.expiresAt) });
+        setIssued({ payload, url: base, code: body.code, expiresAt: Date.parse(body.expiresAt) });
         setTick(nowMs());
         setFeedback(t('settings.mobile.created'));
       } catch {
@@ -90,6 +101,18 @@ export function MobileSetupPanel({
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(t('settings.mobile.copied'));
+      setCopyCount((n) => n + 1);
+    } catch {
+      setCopied('');
+      setFeedback('');
+      setCopyFailed(true);
     }
   };
 
@@ -115,6 +138,32 @@ export function MobileSetupPanel({
             <small className="caption" data-testid="mobile-countdown">
               {t('settings.mobile.expiresIn', { time: clock(remaining) })}
             </small>
+            <KeyValueList
+              density="compact"
+              items={[
+                { key: 'url', label: t('settings.mobile.serverLabel'), value: issued.url },
+                { key: 'code', label: t('settings.mobile.codeLabel'), value: issued.code },
+              ]}
+            />
+            <TextField
+              label={t('settings.mobile.textLabel')}
+              hint={t('settings.mobile.textHint')}
+              readOnly
+              value={issued.payload}
+              onFocus={(e) => e.currentTarget.select()}
+              data-testid="mobile-setup-text"
+            />
+            <Inline justify="start">
+              <Button variant="secondary" icon="copy" onClick={() => void copy(issued.payload)}>
+                {t('settings.mobile.copy')}
+              </Button>
+            </Inline>
+            <ActionFeedback
+              message={copied}
+              triggerKey={copyCount}
+              onDismiss={() => setCopied('')}
+            />
+            {copyFailed && <Banner tone="warning" title={t('settings.mobile.copyFailed')} />}
           </Stack>
         )}
         {issued && !live && <Banner tone="warning" title={t('settings.mobile.expired')} />}
