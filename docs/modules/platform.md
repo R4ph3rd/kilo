@@ -106,3 +106,12 @@ Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it
 - 100.64/10 (carrier-grade NAT, also used by Tailscale) is refused over http: it is shared across ISP customers, so it is not a private network. Use https there.
 - The bearer token travels in clear on the LAN: accepted risk until TLS on the store server is decided.
 - Setup banner (K-PLT-091): prints `http://localhost:<port>` first (this computer), then only the addresses for which `isLanHost` is true, each as `http://<address>:<port>` on its own line, private ranges first (192.168, 10, 172.16/12, others, link-local), and a line telling other tills to use the store-network address. Any other non-internal address (CGNAT / Tailscale 100.64/10, public) is listed apart as `<address> (https requis)` under a line saying plain http is refused, never as a usable http URL. No LAN line when no address is a LAN host. `isLanHost` now lives in `@kilo/core` (`packages/core/src/network/lan-host.ts`, pure); `@kilo/db` re-exports it.
+
+### Launcher mode (K-PLT-100)
+
+`node dist/main.js --launcher` (or `KILO_LAUNCHER=1`) behaves as usual and also prints, on stdout, one JSON object per line prefixed by `KILO_LAUNCHER ` (`apps/server/src/launcher.ts`), for the desktop launcher (K-PLT-101):
+
+- `{"type":"status","version","state":"setup"|"running","port","localUrl","lanUrls":[…],"otherAddresses":[…],"setupToken":string|null,"configPath"}` at start, and again when the state changes (guided install done: `running`, `setupToken` null; `SetupController.markConfigured()` fires `onStateChange`). `lanUrls` are `http://<ip>:<port>` for store-LAN addresses (`isLanHost`), `otherAddresses` the remaining IPv4 addresses (https required). Identical consecutive lines are not repeated.
+- `{"type":"error","message","code"}` on a fatal start error (`EADDRINUSE`, unreadable config…), then exit code 1.
+
+In launcher mode the human banner and the token are not printed in plain text. Config location: `KILO_CONFIG` if set. Tests: `launcher.test.ts` (pure, state change) and `package.test.ts` (packaged server with `--launcher`, busy port).
