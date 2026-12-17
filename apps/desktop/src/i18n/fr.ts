@@ -1396,6 +1396,7 @@ export const fr = {
   'installer.mobile.title': 'Application mobile',
   'installer.mobile.scan': 'Scanner le QR de configuration',
   'installer.mobile.stop': 'Arrêter la caméra',
+  'installer.mobile.camera': 'Aperçu de la caméra pour scanner le QR de configuration',
   'installer.mobile.scanning': 'Visez le QR affiché dans Réglages, sur la caisse.',
   'installer.mobile.paste': 'Texte de configuration',
   'installer.mobile.pasteHint':

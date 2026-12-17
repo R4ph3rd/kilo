@@ -1,7 +1,7 @@
 import { EmptyState, PageLayout, Stack, TopBar } from '@kilo/design-system';
 import { listUsers, type UserRecord } from '@kilo/db';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { homeRoute, canOpen, isMobileDeviceId, mobileUser } from '../../app/access';
+import { homeRoute, canOpen, isMobileIdentity, mobileUser } from '../../app/access';
 import { navigate, parseHash, ROUTES } from '../../app/router';
 import { useServices } from '../../app/services';
 import { useSync } from '../../app/sync';
@@ -16,7 +16,7 @@ import { SignInScreen } from './SignInScreen';
 /** Renders its children once a user is signed in; otherwise bootstrap (no user yet) or sign-in. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { store, session, identity, paired } = useServices();
-  const mobile = isMobileDeviceId(identity?.deviceId);
+  const mobile = isMobileIdentity(identity);
   const sync = useSync();
   const [users, setUsers] = useState<UserRecord[] | null>(null);
   const load = useCallback(() => {

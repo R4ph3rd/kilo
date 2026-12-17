@@ -49,9 +49,11 @@ import {
   loadSync,
   normalizePairingCode,
   idbIdentityStore,
+  loadMobileDeviceId,
   PAIRING_CODE_LENGTH,
   reconcileIdentity,
   saveIdentity,
+  saveMobileDeviceId,
   saveSync,
   type DeviceIdentity,
   type IdentityStore,
@@ -520,7 +522,7 @@ export function ServicesProvider({
       if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
       let granted;
       try {
-        granted = await pairDevice(url, code, pairFetch);
+        granted = await pairDevice(url, code, pairFetch, loadMobileDeviceId() ?? undefined);
       } catch (e) {
         const status = e instanceof TransportError ? e.status : 0;
         if (status === 400) return { ok: false, reason: 'invalid' };
@@ -537,8 +539,12 @@ export function ServicesProvider({
             e.deviceId !== granted.deviceId),
       );
       if (foreign) return { ok: false, reason: 'foreign' };
-      const next: SyncSettings = { url, ...granted };
-      const own = { storeId: granted.storeId, deviceId: granted.deviceId };
+      // Only the mobile role is kept locally (it limits the sections); other roles are as before.
+      const { role, ...base } = granted;
+      const roleField = role === 'mobile' ? { role } : {};
+      const next: SyncSettings = { url, ...base, ...roleField };
+      const own = { storeId: granted.storeId, deviceId: granted.deviceId, ...roleField };
+      if (granted.role === 'mobile') saveMobileDeviceId(granted.deviceId);
       saveSync(next);
       saveIdentity(own);
       await identityStoreRef.current?.save(own).catch(() => undefined);
