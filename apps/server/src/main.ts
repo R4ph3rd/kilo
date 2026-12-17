@@ -1,9 +1,10 @@
 import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
-import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
+import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import {
   buildStatus,
+  hasResetConfigFlag,
   hasStdinStopChannel,
   isLauncherMode,
   LauncherReporter,
@@ -28,6 +29,14 @@ const reporter = new LauncherReporter();
 try {
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
+  if (hasResetConfigFlag(process.argv.slice(2))) {
+    // K-PLT-124: the database or its account is gone; archive (rename, never delete) the config
+    // so the server starts in setup mode and the installer can run again.
+    const archived = await archiveConfig(cfgPath);
+    console.log(
+      archived ? `config archived: ${archived}` : 'config reset requested: no config file found',
+    );
+  }
   const fileConfig = await readConfig(cfgPath);
   const { appUrl: url, ownerUrl: migrationUrlSetting } = resolveDatabaseSettings(
     process.env,

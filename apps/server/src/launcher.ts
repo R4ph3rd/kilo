@@ -73,13 +73,35 @@ export function formatLauncherLine(m: LauncherMessage): string {
   return `${LAUNCHER_PREFIX}${JSON.stringify(m)}`;
 }
 
+/**
+ * Structured code of a startup error: a Node errno (`ECONNREFUSED`), a PostgreSQL SQLSTATE
+ * (`3D000` database missing, `28P01` bad password) or, for an AggregateError (localhost resolves to
+ * IPv4 and IPv6), the first code of its members. Also looks at `cause`. Null when none.
+ */
+export function errorCode(err: unknown, depth = 0): string | null {
+  if (typeof err !== 'object' || err === null || depth > 3) return null;
+  const e = err as { code?: unknown; errors?: unknown; cause?: unknown };
+  if (typeof e.code === 'string' && e.code.length > 0) return e.code;
+  if (Array.isArray(e.errors)) {
+    for (const inner of e.errors) {
+      const c = errorCode(inner, depth + 1);
+      if (c) return c;
+    }
+  }
+  return errorCode(e.cause, depth + 1);
+}
+
 export function errorMessage(err: unknown): LauncherError {
-  const code = (err as NodeJS.ErrnoException | undefined)?.code;
   return {
     type: 'error',
     message: err instanceof Error ? err.message : String(err),
-    code: typeof code === 'string' ? code : null,
+    code: errorCode(err),
   };
+}
+
+/** K-PLT-124: `--reset-config` archives the config file at startup (setup mode follows). */
+export function hasResetConfigFlag(argv: string[]): boolean {
+  return argv.includes('--reset-config');
 }
 
 /** Writes launcher lines; status lines are only repeated when something changed. */

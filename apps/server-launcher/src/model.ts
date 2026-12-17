@@ -51,11 +51,17 @@ export interface ErrorView {
   body: string;
   /** Show the PostgreSQL prerequisite download hint next to it. */
   postgres: boolean;
+  /** Offer « Réinstaller » (database or account gone): archives the config, restarts in setup mode. */
+  reinstall: boolean;
 }
 
-const PG_CODES =
-  /^(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|ECONNRESET|3D000|28\w{3}|08\w{3}|57P\w{2})$/;
-const PG_WORDS = /postgres|database|base de données|password authentication|pg_hba/i;
+/** PostgreSQL itself cannot be reached. */
+const PG_UNREACHABLE = /^(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|ECONNRESET|57P03)$/;
+const PG_DB_MISSING = '3D000';
+const PG_LOGIN_REFUSED = /^(28P01|28000)$/;
+const PG_UNREACHABLE_WORDS = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|ECONNRESET/;
+const PG_DB_MISSING_WORDS = /database "[^"]*" does not exist/i;
+const PG_LOGIN_WORDS = /password authentication failed|role "[^"]*" does not exist/i;
 
 /** Plain French for the last error of the server (K-PLT-100 `error` payload or a failed start). */
 export function describeError(m: ServerModel, port: number): ErrorView {
@@ -66,13 +72,32 @@ export function describeError(m: ServerModel, port: number): ErrorView {
       title: t('launcher.error.portInUse', { port }),
       body: t('launcher.error.portInUseBody'),
       postgres: false,
+      reinstall: false,
     };
   }
-  if ((code && PG_CODES.test(code)) || PG_WORDS.test(message)) {
+  // The code decides; the message is only a fallback when there is no code.
+  if (code === PG_DB_MISSING || (!code && PG_DB_MISSING_WORDS.test(message))) {
+    return {
+      title: t('launcher.error.dbMissing'),
+      body: t('launcher.error.dbMissingBody'),
+      postgres: false,
+      reinstall: true,
+    };
+  }
+  if ((code && PG_LOGIN_REFUSED.test(code)) || (!code && PG_LOGIN_WORDS.test(message))) {
+    return {
+      title: t('launcher.error.pgLogin'),
+      body: t('launcher.error.pgLoginBody'),
+      postgres: false,
+      reinstall: true,
+    };
+  }
+  if ((code && PG_UNREACHABLE.test(code)) || (!code && PG_UNREACHABLE_WORDS.test(message))) {
     return {
       title: t('launcher.error.postgres'),
       body: t('launcher.error.postgresBody'),
       postgres: true,
+      reinstall: false,
     };
   }
   if (m.startError && !m.error) {
@@ -80,6 +105,7 @@ export function describeError(m: ServerModel, port: number): ErrorView {
       title: t('launcher.error.start'),
       body: t('launcher.error.startBody'),
       postgres: false,
+      reinstall: false,
     };
   }
   if (!m.error && m.exitCode !== null && m.exitCode !== 0) {
@@ -87,12 +113,16 @@ export function describeError(m: ServerModel, port: number): ErrorView {
       title: t('launcher.error.exited'),
       body: t('launcher.error.exitedBody'),
       postgres: false,
+      reinstall: false,
     };
   }
   return {
     title: t('launcher.error.generic'),
-    body: t('launcher.error.genericBody'),
+    body: code
+      ? `${t('launcher.error.genericBody')} ${t('launcher.error.code', { code })}`
+      : t('launcher.error.genericBody'),
     postgres: false,
+    reinstall: false,
   };
 }
 

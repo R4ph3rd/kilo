@@ -539,3 +539,6 @@ site que le serveur du magasin. Dans ce cas :
 | Échec « ne peut pas créer de comptes » | Compte administrateur non superutilisateur | Utiliser `postgres` |
 | Échec « port déjà utilisé » | Autre programme sur le port | Arrêter ce programme ou changer `PORT` |
 | Installation arrêtée sur une étape | Voir la ligne en échec | « Réessayer » : les étapes faites ne sont pas refaites, rien n'est supprimé |
+| Kilo Serveur affiche « PostgreSQL est introuvable » | PostgreSQL est arrêté ou pas installé | Démarrer le service PostgreSQL (ou l'installer), puis redémarrer le serveur |
+| Kilo Serveur affiche « La base de données Kilo est introuvable » | PostgreSQL fonctionne, mais la base Kilo a été supprimée | Cliquer sur « Réinstaller » puis confirmer : vos réglages actuels sont archivés (fichier `kilo-server.json.archive-AAAAMMJJ_HHMM`, rien n'est supprimé), le serveur redémarre en mode installation. Relancer ensuite « Installer le serveur » depuis l'app Kilo |
+| Kilo Serveur affiche « PostgreSQL refuse le compte Kilo » | Le compte Kilo a été supprimé dans PostgreSQL ou son mot de passe a changé | Même action : « Réinstaller », puis refaire l'installation guidée (elle recrée les comptes) |
