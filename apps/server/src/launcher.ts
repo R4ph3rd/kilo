@@ -133,3 +133,16 @@ export function isControlPipe(fd = 0): boolean {
     return false;
   }
 }
+
+/** Env var set by the launcher when it spawns the server with a piped stdin (K-PLT-113). */
+export const LAUNCHER_STDIN_ENV = 'KILO_LAUNCHER_STDIN';
+
+/**
+ * K-PLT-113: the stdin stop channel is on when the launcher says so explicitly
+ * (`KILO_LAUNCHER_STDIN=1`, platform independent: fstat does not reliably report a FIFO or socket
+ * for a Windows pipe) or when stdin is detected as a control pipe. With neither, a closed stdin
+ * never stops the server (R2-F1).
+ */
+export function hasStdinStopChannel(env: NodeJS.ProcessEnv, fd = 0): boolean {
+  return env[LAUNCHER_STDIN_ENV] === '1' || isControlPipe(fd);
+}

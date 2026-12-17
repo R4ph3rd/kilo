@@ -2,7 +2,7 @@
 // Smoke test of the bundled node + server pair of the launcher (K-PLT-103).
 // Usage: node scripts/smoke-launcher.mjs <resources dir> [timeout seconds, default 30]
 // Runs <resources>/node/node(.exe) on server/dist/main.js --launcher with a temp KILO_CONFIG and
-// waits for a `KILO_LAUNCHER {"type":"status"` line, then writes `stop` on stdin (K-PLT-110: the
+// waits for a `KILO_LAUNCHER {"type":"status"` line, then writes `stop` on stdin (K-PLT-110/113: sets KILO_LAUNCHER_STDIN=1 like the launcher; the
 // server also stops on stdin EOF, so stdin must stay a pipe) and requires exit code 0 within 10 s
 // (otherwise the process is killed and the smoke fails). The line is not printed (it holds a
 // one-time setup token).
@@ -38,13 +38,18 @@ const port = await new Promise((ok, ko) => {
   });
 });
 const scratch = mkdtempSync(join(tmpdir(), 'kilo-launcher-smoke-'));
-const env = { ...process.env, PORT: String(port), KILO_CONFIG: join(scratch, 'kilo-server.json') };
+const env = {
+  ...process.env,
+  KILO_LAUNCHER_STDIN: '1',
+  PORT: String(port),
+  KILO_CONFIG: join(scratch, 'kilo-server.json'),
+};
 for (const k of ['KILO_DATABASE_URL', 'KILO_SOFTWARE_VERSION', 'KILO_ADMIN_TOKEN']) delete env[k];
 
 const child = spawn(nodeBin, ['dist/main.js', '--launcher'], {
   cwd: serverDir,
   env,
-  stdio: ['pipe', 'pipe', 'inherit'],
+  stdio: ['pipe', 'pipe', 'pipe'],
 });
 let exited = false;
 let exitCode = null;
@@ -56,6 +61,24 @@ const exitPromise = new Promise((done) => {
   });
 });
 child.stdin.on('error', () => {});
+// Diagnostics for a failure: last lines of stdout (never the status line, it holds the setup
+// token) and stderr.
+const outLines = [];
+const errLines = [];
+const keep = (list, chunk) => {
+  list.push(...chunk.split(/\r?\n/).filter((l) => l.length > 0));
+  if (list.length > 200) list.splice(0, list.length - 200);
+};
+child.stderr.setEncoding('utf8');
+child.stderr.on('data', (c) => keep(errLines, c));
+function diagnostics() {
+  const out = outLines.filter((l) => !l.startsWith('KILO_LAUNCHER')).slice(-20);
+  const err = errLines.slice(-20);
+  process.stderr.write(
+    `--- child stdout (last ${out.length}, status lines hidden) ---\n${out.join('\n')}\n` +
+      `--- child stderr (last ${err.length}) ---\n${err.join('\n')}\n`,
+  );
+}
 
 function stop() {
   if (exited) return;
@@ -71,6 +94,7 @@ const ok = await new Promise((done) => {
     buf += c;
     const lines = buf.split(/\r?\n/);
     buf = lines.pop();
+    keep(outLines, lines.join('\n'));
     if (lines.some((l) => l.startsWith('KILO_LAUNCHER {"type":"status"'))) {
       clearTimeout(timer);
       done(true);
@@ -86,6 +110,7 @@ if (!ok) {
   await Promise.race([exitPromise, new Promise((d) => setTimeout(d, 5000))]);
   rmSync(scratch, { recursive: true, force: true });
   process.stderr.write(`no KILO_LAUNCHER status line within ${timeoutMs / 1000}s\n`);
+  diagnostics();
   process.exit(1);
 }
 child.stdin.write('stop\n');
@@ -105,6 +130,7 @@ if (!graceful || exitCode !== 0) {
       ? `launcher exited with code ${exitCode} after stop\n`
       : 'launcher did not exit within 10s after stop\n',
   );
+  diagnostics();
   process.exit(1);
 }
 process.stdout.write('launcher smoke ok\n');

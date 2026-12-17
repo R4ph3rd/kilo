@@ -35,7 +35,11 @@ pub fn render_saved_port(port: u16) -> String {
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join(SETTINGS_FILE))
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(SETTINGS_FILE))
 }
 
 fn load_port(app: &AppHandle) -> u16 {
@@ -79,7 +83,9 @@ pub fn stop_child(child: &mut Child, stdin: Option<ChildStdin>, grace: Duration)
 /// Parses one stdout line. Only lines with the prefix and a JSON object carrying a string `type`
 /// are accepted; everything else (other logs, malformed JSON) is ignored.
 pub fn parse_launcher_line(line: &str) -> Option<Value> {
-    let payload = line.trim_end_matches(['\r', '\n']).strip_prefix(LINE_PREFIX)?;
+    let payload = line
+        .trim_end_matches(['\r', '\n'])
+        .strip_prefix(LINE_PREFIX)?;
     let value: Value = serde_json::from_str(payload).ok()?;
     match value.get("type") {
         Some(Value::String(_)) if value.is_object() => Some(value),
@@ -130,7 +136,10 @@ fn locate(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| res.join("node").join(exe_name("node")));
     if !server.join("dist").join("main.js").is_file() {
-        return Err(format!("server introuvable : {}", server.join("dist/main.js").display()));
+        return Err(format!(
+            "server introuvable : {}",
+            server.join("dist/main.js").display()
+        ));
     }
     if !node.is_file() {
         return Err(format!("node introuvable : {}", node.display()));
@@ -138,18 +147,31 @@ fn locate(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     Ok((server, node))
 }
 
+/// Command that starts the bundled server. K-PLT-113: `KILO_LAUNCHER_STDIN=1` tells the server
+/// that stdin is our stop channel (fstat cannot detect a pipe reliably on Windows).
+fn server_command(
+    node: &std::path::Path,
+    server_dir: &std::path::Path,
+    data_dir: &std::path::Path,
+    port: u16,
+) -> Command {
+    let mut cmd = Command::new(node);
+    cmd.args(["dist/main.js", "--launcher"])
+        .current_dir(server_dir)
+        .env("KILO_CONFIG", data_dir.join("kilo-server.json"))
+        .env("PORT", port.to_string())
+        .env("KILO_LAUNCHER_STDIN", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    cmd
+}
+
 fn spawn(app: &AppHandle, state: &ServerState, port: u16) -> Result<(), String> {
     let (server_dir, node) = locate(app)?;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(node);
-    cmd.args(["dist/main.js", "--launcher"])
-        .current_dir(&server_dir)
-        .env("KILO_CONFIG", data_dir.join("kilo-server.json"))
-        .env("PORT", port.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    let mut cmd = server_command(&node, &server_dir, &data_dir, port);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -192,7 +214,9 @@ fn spawn(app: &AppHandle, state: &ServerState, port: u16) -> Result<(), String> 
         let app = app.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                let Some(msg) = parse_launcher_line(&line) else { continue };
+                let Some(msg) = parse_launcher_line(&line) else {
+                    continue;
+                };
                 if let Ok(mut g) = st.0.lock() {
                     if g.generation != generation {
                         return;
@@ -240,7 +264,11 @@ fn kill(state: &ServerState) -> bool {
 }
 
 #[tauri::command]
-fn start_server(app: AppHandle, state: State<'_, ServerState>, port: Option<u16>) -> Result<Value, String> {
+fn start_server(
+    app: AppHandle,
+    state: State<'_, ServerState>,
+    port: Option<u16>,
+) -> Result<Value, String> {
     let port = port.unwrap_or(DEFAULT_PORT);
     spawn(&app, &state, port)?;
     save_port(&app, port);
@@ -275,7 +303,12 @@ fn server_state(state: State<'_, ServerState>) -> Result<Value, String> {
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(ServerState::default())
-        .invoke_handler(tauri::generate_handler![start_server, stop_server, server_state, launcher_settings])
+        .invoke_handler(tauri::generate_handler![
+            start_server,
+            stop_server,
+            server_state,
+            launcher_settings
+        ])
         .build(tauri::generate_context!())
         .expect("error while building Kilo Serveur");
     app.run(|handle, event| {
@@ -293,14 +326,19 @@ mod tests {
 
     #[test]
     fn accepts_prefixed_json_object() {
-        let v = parse_launcher_line(r#"KILO_LAUNCHER {"type":"status","state":"setup","port":3000}"#).unwrap();
+        let v =
+            parse_launcher_line(r#"KILO_LAUNCHER {"type":"status","state":"setup","port":3000}"#)
+                .unwrap();
         assert_eq!(v["state"], "setup");
         assert_eq!(v["port"], 3000);
     }
 
     #[test]
     fn tolerates_trailing_crlf() {
-        assert!(parse_launcher_line("KILO_LAUNCHER {\"type\":\"error\",\"message\":\"x\"}\r\n").is_some());
+        assert!(
+            parse_launcher_line("KILO_LAUNCHER {\"type\":\"error\",\"message\":\"x\"}\r\n")
+                .is_some()
+        );
     }
 
     #[test]
@@ -323,6 +361,27 @@ mod tests {
         assert!(parse_launcher_line("KILO_LAUNCHER 42").is_none());
         assert!(parse_launcher_line(r#"KILO_LAUNCHER {"state":"setup"}"#).is_none());
         assert!(parse_launcher_line(r#"KILO_LAUNCHER {"type":3}"#).is_none());
+    }
+
+    #[test]
+    fn server_command_sets_stdin_channel_env() {
+        let cmd = server_command(
+            std::path::Path::new("node"),
+            std::path::Path::new("srv"),
+            std::path::Path::new("data"),
+            3100,
+        );
+        let env: std::collections::HashMap<_, _> = cmd
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.map(|v| v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert_eq!(env.get("KILO_LAUNCHER_STDIN"), Some(&Some("1".to_string())));
+        assert_eq!(env.get("PORT"), Some(&Some("3100".to_string())));
     }
 
     #[test]

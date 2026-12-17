@@ -9,6 +9,7 @@ import {
   formatLauncherLine,
   isLauncherMode,
   isControlPipe,
+  hasStdinStopChannel,
   watchStopRequests,
   type LauncherMessage,
 } from './launcher';
@@ -143,5 +144,15 @@ describe('isControlPipe', () => {
     } finally {
       closeSync(fd);
     }
+  });
+});
+
+describe('hasStdinStopChannel', () => {
+  it('is on with KILO_LAUNCHER_STDIN=1 whatever fstat says', () => {
+    expect(hasStdinStopChannel({ KILO_LAUNCHER_STDIN: '1' }, 987654)).toBe(true);
+  });
+  it('is off without the env when fd is not a pipe', () => {
+    expect(hasStdinStopChannel({}, 987654)).toBe(false);
+    expect(hasStdinStopChannel({ KILO_LAUNCHER_STDIN: '0' }, 987654)).toBe(false);
   });
 });

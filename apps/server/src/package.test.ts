@@ -192,6 +192,19 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(await eofExit).toBe(0);
       expect(outEof).toContain('launcher: stdin closed, stopping');
 
+      // K-PLT-113: KILO_LAUNCHER_STDIN=1 with a piped stdin: `stop` exits 0.
+      const vport = await freePort();
+      const envChild = spawn('node', ['dist/main.js', '--launcher'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(vport), KILO_LAUNCHER_STDIN: '1' },
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+      child = envChild;
+      await waitFor(`http://127.0.0.1:${vport}/health`, envChild);
+      const envExit = new Promise<number | null>((r) => envChild.once('exit', (code) => r(code)));
+      envChild.stdin!.write('stop\n');
+      expect(await envExit).toBe(0);
+
       // R2-F1: stdin ignored (/dev/null) is not a stop request, the server keeps running.
       const nport = await freePort();
       const nullChild = spawn('node', ['dist/main.js', '--launcher'], {
