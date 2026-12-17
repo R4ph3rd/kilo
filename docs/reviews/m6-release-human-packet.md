@@ -2,7 +2,7 @@
 
 - Branch: `kilo/m6-release`, approved at review round 2 (`docs/reviews/m6-release-round-2.md`), round 1 in `docs/reviews/m6-release-round-1.md`.
 - Plan: `docs/plans/m6-release.md`. Deferred items: `docs/plans/post-mvp-checklist.md` (M6-1 to M6-4 added).
-- Version: 0.6.0, tag `v0.6.0`, release title « Kilo 0.6.0 (pilote) ».
+- Version: 0.0.1, tag `v0.0.1`, release title « Kilo 0.0.1 (pilote) ».
 
 ## What M6 delivers
 
@@ -33,9 +33,9 @@
 - Fiscal items F1 to F16 unchanged: not certified.
 
 ## What to try
-1. Open the release page, download the Windows installer and `SHA256SUMS`, check it (`certutil -hashfile kilo-0.6.0-windows-setup.exe SHA256`), install.
-2. Download `kilo-server-0.6.0.zip`, unpack, run `start.cmd`, enter the setup token in the app, run the guided installer, pair the till.
-3. Réglages, « À propos »: version 0.6.0, channel pilote, copy the releases address.
+1. Open the release page, download the Windows installer and `SHA256SUMS`, check it (`certutil -hashfile kilo-0.0.1-windows-setup.exe SHA256`), install.
+2. Download `kilo-server-0.0.1.zip`, unpack, run `start.cmd`, enter the setup token in the app, run the guided installer, pair the till.
+3. Réglages, « À propos »: version 0.0.1, channel pilote, copy the releases address.
 4. Optional: load a trial dataset on an empty store and watch the progress bar.
 
 ## Known limits
