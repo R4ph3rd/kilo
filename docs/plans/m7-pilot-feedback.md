@@ -26,6 +26,7 @@
 17. Success notifications (e.g. « Prix de « Abricots » enregistré. ») appear out of context: show them as a small banner next to or under the clicked button, disappearing after a short delay.
 18. Conformité: « Clôturé en retard » needs space on its left, next to the date.
 19. Catalogue: use the large empty space on its right.
+20. Server install without the command line: run a `.exe` on Windows (equivalent on macOS) with a minimal window giving the information needed to set up the Kilo app (added by the human after the plan, same day).
 
 ## Tasks
 
@@ -42,12 +43,16 @@
 | K-PRC-019 | pricing | frontend-builder | sonnet | K-DSY-019 | 10 (Z), 15, 17, 18 | brief; desktop tests |
 | K-PLT-097 | platform | frontend-builder | sonnet | K-DSY-019, K-PLT-094 | 14 (UI, mobile scan) | brief; desktop tests |
 | K-PLT-098 | platform | build-agent | haiku | K-PLT-097 | 14 (camera permissions in CI) | brief; workflow check |
-| K-PLT-099 | platform | build-agent | haiku | all | version 0.0.2, CHANGELOG | brief |
+| K-PLT-100 | platform | backend-builder | sonnet | - | 20 (server launcher status output) | brief; server tests |
+| K-PLT-101 | platform | backend-builder | sonnet | - | 20 (launcher app shell, Rust, sidecar) | brief; cargo check, tests |
+| K-PLT-102 | platform | frontend-builder | sonnet | K-PLT-101, K-DSY-019 | 20 (launcher window UI) | brief |
+| K-PLT-103 | platform | build-agent | sonnet | K-PLT-101 | 20 (CI and release: Windows .exe/.msi, macOS .dmg, bundled Node) | brief |
+| K-PLT-099 | platform | build-agent | haiku | all | version 0.0.2, CHANGELOG, install guide | brief |
 
 ## Waves
 
-1. K-DSY-019, K-ANA-009, K-POS-030, K-PLT-094
-2. K-PLT-095, K-POS-031, K-PLT-096, K-RCV-009, K-PRC-019, K-PLT-097, K-PLT-098
+1. K-DSY-019, K-ANA-009, K-POS-030, K-PLT-094, K-PLT-100, K-PLT-101
+2. K-PLT-102, K-PLT-103, K-PLT-095, K-POS-031, K-PLT-096, K-RCV-009, K-PRC-019, K-PLT-097, K-PLT-098
 3. K-PLT-099, then `/test`, `/review` until APPROVE, merge to the working branch and main, release v0.0.2.
 
 ## Decisions taken by the orchestrator
@@ -56,6 +61,8 @@
 - Item 3: manual weight entry is a trial-store-only debug input. The sale line records that the weight was typed (not read from the scale), so invariant 4 still holds for scale readings. Fiscal implications deferred (F-items), shown as « Décision provisoire ».
 - Item 14: the QR carries the server address and a one-time pairing code, never a long-lived token. Security review deferred: checklist M7-1, « Décision provisoire » hint next to the QR.
 - Item 17: success confirmations move to an inline component next to the action; errors that block stay as banners.
+
+- Item 20: a separate Tauri app « Kilo Serveur » (`apps/server-launcher`) bundles the packaged server and a Node 22 runtime (official nodejs.org binaries, downloaded in CI; no new npm dependency). Its window shows status, addresses, setup token with copy buttons, and start/stop. PostgreSQL stays a separate install (linked from the window). Unsigned builds (M6-1): SmartScreen / Gatekeeper warnings. The zip/tar.gz server packages stay for Linux and manual installs.
 
 ## Risks
 
