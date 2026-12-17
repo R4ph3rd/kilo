@@ -19,6 +19,25 @@ describe('ScaleReadout', () => {
     expect(screen.getByText('4,67 €')).toBeInTheDocument();
     expect(screen.getByText('0,000 kg')).toBeInTheDocument();
   });
+  it('without onWeightDoubleClick the value is not focusable', () => {
+    render(<ScaleReadout product="P" weight="1,000" pricePerKg={1_000_000} />);
+    const out = screen.getByText(/1,000/, { selector: 'output' });
+    expect(out).not.toHaveAttribute('tabindex');
+    expect(out).not.toHaveAttribute('role');
+  });
+  it('onWeightDoubleClick: double-click and Enter trigger it, value is focusable', async () => {
+    const fn = vi.fn();
+    render(
+      <ScaleReadout product="P" weight="1,000" pricePerKg={1_000_000} onWeightDoubleClick={fn} />,
+    );
+    const out = screen.getByRole('button', { name: /1,000/ });
+    expect(out).toHaveAttribute('tabindex', '0');
+    await userEvent.dblClick(out);
+    expect(fn).toHaveBeenCalledTimes(1);
+    out.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
   it('adds to ticket when stable', async () => {
     const onAdd = vi.fn();
     render(

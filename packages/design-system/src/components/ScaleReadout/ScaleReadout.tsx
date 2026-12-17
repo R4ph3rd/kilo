@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Badge, type Tone } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -28,6 +29,11 @@ export interface ScaleReadoutProps extends CommonProps {
   onAdd?: () => void;
   /** Action button text (French default). */
   actionLabel?: string;
+  /**
+   * Double-click on the weight value (typed-weight entry on trial stores). When set the value
+   * becomes focusable (role button, tabIndex 0) and Enter triggers it too; unset: not focusable.
+   */
+  onWeightDoubleClick?: () => void;
 }
 
 const GRAMS_PER_KG = 1000;
@@ -70,6 +76,7 @@ export function ScaleReadout({
   stable = true,
   onAdd,
   actionLabel = 'Ajouter au ticket',
+  onWeightDoubleClick,
   className,
   id,
   'data-testid': testId,
@@ -95,7 +102,17 @@ export function ScaleReadout({
           {view.badge}
         </Badge>
       </div>
-      <output className="display-xl">
+      <output
+        className="display-xl"
+        {...(onWeightDoubleClick && {
+          role: 'button',
+          tabIndex: 0,
+          onDoubleClick: onWeightDoubleClick,
+          onKeyDown: (e: KeyboardEvent<HTMLOutputElement>) => {
+            if (e.key === 'Enter') onWeightDoubleClick();
+          },
+        })}
+      >
         {st === 'disconnected' ? '—' : shown}
         <small> kg</small>
       </output>

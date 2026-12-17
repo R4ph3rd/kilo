@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { Grid } from '../Grid/Grid';
 import { ProductTile } from './ProductTile';
 
 const meta = {
@@ -41,4 +42,36 @@ export const DynamicWithReasonLabel: Story = {
     reason: 'top',
     reasonLabel: 'Top de la semaine',
   },
+};
+
+const FLUID_TILES = [
+  'Lentilles vertes',
+  'Clémentines',
+  'Tomates',
+  'Flocons d’avoine',
+  'Courge',
+  'Riz',
+  'Pommes',
+  'Amandes',
+];
+function FluidGrid({ width }: { width: number }) {
+  return (
+    <div style={{ width, maxWidth: '100%' }}>
+      <Grid min="size-tile-w" gap={3}>
+        {FLUID_TILES.map((name) => (
+          <ProductTile key={name} name={name} price={4_200_000} fluid />
+        ))}
+      </Grid>
+    </div>
+  );
+}
+/** Fluid tiles in `Grid min="size-tile-w"` at 1280 px: columns stretch to fill, no overlap. */
+export const FluidGrid1280: Story = {
+  args: { name: 'Grille', price: 0 },
+  render: () => <FluidGrid width={1280} />,
+};
+/** Same grid at 1024 px. */
+export const FluidGrid1024: Story = {
+  args: { name: 'Grille', price: 0 },
+  render: () => <FluidGrid width={1024} />,
 };

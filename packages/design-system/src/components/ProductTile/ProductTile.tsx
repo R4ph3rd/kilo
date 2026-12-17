@@ -24,6 +24,8 @@ export interface ProductTileProps extends CommonProps {
   stock?: StockLevel;
   pinned?: boolean;
   selected?: boolean;
+  /** Fill 100 % of the grid cell (min width `size-tile-w`, height unchanged). Use inside `Grid min="size-tile-w"`. */
+  fluid?: boolean;
   onAdd?: () => void;
 }
 
@@ -38,6 +40,7 @@ export function ProductTile({
   stock = 'ok',
   pinned,
   selected,
+  fluid,
   onAdd,
   className,
   id,
@@ -51,6 +54,7 @@ export function ProductTile({
         'kl-cat-' + category,
         stock === 'out' && 'is-out',
         selected && 'is-selected',
+        fluid && 'kl-tile--fluid',
         className,
       )}
       id={id}
