@@ -26,7 +26,7 @@ import type { Signer } from '@kilo/core';
 import { ServicesProvider, useKiloQuery, useServices } from './app/services';
 import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
-import { canOpen, isMobileDeviceId } from './app/access';
+import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
 import { StorageError } from './features/auth/StorageError';
 import { ManagementScreen } from './features/management/ManagementScreen';
@@ -61,7 +61,7 @@ const ICONS: Record<Route, IconName> = {
 function Section({ route }: { route: Route }) {
   const t = useT();
   const { session, identity } = useServices();
-  const mobile = isMobileDeviceId(identity?.deviceId);
+  const mobile = isMobileIdentity(identity);
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   if (!session.user || !canOpen(session.user.role, route, mobile)) {
     return (
@@ -103,7 +103,7 @@ function Shell() {
   const route = useRoute();
   const sync = useSync();
   const { session, kilo, drafts, reportError, identity, unpair } = useServices();
-  const mobile = isMobileDeviceId(identity?.deviceId);
+  const mobile = isMobileIdentity(identity);
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   const { printing, ticket } = usePrint();
   useTheme();

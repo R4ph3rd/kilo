@@ -30,6 +30,16 @@ export function isMobileDeviceId(deviceId: string | null | undefined): boolean {
   return typeof deviceId === 'string' && deviceId.startsWith(MOBILE_DEVICE_PREFIX);
 }
 
+/** Mobile device: `role === 'mobile'`; the id prefix only covers identities stored before roles. */
+export function isMobileIdentity(
+  identity: { deviceId: string; role?: string } | null | undefined,
+): boolean {
+  if (!identity) return false;
+  return identity.role !== undefined
+    ? identity.role === 'mobile'
+    : isMobileDeviceId(identity.deviceId);
+}
+
 /** User of a mobile device: no PIN, the device token is the credential. */
 export function mobileUser(deviceId: string): User {
   return { id: deviceId, name: 'Mobile', role: 'receiver' };

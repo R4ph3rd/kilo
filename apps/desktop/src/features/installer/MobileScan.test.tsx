@@ -1,15 +1,20 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { SyncFetch } from '@kilo/db';
+import { MemoryEventStore, type SyncFetch } from '@kilo/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { canOpen, homeRoute, isMobileDeviceId } from '../../app/access';
+import { canOpen, homeRoute, isMobileDeviceId, isMobileIdentity } from '../../app/access';
 import { ROUTES } from '../../app/router';
 import { t } from '../../i18n';
 import { makeStore } from '../../test/helpers';
 
 const URL_OK = 'https://sync.example.test';
 const QR = `kilo-setup:1?url=${encodeURIComponent(URL_OK)}&code=ABCD2345&store=store-1`;
-const GRANT = { storeId: 'store-1', deviceId: 'mobile-abc', token: 'mobile-token' };
+const GRANT = {
+  storeId: 'store-1',
+  deviceId: 'mobile-abc',
+  token: 'mobile-token',
+  role: 'mobile',
+};
 const win = window as unknown as Record<string, unknown>;
 
 function fakeFetch(respond: () => { status: number; json?: unknown } | Error) {
@@ -24,9 +29,9 @@ function fakeFetch(respond: () => { status: number; json?: unknown } | Error) {
   return fn;
 }
 
-function openFirstRun(fetch: SyncFetch) {
+function openFirstRun(fetch: SyncFetch, store: MemoryEventStore = makeStore()) {
   window.location.hash = '#/sale';
-  return render(<App store={makeStore()} fetch={fetch} requireIdentityChoice />);
+  return render(<App store={store} fetch={fetch} requireIdentityChoice />);
 }
 
 async function paste(text: string) {
@@ -58,7 +63,69 @@ describe('mobile access rule', () => {
   });
 });
 
+describe('mobile detection', () => {
+  it('uses the role, and the prefix only without a role', () => {
+    expect(isMobileIdentity({ deviceId: 'x-1', role: 'mobile' })).toBe(true);
+    expect(isMobileIdentity({ deviceId: 'mobile-1', role: 'register' })).toBe(false);
+    expect(isMobileIdentity({ deviceId: 'mobile-1' })).toBe(true);
+    expect(isMobileIdentity({ deviceId: 'register-1' })).toBe(false);
+    expect(isMobileIdentity(null)).toBe(false);
+  });
+
+  it('treats a stored identity without role as mobile by prefix', async () => {
+    localStorage.setItem(
+      'kilo.sync',
+      JSON.stringify({ url: URL_OK, storeId: 'store-1', deviceId: 'mobile-old', token: 't' }),
+    );
+    window.location.hash = '#/sale';
+    render(
+      <App store={makeStore()} fetch={fakeFetch(() => new Error('down'))} requireIdentityChoice />,
+    );
+    await waitFor(() => expect(window.location.hash).toBe('#/reception'));
+  });
+
+  it('treats a role-mobile device with any id as mobile', async () => {
+    localStorage.setItem(
+      'kilo.sync',
+      JSON.stringify({
+        url: URL_OK,
+        storeId: 'store-1',
+        deviceId: 'phone-1',
+        token: 't',
+        role: 'mobile',
+      }),
+    );
+    window.location.hash = '#/sale';
+    render(
+      <App store={makeStore()} fetch={fakeFetch(() => new Error('down'))} requireIdentityChoice />,
+    );
+    await waitFor(() => expect(window.location.hash).toBe('#/reception'));
+  });
+});
+
 describe('mobile first run', () => {
+  it('logout keeps the device id and a new code re-pairs the same device', async () => {
+    const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
+    // The store already holds events written under this mobile identity.
+    const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'mobile-abc' });
+    openFirstRun(fetch, store);
+    await paste(QR);
+    fireEvent.click(await screen.findByRole('button', { name: t('auth.logout') }));
+    expect(await screen.findByTestId('mobile-scan')).toBeInTheDocument();
+    expect((await store.all()).length).toBeGreaterThan(0);
+    expect(localStorage.getItem('kilo.mobileDeviceId')).toBe('mobile-abc');
+    await paste(QR.replace('ABCD2345', 'EFGH6789'));
+    expect(await screen.findByRole('button', { name: t('auth.logout') })).toBeInTheDocument();
+    expect(JSON.parse(fetch.calls.filter((c) => c.url.endsWith('/pair'))[1]?.body ?? '{}')).toEqual(
+      {
+        code: 'EFGH6789',
+        deviceId: 'mobile-abc',
+      },
+    );
+    expect(screen.queryByText(t('installer.mobile.error.foreign'))).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kilo.sync')!).deviceId).toBe('mobile-abc');
+  });
+
   it('is not offered outside the mobile app', async () => {
     delete win['Capacitor'];
     openFirstRun(fakeFetch(() => ({ status: 200, json: GRANT })));
@@ -168,5 +235,28 @@ describe('mobile first run', () => {
     fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
     expect(await screen.findByText(t('installer.mobile.error.camera'))).toBeInTheDocument();
     expect(screen.getByLabelText(t('installer.mobile.paste'))).toBeInTheDocument();
+  });
+
+  it('shows the camera through CameraPreview and stops the tracks on cancel and on unmount', async () => {
+    const stop = vi.fn();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop }] })) },
+    });
+    win['BarcodeDetector'] = class {
+      async detect() {
+        return [];
+      }
+    };
+    window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+    const view = openFirstRun(fakeFetch(() => ({ status: 200, json: GRANT })));
+    fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
+    expect(await screen.findByLabelText(t('installer.mobile.camera'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: t('installer.mobile.stop') }));
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
+    await screen.findByLabelText(t('installer.mobile.camera'));
+    view.unmount();
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
   });
 });

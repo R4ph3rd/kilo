@@ -1,10 +1,12 @@
-import { newId } from '@kilo/core';
+import { newId, type DeviceRole } from '@kilo/core';
 import type { KiloIdb } from '@kilo/db';
 
 /** Who this device is in the event log. Written on every event; never re-labelled afterwards. */
 export interface DeviceIdentity {
   storeId: string;
   deviceId: string;
+  /** Role granted at pairing (K-PLT-105). Absent on identities stored before it. */
+  role?: DeviceRole;
 }
 
 /**
@@ -20,12 +22,31 @@ export interface SyncSettings extends DeviceIdentity {
 export const SYNC_KEY = 'kilo.sync';
 export const IDENTITY_KEY = 'kilo.identity';
 /** Pre-pairing installs: a random device id under the shared store id. */
+/** Device id of a mobile device, kept after « Se déconnecter » so a new QR re-pairs the same device. */
+export const MOBILE_DEVICE_KEY = 'kilo.mobileDeviceId';
 export const LEGACY_DEVICE_KEY = 'kilo.deviceId';
 export const LEGACY_STORE_ID = 'store-local';
 
 export const EMPTY_SYNC: SyncSettings = { url: '', token: '', storeId: '', deviceId: '' };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const roleOf = (v: unknown): { role?: DeviceRole } =>
+  v === 'register' || v === 'mobile' || v === 'manager' ? { role: v } : {};
+
+export function loadMobileDeviceId(): string | null {
+  try {
+    return localStorage.getItem(MOBILE_DEVICE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+export function saveMobileDeviceId(id: string): void {
+  try {
+    localStorage.setItem(MOBILE_DEVICE_KEY, id);
+  } catch {
+    // no storage
+  }
+}
 
 function read(key: string): Record<string, unknown> | null {
   try {
@@ -53,16 +74,18 @@ export function loadSync(): SyncSettings | null {
     storeId: str(raw?.storeId),
     deviceId: str(raw?.deviceId),
   };
-  return s.url && s.token && s.storeId && s.deviceId ? s : null;
+  return s.url && s.token && s.storeId && s.deviceId ? { ...s, ...roleOf(raw?.role) } : null;
 }
 
 /** The identity events are written under, or null when the device never chose one. */
 export function loadIdentity(): DeviceIdentity | null {
   const paired = loadSync();
-  if (paired) return { storeId: paired.storeId, deviceId: paired.deviceId };
+  if (paired) {
+    return { storeId: paired.storeId, deviceId: paired.deviceId, ...roleOf(paired.role) };
+  }
   const own = read(IDENTITY_KEY);
   if (str(own?.storeId) && str(own?.deviceId)) {
-    return { storeId: str(own?.storeId), deviceId: str(own?.deviceId) };
+    return { storeId: str(own?.storeId), deviceId: str(own?.deviceId), ...roleOf(own?.role) };
   }
   try {
     const legacy = localStorage.getItem(LEGACY_DEVICE_KEY);
@@ -75,7 +98,11 @@ export function loadIdentity(): DeviceIdentity | null {
 
 export const saveSync = (s: SyncSettings): void => write(SYNC_KEY, s);
 export const saveIdentity = (i: DeviceIdentity): void =>
-  write(IDENTITY_KEY, { storeId: i.storeId, deviceId: i.deviceId });
+  write(IDENTITY_KEY, {
+    storeId: i.storeId,
+    deviceId: i.deviceId,
+    ...(i.role ? { role: i.role } : {}),
+  });
 export function clearSync(): void {
   try {
     localStorage.removeItem(SYNC_KEY);
@@ -114,7 +141,7 @@ export function idbIdentityStore(db: KiloIdb): IdentityStore {
         const raw = JSON.parse((await db.get('meta', IDENTITY_META_KEY)) ?? 'null') as unknown;
         const o = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : null;
         return str(o?.storeId) && str(o?.deviceId)
-          ? { storeId: str(o?.storeId), deviceId: str(o?.deviceId) }
+          ? { storeId: str(o?.storeId), deviceId: str(o?.deviceId), ...roleOf(o?.role) }
           : null;
       } catch {
         return null;
@@ -123,7 +150,11 @@ export function idbIdentityStore(db: KiloIdb): IdentityStore {
     save: async (i) => {
       await db.put(
         'meta',
-        JSON.stringify({ storeId: i.storeId, deviceId: i.deviceId }),
+        JSON.stringify({
+          storeId: i.storeId,
+          deviceId: i.deviceId,
+          ...(i.role ? { role: i.role } : {}),
+        }),
         IDENTITY_META_KEY,
       );
     },
