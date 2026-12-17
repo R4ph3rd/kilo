@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { Button } from '../Button/Button';
 import { TicketLine } from './TicketLine';
 
 const meta = {
@@ -35,28 +34,25 @@ export const BulkWithTareAndOrigin: Story = {
     origin: 'France',
   },
 };
-export const Selected: Story = {
+export const NameOnly: Story = {
   args: {
-    name: 'Lentilles vertes',
-    detail: '0,742 kg × 6,30 €/kg',
-    total: 4_670_000,
-    onSelect: () => {},
-    selected: true,
-    actions: (
-      <>
-        <Button variant="secondary" icon="percent">
-          Remise ligne
-        </Button>
-        <Button variant="secondary" icon="trash">
-          Annuler la ligne
-        </Button>
-      </>
-    ),
+    compact: true,
+    name: 'Abricots',
+    detail: '3,000 kg × 12,00 €/kg',
+    tare: '0,000',
+    net: '3,000',
+    origin: 'Italie',
+    quantity: '3,000 kg',
+    total: 36_000_000,
   },
 };
-export const Selectable: Story = {
-  args: { ...Selected.args, selected: false },
+export const SwipeActions: Story = {
+  args: { ...Active.args, actions: { onDiscount: () => {}, onRemove: () => {} } },
+  parameters: {
+    docs: { description: { story: 'Drag the line to the left, or focus it and press ArrowLeft.' } },
+  },
 };
+export const SwipeOpen: Story = { args: { ...SwipeActions.args, open: true } };
 export const WithStockCheckMarker: Story = {
   args: { ...Active.args, marker: 'Contrôle de stock' },
 };
