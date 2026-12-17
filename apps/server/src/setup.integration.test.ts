@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -201,6 +201,115 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
     expect(r.statusCode).toBe(400);
     expect(r.json().reason).toContain('role inspection failed');
     expect((await app.inject({ url: '/setup/status' })).json().configured).toBe(false);
+  });
+
+  it('archives existing data by renaming (nothing dropped), then a fresh install works', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    const n = {
+      database: `kilo_a_${sfx}`,
+      ownerRole: `kilo_ao_${sfx}`,
+      appRole: `kilo_aa_${sfx}`,
+    };
+    const stamp = '20261217_1030';
+    const archived = {
+      database: `${n.database}_archive_${stamp}`,
+      ownerRole: `${n.ownerRole}_archive_${stamp}`,
+      appRole: `${n.appRole}_archive_${stamp}`,
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const configPath = join(dir, 'kilo-server.json');
+    const mk = () => {
+      const repository = switchableRepository(new MemoryServerEventRepository());
+      const setup = new SetupController({
+        configPath,
+        configured: false,
+        repository,
+        version: 't',
+        port: 3000,
+        token: 'tok',
+        now: () => Date.UTC(2026, 11, 17, 10, 30, 15),
+      });
+      return { setup, app: buildApp({ repository, setup }) };
+    };
+    const post = (a: ReturnType<typeof mk>['app'], url: string, payload: object) =>
+      a.inject({ method: 'POST', url, headers: { authorization: 'Bearer tok' }, payload });
+    const first = mk();
+    const plan1 = (
+      await post(first.app, '/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...n })
+    ).json();
+    const ap1 = await post(first.app, '/setup/apply', { plan: plan1, adminUrl: ADMIN_URL });
+    expect(ap1.statusCode, ap1.body).toBe(200);
+    // Put an event in the old database, as the owner.
+    const ownerUrl = new URL(ADMIN_URL!);
+    ownerUrl.username = n.ownerRole;
+    ownerUrl.password = plan1.ownerPassword;
+    ownerUrl.pathname = `/${n.database}`;
+    const before = new pg.Client({ connectionString: ownerUrl.toString() });
+    await before.connect();
+    const count = async (c: pg.Client) =>
+      Number((await c.query('SELECT count(*) AS c FROM events')).rows[0].c);
+    const eventsBefore = await count(before);
+    await before.end();
+    await writeFile(configPath, '{}');
+
+    // Fresh controller (setup mode), archive.
+    const second = mk();
+    const bad = await second.app.inject({
+      method: 'POST',
+      url: '/setup/archive-existing',
+      payload: { adminUrl: ADMIN_URL, ...n },
+    });
+    expect(bad.statusCode).toBe(401);
+    const res = await post(second.app, '/setup/archive-existing', { adminUrl: ADMIN_URL, ...n });
+    expect(res.statusCode, res.body).toBe(200);
+    const out = res.json();
+    expect(out.stamp).toBe(stamp);
+    expect(out.database).toEqual({ from: n.database, to: archived.database });
+    expect(out.roles.map((r: { to: string }) => r.to).sort()).toEqual(
+      [archived.appRole, archived.ownerRole].sort(),
+    );
+    expect(out.config.to).toBe(`${configPath}.archive-${stamp}`);
+    await expect(stat(configPath)).rejects.toThrow();
+    await stat(out.config.to);
+
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const has = async (sql: string, v: string) => (await admin.query(sql, [v])).rowCount! > 0;
+    expect(await has('SELECT 1 FROM pg_database WHERE datname = $1', n.database)).toBe(false);
+    expect(await has('SELECT 1 FROM pg_database WHERE datname = $1', archived.database)).toBe(true);
+    expect(await has('SELECT 1 FROM pg_roles WHERE rolname = $1', n.ownerRole)).toBe(false);
+    const arch = await admin.query('SELECT rolcanlogin FROM pg_roles WHERE rolname = $1', [
+      archived.ownerRole,
+    ]);
+    expect(arch.rows[0].rolcanlogin).toBe(false);
+    // The archived database still holds its events.
+    const url = new URL(ADMIN_URL!);
+    url.pathname = `/${archived.database}`;
+    const old = new pg.Client({ connectionString: url.toString() });
+    await old.connect();
+    expect(await count(old)).toBe(eventsBefore);
+    await old.end();
+    await admin.end();
+
+    // Fresh install under the usual names works and starts empty.
+    const plan2 = (
+      await post(second.app, '/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...n })
+    ).json();
+    const ap2 = await post(second.app, '/setup/apply', { plan: plan2, adminUrl: ADMIN_URL });
+    expect(ap2.statusCode, ap2.body).toBe(200);
+    // Cleanup of this test's throwaway objects.
+    const c = new pg.Client({ connectionString: ADMIN_URL });
+    await c.connect();
+    for (const d of [n.database, archived.database]) {
+      await c.query(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`);
+    }
+    for (const r of [n.appRole, n.ownerRole, archived.appRole, archived.ownerRole]) {
+      if ((await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [r])).rowCount === 0)
+        continue;
+      await c.query(`DROP OWNED BY ${r}`);
+      await c.query(`DROP ROLE ${r}`);
+    }
+    await c.end();
   });
 
   it('applies nothing outside the target database', async () => {

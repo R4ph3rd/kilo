@@ -149,6 +149,33 @@ export interface SetupApplyResult {
   configPath: string;
 }
 
+/**
+ * `POST /setup/archive-existing` body (K-PLT-123, « Repartir de zéro »): the administrator
+ * connection and the names the install would use. Nothing is dropped: see `SetupArchiveResult`.
+ */
+export interface SetupArchiveRequest {
+  adminUrl: string;
+  database?: string;
+  ownerRole?: string;
+  appRole?: string;
+}
+
+/** One renamed object. */
+export interface SetupArchivedItem {
+  from: string;
+  to: string;
+}
+
+/** 200 of `/setup/archive-existing`: what was renamed (empty arrays and nulls when nothing existed). */
+export interface SetupArchiveResult {
+  /** `YYYYMMDD_HHMM` (UTC) appended to every archived name. */
+  stamp: string;
+  database: SetupArchivedItem | null;
+  /** Renamed with NOLOGIN, password cleared by PostgreSQL. */
+  roles: SetupArchivedItem[];
+  config: SetupArchivedItem | null;
+}
+
 /** Non-2xx of `/setup/*`. */
 export interface SetupError {
   error:

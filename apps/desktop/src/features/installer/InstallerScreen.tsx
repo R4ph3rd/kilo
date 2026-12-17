@@ -6,11 +6,13 @@ import type {
   SetupStepResult,
 } from '@kilo/core';
 import {
+  ActionFeedback,
   AuditCheckRow,
   AuditList,
   Banner,
   Button,
   Checkbox,
+  Dialog,
   Inline,
   Panel,
   ProvisionalNotice,
@@ -117,6 +119,9 @@ export function InstallerScreen({
 
   const [precheck, setPrecheck] = useState<SetupPrecheckResult | null>(null);
   const [warnConfirmed, setWarnConfirmed] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveFeedback, setArchiveFeedback] = useState('');
 
   const [mode, setMode] = useState<'recommended' | 'custom'>('recommended');
   const [appUrl, setAppUrl] = useState('');
@@ -177,6 +182,25 @@ export function InstallerScreen({
       setBusy(false);
     }
   }, [api, host, port, adminUser, adminPassword]);
+
+  /** « Repartir de zéro »: archives (renames) what exists, then checks again. */
+  const runArchive = async () => {
+    setConfirmArchive(false);
+    setBusy(true);
+    setError(null);
+    setArchiveError(null);
+    try {
+      const r = await api().archiveExisting({ adminUrl: adminUrl() });
+      const n = (r.database ? 1 : 0) + r.roles.length + (r.config ? 1 : 0);
+      setArchiveFeedback(t('installer.archive.done', { n }));
+      setBusy(false);
+      await runPrecheck();
+    } catch (e) {
+      setArchiveError(errorText(asError(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const loadRecommendedPlan = useCallback(async () => {
     setBusy(true);
@@ -274,6 +298,13 @@ export function InstallerScreen({
     /^\d{1,5}$/.test(port.trim()) &&
     Number(port) >= 1 &&
     Number(port) <= 65535;
+  const existingFound =
+    precheck?.items.some(
+      (i) =>
+        (i.id === 'databaseExists' || i.id === 'ownerRoleExists' || i.id === 'appRoleExists') &&
+        i.details.exists === true &&
+        i.level !== 'fail',
+    ) ?? false;
   const hasWarn = precheck?.items.some((i) => i.level === 'warn') ?? false;
   const checksPass = precheck !== null && precheck.ok && (!hasWarn || warnConfirmed);
 
@@ -430,6 +461,45 @@ export function InstallerScreen({
                 {t('installer.checks.rerun')}
               </Button>
             </Inline>
+            {existingFound && (
+              <Stack gap={2}>
+                <small className="caption">{t('installer.archive.found')}</small>
+                <Inline justify="start">
+                  <Button
+                    variant="secondary"
+                    icon="box"
+                    disabled={busy}
+                    onClick={() => setConfirmArchive(true)}
+                  >
+                    {t('installer.archive.button')}
+                  </Button>
+                </Inline>
+                <ProvisionalNotice
+                  title={t('installer.provisional.title')}
+                  tag={t('installer.provisional.tag')}
+                >
+                  {t('installer.archive.provisional')}
+                </ProvisionalNotice>
+              </Stack>
+            )}
+            <ActionFeedback message={archiveFeedback} onDismiss={() => setArchiveFeedback('')} />
+            {archiveError && <Banner tone="danger" title={archiveError} />}
+            {confirmArchive && (
+              <Dialog
+                title={t('installer.archive.confirmTitle')}
+                confirmLabel={t('installer.archive.confirm')}
+                cancelLabel={t('installer.archive.cancel')}
+                danger
+                onConfirm={() => void runArchive()}
+                onCancel={() => setConfirmArchive(false)}
+              >
+                <Stack gap={2}>
+                  <small className="caption">{t('installer.archive.explain')}</small>
+                  <small className="caption">{t('installer.archive.where')}</small>
+                  <small className="caption">{t('installer.archive.restore')}</small>
+                </Stack>
+              </Dialog>
+            )}
             {nav('database', {
               label: t('installer.next'),
               disabled: !checksPass,
