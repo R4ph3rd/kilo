@@ -82,7 +82,11 @@ export type {
   ProductTileProps,
 } from './components/ProductTile/ProductTile';
 export { TicketLine } from './components/TicketLine/TicketLine';
-export type { TicketLineProps } from './components/TicketLine/TicketLine';
+export type {
+  TicketLineActions,
+  TicketLineLabels,
+  TicketLineProps,
+} from './components/TicketLine/TicketLine';
 export { TicketPanel } from './components/TicketPanel/TicketPanel';
 export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel/TicketPanel';
 export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
