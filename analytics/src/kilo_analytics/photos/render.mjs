@@ -43,4 +43,4 @@ if (sheetPath) {
   await p2.screenshot({ path: sheetPath, fullPage: true });
 }
 await browser.close();
-writeFileSync(join(outDir, '.render-report.json'), JSON.stringify(results));
+// report printed above

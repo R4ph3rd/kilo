@@ -101,7 +101,7 @@ SPECS: list[dict] = [
     _produce("basilic", "Basilic", "herb", [[120, 50, 30]], 28, "list", lst=[_l("herb", 420, 430, 52, type="basil"), _l("herb", 450, 520, 44, type="basil")]),
     _produce("menthe", "Menthe", "herb", [[130, 45, 32]], 28, "list", lst=[_l("herb", 420, 430, 52, type="mint"), _l("herb", 450, 520, 44, type="mint")]),
     _produce("persil", "Persil et coriandre", "herb", [[118, 48, 30]], 28, "list", lst=[_l("herb", 420, 430, 52, type="parsley"), _l("herb", 450, 520, 44, type="cilantro")]),
-    _produce("ciboulette", "Ciboulette", "herb", [[108, 48, 34]], 28, "list", lst=[_l("herb", 400, 400, 38, type="chive"), _l("herb", 430, 500, 32, type="chive")]),
+    _produce("ciboulette", "Ciboulette", "herb", [[100, 58, 44]], 28, "list", lst=[_l("herb", 395, 345, 50, type="chive"), _l("herb", 430, 500, 32, type="chive")]),
 ]
 
 
@@ -195,8 +195,72 @@ SPECS += [
     _pack("houmous", "Houmous", "dip", sub="250 g", band=[30, 55, 40], accent=[48, 60, 80], motif=[40, 60, 62], noleaf=True),
 ]
 
-SURFACES = ["wood", "darkwood", "linen", "wood", "palewood", "wood"]
-WALLS = [[32, 10, 74], [38, 12, 70], [28, 8, 76], [200, 6, 74], [20, 10, 72]]
+
+# ---- second pass (framing): bigger subjects, heaps and bunches, centred -------------------------------------------
+import random as _random
+
+
+def _scatter(item, n, r, x0, x1, y0, y1, ang=(0, 0), seed=1, **o):
+    rng = _random.Random(seed)
+    pts = sorted(((rng.uniform(x0, x1), rng.uniform(y0, y1), rng.uniform(*ang)) for _ in range(n)), key=lambda p: p[1])
+    return [_l(item, round(x), round(y), r, ang=round(a, 2), **o) for x, y, a in pts]
+
+
+def _grid(item, xs, ys, r, ang=0.08, **o):
+    return [_l(item, x + (j % 2) * 24, y, r, ang=(ang if (i + j) % 2 else -ang), **o) for j, y in enumerate(ys) for i, x in enumerate(xs)]
+
+
+_OV = {
+    "cerise": dict(arr="list", list=[_l("cherry", 250 + c * 150 + (r % 2) * 40, 370 + r * 80, 34) for r in range(3) for c in range(3)]),
+    "figue": dict(arr="board", r=58, rows=[3, 4, 4], gap=2.15, rowStep=1.05),
+    "kiwi": dict(arr="board", r=50, rows=[3, 4, 4], gap=2.1, rowStep=1.0, extra=[_l("kiwi", 300, 520, 54, half=True), _l("kiwi", 500, 528, 54, half=True)]),
+    "melon": dict(arr="list", item="cantaloupe", list=[_l("cantaloupe", 290, 400, 128), _l("cantaloupe", 540, 470, 120, half=True), _l("cantaloupe", 470, 340, 90)]),
+    "pasteque": dict(arr="list", list=[_l("watermelon", 270, 420, 140), _l("watermelonSlice", 590, 410, 118), _l("watermelonSlice", 560, 520, 100)]),
+    "raisin-blanc": dict(arr="list", list=[_l("grapes", 400, 245, 27), _l("grapes", 265, 285, 27), _l("grapes", 535, 285, 27)]),
+    "raisin-noir": dict(arr="list", list=[_l("grapes", 400, 245, 27), _l("grapes", 265, 285, 27), _l("grapes", 535, 285, 27)]),
+    "ananas": dict(arr="list", list=[_l("pineapple", 400, 420, 74), _l("pineapple", 235, 480, 80), _l("pineapple", 565, 480, 80)]),
+    "avocat": dict(arr="list", list=[_l("avocado", 260, 380, 64), _l("avocado", 400, 360, 64, rot=0.3), _l("avocado", 540, 380, 64, rot=-0.3), _l("avocado", 190, 500, 66, rot=0.4), _l("avocado", 340, 500, 66, half=True, rot=-0.2), _l("avocado", 480, 505, 66, rot=0.1), _l("avocado", 620, 500, 62, half=True, rot=0.3)]),
+    "banane": dict(arr="list", list=[_l("banana", 230, 245, 64, n=5)]),
+    "grenade": dict(arr="board", r=62, rows=[3, 4, 3], gap=2.15, rowStep=1.05, extra=[_l("pomegranate", 400, 530, 66, half=True)]),
+    "papaye": dict(arr="board", r=82, rows=[2, 3], gap=2.0, rowStep=1.1, item="pear"),
+    "shiitake": dict(arr="board", r=62, rows=[3, 4, 3], gap=2.1, rowStep=1.0),
+    "aubergine": dict(arr="list", list=_grid("eggplant", [150, 410], [320, 405, 490], 58)),
+    "brocoli": dict(arr="list", list=[_l("cauli", 400, 320, 84, broc=True), _l("cauli", 270, 440, 96, broc=True), _l("cauli", 530, 450, 96, broc=True)]),
+    "carotte": dict(arr="list", list=[_l("carrot", 200 + (i % 2) * 20, 262 + i * 44, 38, ang=0.06 - i * 0.03, greens=(i < 4)) for i in range(7)]),
+    "chou-fleur": dict(arr="list", list=[_l("cauli", 400, 340, 96), _l("cauli", 270, 450, 112), _l("cauli", 530, 460, 108)]),
+    "concombre": dict(arr="list", list=_grid("cucumber", [150, 410], [320, 405, 490], 46)),
+    "courge": dict(arr="list", list=[_l("squash", 300, 420, 112), _l("squash", 560, 360, 72, round=True, pal=[[24, 75, 48]]), _l("squash", 560, 480, 76, round=True, pal=[[34, 70, 52]])]),
+    "courgette": dict(arr="list", list=_grid("courgette", [150, 410], [320, 405, 490], 46)),
+    "celeri": dict(arr="list", list=[_l("celery", 215, 330, 50), _l("celery", 230, 430, 50), _l("celery", 200, 520, 50)]),
+    "fenouil": dict(arr="list", list=[_l("fennel", 400, 410, 82), _l("fennel", 240, 480, 86), _l("fennel", 560, 480, 86)]),
+    "haricots-verts": dict(arr="list", list=_scatter("bean", 24, 40, 150, 520, 280, 520, (-0.6, 0.6), seed=4)),
+    "poireau": dict(arr="list", list=[_l("leek", 140 + i * 12, 290 + i * 70, 44, ang=-0.12) for i in range(4)]),
+    "tomate-grappe": dict(arr="list", list=[_l("tomatoVine", 400, 330, 58), _l("tomatoVine", 400, 470, 56)]),
+    "epinards-roquette": dict(arr="list", list=[_l("herb", 395, 345, 50, type="spinach"), _l("herb", 405, 450, 48, type="rocket")]),
+    "salade": dict(arr="list", list=[_l("salad", 280, 400, 120), _l("salad", 520, 430, 140, pal=[[92, 52, 48]])]),
+    "basilic": dict(arr="list", list=[_l("herb", 395, 345, 50, type="basil"), _l("herb", 405, 450, 48, type="basil")]),
+    "menthe": dict(arr="list", list=[_l("herb", 395, 345, 50, type="mint"), _l("herb", 405, 450, 48, type="mint")]),
+    "persil": dict(arr="list", list=[_l("herb", 395, 345, 50, type="parsley"), _l("herb", 405, 450, 48, type="cilantro")]),
+    "ciboulette": dict(arr="list", list=[_l("herb", 395, 345, 50, type="chive"), _l("herb", 405, 450, 48, type="chive")]),
+    # lentils and split peas: bigger, lighter, distinct grains
+    "lentilles-vertes": dict(size=8.2, pal=[[78, 26, 46], [60, 32, 52], [92, 22, 40], [40, 34, 50]], popts={"gloss": 0.3, "mark": True, "edge": 0.22}),
+    "lentilles-corail": dict(size=7.6, popts={"gloss": 0.3, "mark": True, "edge": 0.2}),
+    "pois-casses": dict(size=7.4, pal=[[66, 60, 62], [58, 62, 56], [76, 55, 68]], popts={"gloss": 0.3, "edge": 0.22}),
+    "lentilles-blondes": dict(size=9.5, popts={"gloss": 0.3, "mark": True, "edge": 0.22}),
+    # neutral emblems
+    "huile-olive": dict(emblem="drop"), "huile-colza": dict(emblem="drop"), "vinaigre-balsamique": dict(emblem="drop"), "vinaigre-cidre": dict(emblem="drop"),
+    "sirop-erable": dict(emblem="drop"), "lait": dict(emblem="drop"), "savon-marseille": dict(emblem="bubbles"),
+    "lessive": dict(emblem="bubbles"), "liquide-vaisselle": dict(emblem="bubbles"), "eau-petillante": dict(emblem="bubbles"), "limonade": dict(emblem="bubbles"),
+    "yaourt": dict(emblem="leaf"), "fromage-blanc": dict(emblem="leaf"), "houmous": dict(emblem="leaf"), "miel": dict(emblem="leaf"),
+    "biscuits-sables": dict(emblem="leaf"), "cookies": dict(emblem="leaf"), "galettes-riz": dict(emblem="leaf"), "barres-cereales": dict(emblem="leaf"),
+    "pate-tartiner": dict(emblem="leaf"), "puree-amandes": dict(emblem="leaf"),
+}
+for _s in SPECS:
+    _s.update(_OV.get(_s["key"], {}))
+
+SURFACES = ["wood", "wood", "darkwood", "linen", "marble", "palewood", "wood", "slate", "linen"]
+WOODS = [[30, 30, 46], [26, 34, 36], [36, 24, 60], [20, 22, 40], [34, 38, 52]]
+WALLS = [[32, 10, 74], [38, 12, 70], [28, 8, 76], [200, 6, 74], [20, 10, 72], [100, 8, 72]]
 
 
 def finalize() -> list[dict]:
@@ -205,7 +269,12 @@ def finalize() -> list[dict]:
     for s in SPECS:
         s = dict(s)
         h = int(sha256(s["key"].encode()).hexdigest()[:8], 16)
-        s.setdefault("surface", SURFACES[h % len(SURFACES)] if s["kind"] != "produce" else ("wood" if h % 3 else "palewood"))
+        surf = s.get("surface") or SURFACES[h % len(SURFACES)]
+        if s["kind"] == "produce" and s["arr"] != "crate" and surf in ("linen", "marble", "slate"):
+            surf = "wood"  # the board prop is wood: keep a wooden table under it
+        s["surface"] = surf
+        if surf in ("wood", "palewood") and "tableCol" not in s:
+            s["tableCol"] = WOODS[(h >> 8) % len(WOODS)]
         s.setdefault("wall", WALLS[(h >> 4) % len(WALLS)])
         out.append(s)
     return out

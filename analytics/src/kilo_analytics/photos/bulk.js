@@ -4,7 +4,7 @@ const G = window.KP, TAU = Math.PI * 2;
 const PT = (G.particles = {});
 function shaded(c, col, rx, ry, path, o = {}) {
   const g = c.createLinearGradient(-rx * 0.7, -ry * 0.9, rx * 0.7, ry * 0.9); g.addColorStop(0, G.hsl(col, 0, 0, o.hl ?? 13)); g.addColorStop(0.5, G.hsl(col)); g.addColorStop(1, G.hsl(col, -2, 4, -15));
-  path(); c.fillStyle = g; c.fill(); c.lineWidth = 0.7; c.strokeStyle = G.hsl(col, 0, 0, -32, 0.55); c.stroke();
+  path(); c.fillStyle = g; c.fill(); c.lineWidth = 0.7; c.strokeStyle = G.hsl(col, 0, 0, -26, o.edge ?? 0.32); c.stroke();
   if (o.gloss) { c.fillStyle = `rgba(255,250,235,${o.gloss})`; c.beginPath(); c.ellipse(-rx * 0.3, -ry * 0.35, rx * 0.28, ry * 0.16, -0.5, 0, TAU); c.fill(); }
 }
 const el = (rx, ry) => (c) => () => { c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); };
@@ -142,7 +142,7 @@ function openContainer(spec, kind) {
   else { c.save(); c.fillStyle = 'rgba(0,0,0,0.0)'; c.restore(); label(c, cx, 440, 150, 70, spec.label || '', { bg: '#e8dcc2', fs: 20, rot: 0 }); }
 }
 G.scenes.bulk = function (spec) {
-  spec.cx = spec.cx ?? 330;
+  spec.cx = spec.cx ?? 330; G.ctx.save(); G.ctx.translate(400, 548); G.ctx.scale(1.1, 1.1); G.ctx.translate(-400, -548);
   if (spec.container === 'jar') jar(spec); else openContainer(spec, spec.container);
   // spill and scoop in front
   if (spec.spill !== false && spec.pt !== 'sticks') {
@@ -150,5 +150,6 @@ G.scenes.bulk = function (spec) {
     else { const c = G.ctx; table_spill(spec, 630, 520, 60, Math.round(40 / Math.max(1, spec.size / 7))); }
   }
   if (spec.sprig) { const c = G.ctx; spec.sprig(c); }
+  G.ctx.restore();
 };
 })();
