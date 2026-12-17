@@ -1,5 +1,5 @@
 import type { ZTotals } from '@kilo/core';
-import { Banner, DayClose, Dialog, Stack, TextField, Toast } from '@kilo/design-system';
+import { ActionFeedback, Banner, DayClose, Dialog, Stack, TextField } from '@kilo/design-system';
 import { businessDayAt, dayKey, KiloError, parisDay } from '@kilo/db';
 import { useEffect, useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
@@ -9,7 +9,6 @@ import { frDate, inputToMicros } from '../../lib/format';
 import { fmtBps } from './model';
 import { TillLocked } from './TillLocked';
 
-const TOAST_MS = 4000;
 /** How often the open screen checks whether the Paris date moved on (no busy loop). */
 const DAY_CHECK_MS = 30_000;
 
@@ -31,7 +30,7 @@ export function ClosingScreen() {
   const [counted, setCounted] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; key: number } | null>(null);
   const floatMicros = inputToMicros(float);
   // The Paris date drives the late and future flags: follow it while the screen stays open.
   const [today, setToday] = useState(() => parisDay(now()));
@@ -69,11 +68,6 @@ export function ClosingScreen() {
     },
     [floatMicros, device, today],
   );
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
   if (tillLocked) return <TillLocked />;
   if (!kilo || !data) return null;
 
@@ -86,7 +80,7 @@ export function ClosingScreen() {
       const r = await kilo.closeDay(counted, floatMicros, data.day);
       setConfirming(false);
       setError(null);
-      setToast(t('pos.z.done', { day: frDate(r.day) }));
+      setFeedback({ message: t('pos.z.done', { day: frDate(r.day) }), key: Date.now() });
     } catch (e) {
       setConfirming(false);
       // The backend's own message, except for its generic input error: that one means a future
@@ -102,7 +96,6 @@ export function ClosingScreen() {
   };
   return (
     <Stack gap={4}>
-      {toast && <Toast>{toast}</Toast>}
       {error && <Banner tone="danger" title={error} />}
       {data.future && <Banner tone="info" title={t('pos.z.next', { day: frDate(data.day) })} />}
       {data.late && !data.closed && (
@@ -138,6 +131,12 @@ export function ClosingScreen() {
               onCountedChange: (m: number) => setCounted(m),
               onClose: () => setConfirming(true),
             })}
+      />
+      <ActionFeedback
+        message={feedback?.message}
+        triggerKey={feedback?.key}
+        onDismiss={() => setFeedback(null)}
+        data-testid="closing-feedback"
       />
       {confirming && (
         <Dialog

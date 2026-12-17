@@ -184,6 +184,7 @@ export function PricesScreen() {
               id: i.product.id,
             }))}
             onRow={(r) => setProduct(String(r.id))}
+            rowLabel={(r) => t('pos.prices.row', { name: String(r.name) })}
           />
         </Stack>
       </Panel>

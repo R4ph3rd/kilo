@@ -214,6 +214,9 @@ export function RegisterScreen() {
               columns={columns()}
               rows={tableRows(rows)}
               onRow={(r) => setLotId(String(r.id))}
+              rowLabel={(r) =>
+                t('register.row', { product: String(r.product), lot: String(r.lot) })
+              }
             />
           )}
           {trace && <TracePanel kilo={kilo} trace={trace} onClose={() => setLotId(null)} />}
