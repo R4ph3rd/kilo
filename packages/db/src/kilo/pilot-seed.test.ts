@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fromBase64Url, SimulatedSigner, type Verifier } from '@kilo/core';
-import { addDays } from './dates.js';
+import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { loadPilotDataset, PilotMismatchError, type PilotDataset } from './pilot-seed.js';
+import { createQueries } from './queries.js';
+import { KiloState } from './state.js';
 import { makePos } from './test-util.js';
 
 const simVerifier = async (jwk: Record<string, unknown>): Promise<Verifier> =>
@@ -194,13 +196,10 @@ describe('loadPilotDataset guards', () => {
     expect(err).toBeInstanceOf(KiloError);
     expect(err.code).toBe('store_not_empty');
   });
-  it('refuses a base day that is not a Monday', async () => {
+  it('refuses a malformed base day', async () => {
     const { kilo, opts } = fresh();
     await expect(
-      loadPilotDataset(kilo, read('pilot_greengrocer.json'), {
-        ...opts,
-        baseDay: addDays(BASE_DAY, 1),
-      }),
+      loadPilotDataset(kilo, read('pilot_greengrocer.json'), { ...opts, baseDay: '23/11/2026' }),
     ).rejects.toMatchObject({ code: 'invalid_input' });
   });
   it('fails loudly on the first mismatch', async () => {
@@ -216,4 +215,56 @@ describe('loadPilotDataset guards', () => {
     expect(err).toBeInstanceOf(PilotMismatchError);
     expect(err.ref).toBe(ds.sales[0]!.ref);
   }, 120_000);
+});
+
+// K-PLT-095: offset 0 is today (any weekday), nothing in the future, day 0 open, grid computed.
+describe.each([
+  ['Wednesday 10:00 Paris', '2026-12-16T09:00:00.000Z', '2026-12-16'],
+  ['Monday 08:00 Paris', '2026-12-14T07:00:00.000Z', '2026-12-14'],
+])('loadPilotDataset on a %s', (_label, nowIso, today) => {
+  it.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])(
+    '%s lands on today',
+    async (file) => {
+      const ds = read(file);
+      const { kilo, store, opts } = fresh();
+      const r = await loadPilotDataset(kilo, ds, { setClock: opts.setClock, store, now: nowIso });
+      const events = await store.all();
+      // nothing dated after now, the log never goes backwards
+      for (const e of events) expect(e.at <= nowIso, `${e.type} ${e.at}`).toBe(true);
+      for (let i = 1; i < events.length; i++) expect(events[i]!.at >= events[i - 1]!.at).toBe(true);
+
+      const state = KiloState.rebuild(events);
+      const q = createQueries(state);
+      // today's tickets are listed and not closed
+      const day0 = ds.sales.filter((t) => t.day === 0).length;
+      expect(day0).toBeGreaterThan(0);
+      expect(q.salesOfDay(today).length).toBe(day0);
+      expect([...state.closures.values()].some((c) => JSON.stringify(c).includes(today))).toBe(
+        false,
+      );
+      expect(r.closures).toBe(ds.closes.length);
+      // 2 refunds, one on today's ticket
+      const day0Refunds = ds.refunds.filter((x) => x.day === 0);
+      expect(day0Refunds.length).toBe(2);
+      expect(r.refunds).toBe(ds.refunds.length);
+      let refundsToday = 0;
+      for (const [k, l] of state.refundsByDay)
+        if (k.endsWith(`|${today}`)) refundsToday += l.length;
+      expect(refundsToday).toBe(2);
+      // price reviews waiting
+      expect(q.pendingProposals().length).toBe(
+        (ds as unknown as { pending_price_reviews: unknown[] }).pending_price_reviews.length,
+      );
+      expect(r.pendingPriceReviews).toBeGreaterThanOrEqual(q.pendingProposals().length);
+      // dynamic grid: tiles, in stock (invariant 8)
+      const grid = state.gridState.current!;
+      expect(grid.payload.trigger).toBe('opening');
+      expect(grid.payload.tiles.length).toBeGreaterThan(0);
+      expect(r.gridTiles).toBe(grid.payload.tiles.length);
+      for (const t of grid.payload.tiles)
+        expect(state.stockByProduct.get(t.productId) ?? 0, t.productId).toBeGreaterThan(0);
+      expect(parisDay(grid.at)).toBe(today);
+    },
+    600_000,
+  );
 });

@@ -5,7 +5,7 @@
 import { STORE_SETTING_KEYS, type DlcKind, type DraftLine, type Id } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { createUser, listUsers } from '../users/users.js';
-import { addDays } from './dates.js';
+import { addDays, parisDay } from './dates.js';
 import type { Kilo } from './commands.js';
 import { KiloError } from './errors.js';
 import { TRIAL_STORE_KEY } from './state.js';
@@ -144,8 +144,16 @@ export interface PilotProgress {
 }
 
 export interface PilotLoadOptions {
-  /** A Monday, YYYY-MM-DD (Europe/Paris). Offset 0 of the dataset. */
-  baseDay: string;
+  /**
+   * K-PLT-095: the load instant, UTC ISO. Default: the real clock. Offset 0 of the dataset is its
+   * Europe/Paris date (any weekday) and no event is dated after it.
+   */
+  now?: string;
+  /**
+   * YYYY-MM-DD (Europe/Paris), any weekday. Offset 0 of the dataset. Default: the Paris date of
+   * `now`. Tests may pin it; event times are still clamped to `now`.
+   */
+  baseDay?: string;
   /**
    * Sets the injectable clock of `kilo` (the `clock` given to `createKilo`) to a UTC instant.
    * The loader moves it to every event time of the dataset; the caller restores it afterwards.
@@ -162,6 +170,10 @@ export interface PilotLoadResult {
   closures: number;
   deliveries: number;
   products: number;
+  /** Tiles of the dynamic grid computed after the replay (trigger `opening`). */
+  gridTiles: number;
+  /** Price proposals left pending (« Prix à valider »): nobody accepts them. */
+  pendingPriceReviews: number;
 }
 
 /** The app computed something different from the dataset: the first mismatch stops the load. */
@@ -207,10 +219,6 @@ function localToUtc(day: string, time: string): string {
   const guess = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), h, mi, s);
   const t1 = guess - parisOffsetMs(guess);
   return new Date(guess - parisOffsetMs(t1)).toISOString();
-}
-
-function isMonday(day: string): boolean {
-  return new Date(`${day}T00:00:00Z`).getUTCDay() === 1;
 }
 
 /* ------------------------------ validation ------------------------------ */
@@ -265,8 +273,13 @@ export async function loadPilotDataset(
   opts: PilotLoadOptions,
 ): Promise<PilotLoadResult> {
   checkShape(dataset);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.baseDay) || !isMonday(opts.baseDay))
-    bad('baseDay must be a Monday, YYYY-MM-DD');
+  const now = new Date(opts.now ?? Date.now());
+  if (Number.isNaN(now.getTime())) bad('now must be an ISO instant');
+  const nowIso = now.toISOString();
+  const baseDay = opts.baseDay ?? parisDay(nowIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDay)) bad('baseDay must be YYYY-MM-DD');
+  // Nothing is dated in the future: every event time is clamped to `now` (file order is kept).
+  const clamp = (iso: string): string => (iso > nowIso ? nowIso : iso);
 
   const s0 = await kilo.state();
   if (
@@ -286,8 +299,9 @@ export async function loadPilotDataset(
       'a pilot dataset loads only on a store without business events',
     );
 
-  const dayOf = (offset: number): string => addDays(opts.baseDay, offset);
-  const at = (offset: number, time: string): void => opts.setClock(localToUtc(dayOf(offset), time));
+  const dayOf = (offset: number): string => addDays(baseDay, offset);
+  const at = (offset: number, time: string): void =>
+    opts.setClock(clamp(localToUtc(dayOf(offset), time)));
   const first = (
     ds: { day: number; time: string }[],
     fallback: { day: number; time: string },
@@ -414,6 +428,8 @@ export async function loadPilotDataset(
     closures: 0,
     deliveries: 0,
     products: dataset.products.length,
+    gridTiles: 0,
+    pendingPriceReviews: proposalOf.size,
   };
 
   const steps: Step[] = [];
@@ -428,7 +444,7 @@ export async function loadPilotDataset(
         const delivery = await kilo.openDelivery({
           supplierId: sup,
           number: dl.number,
-          date: localToUtc(dayOf(dl.day), dl.time),
+          date: clamp(localToUtc(dayOf(dl.day), dl.time)),
         });
         for (const l of dl.lines) {
           const sp = spId.get(l.supplier_product);
@@ -594,13 +610,21 @@ export async function loadPilotDataset(
   );
   const total = indexed.length;
   let done = 0;
+  let lastClock = '';
   progress({ phase: 'replay', done, total });
   for (const { s } of indexed) {
     at(s.day, s.time);
+    lastClock = clamp(localToUtc(dayOf(s.day), s.time));
     await s.run();
     done++;
     if (done % 100 === 0 || done === total) progress({ phase: 'replay', done, total });
   }
+  // The dynamic zone is computed once at the opening, so the register shows it at first sight.
+  opts.setClock(nowIso > lastClock ? nowIso : lastClock);
+  const grid = await kilo.recomputeGrid('opening');
+  out.gridTiles = grid.payload.tiles.length;
+  // Proposals left open are the pending reviews (day 0 has no price entry on purpose).
+  out.pendingPriceReviews = proposalOf.size;
   progress({ phase: 'done', done, total });
   return out;
 }

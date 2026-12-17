@@ -8,7 +8,7 @@ import { CASHIER, makeRig, renderPos } from '../../test/pos';
 import { CLOCK, makeStore, renderApp, seedKilo } from '../../test/helpers';
 import { MANAGER } from '../../test/helpers';
 import { ServicesProvider, useServices } from '../../app/services';
-import { mondayOf, TrialDatasetPanel } from './TrialDatasetPanel';
+import { TrialDatasetPanel } from './TrialDatasetPanel';
 
 const fixtures = vi.hoisted(() => ({ fail: false, corrupt: false }));
 
@@ -47,12 +47,6 @@ beforeEach(() => {
 });
 
 describe('Réglages: pilot dataset', () => {
-  it('computes the Monday of the Paris week', () => {
-    expect(mondayOf('2026-01-05T09:00:00.000Z')).toBe('2026-01-05');
-    expect(mondayOf('2026-01-11T22:30:00.000Z')).toBe('2026-01-05');
-    expect(mondayOf('2026-01-11T23:30:00.000Z')).toBe('2026-01-12');
-  });
-
   it('is offered to a manager on an empty store, with the choice and the explanation', async () => {
     renderApp(makeStore(), 'settings');
     const panel = within(await screen.findByTestId('trial-panel'));
