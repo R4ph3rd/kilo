@@ -369,3 +369,44 @@ def test_dynamic_zone_fills_on_load_day(ds):
     assert sum(1 for r in items if float(r["stock_qty"]) > 0) >= 40  # plenty above the 18 slots
     assert any(t["reason"] == "new" for t in tiles), "a day-0 delivery should show as a new arrival"
     assert any(t["reason"] == "top" for t in tiles)
+
+
+# ---------------------------------------------------------------- storefront (K-ANA-010)
+KEYS = {"fruits", "legumes", "vrac-sucre", "vrac-sale", "epicerie", "boissons", "cremerie", "hygiene-maison", "autre"}
+
+
+def test_storefront_content(ds):
+    sf = ds["storefront"]
+    prods = {p["ref"]: p for p in ds["products"]}
+    assert {x["product"] for x in sf["products"]} == set(prods)
+    online = [x for x in sf["products"] if x["online"]]
+    assert abs(len(online) / len(prods) - 0.7) < 0.02
+    for x in sf["products"]:
+        if x["online"]:
+            assert x["description"] and x["description"].count(".") <= 2 and "{" not in x["description"]
+        else:
+            assert x["description"] is None and not x["featured"]
+    assert 6 <= sum(x["featured"] for x in sf["products"]) <= 10
+    assert set(sf["category_illustrations"]) == {p["category"] for p in prods.values()}
+    assert set(sf["category_illustrations"].values()) <= KEYS
+    assert len(sf["banners"]) == 3
+    offers = {o["ref"]: o for o in sf["offers"]}
+    assert 3 <= len(offers) <= 4
+    assert sorted(o["type"] for o in offers.values()).count("basket") == 2
+    assert {o["title"] for o in offers.values()} >= {"Panier de la semaine", "Panier petit-déj"}
+    on_refs = {x["product"] for x in online}
+    for o in offers.values():
+        assert o["illustration_key"] in KEYS and o["start_offset_days"] <= o["end_offset_days"]
+        if o["type"] == "basket":
+            assert len(o["items"]) >= 4 and {i["product"] for i in o["items"]} <= on_refs
+            assert 0 < o["price_ttc_micros"] < o["reference_total_ttc_micros"]
+            assert o["price_ttc_micros"] % ds["store"]["step_micros"] == 0
+        else:
+            assert 0 < o["discount_bps"] < 10000 and o["scope"]["categories"]
+    for b in sf["banners"]:
+        assert b["illustration_key"] in KEYS and b["start_offset_days"] <= b["end_offset_days"]
+        if b["target"]["type"] == "offer":
+            assert b["target"]["ref"] in offers
+    pk = sf["pickup"]
+    assert pk["address"] == ds["store"]["address"] and pk["instructions"] and pk["opening_hours"]
+    assert "image" not in json.dumps(sf).lower()
