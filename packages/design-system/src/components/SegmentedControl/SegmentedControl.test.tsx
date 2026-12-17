@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { fakeLayout } from '../../internal/slidingPillTest';
 import { SegmentedControl } from './SegmentedControl';
 
 const options = [
@@ -24,5 +25,28 @@ describe('SegmentedControl', () => {
   it('is controllable', () => {
     render(<SegmentedControl label="Mode" options={options} value="w" />);
     expect(screen.getByRole('button', { name: 'Poids' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  describe('sliding pill', () => {
+    it('is hidden without layout and keeps the plain active tab', () => {
+      const { container } = render(<SegmentedControl label="Mode" options={options} />);
+      expect(container.querySelector('.kl-slide__pill')).toHaveAttribute('aria-hidden', 'true');
+      expect(container.querySelector('.kl-seg')).not.toHaveAttribute('data-slide');
+    });
+    it('moves to the new active option and follows a resize', async () => {
+      const restore = fakeLayout();
+      const { container } = render(<SegmentedControl label="Mode" options={options} />);
+      const box = container.querySelector<HTMLElement>('.kl-seg')!;
+      expect(box).toHaveAttribute('data-slide');
+      expect(box.style.getPropertyValue('--kl-pill-x')).toBe('0px');
+      expect(box.style.getPropertyValue('--kl-pill-w')).toBe('100px');
+      await userEvent.click(screen.getByRole('button', { name: 'Poids' }));
+      expect(box.style.getPropertyValue('--kl-pill-x')).toBe('100px');
+      expect(box).toHaveAttribute('data-slide', 'on');
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(140);
+      window.dispatchEvent(new Event('resize'));
+      expect(box.style.getPropertyValue('--kl-pill-w')).toBe('140px');
+      restore();
+    });
   });
 });

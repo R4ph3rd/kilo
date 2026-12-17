@@ -88,8 +88,19 @@ export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel
 export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
 export { formatGrams } from './components/ScaleReadout/ScaleReadout';
 export type { ScaleReadoutProps, ScaleState } from './components/ScaleReadout/ScaleReadout';
-export { TarePicker } from './components/TarePicker/TarePicker';
-export type { TareContainer, TarePickerProps } from './components/TarePicker/TarePicker';
+export {
+  TarePicker,
+  TARE_NONE,
+  TARE_BAG_KRAFT,
+  TARE_BAG_PLASTIC,
+} from './components/TarePicker/TarePicker';
+export type {
+  TareBags,
+  TareContainer,
+  TarePickerLabels,
+  TarePickerProps,
+  TypedTare,
+} from './components/TarePicker/TarePicker';
 export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
 export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
 export { DayClose } from './components/DayClose/DayClose';
