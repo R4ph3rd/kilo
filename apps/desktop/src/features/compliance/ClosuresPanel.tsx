@@ -1,13 +1,19 @@
-import { Banner, Button, DataTable, Dialog, Panel, Stack, Toast } from '@kilo/design-system';
+import {
+  ActionFeedback,
+  Banner,
+  Button,
+  DataTable,
+  Dialog,
+  Panel,
+  Stack,
+} from '@kilo/design-system';
 import { KiloError, type Kilo } from '@kilo/db';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { Provisional } from '../Provisional';
 import { errorMessage } from '../../lib/errors';
 import { frDate } from '../../lib/format';
-
-const TOAST_MS = 4000;
 
 type OpenPeriod = Awaited<ReturnType<Kilo['openPeriods']>>[number];
 
@@ -41,13 +47,8 @@ export function ClosuresPanel() {
   const [asking, setAsking] = useState<OpenPeriod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeN, setNoticeN] = useState(0);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const close = async (p: OpenPeriod) => {
     if (!kilo) return;
@@ -57,6 +58,7 @@ export function ClosuresPanel() {
       if (p.kind === 'month') await kilo.closeMonth(p.period);
       else await kilo.closeYear(p.period);
       setNotice(t(`compliance.close.done.${p.kind}`, { period: p.period }));
+      setNoticeN((n) => n + 1);
     } catch (e) {
       setError(closureError(e));
     } finally {
@@ -88,7 +90,6 @@ export function ClosuresPanel() {
     <Panel raised title={t('compliance.close.title')} data-testid="closures-panel">
       <Stack gap={4}>
         <Provisional id="f1" />
-        {notice && <Toast>{notice}</Toast>}
         {error && (
           <Banner tone="danger" title={t('compliance.close.refused')}>
             {error}
@@ -109,6 +110,7 @@ export function ClosuresPanel() {
             rows={rows}
           />
         )}
+        <ActionFeedback message={notice} triggerKey={noticeN} onDismiss={() => setNotice(null)} />
       </Stack>
       {asking && (
         <Dialog

@@ -212,6 +212,44 @@ describe('Conformité: closures', () => {
     );
   });
 
+  it('opens the details of a Z: totals by payment and VAT rate, tickets, period, signature', async () => {
+    await sellOn('2026-03-10');
+    await closeDayOn('2026-03-10');
+    const user = userEvent.setup();
+    renderCompliance();
+    const history = await screen.findByTestId('closure-history', undefined, waitUi);
+    await user.click(
+      await within(history).findByRole('button', {
+        name: t('compliance.z.details', { day: '10/03/2026' }),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(t('compliance.z.title', { day: '10/03/2026' }))).toBeVisible();
+    expect(within(dialog).getByText(t('compliance.z.tickets', { count: 1 }))).toBeVisible();
+    expect(
+      within(dialog).getByText(t('compliance.z.period', { period: '10/03/2026' })),
+    ).toBeVisible();
+    expect(within(dialog).getByText(t('pos.method.cash'))).toBeVisible();
+    expect(within(dialog).getByText('5,5 %')).toBeVisible();
+    expect(within(dialog).getByText(t('compliance.history.signed'))).toBeVisible();
+    expect(within(dialog).getByTestId('z-signature')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: t('compliance.z.close') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('spaces « Clôturé en retard » from the date with a layout gap, not a space', async () => {
+    await sellOn('2026-03-10');
+    // Closed in April for a March day: late.
+    await seller().closeDay(0, 0, '2026-03-10');
+    renderCompliance();
+    const history = await screen.findByTestId('closure-history', undefined, waitUi);
+    const badge = await within(history).findByText(t('compliance.history.late'));
+    const cell = badge.closest('td')!;
+    // The date and the badge sit in an Inline (flex gap from tokens).
+    expect(cell.firstElementChild?.className).toMatch(/kl-inline/);
+    expect(cell.textContent).not.toMatch(/\d (?=Clôturé)/);
+  });
+
   it('shows the missing Z in French and refuses a closure that became impossible', async () => {
     await sellOn('2026-03-10');
     await closeDayOn('2026-03-10');
