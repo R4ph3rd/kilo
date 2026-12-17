@@ -880,3 +880,63 @@ describe('recoverOpenTicket (F12)', () => {
     await expect(kilo.completeSale(d)).rejects.toMatchObject({ code: 'duplicate_ticket' });
   });
 });
+
+describe('M7 discount presets and manual weight', () => {
+  const weight = (src?: 'scale' | 'manual'): DraftLine => ({
+    kind: 'weight',
+    productId: 'tom',
+    grossGrams: 1234,
+    ...(src ? { weightSource: src } : {}),
+  });
+
+  it('refuses a typed weight outside a trial store, keeping scale lines unchanged', async () => {
+    const { kilo } = await setup();
+    await expect(
+      kilo.completeSale({ lines: [weight('manual')], payments: cash(10_000_000) }),
+    ).rejects.toMatchObject({ code: 'manual_weight_refused' });
+    const r = await kilo.completeSale({ lines: [weight()], payments: cash(10_000_000) });
+    expect(r.sale.lines[0]!.grossGrams).toBe(1234);
+    expect(r.sale.lines[0]!.weightSource).toBe('scale');
+  });
+
+  it('records weightSource manual on a trial store, weight untouched', async () => {
+    const { kilo } = await setup();
+    await kilo.setSetting('store.trial', 'pilot');
+    expect(await kilo.queries.isTrialStore()).toBe(true);
+    const r = await kilo.completeSale({ lines: [weight('manual')], payments: cash(10_000_000) });
+    expect(r.sale.lines[0]!.weightSource).toBe('manual');
+    expect(r.sale.lines[0]!.grossGrams).toBe(1234);
+  });
+
+  it('stores presets (manager only) and freezes the label on the sale discount', async () => {
+    const { kilo } = await setup();
+    expect((await kilo.queries.discountPresets()).map((p) => p.label)).toEqual([
+      'Anti-gaspi',
+      'Offre de la semaine',
+    ]);
+    await kilo.saveDiscountPresets([
+      { id: 'x', label: 'Fin de journée', mode: 'percent', value: 2000 },
+    ]);
+    const [preset] = await kilo.queries.discountPresets();
+    expect(preset!.label).toBe('Fin de journée');
+    await expect(kilo.saveDiscountPresets([{ ...preset!, value: 0 }])).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    const r = await kilo.completeSale({
+      lines: [unit(1000)],
+      discount: { type: 'percent', bps: 2000, label: preset!.label },
+      payments: cash(2_000_000),
+    });
+    expect(r.sale.discounts![0]).toMatchObject({ label: 'Fin de journée', type: 'percent' });
+    await kilo.saveDiscountPresets([]);
+    expect(await kilo.queries.discountPresets()).toEqual([]);
+    expect((await kilo.queries.ticket(r.sale.id))!.sale.discounts![0]!.label).toBe(
+      'Fin de journée',
+    );
+  });
+
+  it('refuses preset writes from a cashier', async () => {
+    const { kilo } = await setup('cashier');
+    await expect(kilo.saveDiscountPresets([])).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});

@@ -170,6 +170,8 @@ export interface SaleDiscount {
   /** Set when scope is 'line'. */
   lineId?: Id;
   type: 'percent' | 'amount';
+  /** Name of the preset the discount came from (« Anti-gaspi »), frozen with the sale. */
+  label?: string;
   /** Set when type is 'percent'. */
   bps?: Bps;
   /** Discount actually applied, micros. */
@@ -194,6 +196,8 @@ export interface SaleLine {
   /** Weighed lines: gross scale weight as read, and tare (invariant 4: never altered). */
   grossGrams?: Grams;
   tareGrams?: Grams;
+  /** Weighed lines: `'manual'` when the weight was typed (trial store only), else the scale. */
+  weightSource?: 'scale' | 'manual';
   /** Line-level discount applied, micros. */
   discountMicros?: Micros;
   /** Free-amount lines: the category sold on (productId is then `category:<id>`). */

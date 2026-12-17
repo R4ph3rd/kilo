@@ -2,8 +2,11 @@ import { fromBigInt, type Micros } from '../money.js';
 import type { Bps } from '../quantity.js';
 import { divHalfUp, err, ok, type Result } from './result.js';
 
+/** `label` is the name of the preset the discount came from (frozen on the sale, invariant 3). */
 export type DiscountSpec =
-  { type: 'percent'; bps: number } | { type: 'amount'; amountMicros: number } | null;
+  | { type: 'percent'; bps: number; label?: string }
+  | { type: 'amount'; amountMicros: number; label?: string }
+  | null;
 
 interface LineBase {
   vatBps: number;

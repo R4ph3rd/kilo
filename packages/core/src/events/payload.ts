@@ -152,6 +152,7 @@ const saleLine = obj({
   kind: optional(oneOf('unit', 'weight', 'free', 'label_price', 'label_weight')),
   grossGrams: optional(nonNegInt),
   tareGrams: optional(nonNegInt),
+  weightSource: optional(oneOf('scale', 'manual')),
   discountMicros: optional(int),
   categoryId: optional(anyStr),
   quantityDerived: optional(bool),
@@ -165,6 +166,7 @@ const discount = obj({
   scope: oneOf('ticket', 'line'),
   lineId: optional(str),
   type: oneOf('percent', 'amount'),
+  label: optional(anyStr),
   bps: optional(nonNegInt),
   amountMicros: int,
 });
