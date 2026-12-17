@@ -128,3 +128,14 @@ describe('TicketLine', () => {
     expect(document.querySelector('.kl-line__marker')).toBeNull();
   });
 });
+
+describe('TicketLine quantity', () => {
+  it('shows a prominent quantity pill when given, none otherwise', () => {
+    const { rerender } = render(
+      <TicketLine name="Pommes" detail="2,10 €/pièce" total={6_300_000} quantity="×3" />,
+    );
+    expect(screen.getByTestId('line-qty')).toHaveTextContent('×3');
+    rerender(<TicketLine name="Pommes" detail="x" total={6_300_000} />);
+    expect(screen.queryByTestId('line-qty')).toBeNull();
+  });
+});

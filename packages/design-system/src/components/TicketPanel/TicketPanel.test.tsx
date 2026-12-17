@@ -61,6 +61,14 @@ describe('TicketPanel', () => {
     const { container } = render(<TicketPanel number="1" lines={lines} />);
     expect(container.querySelector('#a')).toBeNull();
   });
+  it('says « 1 ligne » in the singular and « N lignes » otherwise', () => {
+    const one = [{ name: 'Riz', detail: '1 × 4,00 €', total: 4_000_000 }];
+    const { unmount } = render(<TicketPanel number="9" lines={one} />);
+    expect(screen.getByText('1 ligne')).toBeInTheDocument();
+    unmount();
+    render(<TicketPanel number="9" lines={[]} />);
+    expect(screen.getByText('0 ligne')).toBeInTheDocument();
+  });
   it('total equals the sum of the displayed line amounts', () => {
     const three = [
       { id: 'x', name: 'A', detail: 'd', total: 1_010_000 },

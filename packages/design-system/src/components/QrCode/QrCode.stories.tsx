@@ -10,3 +10,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BinCode: Story = { args: { value: 'BAC-007', size: 96 } };
+export const Pairing: Story = {
+  args: {
+    value: 'kilo://pair?token=demo',
+    size: 192,
+    label: 'Code de jumelage de l’application mobile',
+  },
+};

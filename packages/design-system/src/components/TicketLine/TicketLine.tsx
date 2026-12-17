@@ -8,6 +8,11 @@ import { IconButton } from '../IconButton/IconButton';
 export interface TicketLineProps extends CommonProps {
   name: string;
   detail: string;
+  /**
+   * Quantity shown as a large pill before the name so it stands out (already formatted: « ×3 » for
+   * pieces, « 0,742 kg » for a weight exactly as read). Optional: without it the quantity stays in `detail`.
+   */
+  quantity?: string;
   /** Line amount after any line discount, integer micro-euros. */
   total: number;
   /**
@@ -40,6 +45,7 @@ export interface TicketLineProps extends CommonProps {
 export function TicketLine({
   name,
   detail,
+  quantity,
   total,
   voided,
   discount = 0,
@@ -86,6 +92,11 @@ export function TicketLine({
       id={id}
       data-testid={testId}
     >
+      {quantity && (
+        <span className="kl-line__qty" data-testid="line-qty">
+          {quantity}
+        </span>
+      )}
       {selectable ? (
         <button
           type="button"
