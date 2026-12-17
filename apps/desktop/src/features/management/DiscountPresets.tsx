@@ -116,6 +116,7 @@ export function DiscountPresets() {
                 <Inline gap={2}>
                   <Button
                     variant="secondary"
+                    icon="chevron-up"
                     disabled={i === 0}
                     aria-label={t('management.presets.up', { name: p.label })}
                     onClick={() => move(i, -1)}

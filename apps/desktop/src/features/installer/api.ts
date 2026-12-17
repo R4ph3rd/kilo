@@ -1,4 +1,5 @@
 import { assertSecureServerUrl } from '@kilo/db';
+import { normalizeServerUrl } from '../../app/serverUrl';
 import type {
   SetupApplyRequest,
   SetupApplyResult,
@@ -81,12 +82,10 @@ export function serverUrlProblem(raw: string): 'insecure' | 'badUrl' | null {
   }
 }
 
-/** True when the address must not receive any request. */
-export const isRefusedServerUrl = (raw: string): boolean => serverUrlProblem(raw) !== null;
-
 /** Typed client of `/setup/*`. The setup token lives in the closure only: never stored or logged. */
 export function createSetupApi(baseUrl: string, token: string, fetchFn: InstallerFetch) {
-  const base = baseUrl.trim().replace(/\/+$/, '');
+  // Requests are built from the parsed address, never from the raw text (`http:host` is relative).
+  const base = normalizeServerUrl(baseUrl) ?? baseUrl.trim().replace(/\/+$/, '');
   async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     // Second guard: secrets travel in every call, so a public http address never gets a request.
     const problem = serverUrlProblem(base);

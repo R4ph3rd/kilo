@@ -40,9 +40,8 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
         number: info.delivery.deliveryNoteNumber,
         supplier: info.supplierName,
       })}
-      confirmLabel={t('receiving.detail.close')}
-      cancelLabel={t('common.cancel')}
-      onConfirm={onClose}
+      info
+      closeLabel={t('receiving.detail.close')}
       onCancel={onClose}
     >
       <Stack gap={3}>

@@ -497,6 +497,7 @@ export const fr = {
   'receiving.detail.empty': 'Aucune ligne reçue.',
   'receiving.detail.emptyBody': 'Cette réception ne contient aucune ligne.',
   'receiving.list.detail': 'Détail',
+  'receiving.list.rowLabel': 'Réception {number}, {supplier}',
   'receiving.start.newProduct': 'Nouveau produit',
   'stock.loss.title': 'Perte : {product}',
   'stock.loss.lot': 'Lot concerné',

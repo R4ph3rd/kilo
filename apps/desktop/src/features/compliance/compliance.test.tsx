@@ -237,6 +237,24 @@ describe('Conformité: closures', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('opens a Z from its keyboard-focusable row; the dialog only offers « Fermer »', async () => {
+    await sellOn('2026-03-10');
+    await closeDayOn('2026-03-10');
+    const user = userEvent.setup();
+    renderCompliance();
+    const history = await screen.findByTestId('closure-history', undefined, waitUi);
+    const row = await within(history).findByRole('row', {
+      name: t('compliance.z.details', { day: '10/03/2026' }),
+    });
+    row.focus();
+    expect(row).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getAllByRole('button')).toHaveLength(1);
+    expect(dialog.getByRole('button', { name: t('compliance.z.close') })).toBeVisible();
+    expect(dialog.queryByRole('button', { name: t('common.ok') })).toBeNull();
+  });
+
   it('spaces « Clôturé en retard » from the date with a layout gap, not a space', async () => {
     await sellOn('2026-03-10');
     // Closed in April for a March day: late.

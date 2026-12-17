@@ -338,6 +338,57 @@ test.describe('M5 acceptance: network cut and restore', () => {
   });
 });
 
+/**
+ * Drops what the guided install created. Roles are cluster-wide: on a shared PostgreSQL, other
+ * databases and schemas (server tests) may hold grants to `kilo_app`, which blocks `DROP ROLE`.
+ * `DROP OWNED BY` in every database removes those grants first. Never throws: returns the problems.
+ */
+function dropInstallerObjects(dbs: ReturnType<typeof adminDatabases>): string[] {
+  const problems: string[] = [];
+  const run = (what: string, fn: () => unknown) => {
+    try {
+      fn();
+    } catch (e) {
+      problems.push(`${what}: ${(e as Error).message.split('\n')[0]}`);
+    }
+  };
+  run('DROP DATABASE kilo', () => dbs.psql('DROP DATABASE IF EXISTS kilo WITH (FORCE)'));
+  let names: string[] = [];
+  run('list databases', () => {
+    names = dbs
+      .psql('SELECT datname FROM pg_database WHERE datallowconn')
+      .split('\n')
+      .map((n) => n.trim())
+      .filter((n) => n !== '');
+  });
+  for (const name of names) {
+    run(`DROP OWNED in ${name}`, () => {
+      const url = dbs.withDb(name);
+      for (const role of ['kilo_app', 'kilo_owner']) {
+        const has = execFileSync(
+          'psql',
+          [
+            url,
+            '-v',
+            'ON_ERROR_STOP=1',
+            '-tA',
+            '-c',
+            `SELECT 1 FROM pg_roles WHERE rolname = '${role}'`,
+          ],
+          { encoding: 'utf8' },
+        );
+        if (has.trim() === '1')
+          execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-c', `DROP OWNED BY ${role}`], {
+            encoding: 'utf8',
+          });
+      }
+    });
+  }
+  run('DROP ROLE kilo_app', () => dbs.psql('DROP ROLE IF EXISTS kilo_app'));
+  run('DROP ROLE kilo_owner', () => dbs.psql('DROP ROLE IF EXISTS kilo_owner'));
+  return problems;
+}
+
 test.describe('M5 pilot flow', () => {
   // The recommended install creates the `kilo` database and the `kilo_owner` and `kilo_app` roles
   // (fixed names): the test only runs, and only cleans up, when none of them exist yet.
@@ -361,6 +412,8 @@ test.describe('M5 pilot flow', () => {
     // Setup mode: no database, no admin token; the one-time setup token is printed on the console.
     const fresh = await startServer({}, { adminToken: '' });
     let installed = false;
+    let bodyFailed = false;
+    let cleanupProblems: string[] = [];
     try {
       const token = /Setup token \(one time, keep it private\): (\S+)/.exec(fresh.output())?.[1];
       expect(token, 'the server prints its setup token').toBeTruthy();
@@ -440,13 +493,19 @@ test.describe('M5 pilot flow', () => {
       await pay(page, { payments: [{ method: 'card', amountMicros: 0 }], totalMicros: 0 });
       await expect(page.getByText(/Ticket n° \d+ validé/)).toBeVisible({ timeout: 10_000 });
       await context.close();
+    } catch (e) {
+      bodyFailed = true;
+      throw e;
     } finally {
       await fresh.stop();
       if (installed) {
-        dbs.psql('DROP DATABASE IF EXISTS kilo WITH (FORCE)');
-        dbs.psql('DROP ROLE IF EXISTS kilo_app');
-        dbs.psql('DROP ROLE IF EXISTS kilo_owner');
+        cleanupProblems = dropInstallerObjects(dbs);
+        if (bodyFailed && cleanupProblems.length > 0)
+          console.warn(`cleanup incomplete: ${cleanupProblems.join('; ')}`);
       }
     }
+    // Reached only when the body passed: a cleanup problem never hides the body's result.
+    if (cleanupProblems.length > 0)
+      throw new Error(`cleanup incomplete: ${cleanupProblems.join('; ')}`);
   });
 });
