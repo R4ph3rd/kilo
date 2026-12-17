@@ -176,6 +176,36 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(await exited).toBe(0);
       await expect(fetch(`http://127.0.0.1:${lport}/health`)).rejects.toThrow();
 
+      // R2-F1: EOF on a stdin pipe stops with exit 0 and a log line saying why.
+      const eport = await freePort();
+      const eofChild = spawn('node', ['dist/main.js', '--launcher'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(eport) },
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+      child = eofChild;
+      let outEof = '';
+      eofChild.stdout!.on('data', (d: Buffer) => (outEof += d.toString()));
+      await waitFor(`http://127.0.0.1:${eport}/health`, eofChild);
+      const eofExit = new Promise<number | null>((r) => eofChild.once('exit', (code) => r(code)));
+      eofChild.stdin!.end();
+      expect(await eofExit).toBe(0);
+      expect(outEof).toContain('launcher: stdin closed, stopping');
+
+      // R2-F1: stdin ignored (/dev/null) is not a stop request, the server keeps running.
+      const nport = await freePort();
+      const nullChild = spawn('node', ['dist/main.js', '--launcher'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(nport) },
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+      child = nullChild;
+      await waitFor(`http://127.0.0.1:${nport}/health`, nullChild);
+      await new Promise((r) => setTimeout(r, 2000));
+      expect(nullChild.exitCode).toBeNull();
+      expect((await fetch(`http://127.0.0.1:${nport}/health`)).ok).toBe(true);
+      nullChild.kill();
+
       // Busy port: error line with EADDRINUSE, non-zero exit.
       const holder = createServer();
       await new Promise<void>((r) => holder.listen(0, '0.0.0.0', r));
