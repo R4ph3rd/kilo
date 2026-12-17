@@ -1,5 +1,13 @@
 import type { StorefrontPickup } from '@kilo/core';
-import { ActionFeedback, Banner, Button, Inline, Stack, TextField } from '@kilo/design-system';
+import {
+  ActionFeedback,
+  Banner,
+  Button,
+  Inline,
+  Stack,
+  TextArea,
+  TextField,
+} from '@kilo/design-system';
 import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -76,11 +84,10 @@ function PickupForm({ initial, prefilled }: { initial: StorefrontPickup; prefill
         hint={t('storefront.pickup.hoursHint')}
         onChange={(e) => set({ hours: e.target.value })}
       />
-      <TextField
+      <TextArea
         label={t('storefront.pickup.instructions')}
         maxLength={MAX.pickupInstructions}
         value={draft.pickupInstructions}
-        hint={counter('pickupInstructions')}
         onChange={(e) => set({ pickupInstructions: e.target.value })}
       />
       <Inline gap={3} justify="end">

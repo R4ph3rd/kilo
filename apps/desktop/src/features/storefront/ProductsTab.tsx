@@ -14,6 +14,7 @@ import {
   SearchField,
   Select,
   Stack,
+  TextArea,
   TextField,
   Toggle,
 } from '@kilo/design-system';
@@ -240,14 +241,10 @@ export function ProductsTab() {
                 patchDraft({ rank: e.target.value });
               }}
             />
-            <TextField
+            <TextArea
               label={t('storefront.products.description')}
               maxLength={STOREFRONT_DESCRIPTION_MAX}
               value={editing.draft.description}
-              hint={t('storefront.products.counter', {
-                count: editing.draft.description.length,
-                max: STOREFRONT_DESCRIPTION_MAX,
-              })}
               onChange={(e) => patchDraft({ description: e.target.value })}
             />
             <ImagePicker

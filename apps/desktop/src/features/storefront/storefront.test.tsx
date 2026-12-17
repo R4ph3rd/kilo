@@ -321,24 +321,18 @@ describe('Bannières', () => {
       within(editor).getByLabelText(t('storefront.banners.text')),
       'Jusqu’à moins 20 %',
     );
-    fireEvent.change(within(editor).getByLabelText(t('storefront.period.fromDate')), {
-      target: { value: '2026-01-10' },
+    fireEvent.change(within(editor).getByLabelText(t('storefront.period.from')), {
+      target: { value: '2026-01-10T09:30' },
     });
-    fireEvent.change(within(editor).getByLabelText(t('storefront.period.fromTime')), {
-      target: { value: '09:30' },
-    });
-    fireEvent.change(within(editor).getByLabelText(t('storefront.period.toDate')), {
-      target: { value: '2026-01-05' },
+    fireEvent.change(within(editor).getByLabelText(t('storefront.period.to')), {
+      target: { value: '2026-01-05T09:00' },
     });
     await userEvent.click(
       within(editor).getByRole('button', { name: t('storefront.banners.save') }),
     );
     expect(await within(editor).findByText(t('storefront.banners.err.period'))).toBeInTheDocument();
-    fireEvent.change(within(editor).getByLabelText(t('storefront.period.toDate')), {
-      target: { value: '2026-01-20' },
-    });
-    fireEvent.change(within(editor).getByLabelText(t('storefront.period.toTime')), {
-      target: { value: '18:00' },
+    fireEvent.change(within(editor).getByLabelText(t('storefront.period.to')), {
+      target: { value: '2026-01-20T18:00' },
     });
     // Link to a shelf.
     await userEvent.selectOptions(
@@ -375,7 +369,9 @@ describe('Bannières', () => {
       }),
     );
     const again = await screen.findByTestId('banner-editor');
-    expect(within(again).getByLabelText(t('storefront.period.fromTime'))).toHaveValue('09:30');
+    expect(within(again).getByLabelText(t('storefront.period.from'))).toHaveValue(
+      '2026-01-10T09:30',
+    );
     await userEvent.clear(within(again).getByLabelText(t('storefront.banners.title')));
     await userEvent.type(within(again).getByLabelText(t('storefront.banners.title')), 'Soldes');
     await userEvent.click(
