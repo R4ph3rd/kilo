@@ -88,3 +88,5 @@ Added to `docs/plans/post-mvp-checklist.md`: M6-1 code signing (Windows certific
 
 - The human installed the 0.6.0 dry-run Windows app and server: the installer could not reach `http://<LAN IP>:3000` (Tauri CSP allowed only https). K-PLT-082 fixed the CSP, Android cleartext and iOS ATS.
 - Round 3 (CHANGES_REQUESTED): pairing and sync still refused http to a LAN address. Provisional decision under the human rule on deferred security (2026-12-16): option A, http allowed to LAN hosts only, UI hint « Décision provisoire (M6-6) ». Fixes: K-PLT-083 (backend, URL rule and banner), K-PLT-084 (frontend, pairing errors and hint), K-PLT-085 (iOS ATS, firewall and docs).
+- Human request: main got the branch before review round 4 finished (896e3b6) so the human could run a Release dry run; release 0.0.1 draft run 49935858025.
+- Round 4 (CHANGES_REQUESTED): full human path verified in a simulated Windows app; F1 MAJOR installer sends secrets to public http. Fixes: K-PLT-088 (installer guard), K-PLT-089 (docs), K-PLT-090 (flake root cause), K-PLT-091 (banner). Dotless names stay accepted (store hostnames), documented.
