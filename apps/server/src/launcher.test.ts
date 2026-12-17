@@ -1,3 +1,4 @@
+import { closeSync, openSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -7,6 +8,7 @@ import {
   errorMessage,
   formatLauncherLine,
   isLauncherMode,
+  isControlPipe,
   watchStopRequests,
   type LauncherMessage,
 } from './launcher';
@@ -110,6 +112,7 @@ describe('watchStopRequests (graceful stop on stdin)', () => {
     input.end();
     await tick();
     expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onStop).toHaveBeenCalledWith('stop');
   });
 
   it('stops when stdin ends (launcher gone)', async () => {
@@ -119,5 +122,26 @@ describe('watchStopRequests (graceful stop on stdin)', () => {
     input.end();
     await tick();
     expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports eof as the reason', async () => {
+    const input = new PassThrough();
+    const onStop = vi.fn();
+    watchStopRequests(input, onStop);
+    input.end();
+    await tick();
+    expect(onStop).toHaveBeenCalledWith('eof');
+  });
+});
+
+describe('isControlPipe', () => {
+  it('is false for a closed fd and for /dev/null', () => {
+    expect(isControlPipe(987654)).toBe(false);
+    const fd = openSync('/dev/null', 'r');
+    try {
+      expect(isControlPipe(fd)).toBe(false);
+    } finally {
+      closeSync(fd);
+    }
   });
 });

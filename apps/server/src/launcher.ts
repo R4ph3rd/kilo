@@ -1,4 +1,5 @@
 import { networkInterfaces } from 'node:os';
+import { fstatSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { isLanHost } from '@kilo/core';
@@ -99,19 +100,36 @@ export class LauncherReporter {
 /**
  * Graceful stop channel of the launcher (K-PLT-110): the launcher writes `stop\n` on our stdin
  * (no POSIX signal needed, so it behaves the same on Windows and macOS). A `stop` line or the end
- * of stdin (launcher gone) calls `onStop`, once. Other lines are ignored.
+ * of stdin (launcher gone) calls `onStop`, once, with the reason (`stop` or `eof`). Other lines are ignored.
  */
-export function watchStopRequests(input: Readable, onStop: () => void): () => void {
+export function watchStopRequests(
+  input: Readable,
+  onStop: (reason: 'stop' | 'eof') => void,
+): () => void {
   let done = false;
-  const stop = (): void => {
+  const stop = (reason: 'stop' | 'eof'): void => {
     if (done) return;
     done = true;
-    onStop();
+    onStop(reason);
   };
   const rl = createInterface({ input });
   rl.on('line', (line) => {
-    if (line.trim().toLowerCase() === 'stop') stop();
+    if (line.trim().toLowerCase() === 'stop') stop('stop');
   });
-  rl.on('close', stop);
+  rl.on('close', () => stop('eof'));
   return () => rl.close();
+}
+
+/**
+ * R2-F1: the stdin stop channel only exists when stdin is a pipe (FIFO, or a socket pair, which
+ * is what Node uses for a `pipe` stdio) open at start, i.e. controlled by a launcher. /dev/null,
+ * a TTY, a file or a closed stdin (service manager, container) never stop the server.
+ */
+export function isControlPipe(fd = 0): boolean {
+  try {
+    const st = fstatSync(fd);
+    return st.isFIFO() || st.isSocket();
+  } catch {
+    return false;
+  }
 }
