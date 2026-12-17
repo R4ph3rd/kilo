@@ -1,6 +1,6 @@
 # M7 Pilot feedback
 
-- Status: IN_PROGRESS
+- Status: DONE
 - Branch: `kilo/m7-pilot-feedback` (from `kilo/m6-release` at b6f8399)
 - Source: the human's review of the 0.0.1 dry-run build, 19 items (2026-12-17), approved for build by the human in the same message ("use subagents, push to main for a new release when tests pass").
 - Release: version 0.0.2, tag `v0.0.2`, after review APPROVE, merge to main and green CI. (M6 is tagged `v0.0.1` first, after its round 6 APPROVE.)
