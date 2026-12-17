@@ -123,7 +123,7 @@ uv run python -m kilo_analytics.pilot    # writes fixtures/pilot_bulk.json and f
 
 Input of K-PLT-057 (loader into a pilot store). Schema: `fixtures/pilot_schema.json` (JSON Schema, informal, not enforced by a library). Tests: `tests/test_pilot.py`. Same seed gives identical bytes. All synthetic, with assumptions listed below; not evidence about real stores.
 
-Sizes: bulk 300 products (60 bins with `kind: bulk`, 240 packaged with GTIN-13), 2 129 tickets, 5 686 lines; greengrocer 120 products (96 weighed or bunched produce, 24 packaged), 2 843 tickets, 8 716 lines. 28 days of sales (offsets -28 to -1), 24 Z per store, 31 and 32 refunds.
+Sizes: bulk 300 products (60 bins with `kind: bulk`, 240 packaged with GTIN-13), 2 129 tickets, 5 686 lines; greengrocer 120 products (96 weighed or bunched produce, 24 packaged), 2 843 tickets, 8 716 lines. 28 days of sales (offsets -28 to -1) plus a load day (offset 0, see below), 24 Z per store, 33 and 34 refunds with the load-day ones.
 
 Conventions: dates are integer day offsets from a base day 0 which must be a Monday (anchor the loader on a Monday, or shift by multiples of 7); times are store-local `HH:MM:SS`; every list is in time order, replay by (day, time) with ties in file order (a bin fill precedes its ticket by at least a second). Money: integer micro-euros; `purchase_price_ht_micros` and delivery `price_micros` are decimal strings and are per pack (core multiplies by `pack_count`). Quantities: integer grams (kg products) or milli-units (piece products, `pack_size_units` is in milli-units). No floats.
 
@@ -146,6 +146,35 @@ Mapping to `packages/db/src/kilo` commands (top-level keys in loading order):
 Each ticket carries `expected_total_micros` and `expected_change_micros` (from `ticket.py`), each refund `expected_amount_micros`, each close the counted cash (opening float + cash sales - change - cash refunds), so the loader can assert the app agrees.
 
 Assumptions (choices, not measurements): bulk store open Monday 14:00-19:00, Tuesday to Saturday 09:30-19:30, closed Sunday, 85 tickets on an average day; greengrocer closed Monday, Tuesday to Saturday 08:00-19:30, Sunday 08:00-13:00, 110 tickets. Weekday factors bulk 0.6, 0.9, 1.0, 1.0, 1.2, 1.5 (Mon to Sat), greengrocer 1.0, 0.9, 1.0, 1.1, 1.6, 0.8 (Tue to Sun), noise 6 %. Lines per ticket 1 + Poisson(1.8) bulk, 1 + Poisson(2.4) greengrocer; Zipf popularity (exponent 0.8) over a seeded shuffle; lognormal weights (sigma 0.5, 10 g steps, 50 to 3 000 g) around a per-category median; pieces 1 (80 %), 2 (15 %), 3 (5 %). Payments: cash with change (rounded up to 1 or 5 EUR), card, 6 % split cash and card, 4 % cheque on tickets of 20 EUR or more. About 1.5 % of tickets get a refund of one line (full or half) one to two hours later, by the original method (cash when any cash). Margin rules: store 30 % target, 20 % floor; categories override (35 to 40 %); steps 0.05 EUR bulk, 0.10 EUR greengrocer; VAT 5.5 %, droguerie 20 %. About 6 % of products have a purchase price rise (4 to 12 %) from the second week, with a new price the same morning. Replenishment is order-up-to on expected demand (bulk: Tuesday and Friday; greengrocer: Tuesday, Thursday, Saturday; opening stock on day -28), so some perishable remainders are written off. Sales never exceed live stock (a line is skipped when stock is out), never draw an expired lot, and bin products refill from the earliest-expiry lot (up to 15 kg) whenever the bin runs short. A weighed bin sale is gross = net + the bin tare.
+
+### Load day, offset 0 (K-ANA-009)
+
+Regenerate: `cd analytics && uv run python -m kilo_analytics.pilot` (seed 20261218, byte-identical on rerun). `schema_version` stays 1 (additive change; history at offsets -28..-1 is byte-identical to before). The v1 loader (`loadPilotDataset`) replays the new records as is and the existing `pilot-seed.test.ts` passes, but see "Loader requirements" for what K-PLT-095 must change so the data lands on today.
+
+Schema changes (`fixtures/pilot_schema.json`):
+
+| Where | Change |
+| --- | --- |
+| every `day` | maximum is now `0` (was -1). Offset 0 is the load day. |
+| `sales` with `day: 0` | 16 tickets (bulk) and 19 (greengrocer), times 07:40:00 to 09:10:00, normal ticket records with `expected_total_micros`, `expected_change_micros`. They draw from live stock like any other ticket (replay-checked). |
+| `closes` | no entry for `day: 0` (and none for -1 on the weekday where the store is closed), so « Clôture journalière » shows today's tickets as not yet closed. |
+| `deliveries` with `day: 0` | one early delivery per supplier at 06:30:00 (bulk 4 deliveries, greengrocer 3) for the products of `pending_price_reviews` (8 bulk, 6 greengrocer, popular products, one pack each). The purchase price rose 6, 9, 12 or 15 percent against the previous delivery. Same record shape as other deliveries; the lots also give the dynamic zone « new » arrivals. |
+| `prices` | no entry on day 0, on purpose: validating the day-0 delivery makes the app emit `price.proposed` (cost moved more than 3 percent) and nobody accepts it, so those products have a price waiting for validation (« Prix à valider »). |
+| `losses` with `day: 0` | expired remainders are written off at 07:00:00 as on other days (at most a few). |
+| `refunds` with `day: 0` | exactly 2, both by `manager`, one line fully refunded each: `rf-xxx` of a ticket from day -2 at 07:45:00, and one of a day-0 ticket 20 to 30 minutes after its sale (before 09:40). Method of the original payment. One refund per ticket overall. `expected_amount_micros` as for other refunds. |
+| new top-level `pending_price_reviews` | list of `{product, delivery_line, cost_change_pct, current_price_ttc_micros, proposed_price_ttc_micros}`. Informational, for loader assertions and UI tests: `product` is a product ref, `delivery_line` a day-0 delivery line ref, `current_price_ttc_micros` is the last entry of `prices` for the product, `proposed_price_ttc_micros` is the pricing reference result for the new cost (what the app proposes). The loader must NOT accept these proposals. |
+
+Dynamic zone: the existing history already satisfies the scoring (28 days of sales, so not cold start, at least 40 products in stock, 72 of 120 for the greengrocer). The grid counts only complete days before today (`aggregateSales`: age >= 1), so day-0 tickets do not feed popularity; what fills the zone is days -1 to -14 plus stock and the day-0 arrivals. Test `test_dynamic_zone_fills_on_load_day` runs the scoring reference as of 09:00 on day 0: 18 tiles, all in stock (invariant 8), at least one « top » and one « new ». If the zone still looks empty in the app, a likely cause (not verified in the UI) is on the loader side: no grid computation is recorded after loading, and offset 0 is the Monday of the week, so the days between that Monday and today have no data: see below.
+
+Loader requirements (for K-PLT-095; the current loader does not do these):
+
+1. Anchor offset 0 on TODAY (Paris date of the load), not on the Monday of the week. Day offsets are only a relative calendar; the weekday of offset 0 is arbitrary. Keep `baseDay`, drop the Monday check (`isMonday`) or accept any day. Consequence: the Monday/closed-day pattern of the history no longer matches real weekdays when loaded on another day; it is synthetic data and the loader may ignore it. If the Monday rule is kept for the history, then day-0 events of the dataset would land on that Monday, not today, and « Clôture journalière » would not show them.
+2. Day-0 times may be later than the current wall time. The loader should clamp each day-0 event time to `min(time, now)` (keeping file order for ties) so that nothing is dated in the future and the real clock keeps moving forward afterwards.
+3. Do not close day 0 and do not accept day-0 `price.proposed` events (`proposalOf` entries left open after the replay are the pending reviews). The current loader already leaves them open: `proposalOf` is only drained by `prices` entries, and there are none on day 0.
+4. After the replay, trigger a grid computation (`computeGrid` with trigger `opening`) so the dynamic zone is recorded and shown at once.
+5. Refunds of day-0 and day -2 tickets use `saleIds` as before (the current loader already supports refunds of any earlier ticket by ref).
+
+Assumptions (synthetic, choices not measurements): 16 and 19 morning tickets on the load day, 8 and 6 pending price reviews, rises of 6 to 15 percent, a refund of a two-day-old ticket at 07:45, one of the morning. No result here is evidence about a real store.
 
 Placeholders applied (docs/plans/post-mvp-checklist.md): none needed; store name is the only blocking setup item (F12) and the dataset fills the others. PINs are demo values and the store is named "magasin d'essai" (M5-4).
 

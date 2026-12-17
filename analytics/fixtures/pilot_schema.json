@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Kilo pilot dataset (K-ANA-008)",
+  "title": "Kilo pilot dataset (K-ANA-008, day 0 added by K-ANA-009)",
   "type": "object",
-  "required": ["schema_version", "kind", "seed", "conventions", "store", "users", "categories", "price_rules", "suppliers", "products", "supplier_products", "containers", "deliveries", "bin_fills", "prices", "losses", "sales", "refunds", "closes"],
+  "required": ["schema_version", "kind", "seed", "conventions", "store", "users", "categories", "price_rules", "suppliers", "products", "supplier_products", "containers", "deliveries", "bin_fills", "prices", "losses", "sales", "refunds", "closes", "pending_price_reviews"],
   "$defs": {
     "ref": {"type": "string"},
-    "day": {"type": "integer", "minimum": -60, "maximum": -1, "description": "Day offset from base day 0 (a Monday)"},
+    "day": {"type": "integer", "minimum": -60, "maximum": 0, "description": "Day offset from base day 0. Offset 0 is the LOAD DAY (today): it has sales, one early delivery, 2 refunds and no Z. Offsets -28..-1 are history."},
     "time": {"type": "string", "pattern": "^\\d\\d:\\d\\d:\\d\\d$"},
     "micros": {"type": "integer", "minimum": 0},
     "microsStr": {"type": "string", "pattern": "^\\d+$"},
@@ -30,6 +30,7 @@
     "losses": {"type": "array", "items": {"type": "object", "required": ["day", "time", "lot_line", "product", "quantity", "reason"]}},
     "sales": {"type": "array", "items": {"type": "object", "required": ["ref", "day", "time", "cashier", "lines", "payments", "expected_total_micros", "expected_change_micros"], "properties": {"lines": {"type": "array", "minItems": 1, "items": {"oneOf": [{"type": "object", "required": ["product", "kind", "gross_grams", "tare_grams"], "properties": {"kind": {"const": "weight"}}}, {"type": "object", "required": ["product", "kind", "quantity_milli"], "properties": {"kind": {"const": "unit"}}}]}}, "payments": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/payment"}}}}},
     "refunds": {"type": "array", "items": {"type": "object", "required": ["ref", "ticket", "day", "time", "cashier", "method", "lines", "expected_amount_micros"], "description": "lines: [{line_index, quantity}] against the ticket's lines; quantity in milli-units (unit) or net grams (weight)"}},
+    "pending_price_reviews": {"type": "array", "description": "Informational (K-ANA-009): purchase price rises delivered on day 0 whose price.proposed the loader must leave OPEN (no entry in prices).", "items": {"type": "object", "required": ["product", "delivery_line", "cost_change_pct", "current_price_ttc_micros", "proposed_price_ttc_micros"], "properties": {"delivery_line": {"type": "string", "description": "ref of a day-0 delivery line"}, "cost_change_pct": {"type": "integer", "minimum": 4}, "current_price_ttc_micros": {"$ref": "#/$defs/micros"}, "proposed_price_ttc_micros": {"$ref": "#/$defs/micros", "description": "pricing reference result, what the app proposes"}}}},
     "closes": {"type": "array", "items": {"type": "object", "required": ["day", "time", "opening_float_micros", "counted_cash_micros"]}}
   }
 }
