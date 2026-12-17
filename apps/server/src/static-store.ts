@@ -47,14 +47,20 @@ const TYPES: Record<string, string> = {
 export function storeDirCandidates(
   option: string | null | undefined,
   env: NodeJS.ProcessEnv = process.env,
+  moduleUrl: string = import.meta.url,
 ): string[] {
   if (option === null) return [];
   const list: string[] = [];
   if (option) list.push(option);
   else if (env.KILO_STORE_DIR) list.push(env.KILO_STORE_DIR);
-  if (!option && !env.KILO_STORE_DIR) {
-    list.push(fileURLToPath(new URL('../store/', import.meta.url)));
-    list.push(fileURLToPath(new URL('../../store/dist/', import.meta.url)));
+  // Default locations only when the module is a real file (not under a bundler or jsdom).
+  if (!option && !env.KILO_STORE_DIR && moduleUrl.startsWith('file:')) {
+    try {
+      list.push(fileURLToPath(new URL('../store/', moduleUrl)));
+      list.push(fileURLToPath(new URL('../../store/dist/', moduleUrl)));
+    } catch {
+      // Unusable module URL: no default candidate, the store stays off.
+    }
   }
   return list.map((d) => resolve(d));
 }
