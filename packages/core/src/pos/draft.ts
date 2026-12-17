@@ -63,6 +63,8 @@ export interface TicketDraft {
    */
   id?: string;
   lines: DraftLine[];
+  /** Abandoned ticket this one was recovered from (`recoverAbandonedTicket`). */
+  recoveredFrom?: string;
   /** Indexes into `lines` cancelled before payment (recorded, FISCAL). */
   cancelledLineIndexes?: number[];
   /** Ticket-level discount. */

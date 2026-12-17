@@ -1,5 +1,7 @@
 export type KiloErrorCode =
   | 'duplicate_ticket'
+  | 'already_recovered'
+  | 'not_recoverable'
   | 'day_empty'
   | 'invalid_input'
   | 'not_found'

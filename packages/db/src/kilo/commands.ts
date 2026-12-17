@@ -35,6 +35,12 @@ import {
   type SupplierProduct,
   STORE_SETTING_KEYS,
   POS_DYNAMIC_PARAMS_KEY,
+  BAG_TARE_KEYS,
+  TARE_BAG_KRAFT_KEY,
+  TARE_BAG_PLASTIC_KEY,
+  MAX_BAG_TARE_GRAMS,
+  isBagTareGrams,
+  type BagTares,
   POS_DISCOUNT_PRESETS_KEY,
   discountPresetProblems,
   encodeDiscountPresets,
@@ -670,6 +676,8 @@ export function createKilo(config: KiloConfig) {
           bad('setting value must be a string, an integer, a boolean or null');
         if (key === STORE_SETTING_KEYS.name && (typeof value !== 'string' || value.trim() === ''))
           bad('store name is required');
+        if ((BAG_TARE_KEYS as readonly string[]).includes(key) && !isBagTareGrams(value))
+          bad(`bag tare must be an integer between 0 and ${MAX_BAG_TARE_GRAMS} g`);
         if (key === POS_DYNAMIC_PARAMS_KEY) {
           let parsed: unknown;
           try {
@@ -681,6 +689,29 @@ export function createKilo(config: KiloConfig) {
         }
         if (s.settings.has(key) && s.settings.get(key) === value) return;
         await emit([{ type: 'settings.changed', actor, payload: { key, value } }]);
+      });
+    },
+
+    /**
+     * Manager only. Sets the bag tares (grams, integers 0..200) through `settings.changed`
+     * (`tare:bag_kraft`, `tare:bag_plastic`). A value equal to the one in force is skipped.
+     */
+    saveBagTares(tares: Partial<BagTares>): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(TARE_BAG_KRAFT_KEY));
+        const entries: [string, number | undefined][] = [
+          [TARE_BAG_KRAFT_KEY, tares.kraftGrams],
+          [TARE_BAG_PLASTIC_KEY, tares.plasticGrams],
+        ];
+        const drafts: EventDraft[] = [];
+        for (const [key, value] of entries) {
+          if (value === undefined) continue;
+          if (!isBagTareGrams(value))
+            bad(`bag tare must be an integer between 0 and ${MAX_BAG_TARE_GRAMS} g`);
+          if (s.settings.get(key) === value) continue;
+          drafts.push({ type: 'settings.changed', actor, payload: { key, value } });
+        }
+        if (drafts.length > 0) await emit(drafts);
       });
     },
 

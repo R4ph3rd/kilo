@@ -59,6 +59,13 @@ Every ticket is an append-only event with frozen prices and the allocated lot pe
 - Offline: a 4-hour network cut loses no sale.
 - Property test: the grid never changes while a ticket is open.
 
+## Recovering an abandoned ticket and bag tares (K-POS-034)
+
+- `kilo.recoverAbandonedTicket(abandonedTicketId, drafts?)` appends `sale.recovered { abandonedTicketId, ticketId, deviceId, businessDay, priceChangedProductIds }` and returns `{ draft, recoveredFrom, priceChangedProductIds, event }`. The draft is a NEW open ticket (new id, `TicketDraft.recoveredFrom`); with a `DraftStore` it is saved as the open ticket first (non-empty slot: `open_ticket_conflict`, nothing written). Errors: `not_found`, `already_recovered`, `not_recoverable` (not the latest abandoned ticket of this register on the current business day, or another register).
+- Prices (invariant 3): lines keep the snapshots they had (`snapshotId` pinned). Products whose current price differs are listed in `priceChangedProductIds` so the UI flags them. Line discounts and cancelled-line marks are not kept (the abandonment record does not carry them). Abandoned and recovered tickets are not sales. FISCAL (placeholder, to confirm for NF525): `sale.recovered` is a new event type; the abandonment stays in the journal and the Z counts it as abandoned.
+- `kilo.queries.recoverableAbandonedTicket()` gives `{ ticketId, businessDay, reason, lineCount, totalMicros, openedAt?, abandonedAt } | null`.
+- Bag tares: settings `tare:bag_kraft` and `tare:bag_plastic` (grams, integers 0 to 200, manager only). `kilo.saveBagTares({ kraftGrams?, plasticGrams? })` (or `setSetting` with the key), `kilo.queries.bagTares()` returns both with defaults 8 g and 3 g (Décision provisoire). The weighing step passes the value as `tareGrams` of the weight line.
+
 ## Escalation triggers
 
 Fiscal closure logic. Scale protocol or model choice. A missing design-system component (ProductTile, ZoneGrid, NumPad, WeightReadout, TicketLine).

@@ -154,6 +154,17 @@ export interface EventPayloads {
     /** When the lost ticket was opened (recovered tickets only); absent on older events. */
     openedAt?: string;
   };
+  // FISCAL (placeholder): an abandoned ticket taken back into a new open ticket. Not a sale.
+  'sale.recovered': {
+    /** The abandoned ticket (`sale.abandoned.ticketId`). */
+    abandonedTicketId: Id;
+    /** The new open ticket (its draft id). */
+    ticketId: Id;
+    deviceId: string;
+    businessDay: string;
+    /** Products whose current price differs from the snapshot kept on the line. */
+    priceChangedProductIds: Id[];
+  };
   'cash.drawer_opened': { reason: 'sale' | 'manual' };
   // FISCAL: Z closing. `z` carries the Z totals (absent on events written before M2).
   'day.closed': {
@@ -288,6 +299,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'sale.completed': true,
   'sale.refunded': true,
   'sale.abandoned': true,
+  'sale.recovered': true,
   'cash.drawer_opened': true,
   'day.closed': true,
   'month.closed': true,
