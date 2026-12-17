@@ -764,6 +764,8 @@ export const fr = {
     'Adresse non sécurisée : utilisez https, ou http sur le réseau du magasin : adresse privée du réseau du magasin, nom en .local ou nom court sans point.',
   'settings.sync.pair.error.badUrl': 'Adresse du serveur invalide.',
   'settings.sync.pair.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
+  'settings.sync.pair.error.storeMismatch':
+    'Ce code vient d’un autre magasin que celui attendu. Rien n’a été enregistré.',
   'settings.sync.pair.error.foreignBody':
     'Rien n’a été modifié ni supprimé. Demandez à l’administrateur un code émis pour l’identifiant d’appareil affiché ici.',
   'settings.sync.paired': 'Cet appareil est associé au serveur.',
@@ -1387,6 +1389,14 @@ export const fr = {
   'settings.mobile.qrLabel': 'QR de configuration de l’application mobile',
   'settings.mobile.expiresIn': 'Code valable encore {time}',
   'settings.mobile.expired': 'Ce code a expiré. Demandez-en un nouveau.',
+  'settings.mobile.serverLabel': 'Adresse du serveur',
+  'settings.mobile.codeLabel': 'Code à usage unique',
+  'settings.mobile.textLabel': 'Texte de configuration',
+  'settings.mobile.textHint':
+    'Sans caméra (iPhone) : copiez ce texte, puis collez-le dans « Texte de configuration » sur le téléphone.',
+  'settings.mobile.copy': 'Copier le texte',
+  'settings.mobile.copied': 'Copié',
+  'settings.mobile.copyFailed': 'Copie impossible : sélectionnez le texte ci-dessus et copiez-le.',
   'settings.mobile.created': 'Nouveau code créé',
   'settings.mobile.provisional':
     'Le code est à usage unique et valable 5 minutes. La revue de sécurité de ce mode d’association reste à faire.',
@@ -1404,7 +1414,7 @@ export const fr = {
   'installer.mobile.scanning': 'Visez le QR affiché dans Réglages, sur la caisse.',
   'installer.mobile.paste': 'Texte de configuration',
   'installer.mobile.pasteHint':
-    'Collez le texte commençant par kilo-setup:1? si la caméra ne marche pas.',
+    'Collez le texte commençant par kilo-setup:1? affiché sous le QR dans Réglages › Application mobile (bouton « Copier le texte »).',
   'installer.mobile.submit': 'Configurer cet appareil',
   'installer.mobile.busy': 'Association en cours…',
   'installer.mobile.error.payload': 'Ce QR n’est pas un code de configuration Kilo valide.',
@@ -1417,6 +1427,8 @@ export const fr = {
   'installer.mobile.error.unreachable':
     'Serveur injoignable. Vérifiez le réseau du téléphone puis scannez à nouveau.',
   'installer.mobile.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
+  'installer.mobile.error.storeMismatch':
+    'Ce code vient d’un autre magasin que celui du QR. Rien n’a été enregistré : demandez un nouveau QR.',
   'installer.mobile.error.camera':
     'Caméra indisponible : collez le texte de configuration ci-dessous.',
   'management.presets.title': 'Remises prédéfinies',

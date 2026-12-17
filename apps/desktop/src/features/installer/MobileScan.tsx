@@ -65,7 +65,7 @@ export function MobileScan() {
       if (problem !== null) return setFailure(problem);
       setUrl(payload.url);
       setBusy(true);
-      const outcome = await pair(payload.url, payload.code);
+      const outcome = await pair(payload.url, payload.code, payload.storeId);
       setBusy(false);
       if (!outcome.ok) setFailure(outcome.reason);
       else setText('');

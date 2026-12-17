@@ -54,8 +54,12 @@ describe('Application mobile panel in Réglages', () => {
     expect(init.headers.authorization).toBe('Bearer secret-token');
     expect(screen.getByTestId('mobile-countdown')).toHaveTextContent('5:00');
     expect(await screen.findByText(t('settings.mobile.created'))).toBeInTheDocument();
-    // The code never appears as text: the QR label hides the payload.
-    expect(screen.queryByText(/ABCD2345/)).not.toBeInTheDocument();
+    // The server address, the code and the setup text are readable next to the QR (no camera needed).
+    expect(screen.getByText('ABCD2345')).toBeInTheDocument();
+    expect(screen.getByText(URL_OK)).toBeInTheDocument();
+    expect(screen.getByTestId('mobile-setup-text')).toHaveValue(
+      `kilo-setup:1?url=${encodeURIComponent(URL_OK)}&code=ABCD2345&store=store-1`,
+    );
     expect(
       parseSetupPayload(
         `kilo-setup:1?url=${encodeURIComponent(URL_OK)}&code=ABCD2345&store=store-1`,
@@ -105,5 +109,28 @@ describe('Application mobile panel in Réglages', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.show') }));
     expect(await screen.findByText(t('settings.mobile.error.forbidden'))).toBeInTheDocument();
+  });
+
+  it('copies the setup text and confirms with « Copié »', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify(GRANT));
+    answer(200, { code: 'ABCD2345', storeId: 'store-1', role: 'mobile' });
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.show') }));
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.copy') }));
+    expect(await screen.findByText(t('settings.mobile.copied'))).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^kilo-setup:1\?/));
+  });
+
+  it('builds the request from the normalised address (http:10.1.2.3:3000)', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ ...GRANT, url: 'http:10.1.2.3:3000/' }));
+    const fetch = answer(200, { code: 'ABCD2345', storeId: 'store-1', role: 'mobile' });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.show') }));
+    await screen.findByTestId('mobile-countdown');
+    const [url] = fetch.mock.calls[0] as unknown as [string];
+    expect(url).toBe('http://10.1.2.3:3000/v1/stores/store-1/mobile-pairing-codes');
+    expect(screen.getByText('http://10.1.2.3:3000')).toBeInTheDocument();
   });
 });

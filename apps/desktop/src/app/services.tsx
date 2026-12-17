@@ -72,7 +72,8 @@ import { normalizeServerUrl } from './serverUrl';
 export type { DeviceIdentity, SyncSettings };
 
 /** Why a pairing attempt did not complete. */
-export type PairFailure = 'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign';
+export type PairFailure =
+  'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign' | 'storeMismatch';
 export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
 
 export interface SyncInfo {
@@ -140,7 +141,7 @@ export interface Services {
    * Exchanges a one-time pairing code for the device identity. Refuses (`foreign`) when the device
    * already holds events under another store or device id: nothing is re-labelled or deleted.
    */
-  pair: (url: string, code: string) => Promise<PairOutcome>;
+  pair: (url: string, code: string, expectedStoreId?: string) => Promise<PairOutcome>;
   /** Forgets the credentials. The identity and every event stay. */
   unpair: () => void;
   /** True when a valid server URL and a token are set (or a transport is injected). */
@@ -516,7 +517,7 @@ export function ServicesProvider({
   ]);
 
   const pair = useCallback(
-    async (rawUrl: string, rawCode: string): Promise<PairOutcome> => {
+    async (rawUrl: string, rawCode: string, expectedStoreId?: string): Promise<PairOutcome> => {
       const url = normalizeServerUrl(rawUrl);
       if (url === null) return { ok: false, reason: 'badUrl' };
       if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
@@ -530,6 +531,10 @@ export function ServicesProvider({
         if (status === 400) return { ok: false, reason: 'invalid' };
         if (status === 429) return { ok: false, reason: 'locked' };
         return { ok: false, reason: 'unreachable' };
+      }
+      // A setup QR names its store: another store's answer is refused before anything is stored.
+      if (expectedStoreId !== undefined && granted.storeId !== expectedStoreId) {
+        return { ok: false, reason: 'storeMismatch' };
       }
       // Never re-label: events written under another store or device id stay as they are.
       const events = current ? await current.all() : [];

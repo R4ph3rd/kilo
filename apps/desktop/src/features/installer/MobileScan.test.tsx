@@ -173,6 +173,29 @@ describe('mobile first run', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/reception'));
   });
 
+  it('pairs from the pasted text on a device without BarcodeDetector (iOS), as mobile', async () => {
+    delete win['BarcodeDetector'];
+    const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
+    openFirstRun(fetch);
+    await screen.findByTestId('mobile-scan');
+    expect(
+      screen.queryByRole('button', { name: t('installer.mobile.scan') }),
+    ).not.toBeInTheDocument();
+    await paste(QR);
+    expect(await screen.findByRole('button', { name: t('auth.logout') })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kilo.sync')!).role).toBe('mobile');
+  });
+
+  it('refuses a /pair answer for another store than the QR, storing nothing', async () => {
+    const fetch = fakeFetch(() => ({ status: 200, json: { ...GRANT, storeId: 'store-2' } }));
+    openFirstRun(fetch);
+    await paste(QR);
+    expect(await screen.findByText(t('installer.mobile.error.storeMismatch'))).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+    expect(localStorage.getItem('kilo.identity')).toBeNull();
+    expect(localStorage.getItem('kilo.mobileDeviceId')).toBeNull();
+  });
+
   it('reports an expired or used code', async () => {
     const fetch = fakeFetch(() => ({ status: 400 }));
     openFirstRun(fetch);
