@@ -1,4 +1,13 @@
-import { Banner, Button, Dialog, Inline, Panel, Stack, TextField } from '@kilo/design-system';
+import {
+  ActionFeedback,
+  Banner,
+  Button,
+  Dialog,
+  Inline,
+  Panel,
+  Stack,
+  TextField,
+} from '@kilo/design-system';
 import { DEFAULT_DYNAMIC_PARAMS, validateDynamicParams } from '@kilo/core';
 import { dynamicParamsOf, KiloError } from '@kilo/db';
 import { useState } from 'react';
@@ -23,6 +32,7 @@ export function DynamicSettings() {
   const [edits, setEdits] = useState<DynamicForm | null>(null);
   const [problems, setProblems] = useState<Set<FieldKey>>(new Set());
   const [outcome, setOutcome] = useState<Outcome>(null);
+  const [shown, setShown] = useState(0);
   const [fault, setFault] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -53,6 +63,7 @@ export function DynamicSettings() {
     setProblems(new Set());
     setEdits(null);
     setOutcome(done);
+    setShown((n) => n + 1);
     await kilo.recomputeGrid('opening').catch(() => undefined);
   };
 
@@ -62,7 +73,6 @@ export function DynamicSettings() {
     <Panel raised title={t('settings.dyn.title')} data-testid="dynamic-settings">
       <Stack gap={4}>
         <small className="caption">{t('settings.dyn.intro')}</small>
-        {outcome && <Banner tone="success" title={t(`settings.dyn.done.${outcome}`)} />}
         {fault && <Banner tone="danger" title={fault} />}
         {weightsWarning(form) && <Banner tone="warning" title={t('settings.dyn.weights.warn')} />}
         <b className="heading">{t('settings.dyn.weights')}</b>
@@ -137,7 +147,12 @@ export function DynamicSettings() {
             error={err('arrivalWindowHours')}
           />
         </Inline>
-        <Inline justify="end">
+        <Inline justify="end" align="center">
+          <ActionFeedback
+            message={outcome ? t(`settings.dyn.done.${outcome}`) : undefined}
+            triggerKey={shown}
+            onDismiss={() => setOutcome(null)}
+          />
           <Button variant="secondary" icon="return" onClick={() => setConfirmReset(true)}>
             {t('settings.dyn.reset')}
           </Button>

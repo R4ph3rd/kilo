@@ -13,6 +13,7 @@ const SECTION_ACTION: Record<Route, Action> = {
   labels: 'label.print',
   register: 'register.export',
   compliance: 'chain.audit',
+  management: 'settings',
   settings: 'settings',
 };
 
