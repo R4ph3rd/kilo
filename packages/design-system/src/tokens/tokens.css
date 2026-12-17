@@ -107,6 +107,7 @@
   --size-drawer-w: 440px; /* Width of the cart drawer on desktop. */
   --size-sheet-h: 90dvh; /* Maximum height of the cart bottom sheet on mobile. */
   --size-content-w: 1280px; /* Maximum width of the storefront content (`Container`). */
+  --size-detail-media-w: 560px; /* Maximum width of the media column of `ProductDetail` (picture beside the product information). */
   --size-aside-w: 240px; /* Width of the category list beside the product grid on desktop. */
   /* Breakpoints: informational (media queries cannot use var()), mirrored by literals in storefront.css. */
   --bp-sm: 480px; /* Large phones. */

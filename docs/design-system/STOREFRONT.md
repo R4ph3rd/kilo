@@ -39,6 +39,12 @@ New sizes (additive tokens): `size-card-w` 220, `size-offer-w` 300, `size-thumb`
 - Running text: `Text` (`variant` body or caption, `muted`, `as` p or span), never `<small className="body">`.
 - `OfferCard ctaDisabled` for a basket that contains an out-of-stock product.
 
+## Product page and phone compaction (K-DSY-026)
+
+- `ProductDetail` (`media`, `children`, `aside?`, `footer?`): wrap in `Container`; two balanced columns from md (media column up to `size-detail-media-w`, sticky), stacked with the media first on phones. Story `Storefront/Product` (375 and 1280).
+- `ProductCard` below 480px: picture uncropped (4:3, not zoomed), weight steps in one full-width row under the picture and text, so a weighed card is about 240px tall.
+- `HeroBanner` below 480px: 2:1 picture, heading-size title, body-size lead, tighter padding, to stay within about 70% of an 812px screen.
+
 ## Weighed (vrac) products
 
 `ProductCard` and `CartLine` take `weightOptions: {value: grams, label: '250 g'}[]` (the app builds the steps and the labels) and a `weight` in grams. The app computes the estimated total in integer micro-euros (price per kg in micro-euros times grams, divided by 1000, integer arithmetic) and passes `estimatedTotal` or `lineTotal` with `estimated`. The component shows « ≈ » and « Prix au poids réel ». The real price is the weighed one at pickup.

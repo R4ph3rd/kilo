@@ -83,6 +83,7 @@ export const sizeTokens = [
   'size-sheet-h',
   'size-content-w',
   'size-aside-w',
+  'size-detail-media-w',
 ] as const;
 export type SizeToken = (typeof sizeTokens)[number];
 
