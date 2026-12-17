@@ -1,4 +1,5 @@
 import type { Storefront, StorefrontProduct } from '@kilo/core';
+import { demoImageId } from './demoPhotos';
 
 const IN = 'in_stock' as const;
 
@@ -21,6 +22,7 @@ function product(
     availability: IN,
     featured: false,
     sortRank: null,
+    ...(demoImageId(id) ? { imageId: demoImageId(id) } : {}),
     ...extra,
   };
 }
@@ -248,6 +250,7 @@ export const DEMO_STOREFRONT: Storefront = {
   offers: [
     {
       id: 'o-panier-legumes',
+      imageId: 'demo:tomates',
       kind: 'basket',
       title: 'Panier de légumes de saison',
       description: 'Une sélection de légumes frais pour toute la semaine.',
@@ -263,6 +266,7 @@ export const DEMO_STOREFRONT: Storefront = {
     },
     {
       id: 'o-panier-gouter',
+      imageId: 'demo:pommes',
       kind: 'basket',
       title: 'Panier goûter',
       description: 'Pommes, amandes et chocolat pour les petites faims.',
@@ -278,6 +282,7 @@ export const DEMO_STOREFRONT: Storefront = {
     },
     {
       id: 'o-fruits',
+      imageId: 'demo:poires',
       kind: 'percent',
       title: '−15 % sur les fruits et les amandes',
       description: 'Une remise sur une sélection de fruits et de fruits secs.',

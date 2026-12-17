@@ -1,13 +1,20 @@
 import type { StorefrontBannerView } from '@kilo/core';
+import { useEffect } from 'react';
 import {
+  BrandHero,
   CategoryTile,
   Container,
   Grid,
   HeroBanner,
+  PlateCluster,
+  ProductImage,
+  SectionIntro,
   Stack,
+  StoryBlock,
+  Text,
+  TickerBand,
   type HeroSlide,
 } from '@kilo/design-system';
-import { PageTitle } from '../components/PageTitle';
 import { StoreOfferCard } from '../components/OfferCards';
 import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
@@ -51,56 +58,125 @@ function slideOf(b: StorefrontBannerView, i: number, ctx: ReturnType<typeof useS
   };
 }
 
+function scrollToStart(): void {
+  const el = document.getElementById('home-start');
+  if (!el) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+}
+
 export function Home() {
   const ctx = useStore();
-  const { storefront } = ctx;
-  const featured = storefront.products.filter((p) => p.featured);
+  const { storefront, imageSrc, categoryOf } = ctx;
+  const { products, categories, offers } = storefront;
+  const featured = products.filter((p) => p.featured);
   const slides = storefront.banners.map((b, i) => slideOf(b, i, ctx));
+
+  useEffect(() => {
+    document.title = `${t('page.home')} · ${storefront.store.name || t('error.siteName')}`;
+  }, [storefront.store.name]);
+
+  // Photo first: featured products lead, any other product with a photo fills the cluster.
+  const withPhoto = products.filter((p) => p.imageId);
+  const plateProducts = [...featured.filter((p) => p.imageId), ...withPhoto]
+    .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
+    .slice(0, 3);
+  const plates = plateProducts.map((p) => ({
+    src: imageSrc(p.imageId),
+    alt: p.name,
+    category: categoryOf(p.categoryId),
+  }));
+  const bulk = products.filter((p) => p.unit === 'kg');
+  const bulkPhoto = bulk.find((p) => p.imageId) ?? withPhoto[0];
+  const otherPhoto =
+    withPhoto.find((p) => p.id !== bulkPhoto?.id && p.unit !== 'kg') ?? withPhoto[1];
+  const photoOfCategory = (id: string) => products.find((p) => p.categoryId === id && p.imageId);
+  const story = (p: (typeof products)[number] | undefined, alt: string) => (
+    <ProductImage
+      src={imageSrc(p?.imageId)}
+      alt={alt}
+      category={p ? categoryOf(p.categoryId) : 'autre'}
+      fill
+    />
+  );
+
   return (
-    <Container gap={8}>
-      <PageTitle
-        title={t('home.welcome', { name: storefront.store.name })}
-        tabTitle={t('page.home')}
-        storeName={storefront.store.name}
+    <>
+      <BrandHero
+        headline={[t('home.hero.line1'), t('home.hero.line2'), t('home.hero.line3')]}
+        kicker={[t('home.hero.kicker1'), t('home.hero.kicker2'), t('home.hero.kicker3')]}
+        ctaLabel={t('home.hero.cta')}
+        onCta={scrollToStart}
+        note={t('home.hero.note')}
+        stampWord={t('home.hero.stamp')}
+        media={plates.length >= 2 ? <PlateCluster plates={plates} /> : undefined}
       />
-      {slides.length > 0 && <HeroBanner slides={slides} autoplayMs={7000} labels={heroLabels} />}
-      {storefront.offers.length > 0 && (
-        <Stack gap={4}>
-          <h2 className="title">{t('home.offers')}</h2>
-          <Grid min="size-offer-w" gap={4}>
-            {storefront.offers.map((o) => (
-              <StoreOfferCard key={o.id} offer={o} />
-            ))}
-          </Grid>
+      <TickerBand items={[t('home.ticker.1'), t('home.ticker.2'), t('home.ticker.3')]} />
+      <Container gap={12}>
+        <Stack gap={12} id="home-start">
+          {slides.length > 0 && (
+            <HeroBanner slides={slides} autoplayMs={7000} labels={heroLabels} />
+          )}
+          {offers.length > 0 && (
+            <Stack gap={4}>
+              <h2 className="title">{t('home.offers')}</h2>
+              <Grid min="size-offer-w" gap={4}>
+                {offers.map((o) => (
+                  <StoreOfferCard key={o.id} offer={o} />
+                ))}
+              </Grid>
+            </Stack>
+          )}
         </Stack>
-      )}
-      {featured.length > 0 && (
-        <Stack gap={4}>
-          <h2 className="title">{t('home.featured')}</h2>
-          <Grid min="size-card-w" gap={4}>
-            {featured.map((p) => (
-              <StoreProductCard key={p.id} product={p} />
-            ))}
-          </Grid>
-        </Stack>
-      )}
-      {storefront.categories.length > 0 && (
-        <Stack gap={4}>
-          <h2 className="title">{t('home.categories')}</h2>
-          <Grid min="size-card-w" gap={4}>
-            {storefront.categories.map((c) => (
-              <CategoryTile
-                key={c.id}
-                data-testid={`category-tile-${c.id}`}
-                label={c.name}
-                category={ctx.categoryOf(c.id)}
-                href={href.category(c.id)}
-                count={storefront.products.filter((p) => p.categoryId === c.id).length}
-              />
-            ))}
-          </Grid>
-        </Stack>
-      )}
-    </Container>
+        {featured.length > 0 && (
+          <Stack gap={4}>
+            <h2 className="title">{t('home.featured')}</h2>
+            <Grid min="size-card-w" gap={4}>
+              {featured.map((p) => (
+                <StoreProductCard key={p.id} product={p} />
+              ))}
+            </Grid>
+          </Stack>
+        )}
+        {categories.length > 0 && (
+          <Stack gap={4}>
+            <h2 className="title">{t('home.categories')}</h2>
+            <Grid min="size-card-w" gap={4}>
+              {categories.map((c) => (
+                <CategoryTile
+                  key={c.id}
+                  data-testid={`category-tile-${c.id}`}
+                  label={c.name}
+                  category={categoryOf(c.id)}
+                  imageSrc={imageSrc(photoOfCategory(c.id)?.imageId)}
+                  href={href.category(c.id)}
+                  count={products.filter((p) => p.categoryId === c.id).length}
+                />
+              ))}
+            </Grid>
+          </Stack>
+        )}
+        <SectionIntro headline={t('home.intro.headline')} lead={t('home.intro.lead')} />
+        {bulk.length > 0 && (
+          <StoryBlock
+            media={story(bulkPhoto, t('home.story.alt.bulk'))}
+            headline={t('home.story.bulk.headline')}
+            stat={{ value: String(bulk.length), label: t('home.story.bulk.stat') }}
+          >
+            <Text>{t('home.story.bulk.text')}</Text>
+          </StoryBlock>
+        )}
+        {products.length > 0 && (
+          <StoryBlock
+            side="right"
+            media={story(otherPhoto, t('home.story.alt.fresh'))}
+            headline={t('home.story.pickup.headline')}
+            stat={{ value: String(products.length), label: t('home.story.pickup.stat') }}
+          >
+            <Text>{t('home.story.pickup.text')}</Text>
+          </StoryBlock>
+        )}
+      </Container>
+    </>
   );
 }

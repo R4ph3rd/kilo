@@ -27,6 +27,7 @@ import {
   type StorefrontSnapshot,
 } from './lib/api';
 import { cartReducer, cartTotals, lineKey, loadCart, resolveCart, saveCart } from './lib/cart';
+import { demoPhotoSrc } from './lib/demoPhotos';
 import { parseHours, splitAddress } from './lib/footer';
 import { toStoreCategory } from './lib/illustration';
 import { href, navigate, parseRoute, type Route } from './lib/route';
@@ -179,7 +180,7 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
   const ctx = useMemo<StoreContextValue>(
     () => ({
       storefront,
-      imageSrc: (id) => imageUrl(config, id),
+      imageSrc: (id) => demoPhotoSrc(id) ?? imageUrl(config, id),
       categoryOf: (categoryId) => categoryMap.get(categoryId) ?? 'autre',
       cart,
       openCart: () => setDrawer(true),
