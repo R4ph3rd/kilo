@@ -1184,3 +1184,63 @@
     top: calc(var(--space-16) + var(--space-4));
   }
 }
+
+/* ---------- Form fields added for the back office (K-DSY-027) ---------- */
+.kl-input--area {
+  align-items: stretch;
+  padding: var(--space-2) var(--space-4);
+}
+.kl-input--area textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  resize: vertical;
+  font: var(--text-body);
+  color: var(--ink);
+}
+.kl-field__count {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.kl-field.is-error .kl-input--area {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+.kl-file__zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.kl-file__zone.is-over {
+  background: var(--blush-soft);
+  border-color: var(--ink);
+}
+.kl-file__zone.is-locked {
+  background: var(--surface-sunken);
+}
+.kl-file__btn {
+  cursor: pointer;
+}
+.kl-file__input:focus-visible + .kl-file__btn {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kl-file__input:disabled + .kl-file__btn {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+.kl-file__drop {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+.kl-field.is-error .kl-file__zone {
+  border-color: var(--danger);
+}
