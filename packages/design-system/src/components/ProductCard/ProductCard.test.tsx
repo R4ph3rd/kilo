@@ -90,4 +90,12 @@ describe('ProductCard', () => {
     expect(screen.getByText('In stock')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Pommes Gala' })).toBeInTheDocument();
   });
+  it('weight segments: one row up to three options, two columns for four', () => {
+    const four = [...weights, { value: 2000, label: '2 kg' }];
+    const { container, rerender } = render(<ProductCard {...base} weightOptions={weights} />);
+    const w = () => container.querySelector('.kl-pcard__weight') as HTMLElement;
+    expect(w().style.getPropertyValue('--kl-wcols')).toBe('3');
+    rerender(<ProductCard {...base} weightOptions={four} />);
+    expect(w().style.getPropertyValue('--kl-wcols')).toBe('2');
+  });
 });

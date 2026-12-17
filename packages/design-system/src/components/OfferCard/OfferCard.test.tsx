@@ -41,4 +41,12 @@ describe('OfferCard', () => {
     render(<OfferCard title="Panier" href="#/offres/1" ctaLabel="Voir" />);
     expect(screen.getByRole('link', { name: 'Panier' })).toHaveAttribute('href', '#/offres/1');
   });
+  it('ctaDisabled disables the button', () => {
+    const onCta = vi.fn();
+    render(<OfferCard title="x" ctaLabel="Ajouter" ctaDisabled onCta={onCta} />);
+    const b = screen.getByRole('button', { name: 'Ajouter' });
+    expect(b).toBeDisabled();
+    fireEvent.click(b);
+    expect(onCta).not.toHaveBeenCalled();
+  });
 });

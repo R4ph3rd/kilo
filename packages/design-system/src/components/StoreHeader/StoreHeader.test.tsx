@@ -47,4 +47,22 @@ describe('StoreHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(onMenu).toHaveBeenCalledOnce();
   });
+  it('accountLabel renders an icon-only button (below md) and a labelled one (from md)', () => {
+    const onAccount = vi.fn();
+    const { container } = render(
+      <StoreHeader name="V" cartCount={0} accountLabel="Se connecter" onAccountClick={onAccount} />,
+    );
+    expect(
+      container.querySelector('.kl-sh__acc-compact [aria-label="Se connecter"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('.kl-sh__acc-full')).toHaveTextContent('Se connecter');
+    fireEvent.click(container.querySelector('.kl-sh__acc-compact button') as HTMLElement);
+    expect(onAccount).toHaveBeenCalledOnce();
+  });
+  it('label and count sit in a flex span with a gap (no « Panier2 »)', () => {
+    const { container } = render(<StoreHeader name="V" cartCount={2} />);
+    const span = container.querySelector('.kl-sh__cart > span') as HTMLElement;
+    expect(span.querySelector('.kl-sh__cart-label')).not.toBeNull();
+    expect(span.querySelector('.kl-sh__count')).not.toBeNull();
+  });
 });

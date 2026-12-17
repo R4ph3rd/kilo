@@ -31,6 +31,14 @@ New sizes (additive tokens): `size-card-w` 220, `size-offer-w` 300, `size-thumb`
 <CartDrawer open title="Votre panier" onClose={...} footer={<CartSummary .../>}><CartLine .../></CartDrawer>
 ```
 
+## Home sections and narrow phones (K-DSY-025)
+
+- « Nos rayons »: `<Grid min="size-card-w" gap={4}>` of `CategoryTile` (label, category illustration, `href`, optional `count`).
+- Account: pass `accountLabel` to `StoreHeader`; it is icon-only below md so the store name is never truncated.
+- `ProductCard` below 480px is horizontal (picture left, text right, button underneath) so a single-column list stays short. From 480px it is the vertical card with a 4:3 picture.
+- Running text: `Text` (`variant` body or caption, `muted`, `as` p or span), never `<small className="body">`.
+- `OfferCard ctaDisabled` for a basket that contains an out-of-stock product.
+
 ## Weighed (vrac) products
 
 `ProductCard` and `CartLine` take `weightOptions: {value: grams, label: '250 g'}[]` (the app builds the steps and the labels) and a `weight` in grams. The app computes the estimated total in integer micro-euros (price per kg in micro-euros times grams, divided by 1000, integer arithmetic) and passes `estimatedTotal` or `lineTotal` with `estimated`. The component shows « ≈ » and « Prix au poids réel ». The real price is the weighed one at pickup.
