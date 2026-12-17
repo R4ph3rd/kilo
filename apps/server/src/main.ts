@@ -1,3 +1,4 @@
+import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
 import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
@@ -13,6 +14,7 @@ import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import { setupModeBanner } from './setup-banner.js';
+import { findStoreDir, storeDirCandidates, storeUrlLines } from './static-store.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
 import { ensureSoftwareVersion } from './version.js';
@@ -80,6 +82,7 @@ try {
     ...(process.env.KILO_ADMIN_TOKEN ? { envAdminToken: process.env.KILO_ADMIN_TOKEN } : {}),
   });
 
+  const storeAvailable = (): boolean => findStoreDir(storeDirCandidates(undefined)) !== undefined;
   const app = buildApp({
     repository,
     setup,
@@ -119,7 +122,21 @@ try {
   } else if (!url && setup.token) {
     // One-time setup token: printed to the console only, never stored.
     const addresses = localAddresses();
-    for (const line of setupModeBanner({ port, token: setup.token, addresses })) console.log(line);
+    for (const line of setupModeBanner({
+      port,
+      token: setup.token,
+      addresses,
+      storeAvailable: storeAvailable(),
+    }))
+      console.log(line);
+  } else if (!launcher) {
+    // M8: where the store's customers open the online store, on the store network.
+    for (const line of storeUrlLines({
+      port,
+      lanAddresses: localAddresses().filter((a) => isLanHost(a)),
+      available: storeAvailable(),
+    }))
+      console.log(line);
   }
 } catch (err) {
   if (!launcher) throw err;

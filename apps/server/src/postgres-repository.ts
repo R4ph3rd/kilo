@@ -3,6 +3,8 @@ import type { DeviceRole, KiloEvent } from '@kilo/core';
 import {
   KeyedMutex,
   type ArchiveRecord,
+  type ImageContentType,
+  type ImageRecord,
   type ServerKeyRecord,
   type PairingCodeRecord,
   type ServerEventRepository,
@@ -325,6 +327,67 @@ export class PostgresRepository implements ServerEventRepository {
       [storeId],
     );
     return rows[0]?.head ?? 0;
+  }
+
+  async storeIds(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ store_id: string }>(
+      'SELECT DISTINCT store_id FROM events ORDER BY store_id',
+    );
+    return rows.map((r) => r.store_id);
+  }
+
+  async saveImage(r: ImageRecord): Promise<{ id: string; created: boolean }> {
+    const res = await this.pool.query<{ id: string }>(
+      `INSERT INTO storefront_images
+         (id, sha256, content_type, bytes, width, height, created_at, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (sha256) DO NOTHING RETURNING id`,
+      [
+        r.id,
+        r.sha256,
+        r.contentType,
+        Buffer.from(r.bytes),
+        r.width,
+        r.height,
+        r.createdAt,
+        r.createdBy,
+      ],
+    );
+    if (res.rows[0]) return { id: res.rows[0].id, created: true };
+    const { rows } = await this.pool.query<{ id: string }>(
+      'SELECT id FROM storefront_images WHERE sha256 = $1',
+      [r.sha256],
+    );
+    return { id: rows[0]!.id, created: false };
+  }
+
+  async findImage(id: string): Promise<ImageRecord | undefined> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      sha256: string;
+      content_type: ImageContentType;
+      bytes: Buffer;
+      width: number | null;
+      height: number | null;
+      created_at: number;
+      created_by: string;
+    }>(
+      `SELECT id, sha256, content_type, bytes, width, height, created_at, created_by
+       FROM storefront_images WHERE id = $1`,
+      [id],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      sha256: row.sha256,
+      contentType: row.content_type,
+      bytes: new Uint8Array(row.bytes),
+      width: row.width,
+      height: row.height,
+      createdAt: row.created_at,
+      createdBy: row.created_by,
+    };
   }
 
   async monthClosures(storeId: string): Promise<KiloEvent[]> {

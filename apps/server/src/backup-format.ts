@@ -44,7 +44,21 @@ export const BACKUP_TABLES = {
     'manifest_signature',
     'file',
   ],
+  // K-PLT-117: `bytes` is base64 text in the backup (bytea in the database).
+  storefront_images: [
+    'id',
+    'sha256',
+    'content_type',
+    'bytes',
+    'width',
+    'height',
+    'created_at',
+    'created_by',
+  ],
 } as const;
+
+/** Columns whose database type is bytea: base64 text in the backup file. */
+export const BYTEA_COLUMNS = new Set(['bytes']);
 
 export type BackupTable = keyof typeof BACKUP_TABLES;
 export const TABLE_NAMES = Object.keys(BACKUP_TABLES) as BackupTable[];
@@ -159,7 +173,9 @@ export function parseBackup(text: string): { manifest: BackupManifest; snapshot:
     tables[t].push(row);
   }
   for (const t of TABLE_NAMES) {
-    if (manifest.counts?.[t] !== tables[t].length) {
+    // Backups made before migration 0007 have no `storefront_images` count: none were stored.
+    const expected = manifest.counts?.[t] ?? (t === 'storefront_images' ? 0 : undefined);
+    if (expected !== tables[t].length) {
       throw new InvalidBackupError(`row count mismatch for ${t}`);
     }
   }

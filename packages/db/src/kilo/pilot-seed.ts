@@ -134,6 +134,55 @@ export interface PilotDataset {
     opening_float_micros: number;
     counted_cash_micros: number;
   }[];
+  storefront?: PilotStorefront;
+}
+
+/** K-ANA-010: storefront section of the dataset (optional: older datasets have none). */
+export interface PilotStorefront {
+  products: { product: string; online: boolean; description: string | null; featured: boolean }[];
+  banners: {
+    ref: string;
+    title: string;
+    subtitle: string;
+    target:
+      | { type: 'category'; category: string }
+      | { type: 'offer'; ref: string }
+      | { type: 'product'; product: string }
+      | { type: 'none' };
+    start_offset_days: number;
+    end_offset_days: number;
+  }[];
+  offers: (
+    | {
+        ref: string;
+        type: 'basket';
+        title: string;
+        description: string;
+        items: { product: string; quantity: number }[];
+        price_ttc_micros: number;
+        start_offset_days: number;
+        end_offset_days: number;
+      }
+    | {
+        ref: string;
+        type: 'percent';
+        title: string;
+        description: string;
+        discount_bps: number;
+        scope:
+          { type: 'category'; categories: string[] } | { type: 'products'; products: string[] };
+        start_offset_days: number;
+        end_offset_days: number;
+      }
+  )[];
+  pickup: {
+    store_name: string;
+    address: string;
+    phone: string;
+    /** Key 0 is Monday ... 6 is Sunday; null is closed. */
+    opening_hours: Record<string, [string, string] | null>;
+    instructions: string;
+  };
 }
 
 export interface PilotProgress {
@@ -172,6 +221,8 @@ export interface PilotLoadResult {
   products: number;
   /** Tiles of the dynamic grid computed after the replay (trigger `opening`). */
   gridTiles: number;
+  /** Storefront events written from the dataset (K-PLT-117): products, banners, offers, pickup. */
+  storefront: { products: number; banners: number; offers: number; pickup: boolean };
   /** Price proposals left pending (« Prix à valider »): nobody accepts them. */
   pendingPriceReviews: number;
 }
@@ -254,6 +305,135 @@ function checkShape(d: PilotDataset): void {
     if (!Array.isArray(d[k])) bad(`dataset.${k} must be a list`);
   if (typeof d.store !== 'object' || d.store === null) bad('dataset.store is required');
   if (typeof d.price_rules !== 'object' || d.price_rules === null) bad('dataset.price_rules');
+}
+
+/* ------------------------------ storefront ------------------------------ */
+
+const DAY_NAMES = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
+const hourText = (hhmm: string): string => {
+  const [h, m] = hhmm.split(':') as [string, string];
+  return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`;
+};
+
+/** « Lun 14h-19h, Mar-Sam 9h30-19h30, Dim fermé »: consecutive days with equal hours are grouped. */
+export function openingHoursText(hours: Record<string, [string, string] | null>): string {
+  const groups: { from: number; to: number; text: string }[] = [];
+  for (let d = 0; d < 7; d++) {
+    const h = hours[String(d)];
+    const text = h ? `${hourText(h[0])}-${hourText(h[1])}` : 'fermé';
+    const last = groups.at(-1);
+    if (last && last.text === text) last.to = d;
+    else groups.push({ from: d, to: d, text });
+  }
+  return groups
+    .map((g) =>
+      g.from === g.to
+        ? `${DAY_NAMES[g.from]} ${g.text}`
+        : `${DAY_NAMES[g.from]}-${DAY_NAMES[g.to]} ${g.text}`,
+    )
+    .join(', ');
+}
+
+/**
+ * Writes the storefront events of the dataset through the manager commands (published flag,
+ * description, featured; offers, then banners that may link to them; pickup info). Banner and
+ * offer periods come from day offsets relative to the base day: `end_offset_days` is inclusive,
+ * so a period ends at the start of the following Paris day. Category illustrations come from the
+ * projection, not from the dataset.
+ */
+async function loadStorefront(
+  kilo: Kilo,
+  sf: PilotStorefront,
+  ctx: {
+    productId: Map<string, Id>;
+    dayStart: (offset: number) => string;
+    categoryOf: Map<string, string>;
+  },
+): Promise<PilotLoadResult['storefront']> {
+  const pid = (ref: string): Id =>
+    ctx.productId.get(ref) ?? bad(`storefront: unknown product ${ref}`);
+  const res = { products: 0, banners: 0, offers: 0, pickup: false };
+  let rank = 0;
+  for (const p of sf.products) {
+    await kilo.saveProductOnline({
+      productId: pid(p.product),
+      published: p.online,
+      ...(p.description ? { description: p.description } : {}),
+      ...(p.featured ? { featured: true } : {}),
+      sortRank: rank++,
+    });
+    res.products++;
+  }
+  const productsOf = (categories: string[]): Id[] => {
+    const wanted = new Set(categories);
+    return [...ctx.productId].flatMap(([ref, id]) => {
+      const cat = ctx.categoryOf.get(ref);
+      return cat !== undefined && wanted.has(cat) ? [id] : [];
+    });
+  };
+  const offerId = new Map<string, Id>();
+  for (const o of sf.offers) {
+    const period = {
+      validFrom: ctx.dayStart(o.start_offset_days),
+      validTo: ctx.dayStart(o.end_offset_days + 1),
+    };
+    const saved =
+      o.type === 'basket'
+        ? await kilo.saveOffer({
+            kind: 'basket',
+            title: o.title,
+            description: o.description,
+            items: o.items.map((i) => ({ productId: pid(i.product), quantity: i.quantity })),
+            priceTtcMicros: o.price_ttc_micros,
+            ...period,
+          })
+        : await kilo.saveOffer({
+            kind: 'percent',
+            title: o.title,
+            description: o.description,
+            productIds:
+              o.scope.type === 'category'
+                ? productsOf(o.scope.categories)
+                : o.scope.products.map(pid),
+            percentBps: o.discount_bps,
+            ...period,
+          });
+    offerId.set(o.ref, saved.id);
+    res.offers++;
+  }
+  let order = 0;
+  for (const b of sf.banners) {
+    const t = b.target;
+    const link =
+      t.type === 'category'
+        ? { kind: 'category' as const, targetId: t.category }
+        : t.type === 'offer'
+          ? {
+              kind: 'offer' as const,
+              targetId: offerId.get(t.ref) ?? bad(`storefront: unknown offer ${t.ref}`),
+            }
+          : t.type === 'product'
+            ? { kind: 'product' as const, targetId: pid(t.product) }
+            : { kind: 'none' as const };
+    await kilo.saveBanner({
+      title: b.title,
+      text: b.subtitle,
+      link,
+      startsAt: ctx.dayStart(b.start_offset_days),
+      endsAt: ctx.dayStart(b.end_offset_days + 1),
+      order: order++,
+    });
+    res.banners++;
+  }
+  await kilo.savePickupInfo({
+    storeName: sf.pickup.store_name,
+    address: sf.pickup.address,
+    phone: sf.pickup.phone,
+    hours: openingHoursText(sf.pickup.opening_hours),
+    pickupInstructions: sf.pickup.instructions,
+  });
+  res.pickup = true;
+  return res;
 }
 
 /* ------------------------------ loader ------------------------------ */
@@ -429,6 +609,7 @@ export async function loadPilotDataset(
     deliveries: 0,
     products: dataset.products.length,
     gridTiles: 0,
+    storefront: { products: 0, banners: 0, offers: 0, pickup: false },
     pendingPriceReviews: proposalOf.size,
   };
 
@@ -621,6 +802,13 @@ export async function loadPilotDataset(
   }
   // The dynamic zone is computed once at the opening, so the register shows it at first sight.
   opts.setClock(nowIso > lastClock ? nowIso : lastClock);
+  if (dataset.storefront)
+    out.storefront = await loadStorefront(kilo, dataset.storefront, {
+      productId,
+      // Periods are payload data, not event times: they are not clamped to `now`.
+      dayStart: (offset) => localToUtc(dayOf(offset), '00:00:00'),
+      categoryOf: new Map(dataset.products.map((p) => [p.ref, p.category])),
+    });
   const grid = await kilo.recomputeGrid('opening');
   out.gridTiles = grid.payload.tiles.length;
   // Proposals left open are the pending reviews (day 0 has no price entry on purpose).
