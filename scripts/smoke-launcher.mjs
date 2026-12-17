@@ -2,8 +2,10 @@
 // Smoke test of the bundled node + server pair of the launcher (K-PLT-103).
 // Usage: node scripts/smoke-launcher.mjs <resources dir> [timeout seconds, default 30]
 // Runs <resources>/node/node(.exe) on server/dist/main.js --launcher with a temp KILO_CONFIG and
-// waits for a `KILO_LAUNCHER {"type":"status"` line, then stops the process. The line is not
-// printed (it holds a one-time setup token).
+// waits for a `KILO_LAUNCHER {"type":"status"` line, then writes `stop` on stdin (K-PLT-110: the
+// server also stops on stdin EOF, so stdin must stay a pipe) and requires exit code 0 within 10 s
+// (otherwise the process is killed and the smoke fails). The line is not printed (it holds a
+// one-time setup token).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -42,12 +44,18 @@ for (const k of ['KILO_DATABASE_URL', 'KILO_SOFTWARE_VERSION', 'KILO_ADMIN_TOKEN
 const child = spawn(nodeBin, ['dist/main.js', '--launcher'], {
   cwd: serverDir,
   env,
-  stdio: ['ignore', 'pipe', 'inherit'],
+  stdio: ['pipe', 'pipe', 'inherit'],
 });
 let exited = false;
-child.on('exit', () => {
-  exited = true;
+let exitCode = null;
+const exitPromise = new Promise((done) => {
+  child.on('exit', (code) => {
+    exited = true;
+    exitCode = code;
+    done();
+  });
 });
+child.stdin.on('error', () => {});
 
 function stop() {
   if (exited) return;
@@ -73,10 +81,30 @@ const ok = await new Promise((done) => {
     done(false);
   });
 });
-stop();
-rmSync(scratch, { recursive: true, force: true });
 if (!ok) {
+  stop();
+  await Promise.race([exitPromise, new Promise((d) => setTimeout(d, 5000))]);
+  rmSync(scratch, { recursive: true, force: true });
   process.stderr.write(`no KILO_LAUNCHER status line within ${timeoutMs / 1000}s\n`);
+  process.exit(1);
+}
+child.stdin.write('stop\n');
+let timer;
+const graceful = await Promise.race([
+  exitPromise.then(() => true),
+  new Promise((d) => {
+    timer = setTimeout(() => d(false), 10_000);
+  }),
+]);
+clearTimeout(timer);
+if (!graceful) stop();
+rmSync(scratch, { recursive: true, force: true });
+if (!graceful || exitCode !== 0) {
+  process.stderr.write(
+    graceful
+      ? `launcher exited with code ${exitCode} after stop\n`
+      : 'launcher did not exit within 10s after stop\n',
+  );
   process.exit(1);
 }
 process.stdout.write('launcher smoke ok\n');
