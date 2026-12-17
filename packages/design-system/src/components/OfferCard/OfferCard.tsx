@@ -22,6 +22,8 @@ export interface OfferCardProps extends CommonProps {
   /** Text badge when there is no price, for example « −20 % sur les fruits ». */
   badge?: string;
   ctaLabel: string;
+  /** Disables the button (for example a basket that contains an out-of-stock product). */
+  ctaDisabled?: boolean;
   onCta?: () => void;
   /** The title becomes a link. */
   href?: string;
@@ -40,6 +42,7 @@ export function OfferCard({
   badge,
   ctaLabel,
   onCta,
+  ctaDisabled,
   href,
   className,
   id,
@@ -91,7 +94,7 @@ export function OfferCard({
             size="lg"
           />
         )}
-        <Button variant="primary" block onClick={onCta}>
+        <Button variant="primary" block disabled={ctaDisabled} onClick={onCta}>
           {ctaLabel}
         </Button>
       </div>

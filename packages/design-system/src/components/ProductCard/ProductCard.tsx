@@ -1,4 +1,5 @@
 import { cx, type CommonProps } from '../../internal/cx';
+import { vars } from '../../internal/space';
 import { ActionFeedback } from '../ActionFeedback/ActionFeedback';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -154,7 +155,12 @@ export function ProductCard({
         {description && <p className="kl-pcard__desc">{description}</p>}
         <PriceTag price={price} promoPrice={promoPrice} unit={unit} />
         {weighed && (
-          <div className="kl-pcard__weight">
+          <div
+            className="kl-pcard__weight"
+            style={vars({
+              '--kl-wcols': String(weightOptions.length <= 3 ? weightOptions.length : 2),
+            })}
+          >
             <SegmentedControl
               label={l.weight}
               block

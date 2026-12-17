@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { Button } from '../components/Button/Button';
 import { CartDrawer } from '../components/CartDrawer/CartDrawer';
 import { CartLine } from '../components/CartLine/CartLine';
 import { CartSummary } from '../components/CartSummary/CartSummary';
+import { CategoryTile } from '../components/CategoryTile/CategoryTile';
 import { CategoryNav } from '../components/CategoryNav/CategoryNav';
 import { Container } from '../components/Container/Container';
 import { Grid } from '../components/Grid/Grid';
@@ -11,7 +11,6 @@ import { HeroBanner, type HeroSlide } from '../components/HeroBanner/HeroBanner'
 import { OfferCard } from '../components/OfferCard/OfferCard';
 import { ProductCard, type Availability } from '../components/ProductCard/ProductCard';
 import { SearchField } from '../components/SearchField/SearchField';
-import { Show } from '../components/Show/Show';
 import { SidebarLayout } from '../components/SidebarLayout/SidebarLayout';
 import { StoreFooter } from '../components/StoreFooter/StoreFooter';
 import { StoreHeader } from '../components/StoreHeader/StoreHeader';
@@ -176,19 +175,29 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         name="Vrac et Primeur"
         homeHref="#/"
         search={<SearchField placeholder="Rechercher un produit" fullWidth />}
-        account={
-          <Show above="md">
-            <Button variant="ghost" icon="user">
-              Se connecter
-            </Button>
-          </Show>
-        }
+        accountLabel="Se connecter"
         cartCount={items}
         onCartClick={() => setOpen(true)}
         onMenuClick={() => {}}
       />
       <Container gap={8}>
         <HeroBanner slides={SLIDES} />
+        <section aria-labelledby="home-rayons">
+          <h2 className="heading" id="home-rayons">
+            Nos rayons
+          </h2>
+          <Grid min="size-card-w" gap={4}>
+            {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+              <CategoryTile
+                key={c.id}
+                label={c.label}
+                category={c.id as StoreCategory}
+                href={'#/rayon/' + c.id}
+                count={c.count}
+              />
+            ))}
+          </Grid>
+        </section>
         <section aria-labelledby="home-offers">
           <h2 className="heading" id="home-offers">
             Offres et paniers en cours

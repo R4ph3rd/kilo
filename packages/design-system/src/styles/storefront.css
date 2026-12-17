@@ -348,12 +348,16 @@
   z-index: 1;
 }
 .kl-pcard__weight .kl-seg {
+  display: grid;
+  grid-template-columns: repeat(var(--kl-wcols, 3), minmax(0, 1fr));
   width: 100%;
+  border-radius: var(--radius-lg);
 }
 .kl-pcard__weight .kl-seg button {
-  flex: 1;
   min-width: 0;
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
+  font-size: var(--text-size-caption);
+  white-space: nowrap;
 }
 .kl-pcard__note {
   font: var(--text-caption);
@@ -676,7 +680,9 @@
   flex: none;
 }
 .kl-sh__name {
-  font: var(--text-heading);
+  font: var(--text-body-lg);
+  font-weight: 700;
+  font-family: var(--font-display);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -702,10 +708,24 @@
 .kl-sh__cart {
   padding: 0 var(--space-4);
 }
-.kl-sh__count {
-  margin-left: 0;
+.kl-sh__cart > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.kl-sh__acc-full {
+  display: none;
+}
+.kl-sh__acc-compact {
+  display: inline-flex;
 }
 @media (min-width: 768px) {
+  .kl-sh__acc-full {
+    display: inline-flex;
+  }
+  .kl-sh__acc-compact {
+    display: none;
+  }
   .kl-sh__bar {
     flex-wrap: nowrap;
     padding: var(--space-3) var(--space-6);
@@ -991,5 +1011,108 @@
   .kl-pcard,
   .kl-hero__dot::before {
     transition: none;
+  }
+}
+
+/* ---------- Text ---------- */
+.kl-text--body {
+  font: var(--text-body);
+}
+.kl-text--caption {
+  font: var(--text-caption);
+}
+.kl-text--muted {
+  color: var(--ink-muted);
+}
+
+/* ---------- CategoryTile ---------- */
+.kl-ctile {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--size-touch);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.kl-ctile:hover {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(calc(var(--space-1) * -0.5));
+}
+.kl-ctile:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kl-ctile__art {
+  display: block;
+  aspect-ratio: 4 / 3;
+}
+.kl-ctile__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.kl-ctile__label {
+  font: var(--text-heading);
+}
+.kl-ctile__count {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+/* ---------- ProductCard compact layout on narrow phones (below sm) ---------- */
+@media (max-width: 479px) {
+  .kl-pcard {
+    display: grid;
+    grid-template-columns: calc(var(--size-thumb) * 2) minmax(0, 1fr);
+    grid-template-areas:
+      'media body'
+      'action action';
+  }
+  .kl-pcard__media {
+    grid-area: media;
+    min-height: calc(var(--size-thumb) * 1.5);
+  }
+  .kl-pcard__media .kl-pimg {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    height: 100%;
+  }
+  .kl-pcard__body {
+    grid-area: body;
+    padding: var(--space-3);
+  }
+  .kl-pcard__action {
+    grid-area: action;
+    padding: 0 var(--space-3) var(--space-3);
+  }
+  .kl-pcard__stock {
+    top: auto;
+    bottom: var(--space-2);
+  }
+}
+
+/* CategoryTile below sm: horizontal, so a single-column list of aisles stays short */
+@media (max-width: 479px) {
+  .kl-ctile {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .kl-ctile__art {
+    flex: none;
+    width: var(--size-thumb);
+    aspect-ratio: 1 / 1;
+  }
+  .kl-ctile__text {
+    justify-content: center;
+    padding: var(--space-3) var(--space-4);
   }
 }

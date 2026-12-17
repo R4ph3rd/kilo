@@ -28,6 +28,12 @@ export interface StoreHeaderProps extends CommonProps {
   search?: ReactNode;
   /** Account slot (sign-in button, later). Omit it when there is no account yet. */
   account?: ReactNode;
+  /**
+   * Ready-made account action: icon-only button below md (keeps the store name readable), button with
+   * this label from md. Use it instead of `account`.
+   */
+  accountLabel?: string;
+  onAccountClick?: () => void;
   /** Items in the cart. */
   cartCount: number;
   onCartClick?: () => void;
@@ -43,6 +49,8 @@ export function StoreHeader({
   homeHref,
   search,
   account,
+  accountLabel,
+  onAccountClick,
   cartCount,
   onCartClick,
   onMenuClick,
@@ -76,6 +84,23 @@ export function StoreHeader({
         {search && <div className="kl-sh__search">{search}</div>}
         <div className="kl-sh__tools">
           {account}
+          {accountLabel && (
+            <>
+              <span className="kl-sh__acc-compact">
+                <IconButton
+                  icon="user"
+                  label={accountLabel}
+                  variant="ghost"
+                  onClick={onAccountClick}
+                />
+              </span>
+              <span className="kl-sh__acc-full">
+                <Button variant="ghost" icon="user" onClick={onAccountClick}>
+                  {accountLabel}
+                </Button>
+              </span>
+            </>
+          )}
           <Button
             variant="primary"
             icon="cart"
