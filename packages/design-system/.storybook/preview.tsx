@@ -9,12 +9,19 @@ const preview: Preview = {
     controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } },
     backgrounds: { disable: true },
     layout: 'padded',
+    viewport: {
+      viewports: {
+        kiloMobile: { name: 'Kilo mobile 375', styles: { width: '375px', height: '812px' } },
+        kiloDesktop: { name: 'Kilo desktop 1280', styles: { width: '1280px', height: '800px' } },
+      },
+    },
     options: {
       storySort: {
         order: [
           'Introduction',
           'Foundations',
           'Layout',
+          'Storefront',
           'Actions',
           'Forms',
           'Feedback',

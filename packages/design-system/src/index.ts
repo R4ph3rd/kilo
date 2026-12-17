@@ -153,6 +153,57 @@ export type { PanelProps } from './components/Panel/Panel';
 export { PageLayout } from './components/PageLayout/PageLayout';
 export type { PageLayoutProps } from './components/PageLayout/PageLayout';
 
+// Storefront (K-DSY-024)
+export { Show } from './components/Show/Show';
+export type { Breakpoint, ShowProps } from './components/Show/Show';
+export { Container } from './components/Container/Container';
+export type { ContainerProps } from './components/Container/Container';
+export { SidebarLayout } from './components/SidebarLayout/SidebarLayout';
+export type { SidebarLayoutProps } from './components/SidebarLayout/SidebarLayout';
+export {
+  CategoryIllustration,
+  storeCategories,
+} from './components/CategoryIllustration/CategoryIllustration';
+export type {
+  StoreCategory,
+  CategoryIllustrationProps,
+} from './components/CategoryIllustration/CategoryIllustration';
+export { ProductImage } from './components/ProductImage/ProductImage';
+export type { ProductImageProps } from './components/ProductImage/ProductImage';
+export { PriceTag } from './components/PriceTag/PriceTag';
+export type { PriceTagProps } from './components/PriceTag/PriceTag';
+export { ProductCard } from './components/ProductCard/ProductCard';
+export type {
+  Availability,
+  WeightOption,
+  ProductCardLabels,
+  ProductCardProps,
+} from './components/ProductCard/ProductCard';
+export { OfferCard } from './components/OfferCard/OfferCard';
+export type { OfferCardProps } from './components/OfferCard/OfferCard';
+export { HeroBanner } from './components/HeroBanner/HeroBanner';
+export type {
+  HeroSlide,
+  HeroBannerLabels,
+  HeroBannerProps,
+} from './components/HeroBanner/HeroBanner';
+export { CategoryNav } from './components/CategoryNav/CategoryNav';
+export type { CategoryNavItem, CategoryNavProps } from './components/CategoryNav/CategoryNav';
+export { StoreHeader } from './components/StoreHeader/StoreHeader';
+export type { StoreHeaderLabels, StoreHeaderProps } from './components/StoreHeader/StoreHeader';
+export { CartDrawer } from './components/CartDrawer/CartDrawer';
+export type { CartDrawerProps } from './components/CartDrawer/CartDrawer';
+export { CartLine } from './components/CartLine/CartLine';
+export type { CartLineLabels, CartLineProps } from './components/CartLine/CartLine';
+export { CartSummary } from './components/CartSummary/CartSummary';
+export type { CartSummaryLabels, CartSummaryProps } from './components/CartSummary/CartSummary';
+export { StoreFooter } from './components/StoreFooter/StoreFooter';
+export type {
+  OpeningHours,
+  StoreFooterLabels,
+  StoreFooterProps,
+} from './components/StoreFooter/StoreFooter';
+
 export {
   eur,
   eurPrecise,

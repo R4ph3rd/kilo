@@ -16,8 +16,8 @@ describe('Icon', () => {
     render(<Icon name="pin" size={16} label="Épinglé" />);
     expect(screen.getByRole('img', { name: 'Épinglé' })).toBeInTheDocument();
   });
-  it('ships the 48 icons (42 hand-off plus edit, log-in, file-text, copy, trend-down and chevron-up), all with markup', () => {
-    expect(iconNames).toHaveLength(48);
+  it('ships the 52 icons (42 hand-off plus edit, log-in, file-text, copy, trend-down, chevron-up, cart, menu, chevron-left and map-pin), all with markup', () => {
+    expect(iconNames).toHaveLength(52);
     for (const n of iconNames) {
       const { container, unmount } = render(<Icon name={n} />);
       expect(container.querySelector('svg')?.innerHTML).not.toBe('');

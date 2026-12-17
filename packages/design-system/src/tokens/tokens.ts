@@ -75,8 +75,19 @@ export const sizeTokens = [
   'size-tile-h',
   'size-ticket-w',
   'size-camera-ratio',
+  'size-card-w',
+  'size-offer-w',
+  'size-thumb',
+  'size-hero-h',
+  'size-drawer-w',
+  'size-sheet-h',
+  'size-content-w',
+  'size-aside-w',
 ] as const;
 export type SizeToken = (typeof sizeTokens)[number];
+
+export const breakpointTokens = ['bp-sm', 'bp-md', 'bp-lg', 'bp-xl'] as const;
+export type BreakpointToken = (typeof breakpointTokens)[number];
 
 export const typeStyles = [
   'display-xl',

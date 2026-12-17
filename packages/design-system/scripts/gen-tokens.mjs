@@ -23,6 +23,7 @@ ${list('spacingTokens', t.spacing.tokens)}${union('SpacingToken', 'spacingTokens
 ${list('radiusTokens', t.radius.tokens)}${union('RadiusToken', 'radiusTokens')}
 ${list('shadowTokens', t.shadow.tokens)}${union('ShadowToken', 'shadowTokens')}
 ${list('sizeTokens', t.size.tokens)}${union('SizeToken', 'sizeTokens')}
+${list('breakpointTokens', t.breakpoint.tokens)}${union('BreakpointToken', 'breakpointTokens')}
 ${list('typeStyles', styles)}${union('TypeStyle', 'typeStyles')}
 export type Theme = 'light' | 'dark';
 
