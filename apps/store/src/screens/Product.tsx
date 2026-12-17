@@ -5,9 +5,9 @@ import {
   Button,
   Container,
   EmptyState,
-  Grid,
   Inline,
   PriceTag,
+  ProductDetail,
   ProductImage,
   QuantityStepper,
   SegmentedControl,
@@ -75,15 +75,18 @@ export function Product({ id }: { id: string }) {
           {t('product.back')}
         </Button>
       </Inline>
-      <Grid min="size-offer-w" gap={8}>
-        <ProductImage
-          src={imageSrc(product.imageId)}
-          alt={product.name}
-          category={categoryOf(product.categoryId)}
-          ratio="square"
-          eager
-          dimmed={out}
-        />
+      <ProductDetail
+        media={
+          <ProductImage
+            src={imageSrc(product.imageId)}
+            alt={product.name}
+            category={categoryOf(product.categoryId)}
+            ratio="square"
+            eager
+            dimmed={out}
+          />
+        }
+      >
         <Stack gap={4}>
           <PageTitle title={product.name} storeName={storeName} />
           <PriceTag
@@ -158,7 +161,7 @@ export function Product({ id }: { id: string }) {
           )}
           <ActionFeedback message={feedback.message} triggerKey={feedback.key} />
         </Stack>
-      </Grid>
+      </ProductDetail>
     </Container>
   );
 }
