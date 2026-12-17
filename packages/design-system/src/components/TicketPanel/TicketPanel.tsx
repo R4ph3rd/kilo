@@ -61,7 +61,7 @@ export function TicketPanel({
         <b className="heading">Ticket {number}</b>
         <span className="caption">
           {ticketNumber && <span className="kl-ticket__no">N° {ticketNumber} · </span>}
-          {active.length} lignes
+          {active.length} {active.length < 2 ? 'ligne' : 'lignes'}
         </span>
       </header>
       <div className="kl-ticket__lines">

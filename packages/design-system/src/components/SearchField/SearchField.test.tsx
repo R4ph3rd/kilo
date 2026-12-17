@@ -15,3 +15,10 @@ describe('SearchField', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('SearchField width', () => {
+  it('fullWidth adds the stretch modifier', () => {
+    const { container } = render(<SearchField fullWidth />);
+    expect(container.firstElementChild).toHaveClass('kl-search', 'kl-search--full');
+  });
+});

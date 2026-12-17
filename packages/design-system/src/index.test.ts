@@ -25,7 +25,7 @@ const exported = Object.entries(ds)
 
 describe('public API', () => {
   it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur and the layout primitives', () => {
-    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5);
+    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2);
     for (const n of [
       'Icon',
       'Button',
@@ -33,6 +33,8 @@ describe('public API', () => {
       'TicketPanel',
       'PrintQueueItem',
       'DiscountDialog',
+      'ActionFeedback',
+      'QrCode',
       'HeldTicketList',
       'RefundSelector',
       'AuditCheckRow',
@@ -51,11 +53,10 @@ describe('public API', () => {
   });
   it('does not export internal helpers', () => {
     expect(Object.keys(ds)).not.toContain('Barcode');
-    expect(Object.keys(ds)).not.toContain('QrCode');
     expect(Object.keys(ds)).not.toContain('ean13');
   });
   it('exposes the token name lists and the icon names', () => {
     expect(ds.colorTokens).toContain('leaf');
-    expect(ds.iconNames).toHaveLength(46);
+    expect(ds.iconNames).toHaveLength(47);
   });
 });

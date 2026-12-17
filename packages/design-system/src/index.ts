@@ -42,6 +42,10 @@ export { Banner } from './components/Banner/Banner';
 export type { BannerTone, BannerProps } from './components/Banner/Banner';
 export { ProvisionalNotice } from './components/ProvisionalNotice/ProvisionalNotice';
 export type { ProvisionalNoticeProps } from './components/ProvisionalNotice/ProvisionalNotice';
+export { ActionFeedback } from './components/ActionFeedback/ActionFeedback';
+export type { ActionFeedbackProps } from './components/ActionFeedback/ActionFeedback';
+export { QrCode } from './components/QrCode/QrCode';
+export type { QrCodeProps } from './components/QrCode/QrCode';
 export { Toast } from './components/Toast/Toast';
 export type { ToastProps } from './components/Toast/Toast';
 export { ProgressBar } from './components/ProgressBar/ProgressBar';
@@ -80,7 +84,11 @@ export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel
 export { DayClose } from './components/DayClose/DayClose';
 export type { DayCloseProps, DayCloseVatRow } from './components/DayClose/DayClose';
 export { DiscountDialog } from './components/DiscountDialog/DiscountDialog';
-export type { DiscountMode, DiscountDialogProps } from './components/DiscountDialog/DiscountDialog';
+export type {
+  DiscountMode,
+  DiscountPreset,
+  DiscountDialogProps,
+} from './components/DiscountDialog/DiscountDialog';
 export { HeldTicketList } from './components/HeldTicketList/HeldTicketList';
 export type { HeldTicket, HeldTicketListProps } from './components/HeldTicketList/HeldTicketList';
 export { RefundSelector } from './components/RefundSelector/RefundSelector';

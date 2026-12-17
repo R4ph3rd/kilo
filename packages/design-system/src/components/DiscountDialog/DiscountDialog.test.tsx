@@ -81,3 +81,58 @@ describe('DiscountDialog', () => {
     expect(container.querySelector('.kl-scrim')).not.toBeNull();
   });
 });
+
+describe('DiscountDialog presets', () => {
+  const presets = [
+    { id: 'gaspi', label: 'Anti-gaspi', mode: 'percent' as const, value: '50' },
+    { id: 'week', label: 'Offre de la semaine', mode: 'percent' as const, value: '10' },
+    { id: 'geste', label: 'Geste', mode: 'amount' as const, value: '2,50' },
+  ];
+  function Harness({ onConfirm }: { onConfirm: (p?: { id: string; label: string }) => void }) {
+    const [mode, setMode] = useState<DiscountMode>('percent');
+    const [value, setValue] = useState('');
+    return (
+      <DiscountDialog
+        inline
+        mode={mode}
+        value={value}
+        onModeChange={setMode}
+        onValueChange={setValue}
+        presets={presets}
+        preview={1_000_000}
+        onConfirm={onConfirm}
+      />
+    );
+  }
+  it('renders one chip per preset in a labelled group', () => {
+    render(<Harness onConfirm={() => {}} />);
+    const group = screen.getByRole('group', { name: 'Remises prédéfinies' });
+    expect(group).toHaveTextContent('Anti-gaspi');
+    expect(group).toHaveTextContent('Offre de la semaine');
+  });
+  it('renders no group without presets', () => {
+    render(<DiscountDialog {...base} value="" />);
+    expect(screen.queryByRole('group', { name: 'Remises prédéfinies' })).toBeNull();
+  });
+  it('choosing a preset fills mode and value and confirm reports it', async () => {
+    const onConfirm = vi.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Geste' }));
+    expect(screen.getByLabelText('Remise en euros')).toHaveTextContent('2,50 €');
+    expect(screen.getByRole('button', { name: 'Geste' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
+    expect(onConfirm).toHaveBeenCalledWith({ id: 'geste', label: 'Geste' });
+  });
+  it('editing the value by hand deselects the preset', async () => {
+    const onConfirm = vi.fn();
+    render(<Harness onConfirm={onConfirm} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Anti-gaspi' }));
+    await userEvent.click(screen.getByRole('button', { name: '5' }));
+    expect(screen.getByRole('button', { name: 'Anti-gaspi' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
+    expect(onConfirm).toHaveBeenCalledWith(undefined);
+  });
+});
