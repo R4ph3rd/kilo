@@ -294,11 +294,11 @@ jobs:
             echo "::error::NSAllowsArbitraryLoads is '$ATS' in $PLIST, expected true"
             exit 1
           fi
-          # Camera usage string for the QR scan (K-PLT-098). Idempotent Set-or-Add, then Print and check.
+          # Camera usage string for the QR scan (K-PLT-098). plutil takes the value as its own argv
+          # (no PlistBuddy command-line quoting, so the apostrophe is safe). -replace adds or overwrites.
           CAM_TEXT='Kilo utilise l'"'"'appareil photo pour scanner les codes de configuration et les produits reçus.'
-          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription \"$CAM_TEXT\"" "$PLIST" 2>/dev/null \
-            || /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string \"$CAM_TEXT\"" "$PLIST"
-          CAM=$(/usr/libexec/PlistBuddy -c "Print :NSCameraUsageDescription" "$PLIST")
+          plutil -replace NSCameraUsageDescription -string "$CAM_TEXT" "$PLIST"
+          CAM=$(plutil -extract NSCameraUsageDescription raw -o - "$PLIST")
           if [ "$CAM" != "$CAM_TEXT" ]; then
             echo "::error::NSCameraUsageDescription is '$CAM' in $PLIST, expected '$CAM_TEXT'"
             exit 1

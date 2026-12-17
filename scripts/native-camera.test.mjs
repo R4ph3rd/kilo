@@ -43,20 +43,20 @@ test('CI Android build adds the camera permission and optional camera feature', 
   );
 });
 
-test('CI iOS build sets NSCameraUsageDescription with PlistBuddy and asserts it', () => {
-  const plistLines = CI.split('\n').filter((line) => line.includes('PlistBuddy'));
-  const has = (re) => plistLines.some((line) => re.test(line));
-  assert.ok(
-    has(/Set :NSCameraUsageDescription /),
-    'PlistBuddy Set of NSCameraUsageDescription missing',
+test('CI iOS build sets NSCameraUsageDescription with plutil and asserts it', () => {
+  assert.match(
+    CI,
+    /plutil -replace NSCameraUsageDescription -string "\$CAM_TEXT" "\$PLIST"/,
+    'plutil -replace of NSCameraUsageDescription missing (value must be its own quoted argument)',
   );
   assert.ok(
-    has(/Add :NSCameraUsageDescription string /),
-    'PlistBuddy Add of NSCameraUsageDescription missing',
+    !/PlistBuddy[^\n]*NSCameraUsageDescription/.test(CI),
+    'PlistBuddy must not carry the camera text (apostrophe breaks its command parser)',
   );
-  assert.ok(
-    has(/Print :NSCameraUsageDescription" "\$PLIST"/),
-    'PlistBuddy Print of NSCameraUsageDescription missing',
+  assert.match(
+    CI,
+    /CAM=\$\(plutil -extract NSCameraUsageDescription raw -o - "\$PLIST"\)/,
+    'plutil extract read-back of NSCameraUsageDescription missing',
   );
   assert.ok(
     CI.includes(`CAM_TEXT='${CAMERA_TEXT.replace("'", "'\"'\"'")}'`),

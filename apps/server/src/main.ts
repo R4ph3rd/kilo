@@ -3,7 +3,7 @@ import { buildApp } from './app.js';
 import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import {
   buildStatus,
-  isControlPipe,
+  hasStdinStopChannel,
   isLauncherMode,
   LauncherReporter,
   localAddresses,
@@ -90,9 +90,11 @@ try {
   if (launcher) {
     // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
     // R2-F1: only when stdin is a pipe open at start; /dev/null, a TTY or a closed stdin never stop.
-    const stdinControlled = isControlPipe(0);
+    const stdinControlled = hasStdinStopChannel(process.env, 0);
     if (!stdinControlled) console.log('launcher: stdin is not a pipe, no stdin stop channel');
-    else
+    else {
+      // Read through the stream API (not a raw fd 0 read stream), which works on Windows pipes.
+      process.stdin.setEncoding('utf8');
       watchStopRequests(process.stdin, (reason) => {
         // Plain log line (no KILO_LAUNCHER prefix), so the status protocol is unchanged.
         console.log(
@@ -111,6 +113,7 @@ try {
           process.exit(0);
         })();
       });
+    }
     // Launcher mode: the token only appears in the JSON status line, never in plain text.
     reportStatus();
   } else if (!url && setup.token) {
