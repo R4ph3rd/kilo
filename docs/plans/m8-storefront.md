@@ -44,6 +44,8 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 | K-DSY-030 | design-system | design-system-agent | sonnet | - | item 13: catchy storefront landing components |
 | K-POS-034 | pos (db) | backend-builder | sonnet | - | items 6, 9, 10: recover abandoned ticket, bag tare settings, trial data with bins and prices |
 | K-PLT-123 | platform (server, installer) | backend-builder | sonnet | - | item 14: « Repartir de zéro » archives existing data |
+| K-ANA-011 | analytics | analysis-agent | sonnet | - | product photos generated locally (human decision 2026-12-17) |
+| K-PLT-124 | platform (server, launcher) | backend-builder | sonnet | - | bug: deleted database reported as « PostgreSQL introuvable » |
 | K-POS-033 | pos (desktop) | frontend-builder | sonnet | K-DSY-028, K-DSY-029, K-POS-034 | items 1-5, 7-12 in the till |
 | K-PLT-122 | platform (store) | frontend-builder | sonnet | K-DSY-030 | item 13: catchy landing in apps/store |
 
