@@ -170,6 +170,8 @@ Addresses on the network, for the other tills:
   http://192.168.1.20:3000
   http://10.154.229.27:3000
 On another till, use the address of the store network (usually 192.168.x.x or 10.x.x.x), not a virtual or VPN adapter.
+Other addresses of this computer (https required, plain http is refused):
+  100.64.0.5 (https requis)
 Setup token (one time, keep it private): <le code d'installation>
 ```
 
@@ -184,6 +186,17 @@ Setup token (one time, keep it private): <le code d'installation>
 
   `localhost` ne désigne que le poste du serveur lui-même. L'installateur est un écran de l'application Kilo
   (« Installer le serveur du magasin »).
+
+- **Le bloc « Other addresses of this computer (https required, plain http is refused) »** liste les autres
+  adresses du poste qui ne sont pas sur le réseau du magasin : Tailscale ou CGNAT (100.64.0.0/10), adresse
+  publique. Chaque ligne se termine par `(https requis)`, par exemple `100.64.0.5 (https requis)`. Ces adresses
+  ne s'utilisent pas en `http://` : l'application refuse le `http://` vers elles. Ce bloc n'apparaît que si le
+  poste a une telle adresse.
+- **Sans adresse réseau du magasin**, la console n'affiche que la ligne `localhost` : il n'y a ni bloc
+  « Addresses on the network, for the other tills » ni ligne `http://<adresse>:3000` pour les autres caisses.
+  Cela signifie que ce poste n'est pas sur le réseau du magasin (câble ou Wi-Fi débranché, ou seul un réseau
+  virtuel ou VPN). Reconnectez le poste au réseau du magasin, puis redémarrez le serveur pour que la liste
+  s'affiche.
 
 Vérification rapide, depuis n'importe quelle machine du réseau :
 
