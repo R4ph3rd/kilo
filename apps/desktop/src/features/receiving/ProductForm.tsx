@@ -57,6 +57,8 @@ export interface ProductFormProps {
   /** Manager only: shows the optional « Seuil de stock bas » field. */
   showLowStock?: boolean;
   source: 'off' | 'new';
+  /** Product sheet alone (Stock): no supplier reference, so no pack size nor purchase price. */
+  standalone?: boolean;
   defaults: ProductDefaults;
   /** Message above the form: Open Food Facts status, offline fallback. */
   notice?: { tone: 'info' | 'warning'; title: string; body?: string };
@@ -66,6 +68,7 @@ export interface ProductFormProps {
 
 export function ProductForm({
   source,
+  standalone = false,
   defaults,
   notice,
   showLowStock = false,
@@ -94,9 +97,9 @@ export function ProductForm({
     const e: Record<string, string> = {};
     if (name.trim() === '') e.name = t('receiving.product.err.name');
     if (category.trim() === '') e.category = t('receiving.product.err.category');
-    const size = parseWhole(packSize);
+    const size = standalone ? 0 : parseWhole(packSize);
     if (size === null) e.packSize = t('receiving.product.err.packSize');
-    const parsedPrice = parsePriceMicros(price);
+    const parsedPrice = standalone ? { ok: true as const, micros: 0 } : parsePriceMicros(price);
     if (!parsedPrice.ok) e.price = priceErrorMessage(parsedPrice.error);
     const threshold = showLowStock ? parseThreshold(lowStock, saleUnit) : null;
     if (threshold === undefined) e.lowStock = t('receiving.product.err.lowStock');
@@ -123,9 +126,11 @@ export function ProductForm({
       <Stack gap={4}>
         <Inline justify="between" align="center">
           <b className="heading">{t('receiving.product.title')}</b>
-          <Badge tone={source === 'off' ? 'lilac' : 'amber'}>
-            {t(source === 'off' ? 'receiving.match.off' : 'receiving.match.new')}
-          </Badge>
+          {!standalone && (
+            <Badge tone={source === 'off' ? 'lilac' : 'amber'}>
+              {t(source === 'off' ? 'receiving.match.off' : 'receiving.match.new')}
+            </Badge>
+          )}
         </Inline>
         {notice && (
           <Banner tone={notice.tone} title={notice.title}>
@@ -181,25 +186,29 @@ export function ProductForm({
             value={origin}
             onChange={(ev) => setOrigin(ev.target.value)}
           />
-          <TextField
-            label={t(
-              saleUnit === 'kg'
-                ? 'receiving.product.packSize.kg'
-                : 'receiving.product.packSize.piece',
-            )}
-            inputMode="numeric"
-            value={packSize}
-            onChange={(ev) => setPackSize(ev.target.value)}
-            error={errors.packSize}
-          />
-          <TextField
-            label={t('receiving.product.price')}
-            suffix={t('receiving.line.priceSuffix')}
-            inputMode="decimal"
-            value={price}
-            onChange={(ev) => setPrice(ev.target.value)}
-            error={errors.price}
-          />
+          {!standalone && (
+            <TextField
+              label={t(
+                saleUnit === 'kg'
+                  ? 'receiving.product.packSize.kg'
+                  : 'receiving.product.packSize.piece',
+              )}
+              inputMode="numeric"
+              value={packSize}
+              onChange={(ev) => setPackSize(ev.target.value)}
+              error={errors.packSize}
+            />
+          )}
+          {!standalone && (
+            <TextField
+              label={t('receiving.product.price')}
+              suffix={t('receiving.line.priceSuffix')}
+              inputMode="decimal"
+              value={price}
+              onChange={(ev) => setPrice(ev.target.value)}
+              error={errors.price}
+            />
+          )}
           {showLowStock && (
             <TextField
               label={t('product.lowStock')}
