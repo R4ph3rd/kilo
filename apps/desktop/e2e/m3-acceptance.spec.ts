@@ -66,6 +66,7 @@ async function openReviewQueue(page: Page) {
 test('M3 (a): a price from a parcel in four user steps, under 10 s', async ({ page }) => {
   await deliver(page, 'BL-M3-A');
   await nav(page, 'Prix');
+  await page.getByRole('button', { name: 'Calculateur' }).click();
   await expect(
     page.getByRole('heading', { name: 'Calculer un prix depuis un colis' }),
   ).toBeVisible();
