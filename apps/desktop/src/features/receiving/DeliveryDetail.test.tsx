@@ -14,9 +14,10 @@ describe('Delivery detail (item 10)', () => {
     const row = (await screen.findByRole('cell', { name: 'BL-S' })).closest('tr')!;
     await user.click(row);
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getAllByRole('cell', { name: 'Lentilles vertes 500 g' })[0]).toBeInTheDocument();
-    expect(dialog.getByRole('cell', { name: 'LOT1' })).toBeInTheDocument();
-    expect(dialog.getByRole('cell', { name: '18/08/2027' })).toBeInTheDocument();
+    expect(dialog.getAllByRole('cell', { name: /Lentilles vertes 500 g/ })[0]).toBeInTheDocument();
+    expect(dialog.getByText('Lot : LOT1')).toBeInTheDocument();
+    expect(dialog.getByText('DLC / DDM : 18/08/2027')).toBeInTheDocument();
+    expect(dialog.getAllByRole('columnheader')).toHaveLength(3);
     expect(dialog.getAllByRole('cell', { name: /12,5/ }).length).toBeGreaterThan(0);
     await user.click(dialog.getByRole('button', { name: t('receiving.detail.close') }));
     expect(screen.queryByRole('dialog')).toBeNull();

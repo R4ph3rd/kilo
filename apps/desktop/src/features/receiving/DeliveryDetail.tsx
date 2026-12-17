@@ -27,10 +27,18 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
         ? (l.netWeightGrams ?? (sp?.packSizeGrams ? sp.packSizeGrams * l.packCount : null))
         : (l.netUnits ?? (sp?.packSizeUnits ? sp.packSizeUnits * l.packCount : null));
     return {
-      product: product?.name ?? '',
+      product: (
+        <Stack gap={1}>
+          {product?.name ?? ''}
+          <small className="caption">
+            {t('receiving.detail.lot', { lot: l.lotNumber ?? t('receiving.lines.noLot') })}
+          </small>
+          <small className="caption">
+            {t('receiving.detail.dlc', { date: l.expiry ? frDate(l.expiry) : '—' })}
+          </small>
+        </Stack>
+      ),
       qty: qty === null ? '' : fmtQty(qty, unit),
-      lot: l.lotNumber ?? t('receiving.lines.noLot'),
-      dlc: l.expiry ? frDate(l.expiry) : '—',
       price: eurPrecise(l.priceMicros),
     };
   });
@@ -54,10 +62,8 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
           <DataTable
             caption={t('receiving.detail.lines')}
             columns={[
-              { key: 'product', label: t('receiving.lines.product') },
+              { key: 'product', label: t('receiving.detail.productLotDlc') },
               { key: 'qty', label: t('receiving.lines.qty'), num: true },
-              { key: 'lot', label: t('receiving.lines.lot') },
-              { key: 'dlc', label: t('receiving.lines.dlc') },
               { key: 'price', label: t('receiving.lines.price'), num: true },
             ]}
             rows={rows}

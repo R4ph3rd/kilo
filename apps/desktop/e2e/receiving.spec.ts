@@ -51,3 +51,27 @@ test('receive 20 parcels by scanner, validate, find them in the register, then r
   await page.getByRole('navigation').getByRole('button', { name: 'Registre' }).click();
   await expect(page.locator('tbody tr')).toHaveCount(40);
 });
+
+test('K-RCV-010: the delivery detail shows every figure without sideways scrolling at 1280 px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(/openfoodfacts\.org/, (route) => route.abort());
+  await page.goto('/#/reception');
+  await signInAsManager(page);
+  await createSupplier(page);
+  await openDelivery(page, 'BL-E2E-D');
+  for (const p of parcels.slice(0, 3)) await receive(page, p);
+  await page.getByRole('button', { name: 'Valider la réception' }).click();
+  await expect(page.getByText(/lots créés/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('button', { name: 'Réception' }).click();
+  await page.getByRole('button', { name: 'Détail' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/^Lot : /).first()).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: 'Prix' })).toBeVisible();
+  const overflow = await dialog
+    .locator('.kl-table')
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: 'test-results/k-rcv-010/delivery-detail-1280.png' });
+});
