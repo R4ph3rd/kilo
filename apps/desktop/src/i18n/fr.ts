@@ -1334,6 +1334,46 @@ export const fr = {
     'Serveur injoignable : les archives s’afficheront dès le retour du réseau. La caisse continue.',
   'compliance.archives.err.missing': 'Cette archive n’existe pas encore sur le serveur.',
   'compliance.archives.err.refused': 'Le serveur a refusé la demande. Vérifiez l’association.',
+  'settings.mobile.title': 'Application mobile',
+  'settings.mobile.intro':
+    'Affichez un QR de configuration, puis scannez-le depuis l’application mobile : elle se configure seule, sans saisie.',
+  'settings.mobile.show': 'Afficher le QR',
+  'settings.mobile.renew': 'Nouveau code',
+  'settings.mobile.busy': 'Création du code…',
+  'settings.mobile.qrLabel': 'QR de configuration de l’application mobile',
+  'settings.mobile.expiresIn': 'Code valable encore {time}',
+  'settings.mobile.expired': 'Ce code a expiré. Demandez-en un nouveau.',
+  'settings.mobile.created': 'Nouveau code créé',
+  'settings.mobile.provisional':
+    'Le code est à usage unique et valable 5 minutes. La revue de sécurité de ce mode d’association reste à faire.',
+  'settings.mobile.error.unpaired':
+    'Associez d’abord cet appareil au serveur (Synchronisation) pour créer un code mobile.',
+  'settings.mobile.error.offline':
+    'Serveur injoignable : le code mobile se crée avec le réseau. La caisse continue.',
+  'settings.mobile.error.forbidden':
+    'Seul un appareil gérant peut créer un code mobile. Le serveur a refusé la demande.',
+  'settings.mobile.error.fault': 'Le serveur n’a pas pu créer le code. Réessayez.',
+  'installer.mobile.title': 'Application mobile',
+  'installer.mobile.scan': 'Scanner le QR de configuration',
+  'installer.mobile.stop': 'Arrêter la caméra',
+  'installer.mobile.scanning': 'Visez le QR affiché dans Réglages, sur la caisse.',
+  'installer.mobile.paste': 'Texte de configuration',
+  'installer.mobile.pasteHint':
+    'Collez le texte commençant par kilo-setup:1? si la caméra ne marche pas.',
+  'installer.mobile.submit': 'Configurer cet appareil',
+  'installer.mobile.busy': 'Association en cours…',
+  'installer.mobile.error.payload': 'Ce QR n’est pas un code de configuration Kilo valide.',
+  'installer.mobile.error.insecure':
+    'Adresse du serveur refusée : elle doit être en https, ou en http sur le réseau du magasin.',
+  'installer.mobile.error.badUrl': 'Adresse du serveur invalide dans ce QR.',
+  'installer.mobile.error.invalid':
+    'Code expiré ou déjà utilisé. Demandez un nouveau QR dans Réglages.',
+  'installer.mobile.error.locked': 'Trop de tentatives. Réessayez dans quelques minutes.',
+  'installer.mobile.error.unreachable':
+    'Serveur injoignable. Vérifiez le réseau du téléphone puis scannez à nouveau.',
+  'installer.mobile.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
+  'installer.mobile.error.camera':
+    'Caméra indisponible : collez le texte de configuration ci-dessous.',
 } as const;
 
 export type MessageKey = keyof typeof fr;
