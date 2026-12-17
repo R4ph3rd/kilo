@@ -394,6 +394,13 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     reason: nullable(anyStr),
     openedAt: optional(str),
   }),
+  'sale.recovered': obj({
+    abandonedTicketId: str,
+    ticketId: str,
+    deviceId: str,
+    businessDay: str,
+    priceChangedProductIds: arrayOf(str),
+  }),
   'cash.drawer_opened': obj({ reason: oneOf('sale', 'manual') }),
   'day.closed': obj({
     day: str,

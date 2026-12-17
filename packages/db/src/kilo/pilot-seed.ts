@@ -10,6 +10,11 @@ import type { Kilo } from './commands.js';
 import { KiloError } from './errors.js';
 import { TRIAL_STORE_KEY } from './state.js';
 
+/** Bins derived for a dataset that has none, and the grams put in each. */
+const DERIVED_BINS = 8;
+const DERIVED_BIN_FILL_GRAMS = 5000;
+const DERIVED_BIN_TARE_GRAMS = 400;
+
 /* ------------------------------ dataset types ------------------------------ */
 
 export interface PilotDataset {
@@ -596,6 +601,22 @@ export async function loadPilotDataset(
     containerId.set(c.ref, made.id);
   }
 
+  // Derived bins (K-POS-034): a dataset without containers (the greengrocer) still gets a few
+  // bins, on its first weighed products, so the « Bacs de vrac » sections are not empty.
+  const derivedBinProducts = new Map<string, Id>(); // product ref -> container id, filled once
+  const derivedBinFilled = new Set<string>();
+  if (dataset.containers.length === 0) {
+    const sold = dataset.products.filter((p) => p.sale_unit === 'kg').slice(0, DERIVED_BINS);
+    for (const [i, p] of sold.entries()) {
+      const made = await kilo.createContainer({
+        code: `BAC-${String(i + 1).padStart(3, '0')}`,
+        label: `Bac ${p.name}`,
+        tareGrams: DERIVED_BIN_TARE_GRAMS,
+      });
+      derivedBinProducts.set(p.ref, made.id);
+    }
+  }
+
   // -- chronological replay --
   const lotOfLine = new Map<string, Id>();
   const proposalOf = new Map<string, { id: Id; priceTtcMicros: number }>(); // open, per product ref
@@ -654,6 +675,13 @@ export async function loadPilotDataset(
           const ev = lots[i];
           if (ev && ev.type === 'lot.created') lotOfLine.set(l.ref, ev.payload.lot.id);
         });
+        for (const l of dl.lines) {
+          const bin = derivedBinProducts.get(l.product);
+          const lot = lotOfLine.get(l.ref);
+          if (!bin || !lot || derivedBinFilled.has(l.product)) continue;
+          derivedBinFilled.add(l.product);
+          await kilo.fillContainer({ containerId: bin, lotId: lot, qty: DERIVED_BIN_FILL_GRAMS });
+        }
         for (const e of res.events)
           if (e.type === 'price.proposed') {
             const ref = productRefById.get(e.payload.productId);

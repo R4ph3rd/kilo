@@ -323,3 +323,24 @@ describe.each([
     600_000,
   );
 });
+
+describe.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])(
+  'K-POS-034 trial data is not empty: %s',
+  (file) => {
+    it('has filled bins, a price for every product and open price proposals', async () => {
+      const ds = read(file);
+      const { kilo, opts } = fresh();
+      await loadPilotDataset(kilo, ds, opts);
+      const s = await kilo.state();
+      const q = createQueries(s, {
+        deviceId: 'local',
+        now: () => opts.store && new Date(Date.parse('2026-11-23T12:00:00Z')).toISOString(),
+      });
+      const filled = [...s.containers.values()].filter((c) => c.currentLotId !== undefined);
+      expect(filled.length).toBeGreaterThan(0);
+      const withoutPrice = [...s.products.values()].filter((p) => !q.priceOf(p.id));
+      expect(withoutPrice.map((p) => p.name)).toEqual([]);
+      expect(q.pendingProposals().length).toBeGreaterThan(0);
+    }, 600_000);
+  },
+);

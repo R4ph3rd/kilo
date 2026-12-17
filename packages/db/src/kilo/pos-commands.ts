@@ -11,6 +11,7 @@ import {
   priceLine,
   refundUnits,
   type EventDraft,
+  type DraftLine,
   type Id,
   type KiloEvent,
   type LineInput,
@@ -73,6 +74,15 @@ export interface CompleteSaleResult {
   events: KiloEvent[];
   /** Sale line id per draft line index, `null` for cancelled lines. */
   lineIds: (Id | null)[];
+}
+
+export interface RecoveredTicket {
+  /** The new open ticket (new id, `recoveredFrom` set), lines pinned to their old snapshots. */
+  draft: TicketDraft;
+  recoveredFrom: Id;
+  /** Products whose current price differs from the kept snapshot. */
+  priceChangedProductIds: Id[];
+  event: KiloEvent;
 }
 
 export interface CloseDayResult {
@@ -578,6 +588,121 @@ export function createPosCommands(deps: PosDeps) {
           : await abandon(s, { ...open.draft, id }, 'interrupted', open.openedAt);
         await drafts.clearOpen();
         return e;
+      });
+    },
+
+    /**
+     * FISCAL (placeholder, NF525 treatment to confirm): takes the abandoned ticket back into a NEW
+     * open ticket. Appends `sale.recovered` (the abandonment stays in history; neither is a sale).
+     * Only the latest abandoned ticket of this register on the current business day can be
+     * recovered, once (`not_recoverable`, `already_recovered`). Lines keep the price snapshots
+     * they had (invariant 3, `snapshotId` pinned); products whose price changed since are listed
+     * in `priceChangedProductIds` so the UI can flag them. Line discounts and cancelled-line marks
+     * are not kept (the abandonment record does not carry them). When `drafts` is given the new
+     * ticket is saved as the open ticket first (a non-empty slot refuses with
+     * `open_ticket_conflict`, and then nothing is written).
+     */
+    recoverAbandonedTicket(
+      abandonedTicketId: Id,
+      drafts?: Pick<DraftStore, 'saveOpen'>,
+    ): Promise<RecoveredTicket> {
+      return command(async (s) => {
+        need(s, 'sell');
+        requireStoreName(s);
+        const first = s.abandonedByTicket.get(abandonedTicketId);
+        if (!first) throw new KiloError('not_found', `abandoned ticket ${abandonedTicketId}`);
+        if (s.recoveredByTicket.has(abandonedTicketId))
+          throw new KiloError('already_recovered', `ticket ${abandonedTicketId} was recovered`);
+        const p = first.payload as EventPayloads['sale.abandoned'];
+        const now = clock();
+        const day = businessDayAt(s, deviceId, now);
+        const list = s.abandonedByDay.get(dayKey(deviceId, day)) ?? [];
+        if (
+          p.deviceId !== deviceId ||
+          p.businessDay !== day ||
+          list[list.length - 1]?.ticketId !== abandonedTicketId
+        )
+          throw new KiloError(
+            'not_recoverable',
+            'only the latest abandoned ticket of this register on the current business day can be recovered',
+          );
+        const lines: DraftLine[] = p.lines.map((l): DraftLine => {
+          const snapshotId = l.priceSnapshotId;
+          switch (l.kind) {
+            case 'weight':
+              return {
+                kind: 'weight',
+                productId: l.productId,
+                grossGrams: l.grossGrams ?? l.quantity,
+                ...(l.tareGrams !== undefined ? { tareGrams: l.tareGrams } : {}),
+                ...(l.weightSource ? { weightSource: l.weightSource } : {}),
+                snapshotId,
+              };
+            case 'label_weight':
+              return {
+                kind: 'label_weight',
+                productId: l.productId,
+                grams: l.grossGrams ?? l.quantity,
+                snapshotId,
+                ...(l.ean13 ? { ean13: l.ean13 } : {}),
+              };
+            case 'label_price':
+              return {
+                kind: 'label_price',
+                productId: l.productId,
+                amountMicros: l.unitPriceMicros,
+                ...(l.ean13 ? { ean13: l.ean13 } : {}),
+              };
+            case 'free':
+              return {
+                kind: 'free',
+                categoryId: l.categoryId ?? l.productId.replace(/^category:/, ''),
+                amountMicros: l.unitPriceMicros,
+                vatBps: l.vatBps,
+              };
+            default:
+              return {
+                kind: 'unit',
+                productId: l.productId,
+                quantityMilli: l.quantity,
+                snapshotId,
+              };
+          }
+        });
+        const changed = new Set<Id>();
+        for (const l of p.lines) {
+          if (l.kind === 'free' || l.priceSnapshotId === 'label' || l.priceSnapshotId === 'free')
+            continue;
+          const cur = s.currentSnapshot(l.productId, now);
+          if (cur && cur.id !== l.priceSnapshotId) changed.add(l.productId);
+        }
+        const ticketId = makeId();
+        const draft: TicketDraft = {
+          id: ticketId,
+          lines,
+          recoveredFrom: abandonedTicketId,
+          ...(p.cashierId ? { cashierId: p.cashierId } : {}),
+        };
+        if (drafts) await drafts.saveOpen(draft);
+        const [event] = await emit([
+          {
+            type: 'sale.recovered',
+            actor,
+            payload: {
+              abandonedTicketId,
+              ticketId,
+              deviceId,
+              businessDay: day,
+              priceChangedProductIds: [...changed].sort(),
+            },
+          },
+        ]);
+        return {
+          draft,
+          recoveredFrom: abandonedTicketId,
+          priceChangedProductIds: [...changed].sort(),
+          event: event as KiloEvent,
+        };
       });
     },
 

@@ -1,5 +1,7 @@
 import {
   POS_DISCOUNT_PRESETS_KEY,
+  decodeBagTares,
+  type BagTares,
   decodeDiscountPresets,
   type DiscountPreset,
   priceLine,
@@ -64,6 +66,18 @@ import {
 } from './state.js';
 
 /** One row of the print queue. */
+/** An abandoned ticket that can be taken back (see `recoverAbandonedTicket`). */
+export interface RecoverableTicket {
+  ticketId: Id;
+  businessDay: string;
+  /** `interrupted` (crash or reload), or the reason given when the cashier abandoned it. */
+  reason: string | null;
+  lineCount: number;
+  totalMicros: number;
+  openedAt?: string;
+  abandonedAt: string;
+}
+
 export interface PrintQueueItem {
   id: Id;
   kind: LabelKind;
@@ -622,6 +636,33 @@ export function createQueries(
     return decodeDiscountPresets(state.settings.get(POS_DISCOUNT_PRESETS_KEY));
   }
 
+  /** Bag tares in force (defaults 8 g kraft, 3 g plastic until set from Gestion). */
+  function bagTares(): BagTares {
+    return decodeBagTares((k) => state.settings.get(k));
+  }
+
+  /**
+   * The abandoned ticket the cashier may take back: the latest abandoned ticket of this register
+   * on the current business day, not yet recovered. Null otherwise.
+   */
+  function recoverableAbandonedTicket(): RecoverableTicket | null {
+    const deviceId = ctx.deviceId;
+    const day = businessDayAt(state, deviceId, ctx.now());
+    const list = state.abandonedByDay.get(dayKey(deviceId, day)) ?? [];
+    const latest = list[list.length - 1];
+    if (!latest) return null;
+    if (state.recoveredByTicket.has(latest.ticketId)) return null;
+    return {
+      ticketId: latest.ticketId,
+      businessDay: latest.businessDay,
+      reason: latest.reason,
+      lineCount: latest.lines.length,
+      totalMicros: latest.totalMicros,
+      ...(latest.openedAt !== undefined ? { openedAt: latest.openedAt } : {}),
+      abandonedAt: state.abandonedByTicket.get(latest.ticketId)?.at ?? '',
+    };
+  }
+
   /** True on a trial store: typed weights are accepted there only. */
   function isTrialStore(): boolean {
     return state.trialStore;
@@ -948,6 +989,8 @@ export function createQueries(
     catalogue,
     settings,
     discountPresets,
+    bagTares,
+    recoverableAbandonedTicket,
     isTrialStore,
     settingsAt,
     saleSettings,
