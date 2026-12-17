@@ -63,6 +63,10 @@ Corrections et ajustements issus de la revue du pilote sur la version 0.0.1 (19 
 - Les applications sont non signées (M6-1) : Windows SmartScreen et macOS Gatekeeper affichent un avertissement à la
   première ouverture.
 
+### Interface
+
+- Listes déroulantes de texte : une marge à gauche a été ajoutée, le texte n'est plus collé au bord.
+
 ### Corrections
 
 - Une adresse saisie sous la forme `http:hôte` est normalisée en `http://hôte`.

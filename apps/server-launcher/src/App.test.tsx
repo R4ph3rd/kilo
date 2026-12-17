@@ -7,7 +7,7 @@ import type { LauncherStatus } from './tauri';
 
 const status = (over: Partial<LauncherStatus> = {}): LauncherStatus => ({
   type: 'status',
-  version: '0.0.1',
+  version: '0.0.2',
   state: 'setup',
   port: 3000,
   localUrl: 'http://localhost:3000',
