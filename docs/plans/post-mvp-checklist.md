@@ -71,3 +71,10 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-4 | Offers shown online are not applied at the till yet (D7); applying baskets and percent offers to fiscal tickets is a pricing and fiscal decision; whether an offer may take the real margin below the floor margin (e.g. −20 % on a 30 % target) is undecided | Display only, « Décision provisoire » on offers | OPEN |
 | M8-5 | Store served at `/boutique/` on the LAN only; internet hosting (domain, https, reverse proxy or tunnel) is phase 2 (D4) | LAN only | OPEN |
 | M8-6 | Product images stored in PostgreSQL, size and type limits, no moderation; image rights are the store's responsibility (D6) | ≤ 2 MB, JPEG/PNG/WebP | OPEN |
+| M8-7 | Promo display price is the price minus the percentage rounded UP to the store step, so the shown discount can be slightly below the percentage (K-PLT-116) | Store-level step only | PLACEHOLDER |
+| M8-8 | Only manager devices may upload images; register, mobile and static `KILO_DEVICE_TOKENS` are refused (K-PLT-117) | Manager only | PLACEHOLDER |
+| M8-9 | Upload limits (30 per minute per device, 2 MB) are provisional; no rate limit on public GET routes; `KILO_STOREFRONT_ORIGINS` may be `*` for read-only data; production origins and a reverse-proxy limit to decide before internet exposure (M9) | LAN only | OPEN |
+| M8-10 | Images are never deleted (invariant 10): unreferenced images accumulate, retention rule to decide | Append-only table | OPEN |
+| M8-11 | Weighed items in the online cart are estimates (« ≈ », « Prix au poids réel »); a basket is one cart line at the displayed price, the final price is confirmed in store; pricing rule at pickup is a legal and commercial decision | Display only | PLACEHOLDER-UI (Boutique) |
+| M8-12 | Store opening hours are free text parsed heuristically for the site footer; a structured hours field would be cleaner | Heuristic parse | OPEN |
+| M8-13 | No real product photography is shipped; original SVG category illustrations are the fallback | Illustrations | OPEN |
