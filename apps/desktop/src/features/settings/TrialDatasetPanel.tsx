@@ -34,22 +34,6 @@ export function storeIsEmpty(s: KiloState): boolean {
   );
 }
 
-const PARIS_DAY = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Paris',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/** Monday (YYYY-MM-DD, Europe/Paris) of the week of `iso`: day 0 of the dataset. */
-export function mondayOf(iso: string): string {
-  const day = PARIS_DAY.format(new Date(iso));
-  const d = new Date(`${day}T00:00:00Z`);
-  const back = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - back);
-  return d.toISOString().slice(0, 10);
-}
-
 type Phase =
   | { name: 'idle' }
   | { name: 'asking' }
@@ -130,7 +114,7 @@ export function TrialDatasetPanel() {
     try {
       const dataset = await loadTrialFixture(kind);
       const result = await loadPilotDataset(kilo, dataset, {
-        baseDay: mondayOf(now()),
+        now: now(),
         store,
         setClock: setClockOverride,
         onProgress: (p) => setPhase({ name: 'loading', done: p.done, total: p.total }),
