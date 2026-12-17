@@ -67,6 +67,7 @@ import {
 import { createNewSigner, loadOrCreateSigner, type KeyPairStore } from './signer';
 import { SOFTWARE_VERSION } from './version';
 import { publishTestHook } from './testHook';
+import { normalizeServerUrl } from './serverUrl';
 
 export type { DeviceIdentity, SyncSettings };
 
@@ -234,6 +235,7 @@ const SYNC_INTERVAL_MS = 15_000;
 
 /** A server URL the transport will accept (https, or http on localhost). Never throws. */
 function usableUrl(url: string): boolean {
+  if (normalizeServerUrl(url) === null) return false;
   try {
     assertSecureServerUrl(url);
     return true;
@@ -475,7 +477,11 @@ export function ServicesProvider({
     const transport =
       injectedTransport ??
       (paired && usableUrl(settings.url)
-        ? new HttpTransport(settings.url, settings.token, pairFetch)
+        ? new HttpTransport(
+            normalizeServerUrl(settings.url) ?? settings.url,
+            settings.token,
+            pairFetch,
+          )
         : NO_TRANSPORT);
     const engine = new SyncEngine({
       store: current,
@@ -511,12 +517,8 @@ export function ServicesProvider({
 
   const pair = useCallback(
     async (rawUrl: string, rawCode: string): Promise<PairOutcome> => {
-      const url = rawUrl.trim();
-      try {
-        new URL(url);
-      } catch {
-        return { ok: false, reason: 'badUrl' };
-      }
+      const url = normalizeServerUrl(rawUrl);
+      if (url === null) return { ok: false, reason: 'badUrl' };
       if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
       const code = normalizePairingCode(rawCode);
       if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
@@ -643,7 +645,7 @@ export function ServicesProvider({
     () =>
       paired && usableUrl(settings.url)
         ? createArchiveClient({
-            url: settings.url,
+            url: normalizeServerUrl(settings.url) ?? settings.url,
             token: settings.token,
             storeId: settings.storeId,
             ...(archiveFetch ? { fetch: archiveFetch } : {}),

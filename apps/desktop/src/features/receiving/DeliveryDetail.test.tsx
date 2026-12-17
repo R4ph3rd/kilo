@@ -33,6 +33,24 @@ describe('Delivery detail (item 10)', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
+  it('the row is focusable with a meaningful label and opens an information-only dialog', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    const row = await screen.findByRole('row', {
+      name: t('receiving.list.rowLabel', { number: 'BL-S', supplier: 'Terres du Sud' }),
+    });
+    row.focus();
+    expect(row).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getAllByRole('button')).toHaveLength(1);
+    expect(dialog.getByRole('button', { name: t('receiving.detail.close') })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('links to the new product form', async () => {
     const store = makeStore();
     const user = userEvent.setup();

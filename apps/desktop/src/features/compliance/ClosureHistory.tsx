@@ -108,6 +108,12 @@ export function ClosureHistory() {
             { key: 'details', label: '' },
           ]}
           onRow={(r) => void show(list[Number(r.index)]!)}
+          rowLabel={(r) => {
+            const c = list[Number(r.index)]!;
+            return c.kind === 'day'
+              ? t('compliance.z.details', { day: frDate(c.period) })
+              : `${t(`compliance.kind.${c.kind}`)} ${c.period}`;
+          }}
           rows={list.map((c, index) => ({
             index,
             kind: t(`compliance.kind.${c.kind}`),
@@ -147,9 +153,8 @@ export function ClosureHistory() {
       {open && (
         <Dialog
           title={t('compliance.z.title', { day: frDate(open.entry.period) })}
-          confirmLabel={t('common.ok')}
-          cancelLabel={t('compliance.z.close')}
-          onConfirm={() => setOpen(null)}
+          info
+          closeLabel={t('compliance.z.close')}
           onCancel={() => setOpen(null)}
         >
           <ZDetails entry={open.entry} z={open.z} />

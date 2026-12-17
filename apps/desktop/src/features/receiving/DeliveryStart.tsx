@@ -173,6 +173,9 @@ export function DeliveryStart({
             { key: 'actions', label: '' },
           ]}
           rows={rows}
+          rowLabel={(r) =>
+            t('receiving.list.rowLabel', { number: String(r.number), supplier: String(r.supplier) })
+          }
           onRow={(r) => {
             const id = String(r.id);
             const d = data.deliveries.find((x) => x.delivery.id === id);
