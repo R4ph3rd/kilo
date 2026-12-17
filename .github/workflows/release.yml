@@ -119,8 +119,79 @@ jobs:
         shell: bash
         run: node scripts/smoke-server.mjs "unpacked/kilo-server-$VERSION" "$VERSION"
 
+  # Kilo Serveur launcher (K-PLT-103): Tauri app bundling the packaged server and a Node 22 runtime.
+  # Unsigned. The x64 macOS build runs on an Intel runner so the bundled node can be smoke-tested natively.
+  build-launcher:
+    needs: [meta, build-server]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win-x64
+            bundles: msi,nsis
+            artifact: kilo-launcher-windows
+          - os: macos-latest
+            platform: darwin-arm64
+            bundles: dmg
+            artifact: kilo-launcher-macos-arm64
+          - os: macos-15-intel
+            platform: darwin-x64
+            bundles: dmg
+            artifact: kilo-launcher-macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/server-launcher/src-tauri
+          key: ${{ matrix.platform }}
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: kilo-server
+          path: archive
+      - name: Unpack the packaged server
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir unpacked
+          tar -xzf "archive/kilo-server-$VERSION.tar.gz" -C unpacked
+      - name: Prepare resources (bundled Node + server)
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          node scripts/prepare-launcher-resources.mjs --server "unpacked/kilo-server-$VERSION" --platform "$PLATFORM" --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
+      - name: Smoke test the bundled pair
+        shell: bash
+        run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 30
+      - name: Tauri build
+        shell: bash
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+        run: pnpm --filter @kilo/server-launcher tauri build --bundles "$BUNDLES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            apps/server-launcher/src-tauri/target/release/bundle/msi/*.msi
+            apps/server-launcher/src-tauri/target/release/bundle/nsis/*.exe
+            apps/server-launcher/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   publish:
-    needs: [meta, ci, build-server, smoke-server]
+    needs: [meta, ci, build-server, smoke-server, build-launcher]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,6 +223,10 @@ jobs:
           pick dl/kilo-ios '*.zip' "kilo-$VERSION-ios-simulator.zip"
           pick dl/kilo-server '*.tar.gz' "kilo-server-$VERSION.tar.gz"
           pick dl/kilo-server '*.zip' "kilo-server-$VERSION.zip"
+          pick dl/kilo-launcher-windows '*-setup.exe' "kilo-serveur-$VERSION-windows-setup.exe"
+          pick dl/kilo-launcher-windows '*.msi' "kilo-serveur-$VERSION-windows.msi"
+          pick dl/kilo-launcher-macos-arm64 '*.dmg' "kilo-serveur-$VERSION-macos-arm64.dmg"
+          pick dl/kilo-launcher-macos-x64 '*.dmg' "kilo-serveur-$VERSION-macos-x64.dmg"
           test -f dl/kilo-web/index.html
           (cd dl/kilo-web && zip -qr "$GITHUB_WORKSPACE/assets/kilo-$VERSION-web.zip" .)
           (cd assets && sha256sum kilo-* > ../SHA256SUMS && mv ../SHA256SUMS .)
@@ -167,6 +242,8 @@ jobs:
             echo '---'
             echo
             echo 'Versions pilote non signées : avertissement Windows SmartScreen, APK Android de débogage, application iOS pour simulateur uniquement. Vérifiez les empreintes avec `SHA256SUMS`.'
+            echo
+            echo "Kilo Serveur (installateurs Windows et macOS) n'est pas signé. Windows : SmartScreen affiche un avertissement, cliquez sur « Informations complémentaires » puis « Exécuter quand même ». macOS : clic droit sur l'application, puis « Ouvrir »."
           } >> notes.md
           cat notes.md
       - name: Create the release
