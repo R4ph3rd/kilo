@@ -1,4 +1,6 @@
-/** Private-range rank: 192.168 and 10 first, then 172.16/12, link-local, others last. */
+import { isLanHost } from '@kilo/core';
+
+/** Private-range rank: 192.168 and 10 first, then 172.16/12, others, link-local last. */
 function rank(a: string): number {
   if (a.startsWith('192.168.')) return 0;
   if (a.startsWith('10.')) return 1;
@@ -13,10 +15,13 @@ export function setupModeBanner(opts: {
   token: string;
   addresses: string[];
 }): string[] {
-  const lan = opts.addresses
+  const sorted = opts.addresses
     .map((a, i) => ({ a, i }))
-    .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i)
-    .map((x) => `http://${x.a}:${opts.port}`);
+    .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i);
+  // Only store-LAN addresses are usable over plain http (isLanHost, M6-6). Other non-internal
+  // addresses (CGNAT / Tailscale, public) need https, so they are listed apart and not as usable.
+  const lan = sorted.filter((x) => isLanHost(x.a)).map((x) => `http://${x.a}:${opts.port}`);
+  const other = sorted.filter((x) => !isLanHost(x.a)).map((x) => x.a);
   const lines = [
     'Kilo setup mode. Open the Kilo app and choose « Installer le serveur du magasin » on the first screen.',
     `Server address to enter on this computer (ce poste): http://localhost:${opts.port}`,
@@ -27,6 +32,10 @@ export function setupModeBanner(opts: {
     lines.push(
       'On another till, use the address of the store network (usually 192.168.x.x or 10.x.x.x), not a virtual or VPN adapter.',
     );
+  }
+  if (other.length > 0) {
+    lines.push('Other addresses of this computer (https required, plain http is refused):');
+    for (const a of other) lines.push(`  ${a} (https requis)`);
   }
   lines.push(`Setup token (one time, keep it private): ${opts.token}`);
   return lines;

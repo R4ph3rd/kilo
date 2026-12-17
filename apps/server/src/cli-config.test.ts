@@ -88,7 +88,7 @@ describe('setup mode console', () => {
     const lines = setupModeBanner({
       port: 3000,
       token: 't',
-      addresses: ['100.64.0.5', '172.20.0.1', '10.154.229.27', '192.168.1.20'],
+      addresses: ['10.154.229.27', '172.20.0.1', '192.168.1.20', '169.254.10.1'],
     });
     const first = lines.findIndex((l) => l.includes('http://localhost:3000'));
     expect(lines[first]).toContain('ce poste');
@@ -97,15 +97,42 @@ describe('setup mode console', () => {
       'http://192.168.1.20:3000',
       'http://10.154.229.27:3000',
       'http://172.20.0.1:3000',
-      'http://100.64.0.5:3000',
+      'http://169.254.10.1:3000',
     ]);
     expect(lines.findIndex((l) => l.includes('192.168.1.20'))).toBeGreaterThan(first);
     expect(lines.join('\n')).toContain('address of the store network');
+    expect(lines.join('\n')).not.toContain('https requis');
+  });
+  it('moves non-LAN addresses (CGNAT, public) to a separate https line, never as http URLs', () => {
+    const lines = setupModeBanner({
+      port: 3000,
+      token: 't',
+      addresses: ['100.64.0.5', '192.0.2.2', '192.168.1.20'],
+    });
+    const text = lines.join('\n');
+    const urls = lines.filter((l) => /^ {2}http:\/\//.test(l)).map((l) => l.trim());
+    expect(urls).toEqual(['http://192.168.1.20:3000']);
+    expect(text).not.toContain('http://100.64.0.5');
+    expect(text).not.toContain('http://192.0.2.2');
+    const httpsIndex = lines.findIndex((l) => l.includes('https requis'));
+    expect(httpsIndex).toBeGreaterThan(lines.findIndex((l) => l.includes('192.168.1.20')));
+    expect(lines[httpsIndex - 1]).toContain('https required');
+    expect(lines.filter((l) => l.includes('https requis'))).toEqual([
+      '  100.64.0.5 (https requis)',
+      '  192.0.2.2 (https requis)',
+    ]);
   });
   it('prints only localhost without a network address', () => {
     const text = setupModeBanner({ port: 8080, token: 't', addresses: [] }).join('\n');
     expect(text).toContain('http://localhost:8080');
     expect(text).not.toContain('store network');
+    expect(text).not.toContain('Addresses on the network');
+  });
+  it('prints no LAN lines when every address is non-LAN', () => {
+    const text = setupModeBanner({ port: 8080, token: 't', addresses: ['100.64.0.5'] }).join('\n');
+    expect(text).not.toContain('Addresses on the network');
+    expect(text).not.toContain('store network');
+    expect(text).toContain('100.64.0.5 (https requis)');
   });
 });
 
