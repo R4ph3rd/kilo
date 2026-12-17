@@ -5,6 +5,27 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## 0.0.3 - Boutique en ligne (click & collect), phase 1
+
+- Nouveau site web « Boutique » (le paquet web `kilo-0.0.3-web.zip`, aussi servi par le serveur Kilo à l'adresse
+  `http://<adresse du serveur>:<port>/boutique/` sur le réseau du magasin). Il comprend une page d'accueil avec des
+  bandeaux promotionnels, les paniers et offres du moment, les favoris et les rayons, puis les pages de catégorie, la
+  recherche, les pages produit et offres, un panier conservé dans le navigateur, et le choix du poids pour les produits
+  en vrac, avec un prix estimé. Il fonctionne sur téléphone comme sur ordinateur.
+- La boutique n'affiche que les produits publiés par le magasin, avec le prix TTC, le prix promotionnel, un niveau de
+  stock « en stock / bientôt épuisé / épuisé » (jamais la quantité) et une photo ou une illustration.
+- Les boutons « Commander » et « Se connecter » affichent « Bientôt disponible ». **Décision provisoire** : la commande
+  en ligne et les comptes clients arrivent dans la prochaine version.
+- Caisse : nouvel écran Gestion › « Boutique en ligne ». Il permet de publier les produits, leurs descriptions et
+  leurs photos (redimensionnées automatiquement), les bandeaux, les paniers et les offres en pourcentage (affichées en
+  ligne seulement, non appliquées à la caisse : **Décision provisoire**), les informations de retrait, et le lien vers
+  la boutique.
+- Serveur : catalogue public en lecture seule (API), photos des produits, et `/boutique/` servi par le serveur et par
+  Kilo Serveur. Nouveaux réglages facultatifs : `KILO_STOREFRONT_ORIGINS`, `KILO_STOREFRONT_STORE_ID` et
+  `KILO_STORE_DIR`.
+- Données d'essai : les magasins d'essai sont livrés avec une boutique en ligne prête à l'emploi.
+- Note : le logiciel de caisse n'est plus publié en version web. Les versions Windows, Android et iOS ne changent pas.
+
 ## [0.0.2] - 2026-12-17
 
 Corrections et ajustements issus de la revue du pilote sur la version 0.0.1 (20 remarques).
