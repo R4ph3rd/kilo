@@ -106,6 +106,8 @@ importers:
         specifier: ^2.13.1
         version: 2.13.1
 
+  apps/server-launcher: {}
+
   apps/server:
     dependencies:
       '@kilo/core':
