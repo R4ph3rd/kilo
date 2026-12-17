@@ -64,11 +64,7 @@ export const radiusTokens = [
 ] as const;
 export type RadiusToken = (typeof radiusTokens)[number];
 
-export const shadowTokens = [
-  'shadow-card',
-  'shadow-raised',
-  'shadow-overlay',
-] as const;
+export const shadowTokens = ['shadow-card', 'shadow-raised', 'shadow-overlay'] as const;
 export type ShadowToken = (typeof shadowTokens)[number];
 
 export const sizeTokens = [
