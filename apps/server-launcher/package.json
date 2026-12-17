@@ -1,0 +1,10 @@
+{
+  "name": "@kilo/server-launcher",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "../desktop/node_modules/.bin/tauri",
+    "typecheck": "node -e \"process.exit(0)\""
+  }
+}

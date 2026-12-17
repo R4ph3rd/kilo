@@ -1,0 +1,1 @@
+Placeholder: CI copies the contents of kilo-server-<version>/ here (see apps/server-launcher/README.md).

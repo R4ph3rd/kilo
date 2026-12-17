@@ -1,0 +1,18 @@
+[package]
+name = "kilo-serveur"
+version = "0.0.0"
+description = "Kilo Serveur launcher"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "kilo_serveur_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
