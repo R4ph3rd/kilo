@@ -73,6 +73,7 @@ export const sizeTokens = [
   'size-touch-xl',
   'size-tile-h',
   'size-ticket-w',
+  'size-camera-ratio',
 ] as const;
 export type SizeToken = (typeof sizeTokens)[number];
 

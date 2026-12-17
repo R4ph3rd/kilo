@@ -25,7 +25,7 @@ const exported = Object.entries(ds)
 
 describe('public API', () => {
   it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur and the layout primitives', () => {
-    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2);
+    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2 + 1);
     for (const n of [
       'Icon',
       'Button',
@@ -35,6 +35,7 @@ describe('public API', () => {
       'DiscountDialog',
       'ActionFeedback',
       'QrCode',
+      'CameraPreview',
       'HeldTicketList',
       'RefundSelector',
       'AuditCheckRow',

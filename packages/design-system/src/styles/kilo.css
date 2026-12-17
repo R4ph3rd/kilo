@@ -257,6 +257,11 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-label--shelf output small{font-size:calc(var(--text-size-body) * var(--kl-label-scale,1))}
 @media print{.kl-label{border:0;border-radius:0;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .kl-qr{fill:var(--label-ink);background:var(--label-paper)}
+.kl-camera{position:relative;width:100%;max-width:100%;aspect-ratio:var(--size-camera-ratio);border-radius:var(--radius-md);overflow:hidden;background:var(--surface-sunken);color:var(--ink);border:1px solid var(--line-strong);box-sizing:border-box}
+.kl-camera__video{display:block;width:100%;height:100%;object-fit:cover}
+.kl-camera__ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-4);text-align:center;font:var(--text-caption);overflow-wrap:anywhere}
+.kl-camera--error .kl-camera__ph{color:var(--danger)}
+.kl-camera--idle .kl-camera__ph{color:var(--ink-muted)}
 .kl-barcode{display:flex;flex-direction:column;align-items:center}
 .kl-barcode svg{width:100%;height:56px;fill:var(--label-ink)}
 .kl-barcode span{font-size:calc(var(--text-size-overline) * var(--kl-label-scale,1));letter-spacing:.3em}
