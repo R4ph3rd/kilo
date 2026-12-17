@@ -1443,6 +1443,16 @@ export const fr = {
     'Pourcentage : saisissez une valeur supérieure à 0 et au plus 100, par exemple 10.',
   'management.presets.err.amount':
     'Montant : saisissez un montant en euros supérieur à 0, au centime, par exemple 2,50.',
+  // K-POS-031: register screen pilot fixes
+  'pos.weigh.manual.open': 'Saisir le poids',
+  'pos.weigh.manual.title': 'Poids saisi à la main',
+  'pos.weigh.manual.field': 'Poids saisi',
+  'pos.weigh.manual.err': 'Poids invalide : saisissez un poids en kg, par exemple 0,742.',
+  'pos.weigh.manual.add': 'Ajouter le poids saisi',
+  'pos.weigh.manual.cancel': 'Revenir à la balance',
+  'pos.line.manualWeight': 'Poids saisi',
+  'provisional.m72':
+    'Poids saisi à la main : accepté en magasin d’essai seulement, signalé « poids saisi » sur le ticket.',
 } as const;
 
 export type MessageKey = keyof typeof fr;

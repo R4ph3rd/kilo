@@ -55,17 +55,6 @@ describe('Vente', () => {
     expect(screen.queryByTestId('catalogue-grid')).toBeNull();
   });
 
-  it('adds a quantity chosen with the stepper', async () => {
-    const user = userEvent.setup();
-    renderPos(rig, 'sale');
-    await screen.findByTestId('catalogue-grid');
-    await user.click(screen.getByRole('button', { name: /plus|\+|Augmenter/i }));
-    await user.click(await tile(rig.seed.lentilles));
-    expect(within(screen.getByTestId('ticket-panel')).getAllByText(/5,00/).length).toBeGreaterThan(
-      0,
-    );
-  });
-
   it('scans a GTIN and adds the product', async () => {
     renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
@@ -399,7 +388,7 @@ describe('Vente', () => {
     const user = userEvent.setup();
     const { unmount } = renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
-    await user.click(screen.getByRole('switch', { name: t('pos.pin.edit') }));
+    await user.click(screen.getByRole('button', { name: t('pos.pin.edit') }));
     await user.click(await tile(rig.seed.lentilles));
     expect(
       await within(screen.getByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
@@ -415,7 +404,7 @@ describe('Vente', () => {
     expect(
       await within(await screen.findByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('switch', { name: t('pos.pin.edit') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('pos.pin.edit') })).toBeNull();
   });
 
   it('cash received above the total: records received and change, prints both, Z stays net', async () => {

@@ -1,5 +1,6 @@
 import { computeRefund, type PaymentMethod } from '@kilo/core';
 import {
+  ActionFeedback,
   Banner,
   Button,
   DataTable,
@@ -11,13 +12,12 @@ import {
   SegmentedControl,
   Stack,
   TextField,
-  Toast,
   Toggle,
   eur,
   type RefundQuantities,
 } from '@kilo/design-system';
 import { type RefundableLine, type TicketView } from '@kilo/db';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { usePrint } from '../../app/print';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -28,8 +28,6 @@ import { withReceiptExtras } from '../compliance/receiptExtras';
 import { buildTicketDocument } from './model';
 import { storeProfile } from './receipt';
 import { TillLocked } from './TillLocked';
-
-const TOAST_MS = 4000;
 
 /** Refund units of the selector for one sale line. */
 function unitsOf(l: RefundableLine): { whole: boolean; sold: number } {
@@ -86,12 +84,6 @@ export function ReturnsScreen() {
     const s = await k.state();
     return Object.fromEntries([...s.products.values()].map((p) => [p.id, p.name]));
   });
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const onScan = useCallback((raw: string) => {
     const m = /^KILO-TICKET:(.+)$/.exec(raw);
@@ -168,7 +160,11 @@ export function ReturnsScreen() {
 
   return (
     <Stack gap={4}>
-      {notice && <Toast>{notice}</Toast>}
+      <ActionFeedback
+        message={notice}
+        onDismiss={() => setNotice(null)}
+        data-testid="returns-feedback"
+      />
       {error && <Banner tone="danger" title={error} />}
       {!ticket || !refundable ? (
         <Panel title={t('pos.returns.find')}>
