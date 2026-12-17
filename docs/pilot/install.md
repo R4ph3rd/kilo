@@ -283,6 +283,10 @@ Si le serveur affiche « Redémarrez le serveur pour qu'il utilise PostgreSQL »
 contenait déjà des données (par exemple une caisse associée avant la fin) : arrêtez le serveur (Ctrl+C) et relancez-le
 avec la même commande. Il lira `kilo-server.json` et se connectera à PostgreSQL.
 
+### Réinstaller : « Repartir de zéro »
+
+Si l'étape « Vérifications » trouve déjà une base ou des comptes Kilo, l'installateur les réutilise par défaut. Le bouton « Repartir de zéro » (avec confirmation) les met de côté : la base et les comptes sont **renommés** `<nom>_archive_<AAAAMMJJ_HHMM>` (comptes désactivés), un fichier de configuration existant devient `<fichier>.archive-<AAAAMMJJ_HHMM>`, puis une installation neuve est créée. Rien n'est supprimé : les archives restent sur le serveur PostgreSQL (elles occupent de l'espace disque) et le support peut les restaurer en les renommant.
+
 ## 7. Pourquoi deux comptes (installation recommandée)
 
 | Compte | Rôle | Droits |

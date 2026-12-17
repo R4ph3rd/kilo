@@ -7,6 +7,8 @@ import { parseConfig, readConfig, writeConfig } from './config';
 import { MemoryServerEventRepository } from './repository';
 import {
   SetupController,
+  archiveStamp,
+  archivedName,
   buildPlan,
   generateSecret,
   parsePgUrl,
@@ -236,5 +238,50 @@ describe('role safety (recommended mode)', () => {
   it('accepts a new role and an existing ordinary role', () => {
     expect(roleRefusal('kilo_app', 'a', absent)).toBeUndefined();
     expect(roleRefusal('kilo_app', 'a', ordinary)).toBeUndefined();
+  });
+});
+
+describe('archive existing data naming (K-PLT-123)', () => {
+  it('stamps in UTC as YYYYMMDD_HHMM', () => {
+    expect(archiveStamp(Date.UTC(2026, 11, 7, 9, 5, 59))).toBe('20261207_0905');
+  });
+  it('appends the archive suffix, keeps it within 63 characters, and numbers collisions', () => {
+    expect(archivedName('kilo', '20261217_1030')).toBe('kilo_archive_20261217_1030');
+    expect(archivedName('kilo', '20261217_1030', 2)).toBe('kilo_archive_20261217_1030_2');
+    const long = archivedName('a'.repeat(63), '20261217_1030');
+    expect(long).toHaveLength(63);
+    expect(long.endsWith('_archive_20261217_1030')).toBe(true);
+  });
+});
+
+describe('POST /setup/archive-existing guards', () => {
+  it('is 401 without the token, 400 on a bad body, 403 once configured', async () => {
+    const { app, setup } = await make();
+    const h = { authorization: `Bearer ${setup.token}` };
+    expect(
+      (await app.inject({ method: 'POST', url: '/setup/archive-existing', payload: {} }))
+        .statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/setup/archive-existing',
+          headers: h,
+          payload: { adminUrl: 'nope' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    setup.markConfigured();
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/setup/archive-existing',
+          headers: h,
+          payload: { adminUrl: 'postgres://a@h/postgres' },
+        })
+      ).statusCode,
+    ).toBe(403);
   });
 });

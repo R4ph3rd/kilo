@@ -62,6 +62,21 @@ export const fr = {
     'Renseignez l’hôte, un port entre 1 et 65535 et le compte administrateur.',
   'installer.checks.title': 'Vérifications',
   'installer.checks.running': 'Vérification en cours…',
+  'installer.archive.found':
+    'Des données existent déjà (base ou comptes). Par défaut elles seront réutilisées.',
+  'installer.archive.button': 'Repartir de zéro',
+  'installer.archive.confirmTitle': 'Repartir de zéro ?',
+  'installer.archive.confirm': 'Archiver et repartir de zéro',
+  'installer.archive.cancel': 'Garder les données existantes',
+  'installer.archive.explain':
+    'La base de données et les comptes Kilo existants sont mis de côté (renommés avec la date du jour), puis une installation neuve est créée.',
+  'installer.archive.where':
+    'Ils restent sur ce serveur PostgreSQL sous un nom se terminant par « _archive_ » et la date. Aucune donnée n’est supprimée.',
+  'installer.archive.restore':
+    'Le support peut les restaurer. Ils occupent de la place disque tant qu’ils sont conservés.',
+  'installer.archive.done': '{n} élément(s) archivé(s), vérifications relancées',
+  'installer.archive.provisional':
+    'Kilo ne supprime jamais de données : une suppression définitive demanderait une décision de l’équipe.',
   'installer.checks.rerun': 'Relancer les vérifications',
   'installer.checks.failBlocks':
     'Une vérification a échoué : corrigez-la puis relancez les vérifications.',
