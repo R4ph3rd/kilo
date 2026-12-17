@@ -32,9 +32,16 @@ reste une installation séparée (étape 1).
      complémentaires », puis sur « Exécuter quand même ».
    - **macOS** : ouvrir le fichier `.dmg`, glisser « Kilo Serveur » dans Applications. Puis, dans Applications, faire
      un clic droit (ou Ctrl-clic) sur « Kilo Serveur » et choisir **Ouvrir**, puis confirmer.
-4. **Cliquer sur « Démarrer »** dans la fenêtre de Kilo Serveur. La fenêtre affiche l'état du serveur, les adresses du
-   réseau du magasin, le code d'installation et le jeton, chacun avec son bouton de copie. Si le pare-feu demande
+4. **Laisser la fenêtre de Kilo Serveur ouverte.** Le serveur démarre tout seul à l'ouverture de la fenêtre (le bouton
+   « Démarrer le serveur » ne sert qu'après un arrêt). La fenêtre affiche l'état du serveur, les adresses du réseau du
+   magasin et le code d'installation (un seul code, pas de jeton), avec son bouton de copie. Si le pare-feu demande
    l'autorisation, cocher « Réseaux privés » (voir « Pare-feu Windows » plus bas).
+
+   **Règle d'usage du serveur du magasin.** Le serveur tourne tant que la fenêtre de Kilo Serveur est ouverte. Fermer la
+   fenêtre (ou toucher « Arrêter ») arrête le serveur proprement, après confirmation : les caisses continuent de vendre
+   hors ligne et se synchronisent au retour du serveur. Kilo Serveur ne se lance pas à l'ouverture de session
+   (**Décision provisoire, M7-7**) : après chaque redémarrage de l'ordinateur, rouvrir Kilo Serveur ; le serveur démarre
+   alors tout seul.
 5. **Copier l'adresse et le code d'installation** dans l'application Kilo : sur un poste du magasin, écran « Premier
    démarrage », touche **« Installer le serveur du magasin »**. Coller l'adresse dans « Adresse du serveur » (sur le
    poste qui fait tourner Kilo Serveur, `http://localhost:3000` convient ; sur les autres postes, l'adresse réseau
@@ -466,19 +473,21 @@ Après 5 codes faux, l'association est bloquée quelques minutes (« Trop de ten
 
 ## Application mobile
 
-L'application mobile Kilo (Android, iOS) se configure avec un QR de configuration affiché sur une caisse, sans saisie
-de l'adresse du serveur :
+L'application mobile Kilo (Android, iOS) se configure depuis une caisse ou le poste du gérant, sans saisir l'adresse du
+serveur à la main :
 
 1. Sur la caisse ou le poste du gérant, ouvrir **Réglages**, section **Application mobile**, puis toucher
-   **« Afficher le QR »**.
-2. Dans l'application mobile, scanner le QR avec la caméra (« Scanner le QR de configuration »). L'appareil se
-   configure, puis reste connecté jusqu'à la déconnexion.
-3. Si la caméra ne peut pas scanner le QR (par exemple sur iOS, selon les autorisations accordées), copier le texte de
-   configuration affiché avec le QR et le coller dans le champ « Texte de configuration » de l'application mobile,
-   puis toucher « Configurer cet appareil ».
+   **« Afficher le QR »**. L'écran montre le QR, l'« Adresse du serveur », le « Code à usage unique » et le « Texte de
+   configuration » avec le bouton **« Copier le texte »**.
+2. **Avec la caméra (Android)** : dans l'application mobile, toucher « Scanner le QR de configuration » et viser le QR.
+   L'appareil se configure, puis reste connecté jusqu'à la déconnexion.
+3. **Sans caméra (iOS, ou si le scan échoue)** : toucher « Copier le texte » sur la caisse, envoyer ce texte au téléphone
+   (message, courriel ou presse-papiers partagé), le coller dans le champ « Texte de configuration » de l'application
+   mobile, puis toucher « Configurer cet appareil ».
 
-Le QR contient l'adresse du serveur et un code d'appairage à usage unique, jamais un jeton permanent. Le code expire :
-si le message « Ce code a expiré » apparaît, toucher « Nouveau code » dans Réglages.
+Le QR contient l'adresse du serveur et un code d'appairage à usage unique, jamais un jeton permanent. Le code expire
+après quelques minutes : si le message « Ce code a expiré » apparaît, toucher « Nouveau code » dans Réglages. Un QR émis
+par un autre magasin est refusé.
 
 **Décision provisoire (M7-1).** Le QR de configuration n'a pas encore fait l'objet d'une revue de sécurité : la durée
 de validité du code et la portée de la session mobile sont provisoires (`docs/plans/post-mvp-checklist.md`).
