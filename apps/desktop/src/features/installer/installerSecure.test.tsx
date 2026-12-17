@@ -34,6 +34,27 @@ describe('installer address guard (M6-6)', () => {
     expect(screen.queryByText(t('installer.db.title'))).toBeNull();
   });
 
+  it.each(['//kilo.example:3000', '\\\\kilo.example:3000', 'kilo.example:3000', '   '])(
+    'refuses %j at the address step with no request',
+    async (url) => {
+      const fetchFn = okFetch();
+      render(<InstallerScreen fetch={fetchFn} />);
+      fireEvent.change(screen.getByLabelText(t('installer.welcome.url')), {
+        target: { value: url },
+      });
+      fireEvent.change(screen.getByLabelText(t('installer.welcome.token')), {
+        target: { value: 'tok-123' },
+      });
+      const next = screen.getByRole('button', { name: t('installer.next') });
+      if (!(next as HTMLButtonElement).disabled) fireEvent.click(next);
+      const refused =
+        url.trim() === '' ? null : await screen.findByRole('alert', undefined, waitUi);
+      if (refused) expect(refused).toHaveTextContent(/Adresse (invalide|non sécurisée)/);
+      expect(fetchFn).not.toHaveBeenCalled();
+      expect(screen.queryByText(t('installer.db.title'))).toBeNull();
+    },
+  );
+
   it.each(['http://10.1.2.3:3000', 'http://localhost:3000', 'https://kilo.example'])(
     'accepts %s',
     async (url) => {
@@ -51,6 +72,21 @@ describe('installer address guard (M6-6)', () => {
     await expect(api.precheck({ adminUrl: 'postgres://x' })).rejects.toBeInstanceOf(SetupApiError);
     expect(fetchFn).not.toHaveBeenCalled();
   });
+
+  it.each(['//kilo.example:3000', '\\\\kilo.example:3000', 'kilo.example:3000', ''])(
+    'the API client refuses %j before any request',
+    async (url) => {
+      const fetchFn = okFetch();
+      const api = createSetupApi(url, 'tok', fetchFn);
+      await expect(api.status()).rejects.toMatchObject({
+        kind: url === 'kilo.example:3000' ? 'insecure' : 'badUrl',
+      });
+      await expect(api.precheck({ adminUrl: 'postgres://x' })).rejects.toBeInstanceOf(
+        SetupApiError,
+      );
+      expect(fetchFn).not.toHaveBeenCalled();
+    },
+  );
 
   it('the message lists the allowed cases in plain French', () => {
     for (const k of ['installer.error.insecure', 'settings.sync.pair.error.insecure'] as const) {

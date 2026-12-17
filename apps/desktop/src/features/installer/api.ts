@@ -25,6 +25,7 @@ export type InstallerFetch = (
 export type SetupFailureKind =
   | 'network'
   | 'insecure'
+  | 'badUrl'
   | 'unauthorized'
   | 'forbidden'
   | 'tooMany'
@@ -61,29 +62,35 @@ const KIND_BY_STATUS: Record<number, SetupFailureKind> = {
 };
 
 /**
- * True when the address is refused by the M6-6 rule (plain http to a public host). A malformed
- * address is not "insecure": it fails later as an unreachable server.
+ * Why an address is refused, or null when it may be used. An address that does not parse as an
+ * absolute URL (`//host:3000`, `\\host:3000`, empty) is `badUrl`: it must never reach `fetch`,
+ * where a webview would resolve it against its own origin (possibly plain http).
  */
-export function isInsecureServerUrl(raw: string): boolean {
+export function serverUrlProblem(raw: string): 'insecure' | 'badUrl' | null {
+  const trimmed = raw.trim();
   try {
-    new URL(raw.trim());
+    new URL(trimmed);
   } catch {
-    return false;
+    return 'badUrl';
   }
   try {
-    assertSecureServerUrl(raw.trim());
-    return false;
+    assertSecureServerUrl(trimmed);
+    return null;
   } catch {
-    return true;
+    return 'insecure';
   }
 }
+
+/** True when the address must not receive any request. */
+export const isRefusedServerUrl = (raw: string): boolean => serverUrlProblem(raw) !== null;
 
 /** Typed client of `/setup/*`. The setup token lives in the closure only: never stored or logged. */
 export function createSetupApi(baseUrl: string, token: string, fetchFn: InstallerFetch) {
   const base = baseUrl.trim().replace(/\/+$/, '');
   async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     // Second guard: secrets travel in every call, so a public http address never gets a request.
-    if (isInsecureServerUrl(base)) throw new SetupApiError('insecure', 0);
+    const problem = serverUrlProblem(base);
+    if (problem !== null) throw new SetupApiError(problem, 0);
     let res: Awaited<ReturnType<InstallerFetch>>;
     try {
       res = await fetchFn(`${base}${path}`, {
