@@ -106,8 +106,6 @@ importers:
         specifier: ^2.13.1
         version: 2.13.1
 
-  apps/server-launcher: {}
-
   apps/server:
     dependencies:
       '@kilo/core':
@@ -126,6 +124,18 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+
+  apps/server-launcher:
+    dependencies:
+      '@kilo/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
 
   packages/core: {}
 
