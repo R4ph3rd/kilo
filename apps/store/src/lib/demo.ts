@@ -31,7 +31,7 @@ export const DEMO_STOREFRONT: Storefront = {
     name: 'Épicerie du Marché',
     address: '12 rue des Halles\n69001 Lyon',
     phone: '04 78 00 00 00',
-    hours: 'Mar-Sam 9h-19h\nDimanche 9h-13h\nLundi Fermé',
+    hours: 'Dim 9h-13h, Mar-Sam 9h30-19h30, Lun fermé',
     pickupInfo: 'Retrait à la caisse, sur présentation de votre panier. Prévoyez vos contenants.',
   },
   categories: [

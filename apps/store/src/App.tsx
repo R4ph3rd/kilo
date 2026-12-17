@@ -9,6 +9,7 @@ import {
   SearchField,
   StoreFooter,
   StoreHeader,
+  Text,
 } from '@kilo/design-system';
 import { CartLines, CartSummaryBox } from './components/CartView';
 import { NoticeDialog } from './components/NoticeDialog';
@@ -16,7 +17,15 @@ import { PageTitle } from './components/PageTitle';
 import { StoreContext, type CartApi, type StoreContextValue } from './components/context';
 import { t } from './i18n';
 import { footerLabels, headerLabels } from './i18n/labels';
-import { StoreLoadError, fetchStorefront, imageUrl, loadConfig, type StoreConfig } from './lib/api';
+import {
+  StoreLoadError,
+  fetchStorefront,
+  imageUrl,
+  loadConfig,
+  type LoadFailure,
+  type StoreConfig,
+  type StorefrontSnapshot,
+} from './lib/api';
 import { cartReducer, cartTotals, lineKey, loadCart, resolveCart, saveCart } from './lib/cart';
 import { parseHours, splitAddress } from './lib/footer';
 import { toStoreCategory } from './lib/illustration';
@@ -28,10 +37,12 @@ import { Offer } from './screens/Offer';
 import { Product } from './screens/Product';
 import { Search } from './screens/Search';
 
+const REFRESH_MS = 60_000;
+
 type Load =
   | { state: 'loading' }
-  | { state: 'error'; reason: 'config' | 'network' | 'server' }
-  | { state: 'ready'; config: StoreConfig; storefront: Storefront };
+  | { state: 'error'; reason: LoadFailure }
+  | { state: 'ready'; config: StoreConfig; snapshot: StorefrontSnapshot };
 
 function useHashRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
@@ -52,8 +63,8 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
     (async () => {
       try {
         const config = await loadConfig(window.location.search, fetchImpl);
-        const storefront = await fetchStorefront(config, fetchImpl);
-        if (!cancelled) setLoad({ state: 'ready', config, storefront });
+        const snapshot = await fetchStorefront(config, fetchImpl);
+        if (!cancelled) setLoad({ state: 'ready', config, snapshot });
       } catch (e) {
         const reason = e instanceof StoreLoadError ? e.reason : 'network';
         if (!cancelled) setLoad({ state: 'error', reason });
@@ -64,7 +75,31 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
     };
   }, [attempt, fetchImpl]);
 
-  if (load.state === 'ready') return <Shop config={load.config} storefront={load.storefront} />;
+  // Refresh when the tab comes back after a while: revalidates with the ETag, keeps the page on failure.
+  const ready = load.state === 'ready' ? load : null;
+  useEffect(() => {
+    if (!ready) return;
+    let last = Date.now();
+    let snapshot = ready.snapshot;
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < REFRESH_MS) return;
+      last = Date.now();
+      try {
+        const next = await fetchStorefront(ready.config, fetchImpl, snapshot);
+        if (next !== snapshot) {
+          snapshot = next;
+          setLoad({ state: 'ready', config: ready.config, snapshot: next });
+        }
+      } catch {
+        // Keep showing the last storefront; the next visit tries again.
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [ready, fetchImpl]);
+
+  if (load.state === 'ready')
+    return <Shop config={load.config} storefront={load.snapshot.storefront} />;
   return (
     <main>
       <Container gap={6}>
@@ -73,8 +108,8 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
           <ProgressBar label={t('status.loading')} />
         ) : (
           <Banner
-            tone="danger"
-            title={t('error.title')}
+            tone={load.reason === 'not_configured' ? 'info' : 'danger'}
+            title={t(load.reason === 'not_configured' ? 'error.notConfiguredTitle' : 'error.title')}
             data-testid="load-error"
             action={
               <Button
@@ -206,20 +241,15 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
             onChange={(e) => onSearch(e.target.value)}
           />
         }
-        account={
-          <Button variant="ghost" icon="log-in" onClick={() => setNotice(true)}>
-            {t('header.signIn')}
-          </Button>
-        }
+        accountLabel={t('header.signIn')}
+        onAccountClick={() => setNotice(true)}
       />
       <main>{page}</main>
       <StoreFooter
         name={store.name}
         address={address}
         hours={parseHours(store.hours)}
-        pickupInfo={
-          store.pickupInfo ? <small className="body">{store.pickupInfo}</small> : undefined
-        }
+        pickupInfo={store.pickupInfo ? <Text>{store.pickupInfo}</Text> : undefined}
         labels={footerLabels}
       />
       <CartDrawer

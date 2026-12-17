@@ -14,5 +14,7 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     testTimeout: 15000,
+    // @kilo/server imports its sibling workspace packages from source: transform them with the source condition.
+    server: { deps: { inline: [/@kilo\//] } },
   },
 });

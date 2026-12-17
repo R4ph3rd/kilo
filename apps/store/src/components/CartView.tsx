@@ -1,4 +1,12 @@
-import { Banner, Button, CartLine, CartSummary, EmptyState, Stack } from '@kilo/design-system';
+import {
+  Banner,
+  Button,
+  CartLine,
+  CartSummary,
+  EmptyState,
+  Stack,
+  Text,
+} from '@kilo/design-system';
 import { t } from '../i18n';
 import { cartLineLabels, cartSummaryLabels } from '../i18n/labels';
 import { DEFAULT_WEIGHT_G, weightOptions } from '../lib/money';
@@ -106,7 +114,11 @@ export function CartSummaryBox() {
       ctaDisabled={cart.totals.count === 0}
       onCta={showNotice}
       labels={cartSummaryLabels}
-      note={<small className="caption">{t('cart.note')}</small>}
+      note={
+        <Text variant="caption" muted>
+          {t('cart.note')}
+        </Text>
+      }
     />
   );
 }

@@ -6,6 +6,7 @@ import {
   SidebarLayout,
   Stack,
   Button,
+  Text,
 } from '@kilo/design-system';
 import { PageTitle } from '../components/PageTitle';
 import { StoreProductCard } from '../components/StoreProductCard';
@@ -48,7 +49,11 @@ export function Category({ id }: { id: string }) {
       >
         <Stack gap={4}>
           <PageTitle title={title} storeName={storeName} />
-          {!missing && <small className="caption">{tCount('count.products', shown.length)}</small>}
+          {!missing && (
+            <Text variant="caption" muted>
+              {tCount('count.products', shown.length)}
+            </Text>
+          )}
           {missing ? (
             <EmptyState
               icon="search"

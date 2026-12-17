@@ -19,9 +19,16 @@ describe('routes', () => {
 
 describe('footer and dates', () => {
   it('parses free-text hours', () => {
-    expect(parseHours('Mar-Sam 9h-19h\nLundi Fermé')).toEqual([
-      { days: 'Mar-Sam', hours: '9h-19h' },
+    expect(parseHours('Lun 14h-19h, Mar-Sam 9h30-19h30, Dim fermé')).toEqual([
+      { days: 'Lun', hours: '14h-19h' },
+      { days: 'Mar-Sam', hours: '9h30-19h30' },
+      { days: 'Dim', hours: 'Fermé' },
+    ]);
+    // Week order: Lundi first, whatever the order of the text.
+    expect(parseHours('Dimanche 9h-13h\nMardi au samedi 9h-19h\nLundi Fermé')).toEqual([
       { days: 'Lundi', hours: 'Fermé' },
+      { days: 'Mardi au samedi', hours: '9h-19h' },
+      { days: 'Dimanche', hours: '9h-13h' },
     ]);
     expect(parseHours('Sur rendez-vous')).toEqual([{ days: 'Sur rendez-vous', hours: '' }]);
     expect(splitAddress('1 rue A\n69001 Lyon')).toEqual(['1 rue A', '69001 Lyon']);

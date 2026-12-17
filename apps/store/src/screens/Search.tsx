@@ -1,4 +1,4 @@
-import { Button, Container, EmptyState, Grid, Stack } from '@kilo/design-system';
+import { Button, Container, EmptyState, Grid, Stack, Text } from '@kilo/design-system';
 import { PageTitle } from '../components/PageTitle';
 import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
@@ -35,9 +35,9 @@ export function Search({ q }: { q: string }) {
         </EmptyState>
       ) : (
         <Stack gap={4}>
-          <small className="caption" role="status">
+          <Text variant="caption" muted>
             {tCount('count.products', results.length)}
-          </small>
+          </Text>
           <Grid min="size-card-w" gap={4}>
             {results.map((p) => (
               <StoreProductCard key={p.id} product={p} />
