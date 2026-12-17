@@ -26,6 +26,7 @@ import { t } from '../../i18n';
 import {
   buildAdminUrl,
   createSetupApi,
+  serverUrlProblem,
   SetupApiError,
   type InstallerFetch,
   type SetupApi,
@@ -140,8 +141,13 @@ export function InstallerScreen({
 
   // Welcome: contact the server, refuse an installed one.
   const checkServer = async () => {
-    setBusy(true);
     setError(null);
+    const problem = serverUrlProblem(url);
+    if (problem !== null) {
+      setError(t(`installer.error.${problem}`));
+      return;
+    }
+    setBusy(true);
     try {
       const status = await api().status();
       if (status.configured) setAlreadyInstalled(true);

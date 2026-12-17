@@ -12,7 +12,7 @@ export function isPlainHttpLan(raw: string): boolean {
     return false;
   }
   if (url.protocol !== 'http:') return false;
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '');
   if (host === 'localhost' || host === '[::1]' || /^127\./.test(host)) return false;
   return isLanHost(host);
 }

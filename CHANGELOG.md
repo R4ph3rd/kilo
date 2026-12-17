@@ -119,8 +119,10 @@ ici, par domaine.
 - **M6-3, paquet web et HTTPS.** Ouverte depuis un autre poste, l'application web exige HTTPS (ou `localhost`), sinon la
   caisse ne peut pas enregistrer de vente. Pour les caisses, utiliser l'application Windows (voir le guide d'installation).
 - **M6-6, serveur en http sur le réseau local.** Les caisses s'appairent et se synchronisent avec le serveur en http
-  clair sur le réseau du magasin (adresses privées, locales ou `.local`) ; http vers une adresse publique reste refusé.
-  À n'utiliser que sur un réseau de confiance ; HTTPS possible via un reverse proxy (guide d'installation).
+  clair sur le réseau du magasin : adresses privées (10.x, 172.16.x à 172.31.x, 192.168.x), lien local (169.254.x,
+  fe80::/10), IPv6 ULA (fc00::/7), noms en `.local`, noms courts sans point et localhost. http vers une adresse publique
+  reste refusé partout, installateur compris. À n'utiliser que sur un réseau de confiance ; HTTPS possible via un
+  reverse proxy (guide d'installation).
 - **M5-1, poste restauré.** Il devient une nouvelle caisse, avec sa propre clé ; l'ancienne caisse est marquée remplacée.
 - **M5-2, installation.** Code d'installation affiché dans la console ; secrets montrés une seule fois ; fichier de
   configuration non chiffré.

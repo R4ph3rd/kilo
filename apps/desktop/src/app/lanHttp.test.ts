@@ -19,6 +19,9 @@ describe('isPlainHttpLan', () => {
     'http://100.64.0.1',
     'http://127.1.2.3',
     'http://[::1]:3000',
+    'http://localhost.:3000',
+    'http://LOCALHOST.:3000',
+    'http://127.0.0.1.:3000',
     'http://8.8.8.8',
     'nonsense',
   ])('rejects %s', (u) => expect(isPlainHttpLan(u)).toBe(false));
