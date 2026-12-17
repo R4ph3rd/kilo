@@ -154,29 +154,28 @@ export function ProductCard({
         <h3 className="kl-pcard__name">{title}</h3>
         {description && <p className="kl-pcard__desc">{description}</p>}
         <PriceTag price={price} promoPrice={promoPrice} unit={unit} />
-        {weighed && (
-          <div
-            className="kl-pcard__weight"
-            style={vars({
-              '--kl-wcols': String(weightOptions.length <= 3 ? weightOptions.length : 2),
-            })}
-          >
-            <SegmentedControl
-              label={l.weight}
-              block
-              options={weightOptions.map((o) => ({ value: String(o.value), label: o.label }))}
-              value={picked ? String(picked.value) : undefined}
-              onChange={(v) => onWeightChange?.(Number(v))}
-            />
-            <p className="kl-pcard__note">
-              {estimatedTotal !== undefined && (
-                <strong>{'≈\u00a0' + eur(estimatedTotal)} · </strong>
-              )}
-              {l.realWeightNote}
-            </p>
-          </div>
-        )}
       </div>
+      {weighed && (
+        <div
+          className="kl-pcard__weight"
+          style={vars({
+            '--kl-wcols': String(weightOptions.length <= 3 ? weightOptions.length : 2),
+            '--kl-wall': String(weightOptions.length),
+          })}
+        >
+          <SegmentedControl
+            label={l.weight}
+            block
+            options={weightOptions.map((o) => ({ value: String(o.value), label: o.label }))}
+            value={picked ? String(picked.value) : undefined}
+            onChange={(v) => onWeightChange?.(Number(v))}
+          />
+          <p className="kl-pcard__note">
+            {estimatedTotal !== undefined && <strong>{'≈\u00a0' + eur(estimatedTotal)} · </strong>}
+            {l.realWeightNote}
+          </p>
+        </div>
+      )}
       <div className="kl-pcard__action">
         {weighed ? (
           <Button

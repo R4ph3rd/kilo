@@ -158,6 +158,8 @@ export { Show } from './components/Show/Show';
 export type { Breakpoint, ShowProps } from './components/Show/Show';
 export { Container } from './components/Container/Container';
 export type { ContainerProps } from './components/Container/Container';
+export { ProductDetail } from './components/ProductDetail/ProductDetail';
+export type { ProductDetailProps } from './components/ProductDetail/ProductDetail';
 export { Text } from './components/Text/Text';
 export type { TextProps } from './components/Text/Text';
 export { CategoryTile } from './components/CategoryTile/CategoryTile';
