@@ -1,0 +1,204 @@
+// Storefront (« Boutique en ligne », M8) domain types. Pure: no I/O, serialisable plain data.
+// Money is integer micro-EUR, quantities integer grams (kg products) or milli-units (pieces).
+import type { Id, IsoDate } from '../types/entities.js';
+
+export const STOREFRONT_DESCRIPTION_MAX = 500;
+export const STOREFRONT_TITLE_MAX = 80;
+export const STOREFRONT_TEXT_MAX = 300;
+export const STOREFRONT_PERCENT_MAX_BPS = 9000;
+/** Store rounding step used for display promo prices when the store rule has none. */
+export const STOREFRONT_DEFAULT_STEP_MICROS = 50_000;
+
+/** Online settings of one product. The latest write per product wins (full replacement). */
+export interface StorefrontProductSettings {
+  productId: Id;
+  published: boolean;
+  /** At most 500 characters. */
+  description?: string;
+  /** Reference of an uploaded image (K-PLT-117). */
+  imageId?: string;
+  featured?: boolean;
+  /** Ascending order, lower first. */
+  sortRank?: number;
+}
+
+export type StorefrontLinkKind = 'none' | 'category' | 'product' | 'offer';
+export interface StorefrontLink {
+  kind: StorefrontLinkKind;
+  /** Category name, product id or offer id. Absent for kind `none`. */
+  targetId?: string;
+}
+
+/** Promo banner. An edit or a removal is a new event with the same id (`removed: true`). */
+export interface StorefrontBanner {
+  id: Id;
+  title: string;
+  text: string;
+  imageId?: string;
+  link: StorefrontLink;
+  /** UTC ISO 8601. The banner shows when startsAt <= now < endsAt. */
+  startsAt: IsoDate;
+  endsAt: IsoDate;
+  active: boolean;
+  /** Ascending display order. */
+  order: number;
+  removed?: boolean;
+}
+
+export interface BasketItem {
+  productId: Id;
+  /** Grams for kg products, milli-units for piece products. Positive integer. */
+  quantity: number;
+}
+
+interface OfferBase {
+  id: Id;
+  title: string;
+  description: string;
+  imageId?: string;
+  /** UTC ISO 8601. The offer is current when validFrom <= now < validTo. */
+  validFrom: IsoDate;
+  validTo: IsoDate;
+  removed?: boolean;
+}
+/** « Panier »: fixed items for a fixed TTC price. */
+export interface BasketOffer extends OfferBase {
+  kind: 'basket';
+  items: BasketItem[];
+  priceTtcMicros: number;
+}
+/** Percentage off listed products, in bps in [1, 9000]. */
+export interface PercentOffer extends OfferBase {
+  kind: 'percent';
+  productIds: Id[];
+  percentBps: number;
+}
+export type StorefrontOffer = BasketOffer | PercentOffer;
+
+/** Business info of the store (not personal data). */
+export interface StorefrontPickup {
+  storeName: string;
+  address: string;
+  phone: string;
+  /** Free text, e.g. « Mar-Sam 9h-19h ». */
+  hours: string;
+  pickupInstructions: string;
+}
+
+// ---- public projection ----
+
+export type Availability = 'in_stock' | 'low' | 'out';
+
+export interface StorefrontCategory {
+  /** The category name as set on the products. */
+  id: string;
+  name: string;
+  /** Design-system illustration key: the lower-case ASCII slug of the name. */
+  illustration: string;
+}
+
+export interface StorefrontProduct {
+  id: Id;
+  name: string;
+  description: string;
+  categoryId: string;
+  unit: 'piece' | 'kg';
+  /** TTC price per kg (kg products) or per piece (piece products). */
+  priceTtcMicros: number;
+  /** Display price only: the till does not apply offers yet (D7). */
+  promo?: { priceTtcMicros: number; percentBps: number; offerId: Id };
+  availability: Availability;
+  imageId?: string;
+  featured: boolean;
+  sortRank: number | null;
+}
+
+export interface StorefrontBannerView {
+  id: Id;
+  title: string;
+  text: string;
+  imageId?: string;
+  link: StorefrontLink;
+  startsAt: IsoDate;
+  endsAt: IsoDate;
+  order: number;
+}
+
+export interface StorefrontBasketItemView {
+  productId: Id;
+  name: string;
+  quantity: number;
+  unit: 'piece' | 'kg';
+}
+interface OfferViewBase {
+  id: Id;
+  title: string;
+  description: string;
+  imageId?: string;
+  validFrom: IsoDate;
+  validTo: IsoDate;
+}
+export interface StorefrontBasketView extends OfferViewBase {
+  kind: 'basket';
+  items: StorefrontBasketItemView[];
+  priceTtcMicros: number;
+  /** Sum of the regular prices of the items (shows the saving). */
+  regularPriceTtcMicros: number;
+}
+export interface StorefrontPercentView extends OfferViewBase {
+  kind: 'percent';
+  /** Published products of the offer. */
+  productIds: Id[];
+  percentBps: number;
+}
+export type StorefrontOfferView = StorefrontBasketView | StorefrontPercentView;
+
+export interface Storefront {
+  store: {
+    name: string;
+    address: string;
+    phone: string;
+    hours: string;
+    pickupInfo: string;
+  };
+  categories: StorefrontCategory[];
+  products: StorefrontProduct[];
+  banners: StorefrontBannerView[];
+  offers: StorefrontOfferView[];
+  generatedAt: IsoDate;
+}
+
+/** A stamped last-write-wins record. Ordered by (at, eventId). */
+export interface Stamped<T> {
+  value: T;
+  at: IsoDate;
+  eventId: Id;
+}
+
+/**
+ * Minimal, serialisable reducer state the server folds the event log into. Plain objects only
+ * (JSON-safe) so it can be cached or persisted. Build with `emptyStorefrontSource()` and
+ * `reduceStorefrontSource`.
+ */
+export interface StorefrontSource {
+  products: Record<
+    Id,
+    { id: Id; name: string; category: string; saleUnit: 'kg' | 'piece'; lowStockThreshold?: number }
+  >;
+  /** Validated price snapshots per product, sorted by `at` (unit price per kg or piece). */
+  prices: Record<Id, { at: IsoDate; unitPriceMicros: number }[]>;
+  /** Pending halves of a price snapshot (proposal and validation may arrive in any order). */
+  proposals: Record<Id, { productId: Id; unitPriceMicros: number }>;
+  validations: Record<Id, { productId: Id; validFrom: IsoDate }>;
+  /** Net stock per product (grams or milli-units). */
+  stock: Record<Id, number>;
+  /** Legacy `lowStock:<id>` settings. */
+  lowStockSettings: Record<Id, number>;
+  settings: { storeName: string | null; storeAddress: string | null };
+  /** Store-level rounding step, latest write wins. */
+  step: Stamped<number> | null;
+  online: Record<Id, Stamped<StorefrontProductSettings>>;
+  banners: Record<Id, Stamped<StorefrontBanner>>;
+  offers: Record<Id, Stamped<StorefrontOffer>>;
+  pickup: Stamped<StorefrontPickup> | null;
+}

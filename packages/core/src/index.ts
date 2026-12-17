@@ -15,3 +15,4 @@ export * from './pricing/index.js';
 export * from './fiscal/index.js';
 export * from './setup/index.js';
 export * from './network/lan-host.js';
+export * from './storefront/index.js';

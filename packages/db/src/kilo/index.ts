@@ -30,3 +30,9 @@ export {
   type PilotLoadOptions,
   type PilotLoadResult,
 } from './pilot-seed.js';
+export { storefrontSourceOf, type StorefrontProductRow } from './storefront-queries.js';
+export type {
+  SaveBannerInput,
+  SaveOfferInput,
+  SetProductOnlineInput,
+} from './storefront-commands.js';

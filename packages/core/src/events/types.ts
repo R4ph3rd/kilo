@@ -6,6 +6,12 @@ import type { ZTotals } from '../pos/closing.js';
 import type { DynamicParams, TileReason } from '../pos/score.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
+  StorefrontBanner,
+  StorefrontOffer,
+  StorefrontPickup,
+  StorefrontProductSettings,
+} from '../storefront/types.js';
+import type {
   CodeAlias,
   Container,
   ContainerFill,
@@ -249,6 +255,14 @@ export interface EventPayloads {
     tiles: { productId: Id; reason: TileReason; score: string }[];
   };
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
+  /** Online settings of a product (« Boutique en ligne »). Latest write per product wins. */
+  'storefront.product_set': { settings: StorefrontProductSettings };
+  /** A promo banner, created or edited; `removed: true` retires it (never deleted). */
+  'storefront.banner_set': { banner: StorefrontBanner };
+  /** An offer (panier or percentage), created or edited; `removed: true` retires it. */
+  'storefront.offer_set': { offer: StorefrontOffer };
+  /** Public business info of the store for click and collect. Latest write wins. */
+  'storefront.pickup_set': { pickup: StorefrontPickup };
 }
 
 export type KiloEventType = keyof EventPayloads;
@@ -291,6 +305,10 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'settings.changed': true,
   'grid.computed': true,
   'correction.recorded': true,
+  'storefront.product_set': true,
+  'storefront.banner_set': true,
+  'storefront.offer_set': true,
+  'storefront.pickup_set': true,
 };
 
 /** Runtime list of every known event type (compile-time exhaustive). */

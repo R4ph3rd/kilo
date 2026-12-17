@@ -37,6 +37,7 @@ import {
   type ProposalView,
 } from './pricing.js';
 import { KiloError } from './errors.js';
+import { createStorefrontQueries } from './storefront-queries.js';
 import {
   computeGrid,
   dynamicParamsOf,
@@ -914,6 +915,7 @@ export function createQueries(
   }
 
   return {
+    ...createStorefrontQueries(state, ctx),
     printQueue,
     printedLabel,
     printRecords,
