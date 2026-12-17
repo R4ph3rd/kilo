@@ -5,6 +5,79 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## [0.0.2] - 2026-12-17
+
+Corrections et ajustements issus de la revue du pilote sur la version 0.0.1 (19 remarques).
+
+### Caisse
+
+- Catalogue : le bouton Réglages se trouve en haut à droite, sur la ligne du titre ; il remplace le bouton « modifier les
+  produits épinglés ». L'espace vide à droite du catalogue est mieux utilisé.
+- Magasin d'essai uniquement : double-cliquer sur la valeur de la balance permet de saisir le poids au clavier.
+  **Décision provisoire** (M7-2) : la ligne de vente indique que le poids a été saisi, et non lu sur la balance.
+- Barre de recherche « Rechercher un produit » entièrement visible ; le sélecteur de nombre d'unités à côté a été retiré.
+- Lignes de ticket : la quantité ressort davantage, et le compteur affiche « 1 ligne » au singulier.
+- Remises nommées : des pastilles (par exemple « Anti-gaspi » −50 %, « Offre de la semaine » −10 %) apparaissent entre la
+  saisie et les onglets % et montant. Elles se gèrent dans l'onglet Gestion. **Décision provisoire** (M7-3) : libellé de
+  remise.
+- Les confirmations de réussite (par exemple « Prix de « Abricots » enregistré. ») s'affichent en bandeau près du bouton
+  qui les a déclenchées, puis disparaissent après quelques secondes. Les erreurs bloquantes restent en bandeau.
+
+### Gestion
+
+- Nouvel onglet Gestion dans le menu latéral ; la section Caisse dynamique y a été déplacée.
+- Gestion des remises nommées : création, modification et retrait des pastilles de remise.
+
+### Réception et stock
+
+- Réception : un clic sur une ligne de réception affiche les articles reçus.
+- Stock : l'icône de perte représente désormais une baisse ou un écart. Le gros bouton « seuil de stock bas » est remplacé
+  par une roue dentée qui ouvre les réglages du stock (seuil de stock bas et autres).
+- Filtres de stock : produits sous le seuil ; filtre par DLC (périmés d'abord, puis proches de la date, puis les autres).
+- Création manuelle d'une fiche produit depuis Stock, avec un lien depuis Réception.
+
+### Prix et conformité
+
+- Conformité : un clic sur une ligne Z affiche le détail de la clôture.
+- Prix : le menu déroulant de produit et le champ de prix au kilo sont retirés ; les prix du tableau se modifient
+  directement sur la ligne. Une barre de recherche est ajoutée en haut de l'écran.
+- Conformité : « Clôturé en retard » est espacé et placé à côté de la date.
+
+### Application mobile
+
+- Réglages : un QR code de configuration permet de relier l'application iOS ou Android au magasin, pour scanner les
+  commandes reçues. **Décision provisoire** (M7-1) : le QR contient l'adresse du serveur et un code d'appairage à usage
+  unique, jamais un jeton permanent.
+- La session mobile reste active jusqu'à la déconnexion.
+
+### Données d'essai
+
+- Le jeu d'essai remplit la zone dynamique de la caisse, ajoute des tickets du jour pour que la clôture journalière ait
+  des données, contient un ou deux retours et des prix à valider.
+
+### Serveur
+
+- Application « Kilo Serveur » pour Windows et macOS, sans ligne de commande : une fenêtre affiche l'état du serveur, les
+  adresses réseau, le code d'installation (avec boutons de copie) et les boutons Démarrer et Arrêter. PostgreSQL reste
+  une installation séparée, dont la fenêtre donne le lien.
+- Les applications sont non signées (M6-1) : Windows SmartScreen et macOS Gatekeeper affichent un avertissement à la
+  première ouverture.
+
+### Interface
+
+- Listes déroulantes de texte : une marge à gauche a été ajoutée, le texte n'est plus collé au bord.
+
+### Corrections
+
+- Une adresse saisie sous la forme `http:hôte` est normalisée en `http://hôte`.
+
+### Décisions provisoires
+
+- M7-1 : QR de configuration de l'application mobile (contenu et code d'appairage à usage unique, revue de sécurité
+  reportée).
+- M7-2 : saisie du poids au clavier, réservée au magasin d'essai.
+- M7-3 : libellé de remise affiché sur la caisse et le ticket.
+
 ## [0.0.1] - 2026-12-16
 
 Première version publique, pilote. Les jalons M1 à M6 du plan n'ont jamais été publiés séparément : ils sont regroupés
