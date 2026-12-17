@@ -206,6 +206,15 @@ export class PostgresRepository implements ServerEventRepository {
     return res.rowCount ?? 0;
   }
 
+  async hasActiveDevice(storeId: string, deviceId: string, role: DeviceRole): Promise<boolean> {
+    const { rows } = await this.pool.query(
+      `SELECT 1 FROM device_tokens
+       WHERE store_id = $1 AND device_id = $2 AND role = $3 AND revoked_at IS NULL LIMIT 1`,
+      [storeId, deviceId, role],
+    );
+    return rows.length > 0;
+  }
+
   async byId(storeId: string, id: string): Promise<KiloEvent | undefined> {
     const { rows } = await this.pool.query<{ event: KiloEvent }>(
       'SELECT event FROM events WHERE store_id = $1 AND event_id = $2',

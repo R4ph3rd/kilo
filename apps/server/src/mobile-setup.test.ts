@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   SETUP_CODE_ALPHABET,
   SETUP_CODE_LENGTH,
@@ -113,5 +113,103 @@ describeRepos('mobile setup code', () => {
     const a = (await c.ask(manager.token)).json() as { code: string };
     const b = (await c.ask(manager.token)).json() as { code: string };
     expect(a.code).not.toBe(b.code);
+  });
+
+  describe('role and mobile identity reuse', () => {
+    // Mobile codes come from a paired manager, like in production (device id `mobile-<uuid>`).
+    const issue = async (
+      c: Awaited<ReturnType<typeof setup>>,
+      role: string,
+      storeId = 'store-1',
+    ) => {
+      if (role === 'mobile') {
+        const manager = await c.pairNew('manager', storeId);
+        return (await c.ask(manager.token, storeId)).json() as { code: string };
+      }
+      return (
+        await c.app.inject({
+          method: 'POST',
+          url: '/admin/pairing-codes',
+          headers: adminHeaders,
+          payload: { storeId, role },
+        })
+      ).json() as { code: string };
+    };
+    const pairWith = async (
+      c: Awaited<ReturnType<typeof setup>>,
+      role: string,
+      deviceId?: string,
+      storeId = 'store-1',
+    ) => {
+      const { code } = await issue(c, role, storeId);
+      const res = await c.app.inject({
+        method: 'POST',
+        url: '/pair',
+        payload: { code, ...(deviceId === undefined ? {} : { deviceId }) },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json() as { storeId: string; deviceId: string; token: string; role: string };
+    };
+
+    it('returns the role for each role', async () => {
+      const c = await setup();
+      for (const role of ['manager', 'register', 'mobile']) {
+        expect((await pairWith(c, role)).role).toBe(role);
+      }
+    });
+
+    it('reuses a known mobile device id and revokes its previous token', async () => {
+      const c = await setup();
+      const first = await pairWith(c, 'mobile');
+      const second = await pairWith(c, 'mobile', first.deviceId);
+      expect(second.deviceId).toBe(first.deviceId);
+      expect(second.role).toBe('mobile');
+      expect(second.token).not.toBe(first.token);
+      expect((await c.ask(first.token)).statusCode).toBe(401);
+      expect((await c.ask(second.token)).statusCode).toBe(403);
+      // The reused identity stays reusable.
+      const third = await pairWith(c, 'mobile', first.deviceId);
+      expect(third.deviceId).toBe(first.deviceId);
+      expect((await c.ask(second.token)).statusCode).toBe(401);
+    });
+
+    it('never lets a mobile code take over another identity', async () => {
+      const c = await setup();
+      const register = await pairWith(c, 'register');
+      const manager = await pairWith(c, 'manager');
+      const otherStore = await pairWith(c, 'mobile', undefined, 'store-2');
+      for (const wanted of [
+        register.deviceId,
+        manager.deviceId,
+        otherStore.deviceId,
+        'static-dev',
+        'mobile-unknown',
+        'mobile-../x',
+        '',
+      ]) {
+        const res = await pairWith(c, 'mobile', wanted);
+        expect(res.deviceId).toMatch(/^mobile-/);
+        expect(res.deviceId).not.toBe(wanted);
+      }
+      // Register and manager tokens still work.
+      expect((await c.ask(manager.token)).statusCode).toBe(200);
+      expect((await c.ask(register.token)).statusCode).toBe(403);
+    });
+
+    it('ignores a non-string deviceId and ignores it for non-mobile codes', async () => {
+      const c = await setup();
+      const first = await pairWith(c, 'mobile');
+      const { code } = await issue(c, 'mobile');
+      const res = await c.app.inject({
+        method: 'POST',
+        url: '/pair',
+        payload: { code, deviceId: 42 },
+      });
+      expect(res.statusCode).toBe(200);
+      expect((res.json() as { deviceId: string }).deviceId).not.toBe(first.deviceId);
+      const reg = await pairWith(c, 'register', first.deviceId);
+      expect(reg.deviceId).not.toBe(first.deviceId);
+      expect((await c.ask(first.token)).statusCode).toBe(403);
+    });
   });
 });
