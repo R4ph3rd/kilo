@@ -51,6 +51,8 @@ export interface SetupControllerOptions {
   /** `KILO_ADMIN_TOKEN` when set: it wins over a generated admin token. */
   envAdminToken?: string;
   now?: () => number;
+  /** Called when the setup state changes (guided install done): the launcher status line. */
+  onStateChange?: () => void;
 }
 
 export class SetupController {
@@ -69,6 +71,11 @@ export class SetupController {
   }
   setGeneratedAdminToken(t: string): void {
     this.generatedAdminToken = t;
+  }
+  /** Guided install done: `/setup/*` is closed and the setup token is no longer valid. */
+  markConfigured(): void {
+    this.configured = true;
+    this.opts.onStateChange?.();
   }
 }
 
@@ -657,8 +664,8 @@ export async function applyPlan(
       ctl.opts.repository.switchTo(repo);
       return {};
     });
-    ctl.configured = true;
     if (adminToken) ctl.setGeneratedAdminToken(adminToken);
+    ctl.markConfigured();
     result = {
       steps,
       restartRequired,

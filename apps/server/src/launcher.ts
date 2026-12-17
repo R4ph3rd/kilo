@@ -1,0 +1,95 @@
+import { networkInterfaces } from 'node:os';
+import { isLanHost } from '@kilo/core';
+
+/** Prefix of every machine-readable line, so the launcher can filter it from other logs. */
+export const LAUNCHER_PREFIX = 'KILO_LAUNCHER ';
+
+export interface LauncherStatus {
+  type: 'status';
+  version: string;
+  state: 'setup' | 'running';
+  port: number;
+  localUrl: string;
+  lanUrls: string[];
+  otherAddresses: string[];
+  setupToken: string | null;
+  configPath: string;
+}
+
+export interface LauncherError {
+  type: 'error';
+  message: string;
+  code: string | null;
+}
+
+export type LauncherMessage = LauncherStatus | LauncherError;
+
+/** `--launcher` flag or `KILO_LAUNCHER=1` (also `true`). Pure. */
+export function isLauncherMode(argv: string[], env: NodeJS.ProcessEnv): boolean {
+  return argv.includes('--launcher') || env.KILO_LAUNCHER === '1' || env.KILO_LAUNCHER === 'true';
+}
+
+/** Non-internal IPv4 addresses of this computer. */
+export function localAddresses(): string[] {
+  return Object.values(networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .filter((i) => i.family === 'IPv4' && !i.internal)
+    .map((i) => i.address);
+}
+
+export interface StatusInput {
+  version: string;
+  port: number;
+  configured: boolean;
+  token: string | undefined;
+  addresses: string[];
+  configPath: string;
+}
+
+/**
+ * Pure. Store-LAN addresses (isLanHost) become usable http URLs; the others (CGNAT, Tailscale,
+ * public) are listed apart since plain http to them is refused. The token is only present in
+ * setup mode.
+ */
+export function buildStatus(i: StatusInput): LauncherStatus {
+  const state = i.configured ? 'running' : 'setup';
+  return {
+    type: 'status',
+    version: i.version,
+    state,
+    port: i.port,
+    localUrl: `http://localhost:${i.port}`,
+    lanUrls: i.addresses.filter((a) => isLanHost(a)).map((a) => `http://${a}:${i.port}`),
+    otherAddresses: i.addresses.filter((a) => !isLanHost(a)),
+    setupToken: state === 'setup' ? (i.token ?? null) : null,
+    configPath: i.configPath,
+  };
+}
+
+export function formatLauncherLine(m: LauncherMessage): string {
+  return `${LAUNCHER_PREFIX}${JSON.stringify(m)}`;
+}
+
+export function errorMessage(err: unknown): LauncherError {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return {
+    type: 'error',
+    message: err instanceof Error ? err.message : String(err),
+    code: typeof code === 'string' ? code : null,
+  };
+}
+
+/** Writes launcher lines; status lines are only repeated when something changed. */
+export class LauncherReporter {
+  private last: string | undefined;
+  constructor(private readonly write: (line: string) => void = (l) => console.log(l)) {}
+  status(s: LauncherStatus): void {
+    const line = formatLauncherLine(s);
+    if (line === this.last) return;
+    this.last = line;
+    this.write(line);
+  }
+  error(err: unknown): void {
+    this.write(formatLauncherLine(errorMessage(err)));
+  }
+}

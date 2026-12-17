@@ -139,6 +139,55 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
 
       const verify = spawnSync('node', ['dist/verify-archive.js'], { cwd: pkg, env });
       expect(verify.status).toBe(2);
+      child.kill();
+
+      // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
+      const lport = await freePort();
+      const lenv: NodeJS.ProcessEnv = { ...env, PORT: String(lport) };
+      const launched = spawn('node', ['dist/main.js', '--launcher'], {
+        cwd: pkg,
+        env: lenv,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      child = launched;
+      let out1 = '';
+      launched.stdout!.on('data', (d: Buffer) => (out1 += d.toString()));
+      await waitFor(`http://127.0.0.1:${lport}/health`, launched);
+      const statusLines = out1.split('\n').filter((l) => l.startsWith('KILO_LAUNCHER '));
+      expect(statusLines).toHaveLength(1);
+      const st = JSON.parse(statusLines[0]!.slice('KILO_LAUNCHER '.length)) as Record<
+        string,
+        unknown
+      >;
+      expect(st).toMatchObject({
+        type: 'status',
+        version: rootVersion,
+        state: 'setup',
+        port: lport,
+        localUrl: `http://localhost:${lport}`,
+        configPath: join(out, 'none.json'),
+      });
+      expect(typeof st.setupToken).toBe('string');
+      // The token is only in the JSON line, never in plain text.
+      expect(out1.split(st.setupToken as string).length - 1).toBe(1);
+      launched.kill();
+
+      // Busy port: error line with EADDRINUSE, non-zero exit.
+      const holder = createServer();
+      await new Promise<void>((r) => holder.listen(0, '0.0.0.0', r));
+      const busy = (holder.address() as { port: number }).port;
+      const failed = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(busy), KILO_LAUNCHER: '1' },
+        encoding: 'utf8',
+      });
+      holder.close();
+      expect(failed.status).not.toBe(0);
+      const errLine = failed.stdout.split('\n').find((l) => l.startsWith('KILO_LAUNCHER '));
+      expect(JSON.parse(errLine!.slice('KILO_LAUNCHER '.length))).toMatchObject({
+        type: 'error',
+        code: 'EADDRINUSE',
+      });
     },
   );
 });
