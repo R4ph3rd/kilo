@@ -1,4 +1,4 @@
-import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, chmod, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 /** `kilo-server.json`. Never holds the PostgreSQL administrator password. Unencrypted, mode 0600 (M5-2). */
@@ -97,4 +97,33 @@ export function resolveDatabaseSettings(
       ? env.KILO_MIGRATION_DATABASE_URL
       : (env.KILO_MIGRATION_DATABASE_URL ?? file?.migrationDatabaseUrl);
   return { appUrl, ownerUrl: ownerSetting ?? appUrl };
+}
+
+/** `YYYYMMDD_HHMM` in the computer's local time (same convention as the installer archives). */
+export function archiveStamp(now: Date): string {
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
+}
+
+/**
+ * K-PLT-124: archives the config file by renaming it to `<path>.archive-<YYYYMMDD_HHMM>` (never
+ * deletes it, invariant 10). A name already taken (second reset in the same minute) gets `-2`,
+ * `-3`... so no archive is ever overwritten. Returns the archive path, undefined when there is
+ * no config file.
+ */
+export async function archiveConfig(
+  path: string,
+  now: Date = new Date(),
+): Promise<string | undefined> {
+  const exists = async (p: string): Promise<boolean> =>
+    access(p).then(
+      () => true,
+      () => false,
+    );
+  if (!(await exists(path))) return undefined;
+  const base = `${path}.archive-${archiveStamp(now)}`;
+  let target = base;
+  for (let n = 2; await exists(target); n += 1) target = `${base}-${n}`;
+  await rename(path, target);
+  return target;
 }

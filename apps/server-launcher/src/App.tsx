@@ -31,6 +31,7 @@ export function App() {
   const { model, savedPort, start, stop } = useServer();
   const [portText, setPortText] = useState('3000');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [confirmReinstall, setConfirmReinstall] = useState(false);
   const runningRef = useRef(false);
   const edited = useRef(false);
   const view = viewState(model);
@@ -100,7 +101,18 @@ export function App() {
 
         {errorView && (
           <Banner tone="danger" title={errorView.title} data-testid="error-banner">
-            {errorView.body}
+            <Stack gap={2}>
+              <small className="caption">{errorView.body}</small>
+              {errorView.reinstall && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setConfirmReinstall(true)}
+                  data-testid="reinstall-button"
+                >
+                  {t('launcher.reinstall')}
+                </Button>
+              )}
+            </Stack>
           </Banner>
         )}
 
@@ -232,6 +244,21 @@ export function App() {
               </Stack>
             </Panel>
           </details>
+        )}
+
+        {confirmReinstall && (
+          <Dialog
+            title={t('launcher.reinstall.title')}
+            confirmLabel={t('launcher.reinstall.confirm')}
+            cancelLabel={t('launcher.reinstall.cancel')}
+            onConfirm={() => {
+              setConfirmReinstall(false);
+              void start(port ?? 3000, { resetConfig: true });
+            }}
+            onCancel={() => setConfirmReinstall(false)}
+          >
+            {t('launcher.reinstall.body')}
+          </Dialog>
         )}
 
         {confirmClose && (
