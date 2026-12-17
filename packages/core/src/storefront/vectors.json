@@ -1,0 +1,721 @@
+{
+  "now": "2026-03-10T12:00:00.000Z",
+  "events": [
+    {
+      "id": "e001",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "product.created",
+      "payload": {
+        "product": {
+          "id": "tom",
+          "name": "Tomates",
+          "category": "Fruits & légumes",
+          "kind": "bulk",
+          "saleUnit": "kg",
+          "vatBps": 550,
+          "allergens": [],
+          "defaultOrigin": null,
+          "dlcKind": "none"
+        }
+      }
+    },
+    {
+      "id": "e002",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "product.created",
+      "payload": {
+        "product": {
+          "id": "qui",
+          "name": "Quinoa",
+          "category": "Vrac",
+          "kind": "bulk",
+          "saleUnit": "kg",
+          "vatBps": 550,
+          "allergens": [],
+          "defaultOrigin": null,
+          "dlcKind": "none"
+        }
+      }
+    },
+    {
+      "id": "e003",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "product.created",
+      "payload": {
+        "product": {
+          "id": "len",
+          "name": "Lentilles",
+          "category": "Épicerie",
+          "kind": "bulk",
+          "saleUnit": "piece",
+          "vatBps": 550,
+          "allergens": [],
+          "defaultOrigin": null,
+          "dlcKind": "none"
+        }
+      }
+    },
+    {
+      "id": "e004",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "product.created",
+      "payload": {
+        "product": {
+          "id": "sec",
+          "name": "Sel gris",
+          "category": "Épicerie",
+          "kind": "bulk",
+          "saleUnit": "kg",
+          "vatBps": 550,
+          "allergens": [],
+          "defaultOrigin": null,
+          "dlcKind": "none"
+        }
+      }
+    },
+    {
+      "id": "e005",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "product.created",
+      "payload": {
+        "product": {
+          "id": "nop",
+          "name": "Sans prix",
+          "category": "Vrac",
+          "kind": "bulk",
+          "saleUnit": "kg",
+          "vatBps": 550,
+          "allergens": [],
+          "defaultOrigin": null,
+          "dlcKind": "none"
+        }
+      }
+    },
+    {
+      "id": "e006",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.proposed",
+      "payload": {
+        "proposalId": "pp-tom-2026-03-01T00:00:00.000Z",
+        "productId": "tom",
+        "costMicros": 0,
+        "priceTtcMicros": 4000000,
+        "unitPriceMicros": 4000000,
+        "origin": "manual"
+      }
+    },
+    {
+      "id": "e007",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.validated",
+      "payload": {
+        "proposalId": "pp-tom-2026-03-01T00:00:00.000Z",
+        "snapshotId": "sn-tom-2026-03-01T00:00:00.000Z",
+        "productId": "tom",
+        "validFrom": "2026-03-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "e008",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.proposed",
+      "payload": {
+        "proposalId": "pp-tom-2026-04-01T00:00:00.000Z",
+        "productId": "tom",
+        "costMicros": 0,
+        "priceTtcMicros": 5000000,
+        "unitPriceMicros": 5000000,
+        "origin": "manual"
+      }
+    },
+    {
+      "id": "e009",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.validated",
+      "payload": {
+        "proposalId": "pp-tom-2026-04-01T00:00:00.000Z",
+        "snapshotId": "sn-tom-2026-04-01T00:00:00.000Z",
+        "productId": "tom",
+        "validFrom": "2026-04-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "e011",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.validated",
+      "payload": {
+        "proposalId": "pp-qui-2026-03-01T00:00:00.000Z",
+        "snapshotId": "sn-qui-2026-03-01T00:00:00.000Z",
+        "productId": "qui",
+        "validFrom": "2026-03-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "e010",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.proposed",
+      "payload": {
+        "proposalId": "pp-qui-2026-03-01T00:00:00.000Z",
+        "productId": "qui",
+        "costMicros": 0,
+        "priceTtcMicros": 6990000,
+        "unitPriceMicros": 6990000,
+        "origin": "manual"
+      }
+    },
+    {
+      "id": "e012",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.proposed",
+      "payload": {
+        "proposalId": "pp-len-2026-03-01T00:00:00.000Z",
+        "productId": "len",
+        "costMicros": 0,
+        "priceTtcMicros": 2490000,
+        "unitPriceMicros": 2490000,
+        "origin": "manual"
+      }
+    },
+    {
+      "id": "e013",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.validated",
+      "payload": {
+        "proposalId": "pp-len-2026-03-01T00:00:00.000Z",
+        "snapshotId": "sn-len-2026-03-01T00:00:00.000Z",
+        "productId": "len",
+        "validFrom": "2026-03-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "e014",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.proposed",
+      "payload": {
+        "proposalId": "pp-sec-2026-03-01T00:00:00.000Z",
+        "productId": "sec",
+        "costMicros": 0,
+        "priceTtcMicros": 1000000,
+        "unitPriceMicros": 1000000,
+        "origin": "manual"
+      }
+    },
+    {
+      "id": "e015",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "price.validated",
+      "payload": {
+        "proposalId": "pp-sec-2026-03-01T00:00:00.000Z",
+        "snapshotId": "sn-sec-2026-03-01T00:00:00.000Z",
+        "productId": "sec",
+        "validFrom": "2026-03-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "e016",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "stock.moved",
+      "payload": {
+        "lotId": "lot-tom",
+        "productId": "tom",
+        "quantity": 12000,
+        "reason": "reception",
+        "refId": null
+      }
+    },
+    {
+      "id": "e017",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "stock.moved",
+      "payload": {
+        "lotId": "lot-tom",
+        "productId": "tom",
+        "quantity": -3000,
+        "reason": "reception",
+        "refId": null
+      }
+    },
+    {
+      "id": "e018",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "stock.moved",
+      "payload": {
+        "lotId": "lot-qui",
+        "productId": "qui",
+        "quantity": 1500,
+        "reason": "reception",
+        "refId": null
+      }
+    },
+    {
+      "id": "e019",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "stock.moved",
+      "payload": {
+        "lotId": "lot-len",
+        "productId": "len",
+        "quantity": 0,
+        "reason": "reception",
+        "refId": null
+      }
+    },
+    {
+      "id": "e020",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "stock.moved",
+      "payload": {
+        "lotId": "lot-sec",
+        "productId": "sec",
+        "quantity": 5000,
+        "reason": "reception",
+        "refId": null
+      }
+    },
+    {
+      "id": "e021",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "settings.changed",
+      "payload": {
+        "key": "lowStock:qui",
+        "value": 2000
+      }
+    },
+    {
+      "id": "e022",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "settings.changed",
+      "payload": {
+        "key": "store.name",
+        "value": "Vrac & Co"
+      }
+    },
+    {
+      "id": "e023",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "tom",
+          "published": true,
+          "description": "Tomates de saison",
+          "featured": true,
+          "sortRank": 1,
+          "imageId": "img-tom"
+        }
+      }
+    },
+    {
+      "id": "e024",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "qui",
+          "published": true,
+          "description": "Quinoa blanc",
+          "sortRank": 2
+        }
+      }
+    },
+    {
+      "id": "e025",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "len",
+          "published": true
+        }
+      }
+    },
+    {
+      "id": "e026",
+      "at": "2026-03-02T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "sec",
+          "published": true
+        }
+      }
+    },
+    {
+      "id": "e027",
+      "at": "2026-03-03T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "sec",
+          "published": false
+        }
+      }
+    },
+    {
+      "id": "e028",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.product_set",
+      "payload": {
+        "settings": {
+          "productId": "nop",
+          "published": true
+        }
+      }
+    },
+    {
+      "id": "e029",
+      "at": "2026-03-01T09:00:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "",
+          "link": {
+            "kind": "offer",
+            "targetId": "o-basket"
+          },
+          "active": true,
+          "order": 2,
+          "id": "b-promo",
+          "title": "Promos de mars",
+          "startsAt": "2026-03-01T00:00:00.000Z",
+          "endsAt": "2026-03-31T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e030",
+      "at": "2026-03-01T09:01:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "Click & collect",
+          "link": {
+            "kind": "none"
+          },
+          "active": true,
+          "order": 1,
+          "id": "b-first",
+          "title": "Bienvenue",
+          "startsAt": "2026-03-01T00:00:00.000Z",
+          "endsAt": "2026-12-31T00:00:00.000Z",
+          "imageId": "img-b"
+        }
+      }
+    },
+    {
+      "id": "e031",
+      "at": "2026-03-01T09:02:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "",
+          "link": {
+            "kind": "none"
+          },
+          "active": true,
+          "order": 1,
+          "id": "b-gone",
+          "title": "Ancienne",
+          "startsAt": "2026-03-01T00:00:00.000Z",
+          "endsAt": "2026-12-31T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e032",
+      "at": "2026-03-05T09:00:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "",
+          "link": {
+            "kind": "none"
+          },
+          "active": true,
+          "order": 1,
+          "id": "b-gone",
+          "title": "Ancienne",
+          "startsAt": "2026-03-01T00:00:00.000Z",
+          "endsAt": "2026-12-31T00:00:00.000Z",
+          "removed": true
+        }
+      }
+    },
+    {
+      "id": "e033",
+      "at": "2026-02-01T09:00:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "",
+          "link": {
+            "kind": "none"
+          },
+          "active": true,
+          "order": 1,
+          "id": "b-old",
+          "title": "Soldes février",
+          "startsAt": "2026-02-01T00:00:00.000Z",
+          "endsAt": "2026-03-01T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e034",
+      "at": "2026-03-01T09:03:00.000Z",
+      "type": "storefront.banner_set",
+      "payload": {
+        "banner": {
+          "text": "",
+          "link": {
+            "kind": "none"
+          },
+          "active": false,
+          "order": 1,
+          "id": "b-off",
+          "title": "Brouillon",
+          "startsAt": "2026-03-01T00:00:00.000Z",
+          "endsAt": "2026-12-31T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e035",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.offer_set",
+      "payload": {
+        "offer": {
+          "id": "o-pct",
+          "kind": "percent",
+          "title": "Quinoa -10 %",
+          "description": "Sur tout le quinoa",
+          "productIds": ["qui", "sec"],
+          "percentBps": 1000,
+          "validFrom": "2026-03-08T00:00:00.000Z",
+          "validTo": "2026-03-15T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e036",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.offer_set",
+      "payload": {
+        "offer": {
+          "id": "o-basket",
+          "kind": "basket",
+          "title": "Panier du marché",
+          "description": "2 kg de tomates et 2 lentilles",
+          "items": [
+            {
+              "productId": "tom",
+              "quantity": 2000
+            },
+            {
+              "productId": "len",
+              "quantity": 2000
+            }
+          ],
+          "priceTtcMicros": 11000000,
+          "validFrom": "2026-03-01T00:00:00.000Z",
+          "validTo": "2026-03-31T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e037",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.offer_set",
+      "payload": {
+        "offer": {
+          "id": "o-expired",
+          "kind": "percent",
+          "title": "Tomates -30 %",
+          "description": "",
+          "productIds": ["tom"],
+          "percentBps": 3000,
+          "validFrom": "2026-03-01T00:00:00.000Z",
+          "validTo": "2026-03-10T12:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e038",
+      "at": "2026-03-02T00:00:00.000Z",
+      "type": "storefront.offer_set",
+      "payload": {
+        "offer": {
+          "id": "o-removed",
+          "kind": "percent",
+          "title": "Retirée",
+          "description": "",
+          "productIds": ["tom"],
+          "percentBps": 5000,
+          "validFrom": "2026-03-01T00:00:00.000Z",
+          "validTo": "2026-03-31T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "e039",
+      "at": "2026-03-04T00:00:00.000Z",
+      "type": "storefront.offer_set",
+      "payload": {
+        "offer": {
+          "id": "o-removed",
+          "kind": "percent",
+          "title": "Retirée",
+          "description": "",
+          "productIds": ["tom"],
+          "percentBps": 5000,
+          "validFrom": "2026-03-01T00:00:00.000Z",
+          "validTo": "2026-03-31T00:00:00.000Z",
+          "removed": true
+        }
+      }
+    },
+    {
+      "id": "e040",
+      "at": "2026-03-01T08:00:00.000Z",
+      "type": "storefront.pickup_set",
+      "payload": {
+        "pickup": {
+          "storeName": "Vrac & Co",
+          "address": "12 rue des Halles, 75001 Paris",
+          "phone": "01 23 45 67 89",
+          "hours": "Mar-Sam 9h-19h",
+          "pickupInstructions": "Retrait à la caisse"
+        }
+      }
+    }
+  ],
+  "expected": {
+    "store": {
+      "name": "Vrac & Co",
+      "address": "12 rue des Halles, 75001 Paris",
+      "phone": "01 23 45 67 89",
+      "hours": "Mar-Sam 9h-19h",
+      "pickupInfo": "Retrait à la caisse"
+    },
+    "categories": [
+      {
+        "id": "Fruits & légumes",
+        "name": "Fruits & légumes",
+        "illustration": "fruits-legumes"
+      },
+      {
+        "id": "Vrac",
+        "name": "Vrac",
+        "illustration": "vrac"
+      },
+      {
+        "id": "Épicerie",
+        "name": "Épicerie",
+        "illustration": "epicerie"
+      }
+    ],
+    "products": [
+      {
+        "id": "tom",
+        "name": "Tomates",
+        "description": "Tomates de saison",
+        "categoryId": "Fruits & légumes",
+        "unit": "kg",
+        "priceTtcMicros": 4000000,
+        "availability": "in_stock",
+        "imageId": "img-tom",
+        "featured": true,
+        "sortRank": 1
+      },
+      {
+        "id": "qui",
+        "name": "Quinoa",
+        "description": "Quinoa blanc",
+        "categoryId": "Vrac",
+        "unit": "kg",
+        "priceTtcMicros": 6990000,
+        "availability": "low",
+        "featured": false,
+        "sortRank": 2,
+        "promo": {
+          "priceTtcMicros": 6300000,
+          "percentBps": 1000,
+          "offerId": "o-pct"
+        }
+      },
+      {
+        "id": "len",
+        "name": "Lentilles",
+        "description": "",
+        "categoryId": "Épicerie",
+        "unit": "piece",
+        "priceTtcMicros": 2490000,
+        "availability": "out",
+        "featured": false,
+        "sortRank": null
+      }
+    ],
+    "banners": [
+      {
+        "id": "b-first",
+        "title": "Bienvenue",
+        "text": "Click & collect",
+        "imageId": "img-b",
+        "link": {
+          "kind": "none"
+        },
+        "startsAt": "2026-03-01T00:00:00.000Z",
+        "endsAt": "2026-12-31T00:00:00.000Z",
+        "order": 1
+      },
+      {
+        "id": "b-promo",
+        "title": "Promos de mars",
+        "text": "",
+        "link": {
+          "kind": "offer",
+          "targetId": "o-basket"
+        },
+        "startsAt": "2026-03-01T00:00:00.000Z",
+        "endsAt": "2026-03-31T00:00:00.000Z",
+        "order": 2
+      }
+    ],
+    "offers": [
+      {
+        "id": "o-pct",
+        "title": "Quinoa -10 %",
+        "description": "Sur tout le quinoa",
+        "validFrom": "2026-03-08T00:00:00.000Z",
+        "validTo": "2026-03-15T00:00:00.000Z",
+        "kind": "percent",
+        "productIds": ["qui"],
+        "percentBps": 1000
+      },
+      {
+        "id": "o-basket",
+        "title": "Panier du marché",
+        "description": "2 kg de tomates et 2 lentilles",
+        "validFrom": "2026-03-01T00:00:00.000Z",
+        "validTo": "2026-03-31T00:00:00.000Z",
+        "kind": "basket",
+        "items": [
+          {
+            "productId": "tom",
+            "name": "Tomates",
+            "quantity": 2000,
+            "unit": "kg"
+          },
+          {
+            "productId": "len",
+            "name": "Lentilles",
+            "quantity": 2000,
+            "unit": "piece"
+          }
+        ],
+        "priceTtcMicros": 11000000,
+        "regularPriceTtcMicros": 12980000
+      }
+    ],
+    "generatedAt": "2026-03-10T12:00:00.000Z"
+  }
+}

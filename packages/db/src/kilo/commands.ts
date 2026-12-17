@@ -55,6 +55,7 @@ import { createFiscalCommands } from './fiscal-commands.js';
 import { KILO_SOFTWARE_VERSION } from './version.js';
 import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
+import { createStorefrontCommands } from './storefront-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState, projectionVersion } from './state.js';
@@ -1321,6 +1322,17 @@ export function createKilo(config: KiloConfig) {
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
   });
 
+  const storefront = createStorefrontCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   const labels = createLabelCommands({
     command,
     emit,
@@ -1338,6 +1350,7 @@ export function createKilo(config: KiloConfig) {
     ...closure,
     ...fiscal,
     ...price,
+    ...storefront,
     ...labels,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>

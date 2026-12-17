@@ -1,4 +1,10 @@
 import { validateDynamicParams } from '../pos/score.js';
+import {
+  validateBanner,
+  validateOffer,
+  validatePickup,
+  validateProductSettings,
+} from '../storefront/validate.js';
 import { isKiloEventType, TECH_EVENT_KINDS, type KiloEventType } from './types.js';
 
 /**
@@ -496,6 +502,10 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     ),
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
+  'storefront.product_set': obj({ settings: validateProductSettings }),
+  'storefront.banner_set': obj({ banner: validateBanner }),
+  'storefront.offer_set': obj({ offer: validateOffer }),
+  'storefront.pickup_set': obj({ pickup: validatePickup }),
 };
 
 /** Validate the payload of an event of the given type. Returns the problem, or undefined. */
