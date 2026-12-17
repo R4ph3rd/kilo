@@ -207,6 +207,15 @@ jobs:
         run: |
           if [ ! -d android ]; then pnpm exec cap add android; fi
           pnpm exec cap sync android
+          # Camera permission for the QR scan (K-PLT-098). Idempotent: added once, before <application>.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application|' "$MANIFEST"
+          fi
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            echo "::error::android.permission.CAMERA missing from $MANIFEST"
+            exit 1
+          fi
       - name: Assemble debug APK
         working-directory: apps/desktop/android
         run: ./gradlew assembleDebug
@@ -246,6 +255,15 @@ jobs:
           ATS=$(/usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$PLIST")
           if [ "$ATS" != "true" ]; then
             echo "::error::NSAllowsArbitraryLoads is '$ATS' in $PLIST, expected true"
+            exit 1
+          fi
+          # Camera usage string for the QR scan (K-PLT-098). Idempotent Set-or-Add, then Print and check.
+          CAM_TEXT='Kilo utilise l'"'"'appareil photo pour scanner les codes de configuration et les produits reçus.'
+          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription \"$CAM_TEXT\"" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string \"$CAM_TEXT\"" "$PLIST"
+          CAM=$(/usr/libexec/PlistBuddy -c "Print :NSCameraUsageDescription" "$PLIST")
+          if [ "$CAM" != "$CAM_TEXT" ]; then
+            echo "::error::NSCameraUsageDescription is '$CAM' in $PLIST, expected '$CAM_TEXT'"
             exit 1
           fi
       - name: Build for simulator
