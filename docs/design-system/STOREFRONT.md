@@ -1,0 +1,48 @@
+# Storefront guide (K-DSY-024)
+
+How to build the customer shop (`apps/store`) with the design system. Rules: `RULES.md` section S. Components: `INDEX.md` section Storefront. Browse them in Storybook under `Storefront/` and `Layout/`; the full page is `Storefront/Home` (stories `Mobile` 375 px and `Desktop` 1280 px, light and dark through the toolbar).
+
+## Responsive mechanism
+
+Breakpoint tokens (`tokens.json` group `breakpoint`, TS export `breakpointTokens`): `bp-sm` 480, `bp-md` 768, `bp-lg` 1024, `bp-xl` 1280 px. CSS media queries cannot read custom properties, so `styles/storefront.css` holds the literal widths and `styles/storefront.test.ts` fails if they drift from the tokens. App code never sees them.
+
+| Need | Use |
+| --- | --- |
+| Page column with gutters | `<Container gap={8}>` (max `size-content-w`, gutters 16, 24, 40 px by width) |
+| Fluid grid of cards | `<Grid min="size-card-w" gap={4}>` (products), `<Grid min="size-offer-w" gap={4}>` (offers). As many columns as fit: 1 to 2 on a phone, up to 5 on 1920 |
+| Two-column page (category list and products) | `<SidebarLayout aside={<CategoryNav layout="auto" .../>}>`: stacked on phones (chips above), list column from md |
+| Swap a block by width | `<Show above="md">...</Show>`, `<Show below="md">...</Show>` (CSS only, no re-render, SSR-safe) |
+| Components that adapt alone | `StoreHeader`, `CategoryNav`, `HeroBanner`, `CartDrawer`, `StoreFooter` |
+
+New sizes (additive tokens): `size-card-w` 220, `size-offer-w` 300, `size-thumb` 72, `size-hero-h` 360, `size-drawer-w` 440, `size-sheet-h` 90dvh, `size-content-w` 1280, `size-aside-w` 240.
+
+## Page composition (reference: `Storefront/Home`)
+
+```tsx
+<StoreHeader name=... search={<SearchField fullWidth />} cartCount={n} onCartClick={open} onMenuClick={...} />
+<Container gap={8}>
+  <HeroBanner slides={...} />
+  <Grid min="size-offer-w" gap={4}><OfferCard .../></Grid>
+  <SidebarLayout asideLabel="Catégories" aside={<CategoryNav label="Catégories" items={...} value={id} onChange={set} />}>
+    <Grid min="size-card-w" gap={4}><ProductCard .../></Grid>   // chips on phones, list from md
+  </SidebarLayout>
+</Container>
+<StoreFooter .../>
+<CartDrawer open title="Votre panier" onClose={...} footer={<CartSummary .../>}><CartLine .../></CartDrawer>
+```
+
+## Weighed (vrac) products
+
+`ProductCard` and `CartLine` take `weightOptions: {value: grams, label: '250 g'}[]` (the app builds the steps and the labels) and a `weight` in grams. The app computes the estimated total in integer micro-euros (price per kg in micro-euros times grams, divided by 1000, integer arithmetic) and passes `estimatedTotal` or `lineTotal` with `estimated`. The component shows « ≈ » and « Prix au poids réel ». The real price is the weighed one at pickup.
+
+## Feedback (item 17)
+
+Add to cart: set `feedback="Ajouté au panier"` and bump `feedbackKey` on the card or summary that was pressed. The `ActionFeedback` appears under the button and disappears after about 2,5 s. Blocking errors (server unreachable, product gone) are `Banner`s.
+
+## Illustrations
+
+`CategoryIllustration` (and the `ProductImage` fallback) draws nine original flat illustrations: `fruits`, `legumes`, `vrac-sucre`, `vrac-sale`, `epicerie`, `boissons`, `cremerie`, `hygiene`, `autre`. The app maps its catalogue categories onto these ids (unknown: `autre`). Palette from tokens, so both themes work.
+
+## Out of scope here (decision for the orchestrator)
+
+Product page, search results page, checkout and account screens are composed by the app from these components. A product detail layout can be requested later.

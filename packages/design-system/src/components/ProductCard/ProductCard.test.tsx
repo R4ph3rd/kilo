@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { ProductCard } from './ProductCard';
+
+const base = { name: 'Pommes Gala', price: 3_200_000, unit: 'kg', category: 'fruits' as const };
+const weights = [
+  { value: 250, label: '250 g' },
+  { value: 500, label: '500 g' },
+  { value: 1000, label: '1 kg' },
+];
+
+describe('ProductCard', () => {
+  it('in stock: name, price, availability chip, add button', () => {
+    const onAdd = vi.fn();
+    render(<ProductCard {...base} description="Croquantes" onAdd={onAdd} />);
+    expect(screen.getByRole('article', { name: 'Pommes Gala' })).toBeInTheDocument();
+    expect(screen.getByText('En stock')).toBeInTheDocument();
+    expect(screen.getByText('Croquantes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter Pommes Gala' }));
+    expect(onAdd).toHaveBeenCalledOnce();
+  });
+  it('low stock keeps the add button', () => {
+    render(<ProductCard {...base} stock="low" />);
+    expect(screen.getByText('Bientôt épuisé')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter Pommes Gala' })).toBeEnabled();
+  });
+  it('out of stock: chip, disabled button, dimmed card', () => {
+    const { container } = render(<ProductCard {...base} stock="out" data-testid="c" />);
+    expect(screen.getByText('Épuisé')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Indisponible' })).toBeDisabled();
+    expect(screen.getByTestId('c')).toHaveClass('kl-pcard--out');
+    expect(container.querySelector('.kl-pimg--dim')).not.toBeNull();
+  });
+  it('in the cart: quantity stepper replaces the add button', () => {
+    const onChange = vi.fn();
+    render(<ProductCard {...base} unit="pièce" quantity={2} onQuantityChange={onChange} />);
+    expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Quantité Pommes Gala' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Augmenter' }));
+    expect(onChange).toHaveBeenCalledWith(3);
+  });
+  it('promo shows the struck price', () => {
+    const { container } = render(<ProductCard {...base} promoPrice={2_400_000} />);
+    expect(container.querySelector('s')).not.toBeNull();
+  });
+  it('name is a link when href is given', () => {
+    render(<ProductCard {...base} href="#/produit/12" />);
+    expect(screen.getByRole('link', { name: 'Pommes Gala' })).toHaveAttribute(
+      'href',
+      '#/produit/12',
+    );
+  });
+  it('weighed: weight steps, estimate and real weight note', () => {
+    const onWeight = vi.fn();
+    const onAdd = vi.fn();
+    render(
+      <ProductCard
+        {...base}
+        weightOptions={weights}
+        weight={500}
+        estimatedTotal={1_600_000}
+        onWeightChange={onWeight}
+        onAdd={onAdd}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'Poids' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '500 g' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Prix au poids réel/)).toBeInTheDocument();
+    expect(screen.getByText(/≈.1,60.€/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '1 kg' }));
+    expect(onWeight).toHaveBeenCalledWith(1000);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter Pommes Gala 500 g' }));
+    expect(onAdd).toHaveBeenCalledOnce();
+  });
+  it('weighed and already in the cart: update button', () => {
+    render(<ProductCard {...base} weightOptions={weights} weight={250} inCart />);
+    expect(screen.getByRole('button', { name: /Mettre à jour Pommes Gala/ })).toBeInTheDocument();
+    expect(screen.getByText('Dans le panier')).toBeInTheDocument();
+  });
+  it('weighed and out of stock: disabled', () => {
+    render(<ProductCard {...base} weightOptions={weights} stock="out" />);
+    expect(screen.getByRole('button', { name: /Indisponible/ })).toBeDisabled();
+  });
+  it('shows an action feedback under the button (item 17)', () => {
+    render(<ProductCard {...base} feedback="Ajouté" feedbackKey={1} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Ajouté');
+  });
+  it('labels can be translated', () => {
+    render(<ProductCard {...base} labels={{ inStock: 'In stock', add: 'Add' }} />);
+    expect(screen.getByText('In stock')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Pommes Gala' })).toBeInTheDocument();
+  });
+});

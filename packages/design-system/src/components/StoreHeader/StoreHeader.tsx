@@ -1,0 +1,97 @@
+import type { ReactNode } from 'react';
+import { cx, type CommonProps } from '../../internal/cx';
+import { Badge } from '../Badge/Badge';
+import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
+
+export interface StoreHeaderLabels {
+  cart: string;
+  menu: string;
+  /** « Panier, 3 articles » */
+  cartWithCount: (count: number) => string;
+}
+
+const DEFAULT_LABELS: StoreHeaderLabels = {
+  cart: 'Panier',
+  menu: 'Menu',
+  cartWithCount: (n) => `Panier, ${n} ${n > 1 ? 'articles' : 'article'}`,
+};
+
+export interface StoreHeaderProps extends CommonProps {
+  /** Store name, set in the display face. */
+  name: string;
+  /** Logo slot, before the name (an image). The name stays as text. */
+  logo?: ReactNode;
+  /** Link of the name and logo (home). */
+  homeHref?: string;
+  /** Search slot, usually a `SearchField`. Wide row on phones, in the bar from md. */
+  search?: ReactNode;
+  /** Account slot (sign-in button, later). Omit it when there is no account yet. */
+  account?: ReactNode;
+  /** Items in the cart. */
+  cartCount: number;
+  onCartClick?: () => void;
+  /** Phones only: shows a menu button before the name. */
+  onMenuClick?: () => void;
+  labels?: Partial<StoreHeaderLabels>;
+}
+
+/** Sticky storefront header. Compact on phones (menu button, icon-only cart, search on its own row). */
+export function StoreHeader({
+  name,
+  logo,
+  homeHref,
+  search,
+  account,
+  cartCount,
+  onCartClick,
+  onMenuClick,
+  labels,
+  className,
+  id,
+  'data-testid': testId,
+}: StoreHeaderProps) {
+  const l = { ...DEFAULT_LABELS, ...labels };
+  const brand = (
+    <>
+      {logo && <span className="kl-sh__logo">{logo}</span>}
+      <span className="kl-sh__name">{name}</span>
+    </>
+  );
+  return (
+    <header className={cx('kl-sh', className)} id={id} data-testid={testId}>
+      <div className="kl-sh__bar">
+        {onMenuClick && (
+          <span className="kl-sh__menu">
+            <IconButton icon="menu" label={l.menu} variant="ghost" onClick={onMenuClick} />
+          </span>
+        )}
+        {homeHref ? (
+          <a className="kl-sh__brand" href={homeHref}>
+            {brand}
+          </a>
+        ) : (
+          <div className="kl-sh__brand">{brand}</div>
+        )}
+        {search && <div className="kl-sh__search">{search}</div>}
+        <div className="kl-sh__tools">
+          {account}
+          <Button
+            variant="primary"
+            icon="cart"
+            className="kl-sh__cart"
+            onClick={onCartClick}
+            aria-label={l.cartWithCount(cartCount)}
+          >
+            <span className="kl-sh__cart-label">{l.cart}</span>
+            {cartCount > 0 && (
+              <Badge tone="blush" className="kl-sh__count">
+                {cartCount > 99 ? '99+' : cartCount}
+              </Badge>
+            )}
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+}
