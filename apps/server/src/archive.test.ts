@@ -633,7 +633,11 @@ describe.skipIf(!TEST_DATABASE_URL)('archive tables are append-only [postgres]',
         `${manifest}\n{}\n`,
       ]);
       const res = await runMigrations(pool);
-      expect(res.applied).toEqual(['0004_device_archives.sql', '0005_month_closed_index.sql']);
+      expect(res.applied).toEqual([
+        '0004_device_archives.sql',
+        '0005_month_closed_index.sql',
+        '0006_device_roles.sql',
+      ]);
       const idx = await pool.query(
         "SELECT 1 FROM pg_indexes WHERE indexname = 'events_month_closed_idx'",
       );

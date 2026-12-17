@@ -15,8 +15,24 @@ export const BACKUP_VERSION = 1;
 /** Tables in insertion order, with their columns (also the whitelist used by restore). */
 export const BACKUP_TABLES = {
   events: ['store_id', 'server_seq', 'event_id', 'device_id', 'seq', 'hash', 'prev_hash', 'event'],
-  pairing_codes: ['code_hash', 'store_id', 'device_id', 'label', 'expires_at', 'consumed_at'],
-  device_tokens: ['token_hash', 'store_id', 'device_id', 'label', 'created_at', 'revoked_at'],
+  pairing_codes: [
+    'code_hash',
+    'store_id',
+    'device_id',
+    'label',
+    'role',
+    'expires_at',
+    'consumed_at',
+  ],
+  device_tokens: [
+    'token_hash',
+    'store_id',
+    'device_id',
+    'label',
+    'role',
+    'created_at',
+    'revoked_at',
+  ],
   server_keys: ['slot', 'public_jwk', 'private_jwk', 'created_at'],
   month_archives: ['store_id', 'month', 'event_count', 'created_at', 'manifest_signature', 'file'],
   device_month_archives: [
@@ -134,6 +150,8 @@ export function parseBackup(text: string): { manifest: BackupManifest; snapshot:
     if (typeof row !== 'object' || row === null || Array.isArray(row)) {
       throw new InvalidBackupError(`bad row in ${t}`);
     }
+    // Backups made before migration 0006 have no `role`: those devices were managers.
+    if ((t === 'pairing_codes' || t === 'device_tokens') && !('role' in row)) row.role = 'manager';
     const cols = Object.keys(row).sort().join(',');
     if (cols !== [...BACKUP_TABLES[t]].sort().join(',')) {
       throw new InvalidBackupError(`unexpected columns in ${t}`);

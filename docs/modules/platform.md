@@ -115,3 +115,10 @@ Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it
 - `{"type":"error","message","code"}` on a fatal start error (`EADDRINUSE`, unreadable config…), then exit code 1.
 
 In launcher mode the human banner and the token are not printed in plain text. Config location: `KILO_CONFIG` if set. Tests: `launcher.test.ts` (pure, state change) and `package.test.ts` (packaged server with `--launcher`, busy port).
+
+## Mobile setup QR (K-PLT-094, provisional, checklist M7-1)
+
+- Device tokens and pairing codes carry a `role` (`manager`, `register`, `mobile`; migration 0006, legacy rows are `manager`). Admin `POST /admin/pairing-codes` accepts an optional `role` (default `manager`).
+- `POST /v1/stores/:storeId/mobile-pairing-codes` (device bearer token, role `manager` only; static `KILO_DEVICE_TOKENS` entries, register and mobile devices get 403) returns `{ code, storeId, role: 'mobile', expiresAt }`. Single use, lifetime 5 minutes (`mobilePairingTtlMs`), device id `mobile-<uuid>`. The mobile app exchanges it on `POST /pair` and gets a `mobile` token.
+- `@kilo/core` `encodeSetupPayload` / `parseSetupPayload`: `kilo-setup:1?url=<server url>&code=<code>&store=<store id>`, URL under the pairing rule (https, or http on the LAN, no credentials). No long-lived token inside.
+- Backups made before 0006 restore with role `manager`.

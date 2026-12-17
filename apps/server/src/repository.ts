@@ -1,4 +1,4 @@
-import type { KiloEvent } from '@kilo/core';
+import type { DeviceRole, KiloEvent } from '@kilo/core';
 
 export interface StoredEvent {
   /** Global, strictly increasing position, used as the pull cursor. */
@@ -16,6 +16,8 @@ export interface PairingCodeRecord {
   storeId: string;
   deviceId: string;
   label?: string;
+  /** Defaults to `manager` when absent (legacy). */
+  role?: DeviceRole;
   /** Epoch milliseconds. */
   expiresAt: number;
 }
@@ -26,6 +28,7 @@ export interface TokenRecord {
   storeId: string;
   deviceId: string;
   label?: string;
+  role?: DeviceRole;
   createdAt: number;
 }
 
@@ -290,6 +293,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         store_id: c.storeId,
         device_id: c.deviceId,
         label: c.label ?? null,
+        role: c.role ?? 'manager',
         expires_at: c.expiresAt,
         consumed_at: null,
       })),
@@ -298,6 +302,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         store_id: t.storeId,
         device_id: t.deviceId,
         label: t.label ?? null,
+        role: t.role ?? 'manager',
         created_at: t.createdAt,
         revoked_at: this.revoked.has(t.tokenHash) ? t.createdAt : null,
       })),
@@ -354,6 +359,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         storeId: r.store_id as string,
         deviceId: r.device_id as string,
         ...(r.label === null ? {} : { label: r.label as string }),
+        role: (r.role ?? 'manager') as DeviceRole,
         expiresAt: r.expires_at as number,
       });
     }
@@ -364,6 +370,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         storeId: r.store_id as string,
         deviceId: r.device_id as string,
         ...(r.label === null ? {} : { label: r.label as string }),
+        role: (r.role ?? 'manager') as DeviceRole,
         createdAt: r.created_at as number,
       });
       if (r.revoked_at !== null) this.revoked.add(hash);

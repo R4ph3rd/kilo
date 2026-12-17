@@ -4,6 +4,8 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 export const PAIRING_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const PAIRING_CODE_LENGTH = 8;
 export const PAIRING_TTL_MS = 15 * 60_000;
+/** Mobile setup codes (shown as a QR code on a screen) live shorter than admin ones. */
+export const MOBILE_PAIRING_TTL_MS = 5 * 60_000;
 export const PAIR_MAX_FAILURES = 5;
 export const PAIR_LOCKOUT_MS = 15 * 60_000;
 
