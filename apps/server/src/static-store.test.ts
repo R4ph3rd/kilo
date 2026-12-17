@@ -110,6 +110,16 @@ describe('store directory resolution and banner', () => {
     expect(findStoreDir(['/nonexistent-kilo-store'])).toBeUndefined();
   });
 
+  it('never throws when the module URL is not a file: URL (jsdom, bundlers)', () => {
+    expect(storeDirCandidates(undefined, {}, 'http://localhost/src/static-store.ts')).toEqual([]);
+    expect(storeDirCandidates(undefined, {}, 'not a url')).toEqual([]);
+    expect(storeDirCandidates(undefined, { KILO_STORE_DIR: '/b' }, 'http://x/')).toEqual(['/b']);
+    const app = buildApp({});
+    return app
+      .inject({ method: 'GET', url: '/health' })
+      .then((r) => expect(r.statusCode).toBe(200));
+  });
+
   it('prints the LAN store URL only when a store is installed', () => {
     expect(storeUrlLines({ port: 3000, lanAddresses: ['192.168.1.20'], available: false })).toEqual(
       [],
