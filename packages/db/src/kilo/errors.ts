@@ -31,7 +31,8 @@ export type KiloErrorCode =
   | 'months_not_closed'
   | 'period_not_ended'
   | 'signer_required'
-  | 'store_not_empty';
+  | 'store_not_empty'
+  | 'manual_weight_refused';
 
 export class KiloError extends Error {
   constructor(

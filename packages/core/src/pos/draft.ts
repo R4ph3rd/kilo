@@ -23,6 +23,11 @@ export type DraftLine =
       productId: string;
       /** Gross scale weight, passed through unchanged (invariant 4). */
       grossGrams: number;
+      /**
+       * `'manual'`: weight typed by hand, accepted only on a trial store (`store.trial`).
+       * Absent or `'scale'`: read from the scale, never modified.
+       */
+      weightSource?: 'scale' | 'manual';
       /** Typed tare. Wins over the container's tare when both are given. */
       tareGrams?: number;
       containerId?: string;
