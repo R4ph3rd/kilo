@@ -10,6 +10,9 @@ export interface DialogProps extends CommonProps {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Information only: a single close button (`closeLabel`, Fermer), focused on open. Escape and the button call `onCancel`. `confirmLabel`, `onConfirm` and `danger` are ignored. */
+  info?: boolean;
+  closeLabel?: string;
   /** Disables the confirm button (for example while a form is incomplete). Cancel and Escape stay available. */
   confirmDisabled?: boolean;
   /** Render without the scrim (for documentation or embedding). */
@@ -29,6 +32,8 @@ export function Dialog({
   confirmLabel,
   cancelLabel = 'Annuler',
   danger,
+  info,
+  closeLabel = 'Fermer',
   confirmDisabled,
   onConfirm,
   onCancel,
@@ -95,17 +100,25 @@ export function Dialog({
       <div className="kl-dialog__body">{children}</div>
       {!blocking && (
         <div className="kl-dialog__actions">
-          <Button variant="secondary" size="lg" onClick={onCancel}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={danger ? 'danger' : 'primary'}
-            size="lg"
-            disabled={confirmDisabled}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
+          {info ? (
+            <Button variant="primary" size="lg" onClick={onCancel}>
+              {closeLabel}
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" size="lg" onClick={onCancel}>
+                {cancelLabel}
+              </Button>
+              <Button
+                variant={danger ? 'danger' : 'primary'}
+                size="lg"
+                disabled={confirmDisabled}
+                onClick={onConfirm}
+              >
+                {confirmLabel}
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>

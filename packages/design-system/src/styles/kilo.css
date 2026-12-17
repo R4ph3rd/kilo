@@ -214,6 +214,8 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-table th{background:var(--surface-sunken);text-align:left;font-size:var(--text-size-caption);font-weight:700;padding:var(--space-2) var(--space-4)}
 .kl-table td{padding:var(--space-3) var(--space-4);border-top:1px solid var(--line);height:56px}
 .kl-table .is-num{text-align:right}
+.kl-table tr.is-clickable{cursor:pointer}
+.kl-table tr.is-clickable:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .kl-trace__head{flex-wrap:wrap}
 .kl-trace{list-style:none}
 .kl-trace li{display:flex;gap:var(--space-3);align-items:center;padding:var(--space-2) 0;position:relative}
