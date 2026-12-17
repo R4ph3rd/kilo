@@ -37,11 +37,12 @@ reste une installation séparée (étape 1).
    magasin et le code d'installation (un seul code, pas de jeton), avec son bouton de copie. Si le pare-feu demande
    l'autorisation, cocher « Réseaux privés » (voir « Pare-feu Windows » plus bas).
 
-   **Règle d'usage du serveur du magasin.** Le serveur tourne tant que la fenêtre de Kilo Serveur est ouverte. Fermer la
-   fenêtre (ou toucher « Arrêter ») arrête le serveur proprement, après confirmation : les caisses continuent de vendre
-   hors ligne et se synchronisent au retour du serveur. Kilo Serveur ne se lance pas à l'ouverture de session
-   (**Décision provisoire, M7-7**) : après chaque redémarrage de l'ordinateur, rouvrir Kilo Serveur ; le serveur démarre
-   alors tout seul.
+   **Règle d'usage du serveur du magasin.** Le serveur tourne tant que la fenêtre de Kilo Serveur est ouverte. Le bouton
+   « Arrêter le serveur » l'arrête tout de suite, sans confirmation. Fermer la fenêtre pendant que le serveur tourne
+   affiche « Arrêter le serveur et quitter ? » ; une fois confirmé, le serveur s'arrête proprement. Dans les deux cas,
+   les caisses continuent de vendre hors ligne et se synchronisent au retour du serveur. Kilo Serveur ne se lance pas à
+   l'ouverture de session (**Décision provisoire, M7-7**) : après chaque redémarrage de l'ordinateur, rouvrir Kilo
+   Serveur ; le serveur démarre alors tout seul.
 5. **Copier l'adresse et le code d'installation** dans l'application Kilo : sur un poste du magasin, écran « Premier
    démarrage », touche **« Installer le serveur du magasin »**. Coller l'adresse dans « Adresse du serveur » (sur le
    poste qui fait tourner Kilo Serveur, `http://localhost:3000` convient ; sur les autres postes, l'adresse réseau
