@@ -237,13 +237,13 @@ describe('Conformité: closures', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens a Z from its keyboard-focusable row; the dialog only offers « Fermer »', async () => {
+  it('opens a Z from its keyboard-focusable button; the dialog only offers « Fermer »', async () => {
     await sellOn('2026-03-10');
     await closeDayOn('2026-03-10');
     const user = userEvent.setup();
     renderCompliance();
     const history = await screen.findByTestId('closure-history', undefined, waitUi);
-    const row = await within(history).findByRole('row', {
+    const row = await within(history).findByRole('button', {
       name: t('compliance.z.details', { day: '10/03/2026' }),
     });
     row.focus();
@@ -253,6 +253,18 @@ describe('Conformité: closures', () => {
     expect(dialog.getAllByRole('button')).toHaveLength(1);
     expect(dialog.getByRole('button', { name: t('compliance.z.close') })).toBeVisible();
     expect(dialog.queryByRole('button', { name: t('common.ok') })).toBeNull();
+  });
+
+  it('keeps closure rows out of the tab order: only the details button is focusable', async () => {
+    await sellOn('2026-03-10');
+    await closeDayOn('2026-03-10');
+    renderCompliance();
+    const history = await screen.findByTestId('closure-history', undefined, waitUi);
+    await within(history).findByRole('button', {
+      name: t('compliance.z.details', { day: '10/03/2026' }),
+    });
+    for (const row of within(history).getAllByRole('row'))
+      expect(row).not.toHaveAttribute('tabindex');
   });
 
   it('spaces « Clôturé en retard » from the date with a layout gap, not a space', async () => {

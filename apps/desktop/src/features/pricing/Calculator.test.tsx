@@ -58,6 +58,7 @@ async function render0() {
   window.location.hash = '#/prices';
   render(<App store={store} clock={CLOCK} initialUser={MANAGER} />);
   const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: t('pricing.tab.calc') }));
   await user.type(await screen.findByLabelText(t('pricing.calc.parcel')), '14,40');
   await user.type(screen.getByLabelText(/Quantité nette/), '6');
   await user.click(await screen.findByRole('button', { name: /Valider ce prix/ }));

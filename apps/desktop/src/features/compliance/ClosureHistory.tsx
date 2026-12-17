@@ -107,13 +107,8 @@ export function ClosureHistory() {
             { key: 'signed', label: t('compliance.col.signature') },
             { key: 'details', label: '' },
           ]}
-          onRow={(r) => void show(list[Number(r.index)]!)}
-          rowLabel={(r) => {
-            const c = list[Number(r.index)]!;
-            return c.kind === 'day'
-              ? t('compliance.z.details', { day: frDate(c.period) })
-              : `${t(`compliance.kind.${c.kind}`)} ${c.period}`;
-          }}
+          // Only day (Z) rows have details, and DataTable makes every row focusable when `onRow`
+          // is set: rows stay inert and the ghost button below is the single control.
           rows={list.map((c, index) => ({
             index,
             kind: t(`compliance.kind.${c.kind}`),
@@ -130,8 +125,7 @@ export function ClosureHistory() {
               c.kind === 'day' ? (
                 <Button
                   variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={() => {
                     void show(c);
                   }}
                 >
