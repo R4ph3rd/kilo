@@ -1,8 +1,6 @@
 import { cx, type CommonProps } from '../../internal/cx';
-import {
-  CategoryIllustration,
-  type StoreCategory,
-} from '../CategoryIllustration/CategoryIllustration';
+import type { StoreCategory } from '../CategoryIllustration/CategoryIllustration';
+import { ProductImage } from '../ProductImage/ProductImage';
 
 export interface CategoryTileProps extends CommonProps {
   /** Aisle name (« Fruits »). */
@@ -11,6 +9,8 @@ export interface CategoryTileProps extends CommonProps {
   href: string;
   /** Number of products. Shown as « 12 produits » (singular for 0 and 1). */
   count?: number;
+  /** Photo of the aisle. Without it (or if it fails) the category illustration is shown. */
+  imageSrc?: string;
   /** Called on click (the app can prevent the navigation and route itself). */
   onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   /** Words of the count caption. Default French. */
@@ -23,6 +23,7 @@ const defaultCount = (n: number) => `${n} ${n > 1 ? 'produits' : 'produit'}`;
 export function CategoryTile({
   label,
   category,
+  imageSrc,
   href,
   count,
   onClick,
@@ -40,7 +41,7 @@ export function CategoryTile({
       onClick={onClick}
     >
       <span className="kl-ctile__art">
-        <CategoryIllustration category={category} />
+        <ProductImage src={imageSrc} alt="" category={category} fill />
       </span>
       <span className="kl-ctile__text">
         <span className="kl-ctile__label">{label}</span>

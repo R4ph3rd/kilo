@@ -93,6 +93,8 @@ The shop is read on phones (from 360 px) and desktops, by customers, not by staf
 - **R-S6** Promo and offer highlight use `blush` (R-D4). `leaf` stays for « En stock » and validation (R-D3). `citrus` and `amber` keep their stock and expiry meaning (R-D5). Category tints come from the illustrations only.
 - **R-S7** One primary action per view (R-P1) with one exception: the add button of each product card is `primary`, because a catalogue page is a list of equal choices. The cart drawer then has one primary action, the `CartSummary` button, and the header cart button is `primary` only while the cart is closed.
 - **R-S8** A carousel never starts on its own unless the app sets `autoplayMs` of at least 5000, never moves under `prefers-reduced-motion`, pauses on hover and focus, and always offers arrows and dots with accessible names. A single banner has no controls.
+- **R-S9** Photo first (K-DSY-030): every storefront picture slot (`ProductCard`, `ProductDetail` media, `CategoryTile`, `PlateCluster`, `StoryBlock`, `HeroBanner`) is fed a real photo through `ProductImage`/`imageSrc`. The SVG category illustration is only the fallback for a missing or failing photo, never the intended picture. Photos are cropped with `object-fit: cover` and show a skeleton while loading.
+- **R-S10** The landing page opens with ONE `BrandHero` (full-bleed, outside `Container`) followed by a `TickerBand`. Its call to action is the single primary action of the first screen (R-S7 exception stays for product cards). Marquee and floating plates never move under `prefers-reduced-motion`, and the marquee pauses on hover. Hero text sits on the flat `hero` ground, never on a photo (R-S5).
 
 ## J. Maintaining the system (design-system-agent)
 

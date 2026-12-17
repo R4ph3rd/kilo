@@ -1,5 +1,18 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import pommes from './photos/pommes.jpg';
+import poires from './photos/poires.jpg';
+import citrons from './photos/citrons.jpg';
+import tomates from './photos/tomates.jpg';
+import lentilles from './photos/lentilles.jpg';
+import amandes from './photos/amandes.jpg';
+import noix from './photos/noix.jpg';
+import { BrandHero } from '../components/BrandHero/BrandHero';
+import { PlateCluster } from '../components/PlateCluster/PlateCluster';
+import { ProductImage } from '../components/ProductImage/ProductImage';
+import { SectionIntro } from '../components/SectionIntro/SectionIntro';
+import { StoryBlock } from '../components/StoryBlock/StoryBlock';
+import { TickerBand } from '../components/TickerBand/TickerBand';
 import { CartDrawer } from '../components/CartDrawer/CartDrawer';
 import { CartLine } from '../components/CartLine/CartLine';
 import { CartSummary } from '../components/CartSummary/CartSummary';
@@ -7,7 +20,7 @@ import { CategoryTile } from '../components/CategoryTile/CategoryTile';
 import { CategoryNav } from '../components/CategoryNav/CategoryNav';
 import { Container } from '../components/Container/Container';
 import { Grid } from '../components/Grid/Grid';
-import { HeroBanner, type HeroSlide } from '../components/HeroBanner/HeroBanner';
+import type { HeroSlide } from '../components/HeroBanner/HeroBanner';
 import { OfferCard } from '../components/OfferCard/OfferCard';
 import { ProductCard, type Availability } from '../components/ProductCard/ProductCard';
 import { SearchField } from '../components/SearchField/SearchField';
@@ -32,11 +45,13 @@ interface Product {
   unit: 'kg' | 'pièce';
   stock: Availability;
   weighed?: boolean;
+  image?: string;
 }
 
 const PRODUCTS: Product[] = [
   {
     id: 'pommes',
+    image: pommes,
     name: 'Pommes Gala',
     description: 'Croquantes et sucrées, de saison.',
     category: 'fruits',
@@ -46,6 +61,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'poires',
+    image: poires,
     name: 'Poires Conférence',
     description: 'Fondantes, cueillies près de chez vous.',
     category: 'fruits',
@@ -65,6 +81,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'lentilles',
+    image: lentilles,
     name: 'Lentilles vertes du Puy',
     description: 'En vrac, à la pesée.',
     category: 'vrac-sale',
@@ -75,6 +92,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'amandes',
+    image: amandes,
     name: 'Amandes entières',
     description: 'En vrac, à la pesée.',
     category: 'vrac-sale',
@@ -123,7 +141,14 @@ const CATEGORIES = [
   { id: 'cremerie', label: 'Crèmerie', count: 1 },
 ];
 
-const SLIDES: HeroSlide[] = [
+const RAYON_PHOTOS: Record<string, string> = {
+  fruits: poires,
+  legumes: tomates,
+  'vrac-sale': amandes,
+  'vrac-sucre': noix,
+};
+
+export const SLIDES: HeroSlide[] = [
   {
     id: 'saison',
     title: 'Les fruits de saison sont arrivés',
@@ -180,24 +205,25 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         onCartClick={() => setOpen(true)}
         onMenuClick={() => {}}
       />
-      <Container gap={8}>
-        <HeroBanner slides={SLIDES} />
-        <section aria-labelledby="home-rayons">
-          <h2 className="heading" id="home-rayons">
-            Nos rayons
-          </h2>
-          <Grid min="size-card-w" gap={4}>
-            {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
-              <CategoryTile
-                key={c.id}
-                label={c.label}
-                category={c.id as StoreCategory}
-                href={'#/rayon/' + c.id}
-                count={c.count}
-              />
-            ))}
-          </Grid>
-        </section>
+      <BrandHero
+        headline={['Frais', 'Local', 'En vrac']}
+        kicker={['Nouveau : commandez en ligne', 'Fruits et légumes de saison']}
+        ctaLabel="Découvrir la boutique"
+        ctaHref="#/produits"
+        note="Sans compte. Retrait en magasin."
+        stampWord="Miam"
+        media={
+          <PlateCluster
+            plates={[
+              { src: pommes, alt: 'Pommes', category: 'fruits' },
+              { src: citrons, alt: 'Citrons', category: 'fruits' },
+              { src: lentilles, alt: 'Lentilles', category: 'vrac-sale' },
+            ]}
+          />
+        }
+      />
+      <TickerBand items={['Vrac', 'Local', 'De saison']} />
+      <Container gap={12}>
         <section aria-labelledby="home-offers">
           <h2 className="heading" id="home-offers">
             Offres et paniers en cours
@@ -222,6 +248,87 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
             />
           </Grid>
         </section>
+        <section aria-labelledby="home-fav">
+          <h2 className="heading" id="home-fav">
+            Les favoris de la semaine
+          </h2>
+          <Grid min="size-card-w" gap={4}>
+            {PRODUCTS.filter((p) => p.image)
+              .slice(0, 4)
+              .map((p) => (
+                <ProductCard
+                  key={p.id}
+                  name={p.name}
+                  description={p.description}
+                  category={p.category}
+                  imageSrc={p.image}
+                  price={p.price}
+                  promoPrice={p.promoPrice}
+                  unit={p.unit}
+                  stock={p.stock}
+                  quantity={p.weighed ? 0 : (qty[p.id] ?? 0)}
+                  onAdd={() => add(p)}
+                  onQuantityChange={(n) => setQty({ ...qty, [p.id]: n })}
+                  weightOptions={p.weighed ? weights : undefined}
+                  weight={grams[p.id] ?? 500}
+                  onWeightChange={(g) => setGrams({ ...grams, [p.id]: g })}
+                  estimatedTotal={p.weighed ? weighedTotal(p) : undefined}
+                  inCart={p.weighed && !!qty[p.id]}
+                  feedback={added?.id === p.id ? 'Ajouté au panier' : undefined}
+                  feedbackKey={added?.n}
+                />
+              ))}
+          </Grid>
+        </section>
+        <section aria-labelledby="home-rayons">
+          <h2 className="heading" id="home-rayons">
+            Nos rayons
+          </h2>
+          <Grid min="size-card-w" gap={4}>
+            {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+              <CategoryTile
+                key={c.id}
+                label={c.label}
+                category={c.id as StoreCategory}
+                imageSrc={RAYON_PHOTOS[c.id]}
+                href={'#/rayon/' + c.id}
+                count={c.count}
+              />
+            ))}
+          </Grid>
+        </section>
+        <SectionIntro
+          headline="Quelle que soit votre semaine, on a de quoi la remplir"
+          lead="Des fruits et légumes de saison, du vrac à la pesée et de la crèmerie fermière : commandez en ligne, retirez en magasin."
+        />
+        <StoryBlock
+          media={
+            <ProductImage
+              src={lentilles}
+              alt="Lentilles vertes en vrac"
+              category="vrac-sale"
+              fill
+            />
+          }
+          headline="Le vrac, c'est moins d'emballages et plus de goût"
+          stat={{ value: '70 %', label: 'de nos produits en vrac' }}
+        >
+          <p>
+            Servez-vous la quantité exacte, repartez avec votre contenant. Le prix réel est celui de
+            la pesée.
+          </p>
+        </StoryBlock>
+        <StoryBlock
+          side="right"
+          media={<ProductImage src={pommes} alt="Pommes de saison" category="fruits" fill />}
+          headline="Du primeur, cueilli près de chez vous"
+          stat={{ value: '48 h', label: 'entre le champ et le rayon' }}
+        >
+          <p>
+            Nos producteurs livrent plusieurs fois par semaine : de saison, mûrs, sans
+            intermédiaire.
+          </p>
+        </StoryBlock>
         <SidebarLayout
           asideLabel="Catégories"
           aside={

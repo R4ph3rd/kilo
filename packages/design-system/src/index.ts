@@ -193,6 +193,17 @@ export type {
 } from './components/ProductCard/ProductCard';
 export { OfferCard } from './components/OfferCard/OfferCard';
 export type { OfferCardProps } from './components/OfferCard/OfferCard';
+// Storefront landing (K-DSY-030)
+export { BrandHero } from './components/BrandHero/BrandHero';
+export type { BrandHeroProps } from './components/BrandHero/BrandHero';
+export { PlateCluster } from './components/PlateCluster/PlateCluster';
+export type { Plate, PlateClusterProps } from './components/PlateCluster/PlateCluster';
+export { TickerBand } from './components/TickerBand/TickerBand';
+export type { TickerBandProps } from './components/TickerBand/TickerBand';
+export { StoryBlock } from './components/StoryBlock/StoryBlock';
+export type { StoryBlockProps, StoryStat } from './components/StoryBlock/StoryBlock';
+export { SectionIntro } from './components/SectionIntro/SectionIntro';
+export type { SectionIntroProps } from './components/SectionIntro/SectionIntro';
 export { HeroBanner } from './components/HeroBanner/HeroBanner';
 export type {
   HeroSlide,

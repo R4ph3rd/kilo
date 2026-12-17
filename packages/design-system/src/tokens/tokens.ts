@@ -37,6 +37,10 @@ export const colorTokens = [
   'scrim',
   'label-paper',
   'label-ink',
+  'hero',
+  'on-hero',
+  'hero-accent',
+  'hero-plate',
 ] as const;
 export type ColorToken = (typeof colorTokens)[number];
 
@@ -64,7 +68,12 @@ export const radiusTokens = [
 ] as const;
 export type RadiusToken = (typeof radiusTokens)[number];
 
-export const shadowTokens = ['shadow-card', 'shadow-raised', 'shadow-overlay'] as const;
+export const shadowTokens = [
+  'shadow-card',
+  'shadow-raised',
+  'shadow-overlay',
+  'shadow-plate',
+] as const;
 export type ShadowToken = (typeof shadowTokens)[number];
 
 export const sizeTokens = [
@@ -84,6 +93,12 @@ export const sizeTokens = [
   'size-content-w',
   'size-aside-w',
   'size-detail-media-w',
+  'size-plate-lg',
+  'size-plate-md',
+  'size-plate-sm',
+  'size-hero-media-h',
+  'size-story-media-h',
+  'size-ticker-h',
 ] as const;
 export type SizeToken = (typeof sizeTokens)[number];
 
@@ -93,6 +108,8 @@ export type BreakpointToken = (typeof breakpointTokens)[number];
 export const typeStyles = [
   'display-xl',
   'display-lg',
+  'display-hero',
+  'display-hero-lg',
   'title',
   'heading',
   'body-lg',

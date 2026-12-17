@@ -34,4 +34,14 @@ describe('ProductImage', () => {
     const { container } = render(<ProductImage alt="" category="fruits" />);
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
+  it('shows a skeleton until the photo has loaded, then the photo', () => {
+    const { container } = render(<ProductImage src="/p.jpg" alt="Pommes" />);
+    expect(container.firstChild).toHaveClass('kl-pimg--loading');
+    fireEvent.load(screen.getByRole('img', { name: 'Pommes' }));
+    expect(container.firstChild).not.toHaveClass('kl-pimg--loading');
+  });
+  it('has no skeleton for the illustration fallback', () => {
+    const { container } = render(<ProductImage alt="x" />);
+    expect(container.firstChild).not.toHaveClass('kl-pimg--loading');
+  });
 });

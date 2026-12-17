@@ -38,4 +38,13 @@ describe('CategoryTile', () => {
     fireEvent.click(screen.getByRole('link'));
     expect(onClick).toHaveBeenCalledOnce();
   });
+  it('shows the photo of the aisle first and keeps the illustration as the fallback', () => {
+    const { container, rerender } = render(
+      <CategoryTile label="Fruits" category="fruits" href="#/f" imageSrc="/f.jpg" />,
+    );
+    expect(container.querySelector('img')).toHaveAttribute('src', '/f.jpg');
+    rerender(<CategoryTile label="Fruits" category="fruits" href="#/f" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg.kl-ill--fruits')).not.toBeNull();
+  });
 });
