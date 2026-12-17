@@ -1,0 +1,229 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { createMockBridge } from './mock';
+import type { LauncherStatus } from './tauri';
+
+const status = (over: Partial<LauncherStatus> = {}): LauncherStatus => ({
+  type: 'status',
+  version: '0.0.1',
+  state: 'setup',
+  port: 3000,
+  localUrl: 'http://localhost:3000',
+  lanUrls: ['http://192.168.1.42:3000', 'http://10.0.0.5:3000'],
+  otherAddresses: ['100.64.0.7'],
+  setupToken: 'TOKEN-SECRET-123',
+  configPath: '/x/kilo-server.json',
+  ...over,
+});
+
+function install() {
+  const bridge = createMockBridge({ delayMs: 1000000 });
+  const invoke = vi.spyOn(bridge.core, 'invoke');
+  let closeHandler: ((e: { preventDefault(): void }) => void) | undefined;
+  const destroy = vi.fn().mockResolvedValue(undefined);
+  window.__TAURI__ = {
+    ...bridge,
+    window: {
+      getCurrentWindow: () => ({
+        onCloseRequested: async (h) => {
+          closeHandler = h;
+          return () => {};
+        },
+        destroy,
+      }),
+    },
+  };
+  return { bridge, invoke, destroy, close: () => closeHandler };
+}
+
+afterEach(() => {
+  delete window.__TAURI__;
+});
+
+describe('Kilo Serveur window', () => {
+  it('shows the stopped state, title, version and an editable port', () => {
+    install();
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Kilo Serveur' })).toBeInTheDocument();
+    expect(screen.getByTestId('version')).toHaveTextContent('Version');
+    expect(screen.getByTestId('state-badge')).toHaveTextContent('Arrêté');
+    expect(screen.getByLabelText(/Port/)).toHaveValue('3000');
+    expect(screen.getByLabelText(/Port/)).toBeEnabled();
+  });
+
+  it('starts with the chosen port, then goes setup then running', async () => {
+    const { bridge, invoke } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    const port = screen.getByLabelText(/Port/);
+    await user.clear(port);
+    await user.type(port, '3100');
+    await user.click(screen.getByTestId('start-button'));
+    expect(invoke).toHaveBeenCalledWith('start_server', { port: 3100 });
+    expect(screen.getByTestId('state-badge')).toHaveTextContent('Démarrage');
+    expect(screen.getByLabelText(/Port/)).toBeDisabled();
+
+    act(() => bridge.emit('kilo://status', status({ port: 3100 })));
+    expect(screen.getByTestId('state-badge')).toHaveTextContent('Installation à terminer');
+    expect(screen.getByText('Adresse à saisir dans l’app Kilo')).toBeInTheDocument();
+    expect(screen.getByTestId('address-primary-value')).toHaveTextContent(
+      'http://192.168.1.42:3000',
+    );
+    expect(screen.getByTestId('address-other-0-value')).toHaveTextContent(
+      '100.64.0.7 (https requis)',
+    );
+    expect(screen.getByTestId('setup-steps')).toHaveTextContent('Installer le serveur');
+    expect(screen.getByTestId('provisional-token-http')).toBeInTheDocument();
+
+    act(() => bridge.emit('kilo://status', status({ state: 'running', setupToken: null })));
+    expect(screen.getByTestId('state-badge')).toHaveTextContent('En service');
+    expect(screen.queryByTestId('token-field')).not.toBeInTheDocument();
+    expect(screen.queryByText('TOKEN-SECRET-123')).not.toBeInTheDocument();
+    expect(screen.getByTestId('stop-button')).toBeEnabled();
+  });
+
+  it('falls back to the local URL when there is no LAN address', async () => {
+    const { bridge } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() =>
+      bridge.emit('kilo://status', status({ lanUrls: [], state: 'running', setupToken: null })),
+    );
+    expect(screen.getByTestId('address-primary-value')).toHaveTextContent('http://localhost:3000');
+  });
+
+  it('masks the token, reveals it and copies with a feedback', async () => {
+    const { bridge } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() => bridge.emit('kilo://status', status()));
+    const field = screen.getByTestId('token-field');
+    expect(field).toHaveAttribute('type', 'password');
+    await user.click(screen.getByTestId('token-toggle'));
+    expect(field).toHaveAttribute('type', 'text');
+    await user.click(screen.getByTestId('token-copy'));
+    expect(await navigator.clipboard.readText()).toBe('TOKEN-SECRET-123');
+    expect(await screen.findByText('Code d’installation copié')).toBeInTheDocument();
+  });
+
+  it('copies an address and confirms under its own button', async () => {
+    const { bridge } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() => bridge.emit('kilo://status', status()));
+    await user.click(screen.getByTestId('address-primary-copy'));
+    expect(await navigator.clipboard.readText()).toBe('http://192.168.1.42:3000');
+    expect(await screen.findByText('Adresse copiée')).toBeInTheDocument();
+  });
+
+  it('maps EADDRINUSE to a plain French port message and lists stderr in the details', async () => {
+    const { bridge, invoke } = install();
+    invoke.mockImplementation(async (cmd) =>
+      cmd === 'server_state'
+        ? {
+            running: false,
+            lastStatus: null,
+            lastError: null,
+            exitCode: 1,
+            stderrTail: ['listen EADDRINUSE :::3000'],
+          }
+        : {},
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() => {
+      bridge.emit('kilo://status', {
+        type: 'error',
+        message: 'listen EADDRINUSE: address already in use :::3000',
+        code: 'EADDRINUSE',
+      });
+      bridge.emit('kilo://exit', { code: 1 });
+    });
+    await waitFor(() => expect(screen.getByTestId('state-badge')).toHaveTextContent('Erreur'));
+    expect(
+      within(screen.getByTestId('error-banner')).getByText('Le port 3000 est déjà occupé'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('details')).toHaveTextContent('Détails');
+    await waitFor(() =>
+      expect(screen.getByTestId('details')).toHaveTextContent('listen EADDRINUSE :::3000'),
+    );
+    expect(screen.getByLabelText(/Port/)).toBeEnabled();
+  });
+
+  it('maps database errors to PostgreSQL introuvable', async () => {
+    const { bridge } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() =>
+      bridge.emit('kilo://status', {
+        type: 'error',
+        message: 'connect ECONNREFUSED 127.0.0.1:5432',
+        code: 'ECONNREFUSED',
+      }),
+    );
+    expect(screen.getByText('PostgreSQL est introuvable')).toBeInTheDocument();
+    expect(screen.getByTestId('postgres-url-value')).toHaveTextContent(
+      'https://www.postgresql.org/download/',
+    );
+  });
+
+  it('shows an error when the start command fails', async () => {
+    const { invoke } = install();
+    invoke.mockRejectedValue('resources missing');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    await waitFor(() => expect(screen.getByTestId('state-badge')).toHaveTextContent('Erreur'));
+    expect(screen.getByText('Le serveur n’a pas pu démarrer')).toBeInTheDocument();
+  });
+
+  it('refuses an invalid port', async () => {
+    install();
+    const user = userEvent.setup();
+    render(<App />);
+    const port = screen.getByLabelText(/Port/);
+    await user.clear(port);
+    await user.type(port, '99999');
+    expect(screen.getByTestId('start-button')).toBeDisabled();
+    expect(screen.getByText('Saisissez un port entre 1 et 65535.')).toBeInTheDocument();
+  });
+
+  it('asks for confirmation when closing while running, and stops then quits on confirm', async () => {
+    const { bridge, invoke, destroy, close } = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => expect(close()).toBeDefined());
+    await user.click(screen.getByTestId('start-button'));
+    act(() => bridge.emit('kilo://status', status({ state: 'running', setupToken: null })));
+    const preventDefault = vi.fn();
+    act(() => close()!({ preventDefault }));
+    expect(preventDefault).toHaveBeenCalled();
+    expect(screen.getByText('Arrêter le serveur et quitter ?')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rester' }));
+    expect(screen.queryByText('Arrêter le serveur et quitter ?')).not.toBeInTheDocument();
+    expect(destroy).not.toHaveBeenCalled();
+
+    act(() => close()!({ preventDefault }));
+    await user.click(screen.getByRole('button', { name: 'Arrêter et quitter' }));
+    await waitFor(() => expect(destroy).toHaveBeenCalled());
+    expect(invoke).toHaveBeenCalledWith('stop_server');
+  });
+
+  it('closes without asking when the server is stopped', async () => {
+    const { destroy, close } = install();
+    render(<App />);
+    await waitFor(() => expect(close()).toBeDefined());
+    const preventDefault = vi.fn();
+    act(() => close()!({ preventDefault }));
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(destroy).toHaveBeenCalled();
+  });
+});

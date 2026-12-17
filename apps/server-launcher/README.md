@@ -1,7 +1,8 @@
 # Kilo Serveur (launcher)
 
 Tauri 2 app `fr.kilo.serveur`, product name "Kilo Serveur". It starts the packaged Kilo server with a
-bundled Node 22 runtime, without any command line. UI: K-PLT-102 (this task ships a placeholder page).
+bundled Node 22 runtime, without any command line. UI: React + Vite app in `src/` (K-PLT-102), built to `dist/` (`pnpm --filter @kilo/server-launcher build`, run by `tauri build`).
+In a plain browser, `pnpm --filter @kilo/server-launcher dev` uses a mock of `window.__TAURI__` (`?scenario=running|error-port|error-db`).
 Rust uses only `tauri`, `serde`, `serde_json` (no sidecar or shell plugin: `std::process::Command`).
 
 ## Resource layout (for CI, K-PLT-103)
@@ -41,5 +42,5 @@ Events:
 - `kilo://status`: payload is the parsed K-PLT-100 object as is (`type` "status" or "error").
 - `kilo://exit`: `{ code: number|null }` when the server process ended (null if stopped by `stop_server`).
 
-Window close: the app does not intercept it; K-PLT-102 asks for confirmation in the UI (`onCloseRequested`),
+Window close: the app does not intercept it; the UI asks for confirmation (`onCloseRequested`, needs `core:window:allow-destroy`),
 and the child is killed on app exit.
