@@ -83,7 +83,14 @@ describeRepos('repository contract', () => {
   });
 
   describe('pairing codes and tokens', () => {
-    const code = { codeHash: 'h1', storeId: 'S', deviceId: 'A', label: 'Caisse', expiresAt: 1000 };
+    const code = {
+      codeHash: 'h1',
+      storeId: 'S',
+      deviceId: 'A',
+      label: 'Caisse',
+      role: 'manager' as const,
+      expiresAt: 1000,
+    };
 
     it('consumes a code once', async () => {
       const repo = await newRepo();
@@ -116,6 +123,7 @@ describeRepos('repository contract', () => {
         codeHash: code.codeHash,
         storeId: code.storeId,
         deviceId: code.deviceId,
+        role: 'manager' as const,
         expiresAt: code.expiresAt,
       };
       await repo.savePairingCode(bare);
@@ -124,7 +132,13 @@ describeRepos('repository contract', () => {
 
     it('finds tokens until revoked, scoped by device and store', async () => {
       const repo = await newRepo();
-      const rec = { tokenHash: 't1', storeId: 'S', deviceId: 'A', createdAt: 5 };
+      const rec = {
+        tokenHash: 't1',
+        storeId: 'S',
+        deviceId: 'A',
+        role: 'manager' as const,
+        createdAt: 5,
+      };
       await repo.saveToken(rec);
       await repo.saveToken({ ...rec, tokenHash: 't2', deviceId: 'B' });
       await repo.saveToken({ ...rec, tokenHash: 't3', storeId: 'T' });

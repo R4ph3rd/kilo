@@ -1,5 +1,12 @@
-import { encodePinned, POS_PINNED_KEY, type DiscountSpec, type TicketDraft } from '@kilo/core';
 import {
+  encodePinned,
+  POS_PINNED_KEY,
+  presetToDiscount,
+  type DiscountSpec,
+  type TicketDraft,
+} from '@kilo/core';
+import {
+  ActionFeedback,
   Banner,
   Button,
   CategoryTabs,
@@ -7,16 +14,16 @@ import {
   DiscountDialog,
   EmptyState,
   HeldTicketList,
+  IconButton,
   Inline,
   Panel,
+  Grid,
   ProductTile,
-  QuantityStepper,
   SearchField,
   SegmentedControl,
   Stack,
   TicketPanel,
   Toast,
-  Toggle,
   eur,
   formatGrams,
   parseCents,
@@ -82,7 +89,6 @@ export function SaleScreen() {
   const [mode, setMode] = useState<'catalogue' | 'free'>('catalogue');
   const [category, setCategory] = useState(ALL);
   const [search, setSearch] = useState('');
-  const [qty, setQty] = useState(1);
   const [weighId, setWeighId] = useState<string | null>(null);
   const [outOfStock, setOutOfStock] = useState<{ name: string; run: () => void } | null>(null);
   const [paying, setPaying] = useState(false);
@@ -90,6 +96,11 @@ export function SaleScreen() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [toast, setToast] = useState<string | null>(() => print.takeNotice());
+  // Confirmation of a user action (sale, hold, abandon): shown next to the controls, then gone.
+  const [feedback, setFeedback] = useState<{ message: string; key: number } | null>(null);
+  const confirmed = (message: string) => setFeedback((f) => ({ message, key: (f?.key ?? 0) + 1 }));
+  const trialStore = useKiloQuery(async (k) => k.queries.isTrialStore()) ?? false;
+  const presets = useKiloQuery(async (k) => k.queries.discountPresets());
   const [pinEdit, setPinEdit] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [abandonOpen, setAbandonOpen] = useState(false);
@@ -97,7 +108,7 @@ export function SaleScreen() {
   const [selectedLine, setSelectedLine] = useState<string | null>(null);
   const [discount, setDiscount] = useState<DiscountStep>(null);
   const [tick, setTick] = useState(0);
-  const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, tick]);
+  const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, feedback?.key, tick]);
 
   useEffect(() => {
     if (!toast) return;
@@ -251,15 +262,14 @@ export function SaleScreen() {
             addLine(d, {
               kind: 'unit',
               productId,
-              quantityMilli: qty * 1000,
+              quantityMilli: 1000,
               snapshotId: item.price!.id,
             }),
           );
-          setQty(1);
         }
       });
     },
-    [tryAdd, byId, qty],
+    [tryAdd, byId],
   );
 
   const onScan = useCallback(
@@ -323,6 +333,7 @@ export function SaleScreen() {
         kind: 'weight',
         productId: item.product.id,
         grossGrams: w.grossGrams,
+        ...(w.manual ? { weightSource: 'manual' as const } : {}),
         snapshotId: item.price!.id,
         ...(w.containerId ? { containerId: w.containerId } : {}),
         ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
@@ -368,7 +379,7 @@ export function SaleScreen() {
       const profile = storeProfile(data?.settings ?? {});
       if (printReceipt && profile.name === '') {
         setNotice({ tone: 'danger', text: t('error.store_not_configured') });
-        setToast(message);
+        confirmed(message);
       } else if (printReceipt) {
         const doc = await withReceiptExtras(
           kilo,
@@ -381,12 +392,12 @@ export function SaleScreen() {
             setNotice({ tone: 'warning', text: t('pos.print.unavailable') });
             void reportError('print', 'ticket printer unavailable');
           }
-          setToast(message);
+          confirmed(message);
         } else {
           print.printTicket(doc, message);
-          setToast(message);
+          confirmed(message);
         }
-      } else setToast(message);
+      } else confirmed(message);
     } catch (e) {
       fail(e);
     } finally {
@@ -397,7 +408,7 @@ export function SaleScreen() {
   const hold = async () => {
     await enqueue(() => drafts.hold(draft));
     resetTicket();
-    setToast(t('pos.hold.done'));
+    confirmed(t('pos.hold.done'));
   };
   const resume = async (id: string) => {
     const d = await drafts.resume(id);
@@ -412,7 +423,7 @@ export function SaleScreen() {
       await kilo.abandonTicket(draft, 'abandoned');
       resetTicket();
       setAbandonOpen(false);
-      setToast(t('pos.abandon.done'));
+      confirmed(t('pos.abandon.done'));
     } catch (e) {
       setAbandonOpen(false);
       fail(e);
@@ -461,9 +472,11 @@ export function SaleScreen() {
       fail(e);
     }
   };
-  const applyDiscount = () => {
+  const applyDiscount = (chosen?: { id: string }) => {
     if (!discount) return;
-    const spec = discountSpec(discount);
+    // A preset still in force carries its label onto the ticket (frozen with the sale).
+    const preset = chosen ? presets?.find((p) => p.id === chosen.id) : undefined;
+    const spec = preset ? presetToDiscount(preset) : discountSpec(discount);
     setDraft((d) =>
       discount.scope === 'ticket'
         ? setTicketDiscount(d, spec)
@@ -509,6 +522,7 @@ export function SaleScreen() {
         i.product.kind === 'bulk' ? 'bulk' : i.product.kind === 'produce' ? 'produce' : 'dry'
       }
       stock={i.stockState}
+      fluid
       {...(reason ? { reason } : {})}
       pinned={isPinned}
       selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
@@ -539,15 +553,25 @@ export function SaleScreen() {
       detail = `${fmtQty(l.quantityMilli, 'piece')} × ${eur(pl.unitPriceMicros ?? 0)}`;
     } else if (l.kind === 'free') detail = t('pos.line.free');
     else if (l.kind === 'label_price') detail = t('pos.line.labelPrice');
+    const manual = l.kind === 'weight' && l.weightSource === 'manual';
+    const markers = [
+      ...(manual ? [t('pos.line.manualWeight')] : []),
+      ...(p?.stockCheck ? [t('pos.line.stockCheck')] : []),
+      ...(p?.labelOutdated ? [t('pos.line.labelOutdated')] : []),
+    ];
+    let quantity: string | undefined;
+    if (pl && (l.kind === 'weight' || l.kind === 'label_weight'))
+      quantity = `${formatGrams(pl.netGrams ?? 0)} kg`;
+    else if (l.kind === 'unit') quantity = `×${fmtQty(l.quantityMilli, 'piece').split(' ')[0]}`;
     return {
       id: String(i),
       name: p?.name ?? '',
       detail,
+      ...(quantity ? { quantity } : {}),
       total: pl?.totalMicros ?? 0,
       voided: p?.cancelled ?? false,
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
-      ...(p?.stockCheck ? { marker: t('pos.line.stockCheck') } : {}),
-      ...(p?.labelOutdated ? { marker: t('pos.line.labelOutdated') } : {}),
+      ...(markers.length > 0 ? { marker: markers.join(' · ') } : {}),
       ...extra,
       actions: (
         <>
@@ -604,8 +628,17 @@ export function SaleScreen() {
     <Stack gap={4}>
       {aside ? createPortal(ticket, aside) : ticket}
       {toast && <Toast>{toast}</Toast>}
+      <ActionFeedback
+        message={feedback?.message}
+        triggerKey={feedback?.key}
+        onDismiss={() => setFeedback(null)}
+        data-testid="sale-feedback"
+      />
       {notice && <Banner tone={notice.tone} title={notice.text} />}
       {preview.lines.some((l) => l.labelOutdated) && <Provisional id="f11" compact />}
+      {draft.lines.some((l) => l.kind === 'weight' && l.weightSource === 'manual') && (
+        <Provisional id="m72" compact />
+      )}
       {saveError && (
         <Banner tone="warning" title={t('pos.open.unprotected', { reason: saveError })} />
       )}
@@ -676,50 +709,58 @@ export function SaleScreen() {
                   containers={data.containers}
                   onAdd={addWeight}
                   onClose={() => setWeighId(null)}
+                  trial={trialStore}
                 />
               )}
               <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
                 {dynamic.length === 0 ? (
                   <small className="caption">{t('pos.zone.dynamic.empty')}</small>
                 ) : (
-                  <Inline>
+                  <Grid min="size-tile-w" gap={3}>
                     {dynamic.map(({ g, item }) =>
                       tile(item, pinnedIds.includes(g.productId), g.reason),
                     )}
-                  </Inline>
+                  </Grid>
                 )}
               </Panel>
               <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
                 <Stack gap={3}>
-                  {isManager && (
-                    <Toggle label={t('pos.pin.edit')} checked={pinEdit} onChange={setPinEdit} />
-                  )}
                   {pinned.length === 0 ? (
                     <small className="caption">{t('pos.pin.empty')}</small>
                   ) : (
-                    <Inline>{pinned.map((i) => tile(i, true))}</Inline>
+                    <Grid min="size-tile-w" gap={3}>
+                      {pinned.map((i) => tile(i, true))}
+                    </Grid>
                   )}
                 </Stack>
               </Panel>
-              <Panel
-                title={t('pos.zone.catalogue')}
-                data-testid={`catalogue-${layoutKind(data)}-labels`}
-              >
+              <Panel data-testid={`catalogue-${layoutKind(data)}-labels`}>
                 <Stack gap={3}>
+                  <Inline justify="between" align="center" wrap={false}>
+                    <h3 className="heading">{t('pos.zone.catalogue')}</h3>
+                    {isManager && (
+                      <IconButton
+                        icon="settings"
+                        label={t('pos.pin.edit')}
+                        variant={pinEdit ? 'primary' : 'ghost'}
+                        aria-pressed={pinEdit}
+                        data-testid="pin-edit"
+                        onClick={() => setPinEdit((v) => !v)}
+                      />
+                    )}
+                  </Inline>
                   <CategoryTabs
                     categories={[t('pos.category.all'), ...data.categories]}
                     active={category === ALL ? t('pos.category.all') : category}
                     onSelect={(c) => setCategory(c === t('pos.category.all') ? ALL : c)}
                   />
-                  <Inline align="end" gap={4}>
-                    <SearchField
-                      placeholder={t('pos.search')}
-                      aria-label={t('pos.search')}
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                    <QuantityStepper label={t('pos.qty')} value={qty} min={1} onChange={setQty} />
-                  </Inline>
+                  <SearchField
+                    fullWidth
+                    placeholder={t('pos.search')}
+                    aria-label={t('pos.search')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
                   {unpriced > 0 && (
                     <Banner tone="info" title={t('pos.unpriced', { count: unpriced })} />
                   )}
@@ -728,9 +769,9 @@ export function SaleScreen() {
                       {t('pos.catalogue.empty.body')}
                     </EmptyState>
                   ) : (
-                    <Inline data-testid="catalogue-grid">
+                    <Grid min="size-tile-w" gap={3} data-testid="catalogue-grid">
                       {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
-                    </Inline>
+                    </Grid>
                   )}
                 </Stack>
               </Panel>
@@ -767,9 +808,10 @@ export function SaleScreen() {
       {heldOpen && (
         <Dialog
           title={t('pos.held.title')}
+          info
           confirmLabel={t('pos.held.close')}
+          closeLabel={t('pos.held.close')}
           onCancel={() => setHeldOpen(false)}
-          onConfirm={() => setHeldOpen(false)}
         >
           <HeldTicketList
             tickets={(held ?? []).map((h, i) => ({
@@ -800,15 +842,29 @@ export function SaleScreen() {
         <DiscountDialog
           mode={discount.mode}
           value={discount.value}
-          onModeChange={(m) => setDiscount({ ...discount, mode: m, value: '' })}
-          onValueChange={(v) => setDiscount({ ...discount, value: v })}
+          presets={(presets ?? []).map((p) => ({
+            id: p.id,
+            label: p.label,
+            mode: p.mode,
+            value: presetEntry(p.mode === 'percent' ? p.value : p.value / 10_000),
+          }))}
+          onModeChange={(m) => setDiscount((d) => d && { ...d, mode: m, value: '' })}
+          onValueChange={(v) => setDiscount((d) => d && { ...d, value: v })}
           {...discountView}
-          onConfirm={applyDiscount}
+          onConfirm={(p) => applyDiscount(p)}
           onCancel={() => setDiscount(null)}
         />
       )}
     </Stack>
   );
+}
+
+/** Numpad entry of an amount in whole cents (5000 gives « 50 », 1250 gives « 12,5 »). */
+function presetEntry(cents: number): string {
+  const whole = Math.floor(cents / 100);
+  const frac = cents % 100;
+  if (frac === 0) return String(whole);
+  return `${whole},${String(frac).padStart(2, '0').replace(/0$/, '')}`;
 }
 
 const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

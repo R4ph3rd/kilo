@@ -30,7 +30,7 @@ describe('Caisse dynamique settings', () => {
     const store = makeStore();
     const kilo = seedKilo(store);
     const user = userEvent.setup();
-    renderApp(store, 'settings');
+    renderApp(store, 'management');
     expect(await fieldOf(t('settings.dyn.weights.pop'))).toHaveValue('50');
     await user.clear(await fieldOf(t('settings.dyn.zoneSize')));
     await user.type(await fieldOf(t('settings.dyn.zoneSize')), '14');
@@ -50,7 +50,7 @@ describe('Caisse dynamique settings', () => {
     const store = makeStore();
     const kilo = seedKilo(store);
     const user = userEvent.setup();
-    renderApp(store, 'settings');
+    renderApp(store, 'management');
     await user.clear(await fieldOf(t('settings.dyn.zoneSize')));
     await user.type(await fieldOf(t('settings.dyn.zoneSize')), '30');
     await user.clear(await fieldOf(t('settings.dyn.clearance.fresh')));
@@ -65,7 +65,7 @@ describe('Caisse dynamique settings', () => {
     const store = makeStore();
     const kilo = seedKilo(store);
     const user = userEvent.setup();
-    renderApp(store, 'settings');
+    renderApp(store, 'management');
     await screen.findByLabelText(t('settings.dyn.weights.pop'));
     expect(screen.queryByText(t('settings.dyn.weights.warn'))).toBeNull();
     await user.clear(await fieldOf(t('settings.dyn.weights.pop')));
@@ -77,7 +77,7 @@ describe('Caisse dynamique settings', () => {
   });
 
   it('warns when every weight is zero', async () => {
-    renderApp(makeStore(), 'settings');
+    renderApp(makeStore(), 'management');
     for (const k of ['pop', 'arr', 'clr'] as const) {
       fireEvent.change(await fieldOf(t(`settings.dyn.weights.${k}`)), { target: { value: '0' } });
     }
@@ -89,7 +89,7 @@ describe('Caisse dynamique settings', () => {
     const kilo = managerKilo(store);
     await kilo.saveDynamicParams({ ...DEFAULT_DYNAMIC_PARAMS, zoneSize: 13 });
     const user = userEvent.setup();
-    renderApp(store, 'settings');
+    renderApp(store, 'management');
     expect(await fieldOf(t('settings.dyn.zoneSize'))).toHaveValue('13');
     await user.click(screen.getByRole('button', { name: t('settings.dyn.reset') }));
     const dialog = within(await screen.findByRole('dialog'));
@@ -99,7 +99,7 @@ describe('Caisse dynamique settings', () => {
   });
 
   it('does not render for a cashier', async () => {
-    renderApp(makeStore(), 'settings', undefined, { id: 'u-c', name: 'Awa', role: 'cashier' });
+    renderApp(makeStore(), 'management', undefined, { id: 'u-c', name: 'Awa', role: 'cashier' });
     await screen.findByRole('heading', { name: t('auth.denied.title') });
     expect(screen.queryByText(t('settings.dyn.title'))).toBeNull();
   });
@@ -112,7 +112,11 @@ describe('Seuil de stock bas', () => {
     await seedDelivered(kilo);
     const user = userEvent.setup();
     renderApp(store, 'stock');
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     let dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(t('product.lowStock')), '3');
     await user.click(dialog.getByRole('button', { name: t('product.lowStock.confirm') }));
@@ -121,7 +125,11 @@ describe('Seuil de stock bas', () => {
     // Piece product: units become milli-units.
     expect((await kilo.state()).products.get(p!.productId)?.lowStockThreshold).toBe(3000);
 
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     dialog = within(screen.getByRole('dialog'));
     const input = dialog.getByLabelText(t('product.lowStock'));
     expect(input).toHaveValue('3');
@@ -136,7 +144,11 @@ describe('Seuil de stock bas', () => {
     await seedDelivered(seedKilo(store));
     const user = userEvent.setup();
     renderApp(store, 'stock');
-    await user.click(await screen.findByRole('button', { name: t('product.lowStock') }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: t('stock.settings.open', { product: 'Lentilles vertes 500 g' }),
+      }),
+    );
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(t('product.lowStock')), 'abc');
     await user.click(dialog.getByRole('button', { name: t('product.lowStock.confirm') }));

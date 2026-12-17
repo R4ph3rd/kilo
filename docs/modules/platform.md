@@ -106,3 +106,22 @@ Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it
 - 100.64/10 (carrier-grade NAT, also used by Tailscale) is refused over http: it is shared across ISP customers, so it is not a private network. Use https there.
 - The bearer token travels in clear on the LAN: accepted risk until TLS on the store server is decided.
 - Setup banner (K-PLT-091): prints `http://localhost:<port>` first (this computer), then only the addresses for which `isLanHost` is true, each as `http://<address>:<port>` on its own line, private ranges first (192.168, 10, 172.16/12, others, link-local), and a line telling other tills to use the store-network address. Any other non-internal address (CGNAT / Tailscale 100.64/10, public) is listed apart as `<address> (https requis)` under a line saying plain http is refused, never as a usable http URL. No LAN line when no address is a LAN host. `isLanHost` now lives in `@kilo/core` (`packages/core/src/network/lan-host.ts`, pure); `@kilo/db` re-exports it.
+
+### Launcher mode (K-PLT-100)
+
+`node dist/main.js --launcher` (or `KILO_LAUNCHER=1`) behaves as usual and also prints, on stdout, one JSON object per line prefixed by `KILO_LAUNCHER ` (`apps/server/src/launcher.ts`), for the desktop launcher (K-PLT-101):
+
+- `{"type":"status","version","state":"setup"|"running","port","localUrl","lanUrls":[…],"otherAddresses":[…],"setupToken":string|null,"configPath"}` at start, and again when the state changes (guided install done: `running`, `setupToken` null; `SetupController.markConfigured()` fires `onStateChange`). `lanUrls` are `http://<ip>:<port>` for store-LAN addresses (`isLanHost`), `otherAddresses` the remaining IPv4 addresses (https required). Identical consecutive lines are not repeated.
+- `{"type":"error","message","code"}` on a fatal start error (`EADDRINUSE`, unreadable config…), then exit code 1.
+
+- Stop channel (K-PLT-110, R2-F1): the launcher asks for a graceful stop by writing a `stop` line on the server's stdin (no signal, same on Windows and macOS). The server then closes Fastify and the database pool and exits 0. End of stdin (launcher gone) also stops it, but only when stdin was a pipe (FIFO or socket pair) open at start (`isControlPipe`). With `/dev/null`, a TTY, a file or a closed stdin (service manager, container), EOF is ignored and the server keeps running; one line `launcher: stdin is not a pipe, no stdin stop channel` is logged at start. Before a stdin-triggered exit one plain log line (no `KILO_LAUNCHER ` prefix, the status protocol and its states are unchanged) gives the reason: `launcher: stop requested on stdin, stopping` or `launcher: stdin closed, stopping`. The launcher waits a grace period (5 s) after `stop` and kills the process if it has not exited.
+
+In launcher mode the human banner and the token are not printed in plain text. Config location: `KILO_CONFIG` if set. Tests: `launcher.test.ts` (pure, state change) and `package.test.ts` (packaged server with `--launcher`, busy port).
+
+## Mobile setup QR (K-PLT-094, provisional, checklist M7-1)
+
+- Device tokens and pairing codes carry a `role` (`manager`, `register`, `mobile`; migration 0006, legacy rows are `manager`). Admin `POST /admin/pairing-codes` accepts an optional `role` (default `manager`).
+- `POST /v1/stores/:storeId/mobile-pairing-codes` (device bearer token, role `manager` only; static `KILO_DEVICE_TOKENS` entries, register and mobile devices get 403) returns `{ code, storeId, role: 'mobile', expiresAt }`. Single use, lifetime 5 minutes (`mobilePairingTtlMs`), device id `mobile-<uuid>`. The mobile app exchanges it on `POST /pair` and gets a `mobile` token.
+- `@kilo/core` `encodeSetupPayload` / `parseSetupPayload`: `kilo-setup:1?url=<server url>&code=<code>&store=<store id>`, URL under the pairing rule (https, or http on the LAN, no credentials). No long-lived token inside.
+- K-PLT-105: `POST /pair` body `{ code, deviceId? }`, answer `{ storeId, deviceId, token, role }`. For a `mobile` code, `deviceId` (a `mobile-…` id, e.g. kept by the phone after « Se déconnecter ») is reused when that device has an active (non-revoked) mobile token in the same store: the answer carries the same `deviceId`, all its previous tokens are revoked. Otherwise (unknown, other store, manager/register id, malformed) it is ignored and a fresh `mobile-<uuid>` is issued. `pairDevice(url, code, fetch?, previousDeviceId?)` in `@kilo/db` returns `role` (`manager` when a legacy server omits it).
+- Backups made before 0006 restore with role `manager`.

@@ -26,3 +26,10 @@ kilo-*.jsonl
 
 # Packaged server output (K-PLT-072, K-PLT-074)
 apps/server/release/
+
+# Kilo Serveur launcher (K-PLT-101): CI fills the resources, only the placeholders are tracked
+apps/server-launcher/src-tauri/target/
+apps/server-launcher/src-tauri/gen/
+apps/server-launcher/src-tauri/resources/server/*
+apps/server-launcher/src-tauri/resources/node/*
+!apps/server-launcher/src-tauri/resources/*/PLACEHOLDER.txt

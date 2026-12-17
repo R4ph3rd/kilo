@@ -35,6 +35,10 @@ import {
   type SupplierProduct,
   STORE_SETTING_KEYS,
   POS_DYNAMIC_PARAMS_KEY,
+  POS_DISCOUNT_PRESETS_KEY,
+  discountPresetProblems,
+  encodeDiscountPresets,
+  type DiscountPreset,
   validateDynamicParams,
   type DynamicParams,
   type EventOf,
@@ -690,6 +694,24 @@ export function createKilo(config: KiloConfig) {
         if (s.settings.get(POS_DYNAMIC_PARAMS_KEY) === value) return;
         await emit([
           { type: 'settings.changed', actor, payload: { key: POS_DYNAMIC_PARAMS_KEY, value } },
+        ]);
+      });
+    },
+
+    /**
+     * Manager only. Replaces the store's discount presets (`pos.discountPresets`, JSON string),
+     * through `settings.changed` (append-only, journaled). Invalid lists are refused with
+     * `invalid_input` and the problems in the message. An empty list removes every preset.
+     */
+    saveDiscountPresets(presets: DiscountPreset[]): Promise<void> {
+      return command(async (s) => {
+        needSettings(s, settingAction(POS_DISCOUNT_PRESETS_KEY));
+        const problems = discountPresetProblems(presets);
+        if (problems.length > 0) bad(`invalid discount presets: ${problems.join('; ')}`);
+        const value = encodeDiscountPresets(presets);
+        if (s.settings.get(POS_DISCOUNT_PRESETS_KEY) === value) return;
+        await emit([
+          { type: 'settings.changed', actor, payload: { key: POS_DISCOUNT_PRESETS_KEY, value } },
         ]);
       });
     },

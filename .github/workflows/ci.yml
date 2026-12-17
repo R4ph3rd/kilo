@@ -169,6 +169,43 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
+  # Kilo Serveur launcher (K-PLT-103), Windows only, as a check: the release workflow builds the
+  # shipped launchers itself (so not with force_builds).
+  build-launcher-windows:
+    if: "!inputs.force_builds && ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch')"
+    needs: [checks, e2e]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/server-launcher/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kilo/server package
+      - name: Prepare resources (bundled Node + server)
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$(ls -d apps/server/release/kilo-server-*)"
+          node scripts/prepare-launcher-resources.mjs --server "$server" --platform win-x64 --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
+      - name: Smoke test the bundled pair
+        shell: bash
+        run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 30
+      - run: pnpm --filter @kilo/server-launcher tauri build --bundles msi,nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kilo-launcher-windows-ci
+          path: |
+            apps/server-launcher/src-tauri/target/release/bundle/msi/*.msi
+            apps/server-launcher/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
   build-android:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
     needs: [checks, e2e]
@@ -207,6 +244,15 @@ jobs:
         run: |
           if [ ! -d android ]; then pnpm exec cap add android; fi
           pnpm exec cap sync android
+          # Camera permission for the QR scan (K-PLT-098). Idempotent: added once, before <application>.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application|' "$MANIFEST"
+          fi
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            echo "::error::android.permission.CAMERA missing from $MANIFEST"
+            exit 1
+          fi
       - name: Assemble debug APK
         working-directory: apps/desktop/android
         run: ./gradlew assembleDebug
@@ -246,6 +292,15 @@ jobs:
           ATS=$(/usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$PLIST")
           if [ "$ATS" != "true" ]; then
             echo "::error::NSAllowsArbitraryLoads is '$ATS' in $PLIST, expected true"
+            exit 1
+          fi
+          # Camera usage string for the QR scan (K-PLT-098). Idempotent Set-or-Add, then Print and check.
+          CAM_TEXT='Kilo utilise l'"'"'appareil photo pour scanner les codes de configuration et les produits reçus.'
+          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription \"$CAM_TEXT\"" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string \"$CAM_TEXT\"" "$PLIST"
+          CAM=$(/usr/libexec/PlistBuddy -c "Print :NSCameraUsageDescription" "$PLIST")
+          if [ "$CAM" != "$CAM_TEXT" ]; then
+            echo "::error::NSCameraUsageDescription is '$CAM' in $PLIST, expected '$CAM_TEXT'"
             exit 1
           fi
       - name: Build for simulator

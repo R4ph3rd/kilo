@@ -58,6 +58,7 @@ async function render0() {
   window.location.hash = '#/prices';
   render(<App store={store} clock={CLOCK} initialUser={MANAGER} />);
   const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: t('pricing.tab.calc') }));
   await user.type(await screen.findByLabelText(t('pricing.calc.parcel')), '14,40');
   await user.type(screen.getByLabelText(/Quantité nette/), '6');
   await user.click(await screen.findByRole('button', { name: /Valider ce prix/ }));
@@ -106,6 +107,10 @@ describe('Prix: calculator and the engine floor', () => {
     render(<App store={store} clock={CLOCK} initialUser={MANAGER} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
+    await user.click(
+      await screen.findByRole('button', { name: /Modifier le prix de « Tomates grappe »/ }),
+    );
+    await user.clear(await screen.findByLabelText(/Prix TTC/));
     await user.type(await screen.findByLabelText(/Prix TTC/), '1');
     await user.click(
       screen.getByRole('button', { name: t('pos.prices.save', { amount: eur(1_000_000) }) }),

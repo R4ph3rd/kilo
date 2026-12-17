@@ -205,10 +205,7 @@ describe('Prix, réglages synchronisés', () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
-    await user.selectOptions(
-      await screen.findByLabelText(t('pos.prices.product')),
-      rig.seed.tomates,
-    );
+    await user.click(await screen.findByRole('cell', { name: 'Tomates grappe' }));
     await user.type(await screen.findByLabelText(/Code article/), '12345');
     await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
     await screen.findByText(t('pos.labels.saved'));
@@ -230,10 +227,7 @@ describe('Prix, réglages synchronisés', () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
-    await user.selectOptions(
-      await screen.findByLabelText(t('pos.prices.product')),
-      rig.seed.tomates,
-    );
+    await user.click(await screen.findByRole('cell', { name: 'Tomates grappe' }));
     await user.type(await screen.findByLabelText(/Seuil de stock bas/), '20');
     await user.click(screen.getByRole('button', { name: t('pos.lowStock.save') }));
     await screen.findByText(t('pos.lowStock.saved'));
@@ -247,10 +241,11 @@ describe('Prix', () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
-    await user.selectOptions(
-      await screen.findByLabelText(t('pos.prices.product')),
-      rig.seed.lentilles,
+    await user.click(await screen.findByRole('cell', { name: 'Lentilles vertes 500 g' }));
+    await user.click(
+      screen.getByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
     );
+    await user.clear(screen.getByLabelText(/Prix TTC/));
     await user.type(screen.getByLabelText(/Prix TTC/), '3,10');
     await user.click(screen.getByRole('button', { name: /Enregistrer 3,10/ }));
     await screen.findByText(/Prix de « Lentilles vertes 500 g » enregistré/);
@@ -297,5 +292,65 @@ describe('Réglages, mentions légales', () => {
     expect(s['store.vatNumber']).toBe('FR12123456789');
     expect(s['store.receiptFooter']).toBe('Merci');
     await waitFor(() => expect(screen.queryByText(/Mentions manquantes sur le ticket/)).toBeNull());
+  });
+});
+
+describe('Prix: edition dans le tableau', () => {
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderPos(rig, 'prices');
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
+  };
+
+  it('has no product dropdown nor standalone price field', async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ });
+    expect(screen.queryByLabelText(t('pos.prices.product'))).toBeNull();
+    expect(screen.queryByLabelText(/Prix TTC/)).toBeNull();
+  });
+
+  it('filters the rows with the search bar', async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await screen.findByRole('cell', { name: 'Tomates grappe' });
+    await user.type(screen.getByRole('searchbox', { name: t('pos.prices.search') }), 'lentilles');
+    expect(screen.queryByRole('cell', { name: 'Tomates grappe' })).toBeNull();
+    expect(screen.getByRole('cell', { name: 'Lentilles vertes 500 g' })).toBeInTheDocument();
+    await user.clear(screen.getByRole('searchbox', { name: t('pos.prices.search') }));
+    await user.type(screen.getByRole('searchbox', { name: t('pos.prices.search') }), 'zzz');
+    expect(screen.getByText(t('pos.prices.noMatch'))).toBeInTheDocument();
+  });
+
+  it('saves on Enter with an ActionFeedback in the edited cell, keeping the old price in history', async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await user.click(
+      await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
+    );
+    await user.clear(screen.getByLabelText(/Prix TTC/));
+    await user.clear(screen.getByLabelText(/Prix TTC/));
+    await user.type(screen.getByLabelText(/Prix TTC/), '3,10{Enter}');
+    const msg = await screen.findByText(/Prix de « Lentilles vertes 500 g » enregistré/);
+    expect(
+      within(msg.closest('td')!).getByRole('button', {
+        name: /Modifier le prix de « Lentilles vertes 500 g »/,
+      }),
+    ).toBeInTheDocument();
+    expect(msg.closest('[role="status"]')).not.toBeNull();
+    expect((await rig.kilo.queries.priceOf(rig.seed.lentilles))!.priceTtcMicros).toBe(3_100_000);
+  });
+
+  it('cancels on Escape without writing', async () => {
+    const user = userEvent.setup();
+    await open(user);
+    const before = (await rig.kilo.queries.priceOf(rig.seed.lentilles))?.priceTtcMicros;
+    await user.click(
+      await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
+    );
+    await user.clear(screen.getByLabelText(/Prix TTC/));
+    await user.clear(screen.getByLabelText(/Prix TTC/));
+    await user.type(screen.getByLabelText(/Prix TTC/), '9,99{Escape}');
+    expect(screen.queryByLabelText(/Prix TTC/)).toBeNull();
+    expect((await rig.kilo.queries.priceOf(rig.seed.lentilles))?.priceTtcMicros).toBe(before);
   });
 });

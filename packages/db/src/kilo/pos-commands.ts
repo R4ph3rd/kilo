@@ -125,6 +125,11 @@ export function priceDraft(
   checkPayments = true,
 ): PricedDraft {
   if (!draft || !Array.isArray(draft.lines)) bad('draft.lines is required');
+  const checkLabel = (d: { label?: unknown } | null | undefined): void => {
+    if (d && d.label !== undefined && (typeof d.label !== 'string' || d.label.length > 40))
+      bad('discount label must be a string of at most 40 characters');
+  };
+  checkLabel(draft.discount);
   const cancelled = new Set(draft.cancelledLineIndexes ?? []);
   const snapshotFor = (productId: string, pinned: string | undefined): PriceSnapshot => {
     const snap = pinned ? state.snapshots.get(pinned) : state.currentSnapshot(productId, nowIso);
@@ -141,12 +146,14 @@ export function priceDraft(
   const priced: PricedLine[] = [];
   draft.lines.forEach((l, i) => {
     if (!l || typeof l !== 'object') bad(`line ${i} is invalid`);
+    checkLabel(l.discount);
     const disc = l.discount ? { discount: l.discount } : {};
     let input: LineInput;
     let snapshotId: string;
     let productId: string;
     let labelKg: { grams: number | null } | null = null;
     let labelEan: string | undefined;
+    let manualWeight = false;
     // Printed price in the print records of the scanned label, when it is found there.
     let printedPrice: number | null = null;
     let amountOnLabel: number | null = null;
@@ -175,6 +182,18 @@ export function priceDraft(
           if (!c) throw new KiloError('not_found', `container ${l.containerId}`);
           tare = c.container.tareGrams ?? 0;
         }
+        if (
+          l.weightSource !== undefined &&
+          l.weightSource !== 'scale' &&
+          l.weightSource !== 'manual'
+        )
+          bad(`line ${i}: invalid weightSource`);
+        if (l.weightSource === 'manual' && !state.trialStore)
+          throw new KiloError(
+            'manual_weight_refused',
+            `line ${i}: a weight typed by hand is only allowed in a trial store`,
+          );
+        manualWeight = l.weightSource === 'manual';
         input = {
           kind: 'weight',
           productId: p.id,
@@ -281,6 +300,7 @@ export function priceDraft(
     if (weighed) {
       line.grossGrams = pl.grossGrams as never;
       line.tareGrams = pl.tareGrams as never;
+      if (pl.kind === 'weight') line.weightSource = manualWeight ? 'manual' : 'scale';
     }
     if (pl.discountMicros > 0) line.discountMicros = pl.discountMicros;
     if (labelEan) {
@@ -311,6 +331,7 @@ export function priceDraft(
       scope: 'line',
       lineId: String(i),
       type: d.type,
+      ...(d.label ? { label: d.label } : {}),
       ...(d.type === 'percent' ? { bps: bps(d.bps) } : {}),
       amountMicros: pl.discountMicros,
     });
@@ -319,6 +340,7 @@ export function priceDraft(
     discounts.push({
       scope: 'ticket',
       type: draft.discount.type,
+      ...(draft.discount.label ? { label: draft.discount.label } : {}),
       ...(draft.discount.type === 'percent' ? { bps: bps(draft.discount.bps) } : {}),
       amountMicros: t.value.discountMicros,
     });

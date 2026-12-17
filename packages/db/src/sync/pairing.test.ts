@@ -15,11 +15,29 @@ describe('pairDevice', () => {
       seen = { url, ...(init.body === undefined ? {} : { body: init.body }) };
       return { status: 200, json: async () => ({ storeId: 's', deviceId: 'd', token: 't' }) };
     });
-    expect(id).toEqual({ storeId: 's', deviceId: 'd', token: 't' });
+    expect(id).toEqual({ storeId: 's', deviceId: 'd', token: 't', role: 'manager' });
     expect(seen).toEqual({
       url: 'https://kilo.example/pair',
       body: JSON.stringify({ code: 'ABCD2345' }),
     });
+  });
+
+  it('returns the server role and sends the previous mobile device id', async () => {
+    let body: string | undefined;
+    const id = await pairDevice(
+      'https://kilo.example',
+      'ABCD2345',
+      async (_url, init) => {
+        body = init.body;
+        return {
+          status: 200,
+          json: async () => ({ storeId: 's', deviceId: 'mobile-1', token: 't', role: 'mobile' }),
+        };
+      },
+      'mobile-1',
+    );
+    expect(id.role).toBe('mobile');
+    expect(body).toBe(JSON.stringify({ code: 'ABCD2345', deviceId: 'mobile-1' }));
   });
 
   it('maps refusals, network errors and malformed answers to TransportError', async () => {

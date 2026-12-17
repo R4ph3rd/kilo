@@ -49,9 +49,11 @@ import {
   loadSync,
   normalizePairingCode,
   idbIdentityStore,
+  loadMobileDeviceId,
   PAIRING_CODE_LENGTH,
   reconcileIdentity,
   saveIdentity,
+  saveMobileDeviceId,
   saveSync,
   type DeviceIdentity,
   type IdentityStore,
@@ -65,11 +67,13 @@ import {
 import { createNewSigner, loadOrCreateSigner, type KeyPairStore } from './signer';
 import { SOFTWARE_VERSION } from './version';
 import { publishTestHook } from './testHook';
+import { normalizeServerUrl } from './serverUrl';
 
 export type { DeviceIdentity, SyncSettings };
 
 /** Why a pairing attempt did not complete. */
-export type PairFailure = 'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign';
+export type PairFailure =
+  'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign' | 'storeMismatch';
 export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
 
 export interface SyncInfo {
@@ -137,7 +141,7 @@ export interface Services {
    * Exchanges a one-time pairing code for the device identity. Refuses (`foreign`) when the device
    * already holds events under another store or device id: nothing is re-labelled or deleted.
    */
-  pair: (url: string, code: string) => Promise<PairOutcome>;
+  pair: (url: string, code: string, expectedStoreId?: string) => Promise<PairOutcome>;
   /** Forgets the credentials. The identity and every event stay. */
   unpair: () => void;
   /** True when a valid server URL and a token are set (or a transport is injected). */
@@ -232,6 +236,7 @@ const SYNC_INTERVAL_MS = 15_000;
 
 /** A server URL the transport will accept (https, or http on localhost). Never throws. */
 function usableUrl(url: string): boolean {
+  if (normalizeServerUrl(url) === null) return false;
   try {
     assertSecureServerUrl(url);
     return true;
@@ -473,7 +478,11 @@ export function ServicesProvider({
     const transport =
       injectedTransport ??
       (paired && usableUrl(settings.url)
-        ? new HttpTransport(settings.url, settings.token, pairFetch)
+        ? new HttpTransport(
+            normalizeServerUrl(settings.url) ?? settings.url,
+            settings.token,
+            pairFetch,
+          )
         : NO_TRANSPORT);
     const engine = new SyncEngine({
       store: current,
@@ -508,24 +517,24 @@ export function ServicesProvider({
   ]);
 
   const pair = useCallback(
-    async (rawUrl: string, rawCode: string): Promise<PairOutcome> => {
-      const url = rawUrl.trim();
-      try {
-        new URL(url);
-      } catch {
-        return { ok: false, reason: 'badUrl' };
-      }
+    async (rawUrl: string, rawCode: string, expectedStoreId?: string): Promise<PairOutcome> => {
+      const url = normalizeServerUrl(rawUrl);
+      if (url === null) return { ok: false, reason: 'badUrl' };
       if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
       const code = normalizePairingCode(rawCode);
       if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
       let granted;
       try {
-        granted = await pairDevice(url, code, pairFetch);
+        granted = await pairDevice(url, code, pairFetch, loadMobileDeviceId() ?? undefined);
       } catch (e) {
         const status = e instanceof TransportError ? e.status : 0;
         if (status === 400) return { ok: false, reason: 'invalid' };
         if (status === 429) return { ok: false, reason: 'locked' };
         return { ok: false, reason: 'unreachable' };
+      }
+      // A setup QR names its store: another store's answer is refused before anything is stored.
+      if (expectedStoreId !== undefined && granted.storeId !== expectedStoreId) {
+        return { ok: false, reason: 'storeMismatch' };
       }
       // Never re-label: events written under another store or device id stay as they are.
       const events = current ? await current.all() : [];
@@ -537,8 +546,12 @@ export function ServicesProvider({
             e.deviceId !== granted.deviceId),
       );
       if (foreign) return { ok: false, reason: 'foreign' };
-      const next: SyncSettings = { url, ...granted };
-      const own = { storeId: granted.storeId, deviceId: granted.deviceId };
+      // Only the mobile role is kept locally (it limits the sections); other roles are as before.
+      const { role, ...base } = granted;
+      const roleField = role === 'mobile' ? { role } : {};
+      const next: SyncSettings = { url, ...base, ...roleField };
+      const own = { storeId: granted.storeId, deviceId: granted.deviceId, ...roleField };
+      if (granted.role === 'mobile') saveMobileDeviceId(granted.deviceId);
       saveSync(next);
       saveIdentity(own);
       await identityStoreRef.current?.save(own).catch(() => undefined);
@@ -637,7 +650,7 @@ export function ServicesProvider({
     () =>
       paired && usableUrl(settings.url)
         ? createArchiveClient({
-            url: settings.url,
+            url: normalizeServerUrl(settings.url) ?? settings.url,
             token: settings.token,
             storeId: settings.storeId,
             ...(archiveFetch ? { fetch: archiveFetch } : {}),

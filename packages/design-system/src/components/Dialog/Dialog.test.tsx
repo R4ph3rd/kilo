@@ -141,4 +141,32 @@ describe('Dialog', () => {
       expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-busy');
     });
   });
+
+  describe('info', () => {
+    it('renders a single focused close button and closes on click and Escape', async () => {
+      const onCancel = vi.fn();
+      const onConfirm = vi.fn();
+      render(
+        <Dialog info title="Détail du lot" onCancel={onCancel} onConfirm={onConfirm}>
+          Lot 123
+        </Dialog>,
+      );
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      const close = screen.getByRole('button', { name: 'Fermer' });
+      expect(close).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      await userEvent.click(close);
+      expect(onCancel).toHaveBeenCalledTimes(2);
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+    it('accepts a custom closeLabel', () => {
+      render(
+        <Dialog info inline title="T" closeLabel="Compris">
+          x
+        </Dialog>,
+      );
+      expect(screen.getByRole('button', { name: 'Compris' })).toBeInTheDocument();
+    });
+  });
 });

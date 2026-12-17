@@ -1,0 +1,1 @@
+Placeholder: CI copies node (node.exe on Windows) here (see apps/server-launcher/README.md).

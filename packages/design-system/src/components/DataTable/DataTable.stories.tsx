@@ -48,3 +48,20 @@ export const MoneyCells: Story = {
     ],
   },
 };
+
+/** With `onRow`, rows take focus (Tab), Enter and Space open them; `rowLabel` names each row. */
+export const KeyboardRows: Story = {
+  args: {
+    caption: 'Lots en stock',
+    columns: [
+      { key: 'p', label: 'Produit' },
+      { key: 'q', label: 'Restant', num: true },
+    ],
+    rows: [
+      { p: 'Yaourt fermier', q: '14 pots' },
+      { p: 'Lentilles vertes', q: '17,8 kg' },
+    ],
+    onRow: () => undefined,
+    rowLabel: (r) => `Ouvrir ${String(r.p)}`,
+  },
+};

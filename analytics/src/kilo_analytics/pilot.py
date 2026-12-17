@@ -25,10 +25,17 @@ from . import gs1
 from .pricing import compute_price
 from .ticket import draw_order, price_ticket, refund_ticket
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 1  # unchanged: K-ANA-009 only adds data on day 0 and the top-level key pending_price_reviews
 DEFAULT_SEED = 20261218
 SALE_DAYS = 28  # offsets -28 .. -1; offset -28 is a Monday
 FIRST_DAY = -SALE_DAYS
+# Load day (offset 0, K-ANA-009): no Z for that day, so « Clôture journalière » shows its tickets.
+TODAY = 0
+TODAY_TICKETS = {"bulk": 16, "greengrocer": 20}
+TODAY_WINDOW = ("07:40", "09:10")  # ticket times; refunds follow within 30 minutes
+TODAY_DELIVERY_TIME = "06:30:00"
+TODAY_REFUND_OLD_TIME = "07:45:00"
+PENDING_REVIEWS = {"bulk": 8, "greengrocer": 6}  # products with a purchase price rise left to validate
 OPENING_FLOAT = 150_000_000
 EURO = 1_000_000
 CENT = 10_000
@@ -307,6 +314,7 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
         prices.append({"day": FIRST_DAY, "time": "06:45:00", "product": p["ref"], "price_ttc_micros": cur_price[p["ref"]], "reason": "initial"})
 
     tnum = 0
+    tickets_of_day: dict[int, list[dict]] = {}
     sold_net: dict[str, int] = {r: 0 for r in refs}
 
     def stock(ref: str) -> int:
@@ -325,7 +333,8 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
             if x % 7 in wd_ds:
                 return max(n, 1)
 
-    for day in range(FIRST_DAY, 0):
+    pending_reviews: list[dict] = []
+    for day in range(FIRST_DAY, TODAY + 1):
         wd = day % 7
         # ---- expired lots written off the day after expiry
         for ref in refs:
@@ -335,23 +344,37 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
                     losses.append({"day": day, "time": "07:00:00", "lot_line": lref, "product": ref, "quantity": remaining[lref], "reason": "péremption"})
                     remaining[lref] = 0
         # ---- deliveries
-        if day == FIRST_DAY or wd in wd_ds:
-            horizon = 10 if day == FIRST_DAY else days_to_next_delivery(day) + 1
+        if day == TODAY:
+            # one early delivery of the products whose purchase price rose: the proposal stays open
+            candidates = [r for r in refs if r not in raisers]
+            weights_c = sorted(candidates, key=lambda r: (-weight[r], r))[:PENDING_REVIEWS[kind] * 3]
+            pend = set(rng.sample(weights_c, PENDING_REVIEWS[kind]))
+            pend_pct = {r: rng.choice([106, 109, 112, 115]) for r in sorted(pend)}
+        if day == FIRST_DAY or (day < TODAY and wd in wd_ds) or day == TODAY:
+            horizon = 10 if day == FIRST_DAY else days_to_next_delivery(day) + 1 if day < TODAY else 3
             per_sup: dict[str, list[dict]] = {}
             for p in products:
                 ref = p["ref"]
+                if day == TODAY and ref not in pend:
+                    continue
                 sp = sp_of[ref]
                 shelf_lo, shelf_hi = p["shelf_days"]
                 shelf = rng.randint(shelf_lo, shelf_hi)
                 cover = min(horizon, max(2, shelf - 2)) if p["dlc_kind"] == "DLC" else horizon + (4 if day != FIRST_DAY else 8)
                 need = lam[ref] * cover * 1.1 - stock(ref)
                 pack_units = pack_amount[ref] * 1000
-                if need < 0.35 * pack_units and not (day == FIRST_DAY and need > 0):
+                if need < 0.35 * pack_units and not (day == FIRST_DAY and need > 0) and day != TODAY:
                     continue
                 packs = max(1, math.ceil(need / pack_units))
                 if p["dlc_kind"] == "DLC" and packs * pack_units > lam[ref] * (shelf - 1) * 1.5 and packs > 1:
                     packs = max(1, int(lam[ref] * (shelf - 1) * 1.5 // pack_units))
-                if ref in raisers and day >= -14 and cur_price[ref] and not p.get("_raised"):
+                if day == TODAY:
+                    old_ttc = cur_price[ref]
+                    pack_price[ref] = pack_price[ref] * pend_pct[ref] // 100 // 10_000 * 10_000
+                    new_ttc = sale_price(p, pack_price[ref], pack_amount[ref], rules, store["step"])
+                    pending_reviews.append({"product": ref, "delivery_line": None, "cost_change_pct": pend_pct[ref] - 100,
+                                            "current_price_ttc_micros": old_ttc, "proposed_price_ttc_micros": new_ttc})
+                elif ref in raisers and day >= -14 and cur_price[ref] and not p.get("_raised"):
                     pack_price[ref] = pack_price[ref] * raisers[ref] // 100 // 10_000 * 10_000
                     p["_raised"] = True
                     new_price = sale_price(p, pack_price[ref], pack_amount[ref], rules, store["step"])
@@ -371,6 +394,8 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
                         "expiry_day": expiry_day, "expiry_kind": p["dlc_kind"] if expiry_day is not None else None,
                         "origin": p["default_origin"], "to_bin": False, "bin": None}
                 per_sup.setdefault(sp["supplier"], []).append(line)
+                if day == TODAY:
+                    pending_reviews[-1]["delivery_line"] = lref
                 lots[lref] = {"ref": lref, "product": ref, "expiry_day": expiry_day, "received_day": day, "id": lref,
                               "productId": ref, "openingQty": qty, "expiry": None if expiry_day is None else f"{expiry_day + 1000:04d}",
                               "receivedAt": _stamp(day, "06:30:00")}
@@ -382,19 +407,23 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
                     deliveries.append({"ref": f"bl-{day + 100:03d}-{sidx:02d}", "supplier": sup["ref"],
                                        "number": f"BL-{sidx:02d}-{day + 100:03d}", "day": day, "time": "06:30:00", "lines": per_sup[sup["ref"]]})
         # ---- sales
-        hours = store["hours"][wd]
+        hours = store["hours"][wd] if day < TODAY else TODAY_WINDOW  # load day: the weekday of day 0 is unknown
         if not hours:
             continue
-        o, c = _sec(hours[0]), _sec(hours[1]) - 600
-        n_tickets = max(5, round(store["tickets"] * store["weekday_factor"][wd] * (1 + rng.gauss(0, 0.06))))
         times = []
-        for _ in range(n_tickets):
-            if rng.random() < 0.5:
-                t = rng.gauss(o + (c - o) * 0.25, (c - o) * 0.12)
-            else:
-                t = rng.gauss(o + (c - o) * 0.78, (c - o) * 0.12)
-            times.append(int(min(max(t, o), c)))
-        times.sort()
+        if day == TODAY:
+            o, c = _sec(hours[0]), _sec(hours[1])
+            times = sorted(rng.randrange(o, c) for _ in range(TODAY_TICKETS[kind]))
+        else:
+            o, c = _sec(hours[0]), _sec(hours[1]) - 600
+            n_tickets = max(5, round(store["tickets"] * store["weekday_factor"][wd] * (1 + rng.gauss(0, 0.06))))
+            for _ in range(n_tickets):
+                if rng.random() < 0.5:
+                    t = rng.gauss(o + (c - o) * 0.25, (c - o) * 0.12)
+                else:
+                    t = rng.gauss(o + (c - o) * 0.78, (c - o) * 0.12)
+                times.append(int(min(max(t, o), c)))
+            times.sort()
         day_tickets: list[dict] = []
         cash_in = 0
         for t in times:
@@ -470,10 +499,13 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
             ticket["_priced"] = priced
             ticket["_engine"] = engine_lines
             day_tickets.append(ticket)
+            tickets_of_day.setdefault(day, []).append(ticket)
             cash_in += sum(p_["amount_micros"] for p_ in payments if p_["method"] == "cash") - change
         # ---- refunds: about 1.5 % of the day's tickets, an hour or more after the sale
         cash_out = 0
-        for tk in day_tickets:
+        if day == TODAY:
+            refunds.extend(_today_refunds(rng, tickets_of_day, refunds))
+        for tk in (day_tickets if day < TODAY else []):
             if rng.random() > 0.015:
                 continue
             idx = rng.randrange(len(tk["lines"]))
@@ -492,6 +524,8 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
                             "method": method, "lines": [{"line_index": idx, "quantity": q}], "expected_amount_micros": r["amountMicros"]})
             if method == "cash":
                 cash_out += r["amountMicros"]
+        if day == TODAY:
+            continue  # no Z on the load day: the daily close is left to the user
         closes.append({"day": day, "time": _hms(_sec(hours[1]) + 900), "opening_float_micros": OPENING_FLOAT,
                        "counted_cash_micros": OPENING_FLOAT + cash_in - cash_out})
     for t in sales:
@@ -533,7 +567,30 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
         "sales": sales,
         "refunds": refunds,
         "closes": closes,
+        "pending_price_reviews": pending_reviews,
     }
+
+
+def _today_refunds(rng: random.Random, tickets_of_day: dict[int, list[dict]], done: list[dict]) -> list[dict]:
+    """Two refunds dated on the load day: one of a ticket of the same morning (20 to 30 minutes
+    after the sale), one of a ticket from two days earlier (early in the morning)."""
+    already = {r["ticket"] for r in done}
+    out: list[dict] = []
+    plans = [(TODAY - 2, TODAY_REFUND_OLD_TIME), (TODAY, None)]
+    for src_day, fixed_time in plans:
+        pool = [t for t in tickets_of_day.get(src_day, []) if t["ref"] not in already and t["time"] < "09:00:00"] if src_day == TODAY \
+            else [t for t in tickets_of_day.get(src_day, []) if t["ref"] not in already]
+        tk = pool[rng.randrange(len(pool))]
+        idx = rng.randrange(len(tk["lines"]))
+        eng = tk["_engine"][idx]
+        sold = eng["quantityMilli"] if eng["kind"] == "unit" else eng["grossGrams"] - eng["tareGrams"]
+        r = refund_ticket({"lines": tk["_engine"]}, tk["_priced"]["paidLineTotalsMicros"], [], [{"lineIndex": idx, "quantity": sold}])
+        method = "cash" if any(p_["method"] == "cash" for p_ in tk["payments"]) else tk["payments"][0]["method"]
+        tm = fixed_time or _hms(_sec(tk["time"][:5]) + 1200 + rng.randrange(0, 600))
+        out.append({"ref": f"rf-{len(done) + len(out) + 1:03d}", "ticket": tk["ref"], "day": TODAY, "time": tm, "cashier": "manager",
+                    "method": method, "lines": [{"line_index": idx, "quantity": sold}], "expected_amount_micros": r["amountMicros"]})
+        already.add(tk["ref"])
+    return out
 
 
 def _payments(rng: random.Random, total: int) -> tuple[list[dict], int]:

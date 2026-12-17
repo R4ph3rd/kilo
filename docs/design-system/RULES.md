@@ -76,6 +76,11 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-I3** Weights displayed exactly as read from the scale (R-P5); the `Numpad` never edits one.
 - **R-I4** Every money prop of every component is an integer number of micro-euros (1 € = 1 000 000), never a float. Components format with `eur()` and do sums in integer micros or cents only: no `Math.round`, `parseFloat`, `toFixed` or float multiplication on money (enforced by `src/money-sources.test.ts`). Components that add amounts (`TicketPanel`, `PaymentPanel`) expect cent-aligned inputs and assert it in dev, so the displayed total equals the sum of the displayed lines. A barcode price and the printed price come from the same rounded integer. Weights stay strings.
 
+## N. Feedback
+
+- **R-N1** A success (or error) confirmation of a user action uses `ActionFeedback` placed next to or under the control that triggered it, and disappears by itself (about 2,5 s). The global `Toast` is for system events only (sync, print queue, background results), never for « enregistré » after a click.
+- **R-N2** A line count is written with its French singular: « 0 ligne », « 1 ligne », « N lignes ». Apps that format counts themselves follow the same rule.
+
 ## J. Maintaining the system (design-system-agent)
 
 - **R-M1** Every value in a component comes from a token. No magic numbers; legacy literals from the hand-off stay only where they reproduce its visual output.

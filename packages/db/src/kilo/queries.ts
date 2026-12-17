@@ -1,4 +1,7 @@
 import {
+  POS_DISCOUNT_PRESETS_KEY,
+  decodeDiscountPresets,
+  type DiscountPreset,
   priceLine,
   divRound,
   paidLineTotals,
@@ -613,6 +616,16 @@ export function createQueries(
     );
   }
 
+  /** Discount presets in force (defaults until the first save). */
+  function discountPresets(): DiscountPreset[] {
+    return decodeDiscountPresets(state.settings.get(POS_DISCOUNT_PRESETS_KEY));
+  }
+
+  /** True on a trial store: typed weights are accepted there only. */
+  function isTrialStore(): boolean {
+    return state.trialStore;
+  }
+
   /** Current settings as a plain key/value map (last write wins by event order). */
   function settings(): Record<string, SettingValue> {
     return Object.fromEntries(state.settings);
@@ -932,6 +945,8 @@ export function createQueries(
     needsNightlyRecompute,
     catalogue,
     settings,
+    discountPresets,
+    isTrialStore,
     settingsAt,
     saleSettings,
     storeSetup,

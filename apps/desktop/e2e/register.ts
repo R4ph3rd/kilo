@@ -137,10 +137,12 @@ async function addLine(
   switch (line.kind) {
     case 'unit': {
       const n = (line.quantityMilli as number) / 1000;
-      const stepper = page.getByRole('group', { name: 'Quantité', exact: true });
-      for (let i = 1; i < n; i++) await stepper.getByRole('button', { name: 'Augmenter' }).click();
-      await page.getByTestId(`tile-${line.productId}`).click();
-      await acceptOutOfStock(page, tally);
+      // No quantity selector any more: consecutive taps on the tile merge into one line.
+      for (let i = 0; i < n; i++) {
+        await page.getByTestId(`tile-${line.productId}`).click();
+        // A product out of stock is counted once per line, not once per tap.
+        await acceptOutOfStock(page, i === 0 ? tally : { ...tally });
+      }
       break;
     }
     case 'weight': {

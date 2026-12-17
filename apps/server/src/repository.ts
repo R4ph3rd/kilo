@@ -1,4 +1,4 @@
-import type { KiloEvent } from '@kilo/core';
+import type { DeviceRole, KiloEvent } from '@kilo/core';
 
 export interface StoredEvent {
   /** Global, strictly increasing position, used as the pull cursor. */
@@ -16,6 +16,8 @@ export interface PairingCodeRecord {
   storeId: string;
   deviceId: string;
   label?: string;
+  /** Defaults to `manager` when absent (legacy). */
+  role?: DeviceRole;
   /** Epoch milliseconds. */
   expiresAt: number;
 }
@@ -26,6 +28,7 @@ export interface TokenRecord {
   storeId: string;
   deviceId: string;
   label?: string;
+  role?: DeviceRole;
   createdAt: number;
 }
 
@@ -39,6 +42,8 @@ export interface DeviceRegistry {
   findToken(tokenHash: string): Promise<TokenRecord | undefined>;
   /** Revokes every token of the device (in one store when given). Returns how many were revoked. */
   revokeDevice(deviceId: string, now: number, storeId?: string): Promise<number>;
+  /** True when the device has at least one non-revoked token of that role in that store. */
+  hasActiveDevice(storeId: string, deviceId: string, role: DeviceRole): Promise<boolean>;
 }
 
 /** The server signing key pair, as JWK. The private part never leaves the server. */
@@ -139,6 +144,15 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       n++;
     }
     return n;
+  }
+
+  async hasActiveDevice(storeId: string, deviceId: string, role: DeviceRole): Promise<boolean> {
+    for (const rec of this.tokenRecords.values()) {
+      if (rec.storeId !== storeId || rec.deviceId !== deviceId) continue;
+      if ((rec.role ?? 'manager') !== role || this.revoked.has(rec.tokenHash)) continue;
+      return true;
+    }
+    return false;
   }
 
   private serverKey: ServerKeyRecord | undefined;
@@ -290,6 +304,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         store_id: c.storeId,
         device_id: c.deviceId,
         label: c.label ?? null,
+        role: c.role ?? 'manager',
         expires_at: c.expiresAt,
         consumed_at: null,
       })),
@@ -298,6 +313,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         store_id: t.storeId,
         device_id: t.deviceId,
         label: t.label ?? null,
+        role: t.role ?? 'manager',
         created_at: t.createdAt,
         revoked_at: this.revoked.has(t.tokenHash) ? t.createdAt : null,
       })),
@@ -354,6 +370,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         storeId: r.store_id as string,
         deviceId: r.device_id as string,
         ...(r.label === null ? {} : { label: r.label as string }),
+        role: (r.role ?? 'manager') as DeviceRole,
         expiresAt: r.expires_at as number,
       });
     }
@@ -364,6 +381,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         storeId: r.store_id as string,
         deviceId: r.device_id as string,
         ...(r.label === null ? {} : { label: r.label as string }),
+        role: (r.role ?? 'manager') as DeviceRole,
         createdAt: r.created_at as number,
       });
       if (r.revoked_at !== null) this.revoked.add(hash);

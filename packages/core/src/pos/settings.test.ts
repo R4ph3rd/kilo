@@ -54,3 +54,33 @@ describe('settings.changed and itemCode guards', () => {
     expect(ok(123)).toBeDefined();
   });
 });
+
+describe('discount presets', () => {
+  it('defaults until written, round-trips, and keeps an explicit empty list', async () => {
+    const m = await import('./discount-presets.js');
+    expect(m.decodeDiscountPresets(undefined).map((p) => [p.label, p.mode, p.value])).toEqual([
+      ['Anti-gaspi', 'percent', 5000],
+      ['Offre de la semaine', 'percent', 1000],
+    ]);
+    const list = [{ id: 'a', label: ' Fin de marché ', mode: 'amount' as const, value: 500_000 }];
+    expect(m.decodeDiscountPresets(m.encodeDiscountPresets(list))[0]!.label).toBe('Fin de marché');
+    expect(m.decodeDiscountPresets('[]')).toEqual([]);
+    expect(m.decodeDiscountPresets('garbage')).toHaveLength(2);
+  });
+  it('rejects invalid presets and carries the label on the discount', async () => {
+    const m = await import('./discount-presets.js');
+    const bad = [
+      { id: 'a', label: '', mode: 'percent', value: 10 },
+      { id: 'a', label: 'x', mode: 'percent', value: 10_001 },
+      { id: 'b', label: 'x', mode: 'amount', value: 5 },
+      { id: 'c', label: 'x', mode: 'other', value: 5 },
+    ];
+    expect(m.discountPresetProblems(bad).length).toBeGreaterThanOrEqual(4);
+    expect(() => m.encodeDiscountPresets(bad as never)).toThrow();
+    expect(m.presetToDiscount(m.DEFAULT_DISCOUNT_PRESETS[0]!)).toEqual({
+      type: 'percent',
+      bps: 5000,
+      label: 'Anti-gaspi',
+    });
+  });
+});

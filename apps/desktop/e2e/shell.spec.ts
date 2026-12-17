@@ -30,6 +30,12 @@ test('each nav item shows its section', async ({ page }) => {
   }
   await page.getByRole('navigation').getByRole('button', { name: 'Réglages' }).click();
   await expect(page.getByRole('button', { name: 'Ouvrir le design system' })).toBeVisible();
+  await expect(page.getByTestId('dynamic-settings')).toHaveCount(0);
+  // Gestion hosts the dynamic register settings and the discount presets.
+  await page.getByRole('navigation').getByRole('button', { name: 'Gestion' }).click();
+  await expect(page.getByTestId('dynamic-settings')).toBeVisible();
+  await expect(page.getByTestId('discount-presets')).toBeVisible();
+  await expect(page.getByText('Anti-gaspi')).toBeVisible();
 });
 
 test('storybook is served by the full web build', async ({ request }) => {

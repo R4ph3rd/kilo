@@ -7,6 +7,56 @@ Pour l'exploitation quotidienne, voir [runbook.md](runbook.md). Les points fisca
 sont dans [../plans/post-mvp-checklist.md](../plans/post-mvp-checklist.md). Ceux qui concernent l'installation
 (M5-2 et M5-3) sont signalés ici par **Décision provisoire**.
 
+## Installer le serveur avec Kilo Serveur (recommandé)
+
+Kilo Serveur est une application de bureau pour Windows et macOS. Elle lance le serveur du magasin sans ligne de
+commande : pas de terminal, pas de `pnpm`, pas de Node.js à installer. Elle contient son propre Node.js. PostgreSQL
+reste une installation séparée (étape 1).
+
+1. **Installer PostgreSQL** (14 ou plus récent ; testé avec la version 16) depuis
+   [postgresql.org/download](https://www.postgresql.org/download/). Noter le mot de passe du compte `postgres` choisi
+   pendant l'installation : il sert une seule fois, à l'installateur de Kilo.
+2. **Télécharger Kilo Serveur** sur la page des versions, **https://github.com/R4ph3rd/kilo/releases** (ouvrir la version
+   « Kilo 0.0.2 (pilote) ») :
+
+   | Système | Fichier à télécharger |
+   | --- | --- |
+   | Windows | `kilo-serveur-0.0.2-windows-setup.exe` (ou `kilo-serveur-0.0.2-windows.msi`) |
+   | macOS, Apple Silicon (M1 et plus récent) | `kilo-serveur-0.0.2-macos-arm64.dmg` |
+   | macOS, Intel | `kilo-serveur-0.0.2-macos-x64.dmg` |
+
+   Vérifier l'empreinte du fichier avec `SHA256SUMS`, comme indiqué dans la section « Installation manuelle (avancé) ».
+
+3. **Ouvrir le programme**, avec les avertissements prévus pour un programme non signé (**Décision provisoire, M6-1**) :
+   - **Windows** : SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquer sur « Informations
+     complémentaires », puis sur « Exécuter quand même ».
+   - **macOS** : ouvrir le fichier `.dmg`, glisser « Kilo Serveur » dans Applications. Puis, dans Applications, faire
+     un clic droit (ou Ctrl-clic) sur « Kilo Serveur » et choisir **Ouvrir**, puis confirmer.
+4. **Laisser la fenêtre de Kilo Serveur ouverte.** Le serveur démarre tout seul à l'ouverture de la fenêtre (le bouton
+   « Démarrer le serveur » ne sert qu'après un arrêt). La fenêtre affiche l'état du serveur, les adresses du réseau du
+   magasin et le code d'installation (un seul code, pas de jeton), avec son bouton de copie. Si le pare-feu demande
+   l'autorisation, cocher « Réseaux privés » (voir « Pare-feu Windows » plus bas).
+
+   **Règle d'usage du serveur du magasin.** Le serveur tourne tant que la fenêtre de Kilo Serveur est ouverte. Le bouton
+   « Arrêter le serveur » l'arrête tout de suite, sans confirmation. Fermer la fenêtre pendant que le serveur tourne
+   affiche « Arrêter le serveur et quitter ? » ; une fois confirmé, le serveur s'arrête proprement. Dans les deux cas,
+   les caisses continuent de vendre hors ligne et se synchronisent au retour du serveur. Kilo Serveur ne se lance pas à
+   l'ouverture de session (**Décision provisoire, M7-7**) : après chaque redémarrage de l'ordinateur, rouvrir Kilo
+   Serveur ; le serveur démarre alors tout seul.
+5. **Copier l'adresse et le code d'installation** dans l'application Kilo : sur un poste du magasin, écran « Premier
+   démarrage », touche **« Installer le serveur du magasin »**. Coller l'adresse dans « Adresse du serveur » (sur le
+   poste qui fait tourner Kilo Serveur, `http://localhost:3000` convient ; sur les autres postes, l'adresse réseau
+   affichée par Kilo Serveur) et le code dans « Code d'installation ».
+6. Continuer l'installateur avec les étapes 2 à 7 du paragraphe 6 (base de données, vérifications, comptes,
+   récapitulatif, installation). Noter les secrets affichés à la fin, comme au paragraphe 9.
+
+
+## Installation manuelle (avancé)
+
+Les paragraphes qui suivent décrivent l'installation en ligne de commande, à partir du paquet `kilo-server` (archive
+`.zip` ou `.tar.gz`) ou des sources. Ils servent aux installations sans Kilo Serveur (par exemple Linux) et aux
+diagnostics.
+
 ## 1. Ce que fait le serveur, et ce qu'il ne fait pas
 
 Chaque caisse garde toutes ses données sur son poste et vend sans réseau. Le serveur du magasin garde la copie de
@@ -31,23 +81,23 @@ si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
 ## 2 bis. Télécharger Kilo
 
 Les programmes de chaque version sont publiés sur la page des versions :
-**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.0.1 (pilote) »). Chaque version comprend :
+**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.0.2 (pilote) »). Chaque version comprend :
 
 | Fichier | Contenu |
 | --- | --- |
-| `kilo-0.0.1-windows-setup.exe` | Installateur Windows (caisses) |
-| `kilo-0.0.1-windows.msi` | Installateur Windows au format MSI |
-| `kilo-0.0.1-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
-| `kilo-0.0.1-android-debug.apk` | Application Android (APK de débogage) |
-| `kilo-0.0.1-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
-| `kilo-server-0.0.1.tar.gz` ou `kilo-server-0.0.1.zip` | Serveur du magasin, autonome (paragraphe 3) |
+| `kilo-0.0.2-windows-setup.exe` | Installateur Windows (caisses) |
+| `kilo-0.0.2-windows.msi` | Installateur Windows au format MSI |
+| `kilo-0.0.2-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
+| `kilo-0.0.2-android-debug.apk` | Application Android (APK de débogage) |
+| `kilo-0.0.2-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
+| `kilo-server-0.0.2.tar.gz` ou `kilo-server-0.0.2.zip` | Serveur du magasin, autonome (paragraphe 3) |
 | `SHA256SUMS` | Empreintes SHA-256 de tous les fichiers ci-dessus |
 
 **Vérifier l'empreinte** de chaque fichier téléchargé avant de l'installer. Sous Windows (invite de commandes), comparer
 le résultat de :
 
 ```text
-certutil -hashfile kilo-0.0.1-windows-setup.exe SHA256
+certutil -hashfile kilo-0.0.2-windows-setup.exe SHA256
 ```
 
 à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même dossier, puis :
@@ -56,8 +106,8 @@ certutil -hashfile kilo-0.0.1-windows-setup.exe SHA256
 # Linux : vérifie les fichiers présents et ignore les absents
 sha256sum -c SHA256SUMS --ignore-missing
 # macOS : vérifie un seul fichier téléchargé (répéter pour chaque fichier téléchargé)
-grep ' kilo-0.0.1-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
-# kilo-0.0.1-windows-setup.exe: OK
+grep ' kilo-0.0.2-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
+# kilo-0.0.2-windows-setup.exe: OK
 ```
 
 Sous macOS, ne pas utiliser `shasum -a 256 -c SHA256SUMS` tant que tous les fichiers ne sont pas téléchargés : il
@@ -67,7 +117,7 @@ les versions de macOS ; remplacer le nom de fichier par celui que vous avez tél
 Une ligne « FAILED open or read » signifie que le fichier est absent du dossier. Une ligne « FAILED » sans cette
 mention signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
 
-Application web : décompresser `kilo-0.0.1-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
+Application web : décompresser `kilo-0.0.2-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
 quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
 double-clic : l'application ne fonctionne pas depuis `file://`.
 
@@ -80,7 +130,7 @@ Deux solutions :
 - ou la servir derrière HTTPS (reverse proxy, voir le paragraphe 11 « Reverse proxy »), puis ajouter son origine à
   `KILO_ALLOWED_ORIGINS` (paragraphe 10).
 
-Pour les caisses, préférer le programme Windows (`kilo-0.0.1-windows-setup.exe`), qui n'a pas cette contrainte.
+Pour les caisses, préférer le programme Windows (`kilo-0.0.2-windows-setup.exe`), qui n'a pas cette contrainte.
 
 **Décision provisoire (M6-3).** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
 fourni par le magasin ou son prestataire.
@@ -98,9 +148,9 @@ signale :
 serveur. Pour passer à une nouvelle version, télécharger ses fichiers sur la page des versions et les installer
 à la main.
 
-**Serveur.** Le paquet `kilo-server-0.0.1` est autonome :
+**Serveur.** Le paquet `kilo-server-0.0.2` est autonome :
 
-1. Décompresser l'archive. Le dossier `kilo-server-0.0.1` contient tout le nécessaire, dont un `README.txt`.
+1. Décompresser l'archive. Le dossier `kilo-server-0.0.2` contient tout le nécessaire, dont un `README.txt`.
 2. Vérifier que Node.js 22 ou plus récent est installé : `node -v` doit afficher `v22` ou plus.
 3. Lancer le serveur depuis ce dossier : `./start.sh` sous Linux ou macOS, double-clic sur `start.cmd` (ou
    `start.cmd` dans un terminal) sous Windows.
@@ -192,7 +242,8 @@ Setup token (one time, keep it private): <le code d'installation>
   publique. Chaque ligne se termine par `(https requis)`, par exemple `100.64.0.5 (https requis)`. Ces adresses
   ne s'utilisent pas en `http://` : l'application refuse le `http://` vers elles. Ce bloc n'apparaît que si le
   poste a une telle adresse.
-- **Sans adresse réseau du magasin**, la console n'affiche que la ligne `localhost` : il n'y a ni bloc
+- **Sans adresse réseau du magasin**, la console n'affiche que la ligne `localhost` (et, si le poste a une adresse
+  VPN ou Tailscale, le bloc « https requis » ci-dessus) : il n'y a ni bloc
   « Addresses on the network, for the other tills » ni ligne `http://<adresse>:3000` pour les autres caisses.
   Cela signifie que ce poste n'est pas sur le réseau du magasin (câble ou Wi-Fi débranché, ou seul un réseau
   virtuel ou VPN). Reconnectez le poste au réseau du magasin, puis redémarrez le serveur pour que la liste
@@ -202,7 +253,7 @@ Vérification rapide, depuis n'importe quelle machine du réseau :
 
 ```bash
 curl http://<adresse du serveur>:3000/setup/status
-# {"configured":false,"version":"0.0.1","setupTokenRequired":true}
+# {"configured":false,"version":"0.0.2","setupTokenRequired":true}
 ```
 
 **Pare-feu Windows.** Si le serveur tourne sous Windows, le premier démarrage affiche une demande du pare-feu pour
@@ -384,7 +435,7 @@ curl http://<serveur>:3000/health
 
 # 2. Il est installé
 curl http://<serveur>:3000/setup/status
-# {"configured":true,"version":"0.0.1","setupTokenRequired":false}
+# {"configured":true,"version":"0.0.2","setupTokenRequired":false}
 
 # 3. La clé du serveur (signature des archives) est publiée
 curl http://<serveur>:3000/v1/server-key
@@ -420,6 +471,27 @@ acceptés), puis **« Associer cet appareil »**. Le message « Cet appareil est
 poste neuf (premier démarrage), la même saisie se fait sur l'écran « Premier démarrage ».
 
 Après 5 codes faux, l'association est bloquée quelques minutes (« Trop de tentatives »).
+
+## Application mobile
+
+L'application mobile Kilo (Android, iOS) se configure depuis une caisse ou le poste du gérant, sans saisir l'adresse du
+serveur à la main :
+
+1. Sur la caisse ou le poste du gérant, ouvrir **Réglages**, section **Application mobile**, puis toucher
+   **« Afficher le QR »**. L'écran montre le QR, l'« Adresse du serveur », le « Code à usage unique » et le « Texte de
+   configuration » avec le bouton **« Copier le texte »**.
+2. **Avec la caméra (Android)** : dans l'application mobile, toucher « Scanner le QR de configuration » et viser le QR.
+   L'appareil se configure, puis reste connecté jusqu'à la déconnexion.
+3. **Sans caméra (iOS, ou si le scan échoue)** : toucher « Copier le texte » sur la caisse, envoyer ce texte au téléphone
+   (message, courriel ou presse-papiers partagé), le coller dans le champ « Texte de configuration » de l'application
+   mobile, puis toucher « Configurer cet appareil ».
+
+Le QR contient l'adresse du serveur et un code d'appairage à usage unique, jamais un jeton permanent. Le code expire
+après quelques minutes : si le message « Ce code a expiré » apparaît, toucher « Nouveau code » dans Réglages. Un QR émis
+par un autre magasin est refusé.
+
+**Décision provisoire (M7-1).** Le QR de configuration n'a pas encore fait l'objet d'une revue de sécurité : la durée
+de validité du code et la portée de la session mobile sont provisoires (`docs/plans/post-mvp-checklist.md`).
 
 ## 15. Problèmes courants à l'installation
 

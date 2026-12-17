@@ -1,7 +1,7 @@
 import { EmptyState, PageLayout, Stack, TopBar } from '@kilo/design-system';
 import { listUsers, type UserRecord } from '@kilo/db';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { homeRoute, canOpen } from '../../app/access';
+import { homeRoute, canOpen, isMobileIdentity, mobileUser } from '../../app/access';
 import { navigate, parseHash, ROUTES } from '../../app/router';
 import { useServices } from '../../app/services';
 import { useSync } from '../../app/sync';
@@ -15,7 +15,8 @@ import { SignInScreen } from './SignInScreen';
 
 /** Renders its children once a user is signed in; otherwise bootstrap (no user yet) or sign-in. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { store, session, identity } = useServices();
+  const { store, session, identity, paired } = useServices();
+  const mobile = isMobileIdentity(identity);
   const sync = useSync();
   const [users, setUsers] = useState<UserRecord[] | null>(null);
   const load = useCallback(() => {
@@ -29,6 +30,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session.user) load();
   }, [load, session.user, restoring]);
+
+  // A paired mobile device has no PIN: its device token is the session, until « Se déconnecter ».
+  const mobileSession = mobile && paired && identity !== null;
+  useEffect(() => {
+    if (session.user || !mobileSession || identity === null) return;
+    navigate(homeRoute('receiver', ROUTES, true));
+    session.signIn(mobileUser(identity.deviceId));
+  }, [session, mobileSession, identity]);
 
   if (session.user) return <>{children}</>;
   const frame = (content: ReactNode) => (
@@ -48,7 +57,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Stack>
     </PageLayout>
   );
-  if (!store || users === null) {
+  if (!store || users === null || mobileSession) {
     return frame(
       <EmptyState icon="lock" title={t('auth.signin.loading')}>
         {null}
@@ -56,7 +65,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (restoring) return frame(<RestoreScreen />);
-  if (identity === null) return frame(<FirstRunScreen />);
+  // Mobile device without token (logged out): back to the scan of the setup QR.
+  if (identity === null || mobile) return frame(<FirstRunScreen />);
   if (users.length === 0) return frame(<BootstrapScreen store={store} onCreated={() => load()} />);
   return frame(
     <SignInScreen

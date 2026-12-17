@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { format, resolveConfig } from 'prettier';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -30,4 +31,7 @@ export const cssVar = (
   name: ColorToken | SpacingToken | RadiusToken | ShadowToken | SizeToken,
 ): string => \`var(--\${name})\`;
 `;
-writeFileSync(resolve(here, '../src/tokens/tokens.ts'), out);
+// Format with the repo prettier config so the committed file passes `prettier --check`.
+const target = resolve(here, '../src/tokens/tokens.ts');
+const config = (await resolveConfig(target)) ?? {};
+writeFileSync(target, await format(out, { ...config, filepath: target }));

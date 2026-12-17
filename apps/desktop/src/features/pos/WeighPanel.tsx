@@ -15,9 +15,12 @@ import { t } from '../../i18n';
 import { parseMilli } from '../../lib/format';
 import type { PosContainer } from './model';
 import { useScale } from './useScale';
+import { Provisional } from '../Provisional';
 
 export interface WeighAdd {
   grossGrams: number;
+  /** Weight typed by hand (trial store only): never a scale reading. */
+  manual?: boolean;
   containerId?: string;
   tareGrams?: number;
 }
@@ -33,6 +36,7 @@ export function WeighPanel({
   containers,
   onAdd,
   onClose,
+  trial = false,
 }: {
   name: string;
   pricePerKg: number;
@@ -41,6 +45,8 @@ export function WeighPanel({
   containers: PosContainer[];
   onAdd: (w: WeighAdd) => void;
   onClose: () => void;
+  /** Trial store: a weight may be typed by hand (double-click or the button). */
+  trial?: boolean;
 }) {
   const { reading, latest } = useScale(scale);
   const [container, setContainer] = useState(NONE);
@@ -64,6 +70,26 @@ export function WeighPanel({
     });
     if (r.ok) total = r.value.totalMicros;
   }
+  // Typed weight (trial store only). The scale reading itself is never modified (invariant 4).
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualText, setManualText] = useState('');
+  const manualGrams = manualText.trim() === '' ? null : parseMilli(manualText);
+  const manualValid = manualGrams !== null && manualGrams > 0 && tare <= manualGrams;
+  const openManual = () => {
+    if (trial) setManualOpen(true);
+  };
+  const addManual = () => {
+    if (!manualValid || manualGrams === null) return;
+    onAdd({
+      grossGrams: manualGrams,
+      manual: true,
+      ...(typedGrams !== null
+        ? { tareGrams: typedGrams }
+        : container !== NONE
+          ? { containerId: container }
+          : {}),
+    });
+  };
   const add = () => {
     const r = latest.current;
     if (!r || !r.stable || r.grams <= 0 || disconnected || tare > r.grams) return;
@@ -87,7 +113,53 @@ export function WeighPanel({
           {...(total !== undefined ? { total } : {})}
           state={state}
           onAdd={add}
+          {...(trial ? { onWeightDoubleClick: openManual } : {})}
+          data-testid="weight-readout"
         />
+        {trial && !manualOpen && (
+          <Inline>
+            <Button variant="secondary" icon="edit" onClick={openManual}>
+              {t('pos.weigh.manual.open')}
+            </Button>
+          </Inline>
+        )}
+        {trial && manualOpen && (
+          <Panel title={t('pos.weigh.manual.title')} tone="sunken" data-testid="manual-weight">
+            <Stack gap={3}>
+              <TextField
+                label={t('pos.weigh.manual.field')}
+                suffix="kg"
+                inputMode="decimal"
+                autoFocus
+                value={manualText}
+                error={
+                  manualText.trim() !== '' && manualGrams === null
+                    ? t('pos.weigh.manual.err')
+                    : undefined
+                }
+                onChange={(e) => setManualText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') addManual();
+                }}
+              />
+              <Provisional id="m72" compact />
+              <Inline>
+                <Button variant="pay" disabled={!manualValid} onClick={addManual}>
+                  {t('pos.weigh.manual.add')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setManualOpen(false);
+                    setManualText('');
+                  }}
+                >
+                  {t('pos.weigh.manual.cancel')}
+                </Button>
+              </Inline>
+            </Stack>
+          </Panel>
+        )}
         {tare > gross && gross > 0 && <Banner tone="warning" title={t('pos.weigh.tareTooHigh')} />}
         <TarePicker
           containers={[

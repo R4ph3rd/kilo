@@ -105,11 +105,29 @@ describe('percent helpers', () => {
   });
 });
 
+describe('Prix: default tab', () => {
+  it('opens on the editable price table; the calculator is the second tab', async () => {
+    renderPrices(rig);
+    expect(
+      (await screen.findAllByRole('button', { name: /Modifier le prix de/ })).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(t('pricing.calc.parcel'))).toBeNull();
+    const tabs = screen.getAllByRole('button', {
+      name: new RegExp(`^(${t('pricing.tab.manual')}|${t('pricing.tab.calc')})$`),
+    });
+    expect(tabs.map((b) => b.textContent)).toEqual([
+      t('pricing.tab.manual'),
+      t('pricing.tab.calc'),
+    ]);
+  });
+});
+
 describe('Prix: calculator', () => {
   it('reproduces lentils 6,30 € and tomatoes 3,95 €, and validates in four interactions', async () => {
     const user = userEvent.setup();
     let steps = 0;
     renderPrices(rig);
+    await user.click(await screen.findByRole('button', { name: t('pricing.tab.calc') }));
     const lab = await screen.findByLabelText(t('pricing.calc.parcel'));
     // Lentils: the first product, loss 2 % prefilled.
     expect(screen.getByLabelText(t('pricing.calc.loss'))).toHaveValue('2');
@@ -136,6 +154,7 @@ describe('Prix: calculator', () => {
   it('prefills the approach rate from the supplier', async () => {
     await rig.kilo.saveApproachRate(rig.supplier, 250);
     renderPrices(rig);
+    await userEvent.click(await screen.findByRole('button', { name: t('pricing.tab.calc') }));
     await screen.findByLabelText(t('pricing.calc.parcel'));
     await waitFor(() =>
       expect(screen.getByLabelText(t('pricing.calc.approach'))).toHaveValue('2,5'),

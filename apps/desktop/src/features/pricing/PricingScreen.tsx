@@ -17,7 +17,7 @@ export function PricingScreen() {
   const { kilo } = useServices();
   const data = useKiloQuery(readPricing);
   const [tab, setTab] = useState<Tab>(() =>
-    parseSubRoute(window.location.hash) === 'review' ? 'queue' : 'calc',
+    parseSubRoute(window.location.hash) === 'review' ? 'queue' : 'manual',
   );
   if (!kilo || !data) return null;
   const count = data.pending.length;
@@ -29,6 +29,7 @@ export function PricingScreen() {
         value={tab}
         onChange={(v) => setTab(v as Tab)}
         options={[
+          { value: 'manual', label: t('pricing.tab.manual') },
           { value: 'calc', label: t('pricing.tab.calc') },
           {
             value: 'queue',
@@ -36,7 +37,6 @@ export function PricingScreen() {
           },
           { value: 'rules', label: t('pricing.tab.rules') },
           { value: 'history', label: t('pricing.tab.history') },
-          { value: 'manual', label: t('pricing.tab.manual') },
         ]}
       />
       {tab === 'manual' ? (

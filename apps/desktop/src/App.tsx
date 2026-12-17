@@ -26,9 +26,10 @@ import type { Signer } from '@kilo/core';
 import { ServicesProvider, useKiloQuery, useServices } from './app/services';
 import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
-import { canOpen } from './app/access';
+import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
 import { StorageError } from './features/auth/StorageError';
+import { ManagementScreen } from './features/management/ManagementScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { ReceivingScreen } from './features/receiving/ReceivingScreen';
 import { ComplianceScreen } from './features/compliance/ComplianceScreen';
@@ -53,14 +54,16 @@ const ICONS: Record<Route, IconName> = {
   labels: 'printer',
   register: 'list',
   compliance: 'file-text',
+  management: 'chart',
   settings: 'settings',
 };
 
 function Section({ route }: { route: Route }) {
   const t = useT();
-  const { session } = useServices();
+  const { session, identity } = useServices();
+  const mobile = isMobileIdentity(identity);
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
-  if (!session.user || !canOpen(session.user.role, route)) {
+  if (!session.user || !canOpen(session.user.role, route, mobile)) {
     return (
       <EmptyState icon="lock" title={t('auth.denied.title')}>
         {t('auth.denied.body')}
@@ -79,6 +82,7 @@ function Section({ route }: { route: Route }) {
   }
   if (route === 'compliance') return <ComplianceScreen />;
   if (route === 'settings') return <SettingsScreen />;
+  if (route === 'management') return <ManagementScreen />;
   if (route === 'reception') return <ReceivingScreen />;
   if (route === 'stock') return <StockScreen />;
   if (route === 'register') return <RegisterScreen />;
@@ -98,7 +102,8 @@ function Shell() {
   const t = useT();
   const route = useRoute();
   const sync = useSync();
-  const { session, kilo, drafts, reportError } = useServices();
+  const { session, kilo, drafts, reportError, identity, unpair } = useServices();
+  const mobile = isMobileIdentity(identity);
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   const { printing, ticket } = usePrint();
   useTheme();
@@ -121,11 +126,13 @@ function Shell() {
       .finally(() => setRecovered(true));
   }, [kilo, drafts]);
   const role = session.user?.role;
-  const items = ROUTES.filter((id) => role !== undefined && canOpen(role, id)).map((id) => ({
-    id,
-    label: t(`nav.${id}` as MessageKey),
-    icon: ICONS[id],
-  }));
+  const items = ROUTES.filter((id) => role !== undefined && canOpen(role, id, mobile)).map(
+    (id) => ({
+      id,
+      label: t(`nav.${id}` as MessageKey),
+      icon: ICONS[id],
+    }),
+  );
   if (ticket) return <TicketPrintView />;
   const ready = recovered || !kilo;
   // A print view replaces the whole shell so the paper carries only the document.
@@ -155,7 +162,15 @@ function Shell() {
                 {t('trial.badge')}
               </Badge>
             )}
-            <Button variant="ghost" icon="log-out" onClick={session.signOut}>
+            <Button
+              variant="ghost"
+              icon="log-out"
+              onClick={() => {
+                // A mobile device holds no PIN session: logging out also drops its device token.
+                if (mobile) unpair();
+                session.signOut();
+              }}
+            >
               {t('auth.logout')}
             </Button>
           </TopBar>

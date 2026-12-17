@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { QrCode } from './QrCode';
 
 describe('QrCode', () => {
+  it('uses the given accessible label and passthrough props', () => {
+    render(<QrCode value="secret" label="Code de jumelage" data-testid="qr" className="x" />);
+    const svg = screen.getByRole('img', { name: 'Code de jumelage' });
+    expect(svg).toHaveAttribute('data-testid', 'qr');
+    expect(svg).toHaveClass('kl-qr', 'x');
+  });
   it('renders an svg named after its value', () => {
     render(<QrCode value="BAC-007" />);
     const svg = screen.getByRole('img', { name: 'QR BAC-007' });

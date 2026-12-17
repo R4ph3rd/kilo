@@ -49,7 +49,7 @@ def test_sizes(ds):
     else:
         assert 110 <= n <= 130
     days = {t["day"] for t in ds["sales"]}
-    assert min(days) >= -28 and max(days) <= -1 and len(days) >= 20
+    assert min(days) >= -28 and max(days) <= 0 and len({d for d in days if d < 0}) >= 20
 
 
 def test_no_floats_and_integer_quantities(ds):
@@ -227,19 +227,21 @@ def test_ticket_totals_refunds_and_z(ds):
         cash_in[t["day"]] = cash_in.get(t["day"], 0) + sum(x["amount_micros"] for x in t["payments"] if x["method"] == "cash") - t["expected_change_micros"]
     for c in ds["closes"]:
         assert c["counted_cash_micros"] == c["opening_float_micros"] + cash_in.get(c["day"], 0) - cash_out.get(c["day"], 0)
-    assert sorted(c["day"] for c in ds["closes"]) == sorted({t["day"] for t in ds["sales"]})
+    assert sorted(c["day"] for c in ds["closes"]) == sorted({t["day"] for t in ds["sales"] if t["day"] < 0})
 
 
 def test_hours_and_weekday_pattern(ds):
     hours = ds["store"]["opening_hours"]
     per_day = {}
-    for t in ds["sales"]:
+    for t in (t for t in ds["sales"] if t["day"] < 0):  # load day (0) has no weekday: see README
         h = hours[str(t["day"] % 7)]
         assert h is not None, f"sale on closed weekday {t['day'] % 7}"
         assert h[0] <= t["time"][:5] <= h[1]
         per_day[t["day"]] = per_day.get(t["day"], 0) + 1
     by_wd = {}
     for d, n in per_day.items():
+        if d == 0:
+            continue
         by_wd.setdefault(d % 7, []).append(n)
     avg = {k: sum(v) / len(v) for k, v in by_wd.items()}
     assert avg[5] > 1.3 * avg[2], avg  # Saturday busiest, Wednesday quieter
@@ -255,3 +257,115 @@ def test_bin_fills_match_bin_products(ds):
         assert f["quantity_grams"] > 0
     if ds["kind"] == "bulk":
         assert ds["bin_fills"]
+
+
+# ---------------------------------------------------------------- K-ANA-009: load day (offset 0)
+def _stock_end(ds):
+    """Stock per product after the whole file, in grams or milli-units (refunds do not restock)."""
+    q = {}
+    for d in ds["deliveries"]:
+        for ln in d["lines"]:
+            q[ln["product"]] = q.get(ln["product"], 0) + (ln["net_weight_grams"] or ln["net_units"])
+    for x in ds["losses"]:
+        q[x["product"]] -= x["quantity"]
+    for t in ds["sales"]:
+        for ln in t["lines"]:
+            q[ln["product"]] -= ln["quantity_milli"] if ln["kind"] == "unit" else ln["gross_grams"] - ln["tare_grams"]
+    return q
+
+
+def test_load_day_tickets_and_no_z(ds):
+    today = [t for t in ds["sales"] if t["day"] == 0]
+    assert 12 <= len(today) <= 30
+    assert all("07:40:00" <= t["time"] <= "09:10:00" for t in today)
+    assert not [c for c in ds["closes"] if c["day"] == 0], "day 0 must stay open (no Z)"
+    assert max(c["day"] for c in ds["closes"]) == -1 or max(c["day"] for c in ds["closes"]) == -2
+    assert all(t["expected_total_micros"] > 0 for t in today)
+
+
+def test_load_day_refunds(ds):
+    rf = [r for r in ds["refunds"] if r["day"] == 0]
+    assert len(rf) == 2
+    tickets = {t["ref"]: t for t in ds["sales"]}
+    assert sorted(tickets[r["ticket"]]["day"] for r in rf) == [-2, 0]
+    assert len({r["ticket"] for r in ds["refunds"]}) == len(ds["refunds"]), "one refund per ticket"
+    assert len({r["ref"] for r in ds["refunds"]}) == len(ds["refunds"])
+
+
+def test_pending_price_reviews(ds):
+    pend = ds["pending_price_reviews"]
+    assert 5 <= len(pend) <= 10
+    lines = {ln["ref"]: (d, ln) for d in ds["deliveries"] for ln in d["lines"]}
+    prod = {p["ref"]: p for p in ds["products"]}
+    step = ds["store"]["step_micros"]
+    priced_today = {p["product"] for p in ds["prices"] if p["day"] == 0}
+    assert not priced_today, "an open proposal has no prices entry"
+    last_price = {}
+    for p in sorted(ds["prices"], key=lambda x: (x["day"], x["time"])):
+        last_price[p["product"]] = p["price_ttc_micros"]
+    assert len({r["product"] for r in pend}) == len(pend)
+    sps = {sp["product"]: sp for sp in ds["supplier_products"]}
+    for r in pend:
+        d, ln = lines[r["delivery_line"]]
+        assert d["day"] == 0 and ln["product"] == r["product"]
+        assert r["cost_change_pct"] > 3, "the app proposes only above a 3 % cost move"
+        assert r["current_price_ttc_micros"] == last_price[r["product"]]
+        assert r["proposed_price_ttc_micros"] > r["current_price_ttc_micros"]
+        assert r["proposed_price_ttc_micros"] % step == 0
+        p, sp = prod[r["product"]], sps[r["product"]]
+        qty = Fraction(sp["pack_size_grams"] or sp["pack_size_units"], 1000)
+        rule = ds["price_rules"]["categories"].get(p["category"], ds["price_rules"]["store"])
+        res = compute_price(f"{Decimal(int(ln['price_micros'])) / EURO:f}", "0", f"{float(qty)}", f"{Decimal(p['loss_bps']) / 10000:f}",
+                            f"{Decimal(rule['target_margin_bps']) / 10000:f}", f"{Decimal(p['vat_bps']) / 10000:f}", f"{Decimal(step) / EURO:f}")
+        assert r["proposed_price_ttc_micros"] == int(res.rounded_ttc * EURO)
+        assert res.margin_exact >= Fraction(rule["target_margin_bps"], 10000)
+
+
+def test_dynamic_zone_fills_on_load_day(ds):
+    """Scoring reference as of day 0 (complete days -1..-14, the grid's rule): the zone is full,
+    holds only products in stock (invariant 8), is not in cold start, shows an arrival tile."""
+    from kilo_analytics import scoring
+    stock = _stock_end(ds)
+    prod = {p["ref"]: p for p in ds["products"]}
+    cats = {c["name"]: c["dlc_class"] for c in ds["categories"]}
+    sold = {}
+    for t in ds["sales"]:
+        if t["day"] >= 0:
+            continue
+        for ln in t["lines"]:
+            q = ln["quantity_milli"] if ln["kind"] == "unit" else ln["gross_grams"] - ln["tare_grams"]
+            sold.setdefault(ln["product"], {}).setdefault(t["day"], 0)
+            sold[ln["product"]][t["day"]] += q
+    first_day = min(d["day"] for d in ds["deliveries"])
+    hist = 0 - first_day
+    expiry = {}  # earliest live lot expiry is approximated by the latest delivery's (enough for a smoke check)
+    for d in ds["deliveries"]:
+        for ln in d["lines"]:
+            if ln["expiry_day"] is not None:
+                expiry[ln["product"]] = ln["expiry_day"]
+    delivered = {}
+    for d in ds["deliveries"]:
+        for ln in d["lines"]:
+            delivered[ln["product"]] = d
+    items = []
+    for ref, p in prod.items():
+        div = Decimal(1000)
+        row = {"id": ref, "category": p["category"], "dlc_class": cats[p["category"]],
+               "stock_qty": f"{Decimal(max(stock.get(ref, 0), 0)) / div:f}",
+               "qty_last_14": [f"{Decimal(sold.get(ref, {}).get(-1 - i, 0)) / div:f}" for i in range(14)]}
+        if ref in delivered:
+            dd = delivered[ref]
+            hours = (0 - dd["day"]) * 24 + (9 - int(dd["time"][:2]))  # evaluated at 09:00 on day 0
+            row["hours_since_delivery"] = str(max(hours, 0))
+        if ref in expiry:
+            row["days_to_dlc"] = str(expiry[ref])
+        items.append(row)
+    res = scoring.tiles({"store_history_days": hist, "products": items, "n": 18})
+    tiles = res["tiles"] if isinstance(res, dict) and "tiles" in res else res
+    ids = [t["id"] for t in tiles]
+    assert len(ids) == 18
+    assert all(stock[i] > 0 for i in ids)
+    assert hist >= 14
+    assert sum(1 for r in items if float(r["stock_qty"]) > 0) >= 40  # plenty above the 18 slots
+    assert any(t["reason"] == "new" for t in tiles), "a day-0 delivery should show as a new arrival"
+    assert any(t["reason"] == "top" for t in tiles)

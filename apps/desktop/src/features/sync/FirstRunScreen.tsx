@@ -1,6 +1,7 @@
 import { Button, Inline, Panel, Stack } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
+import { isMobileApp, MobileScan } from '../installer/MobileScan';
 import { InstallerScreen } from '../installer/InstallerScreen';
 import { RestoreEntry } from '../restore/RestoreEntry';
 import { PairingForm } from './PairingForm';
@@ -12,6 +13,7 @@ export function FirstRunScreen() {
   return (
     <Stack gap={6}>
       <h1 className="display-lg">{t('auth.firstRun.title')}</h1>
+      {isMobileApp() && <MobileScan />}
       <Panel raised>
         <Stack gap={4}>
           <b className="heading">{t('auth.firstRun.intro')}</b>
