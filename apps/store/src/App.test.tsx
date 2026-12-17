@@ -29,7 +29,7 @@ describe('store app', () => {
     const f = mockFetch();
     render(<App fetchImpl={f} />);
     expect(await screen.findByText('Offres et paniers en cours')).toBeInTheDocument();
-    expect(f).toHaveBeenCalledWith('http://shop.test/v1/public/storefront');
+    expect(f).toHaveBeenCalledWith('http://shop.test/v1/public/storefront', { headers: {} });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
@@ -39,6 +39,16 @@ describe('store app', () => {
     expect(await screen.findByTestId('load-error')).toHaveTextContent('momentanément injoignable');
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     await waitFor(() => expect(f).toHaveBeenCalledTimes(4));
+  });
+
+  it('shows a friendly state when the server has no storefront yet', async () => {
+    const f = vi.fn((url: string) =>
+      url === 'config.json'
+        ? json({ apiBaseUrl: '' })
+        : json({ error: 'store_not_found' }, false, 404),
+    ) as unknown as typeof fetch;
+    render(<App fetchImpl={f} />);
+    expect(await screen.findByTestId('load-error')).toHaveTextContent('pas encore configurée');
   });
 
   it('shows a config error when config.json is missing', async () => {

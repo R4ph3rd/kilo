@@ -7,9 +7,11 @@ export interface StoreConfig {
   demo: boolean;
 }
 
+export type LoadFailure = 'config' | 'network' | 'server' | 'not_configured';
+
 export class StoreLoadError extends Error {
   constructor(
-    readonly reason: 'config' | 'network' | 'server',
+    readonly reason: LoadFailure,
     message: string,
   ) {
     super(message);
@@ -41,20 +43,40 @@ export async function loadConfig(
   };
 }
 
+/** A storefront answer with the ETag it came with, kept to revalidate cheaply on refresh. */
+export interface StorefrontSnapshot {
+  storefront: Storefront;
+  etag: string | null;
+}
+
+/**
+ * Reads the storefront. `generatedAt` is the instant the content was produced, not « now »: it is never
+ * used as a clock. With `previous`, sends `If-None-Match`; a 304 gives the same snapshot back.
+ */
 export async function fetchStorefront(
   config: StoreConfig,
   fetchImpl: typeof fetch = fetch,
-): Promise<Storefront> {
-  if (config.demo) return DEMO_STOREFRONT;
+  previous?: StorefrontSnapshot,
+): Promise<StorefrontSnapshot> {
+  if (config.demo) return { storefront: DEMO_STOREFRONT, etag: null };
   let res: Response;
   try {
-    res = await fetchImpl(`${config.apiBaseUrl}/v1/public/storefront`);
+    const headers: Record<string, string> = {};
+    if (previous?.etag) headers['If-None-Match'] = previous.etag;
+    res = await fetchImpl(`${config.apiBaseUrl}/v1/public/storefront`, { headers });
   } catch {
     throw new StoreLoadError('network', 'storefront unreachable');
   }
+  if (res.status === 304 && previous) return previous;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (body?.error === 'store_not_found')
+      throw new StoreLoadError('not_configured', 'store has no storefront yet');
+  }
   if (!res.ok) throw new StoreLoadError('server', `storefront answered ${res.status}`);
   try {
-    return (await res.json()) as Storefront;
+    const storefront = (await res.json()) as Storefront;
+    return { storefront, etag: res.headers?.get?.('ETag') ?? null };
   } catch {
     throw new StoreLoadError('server', 'storefront answer is not JSON');
   }

@@ -8,6 +8,7 @@ import {
   Grid,
   OfferCard,
   Stack,
+  Text,
 } from '@kilo/design-system';
 import { PageTitle } from '../components/PageTitle';
 import { StoreProductCard } from '../components/StoreProductCard';
@@ -71,6 +72,7 @@ export function Offer({ id }: { id: string }) {
               price={offer.priceTtcMicros}
               originalPrice={offer.regularPriceTtcMicros}
               ctaLabel={soldOut ? t('offer.unavailable') : t('offer.add')}
+              ctaDisabled={soldOut}
               onCta={() => {
                 if (soldOut) return;
                 cart.addOffer(offer.id, offer.title);
@@ -79,8 +81,14 @@ export function Offer({ id }: { id: string }) {
             />
             <ActionFeedback message={feedback.message} triggerKey={feedback.key} />
             {soldOut && <Banner tone="warning" title={t('offer.outText')} />}
-            {line && <small className="caption">{t('product.alreadyInCart')}</small>}
-            <small className="caption">{t('offer.priceNote')}</small>
+            {line && (
+              <Text variant="caption" muted>
+                {t('product.alreadyInCart')}
+              </Text>
+            )}
+            <Text variant="caption" muted>
+              {t('offer.priceNote')}
+            </Text>
           </>
         ) : (
           <>

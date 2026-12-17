@@ -13,6 +13,7 @@ import {
   SegmentedControl,
   Stack,
   eur,
+  Text,
 } from '@kilo/design-system';
 import { PageTitle } from '../components/PageTitle';
 import { useStore } from '../components/context';
@@ -104,7 +105,7 @@ export function Product({ id }: { id: string }) {
             )}
             {out && <Badge tone="neutral">{t('product.out')}</Badge>}
           </Inline>
-          {product.description && <small className="body-lg">{product.description}</small>}
+          {product.description && <Text>{product.description}</Text>}
           {weighed && !out && (
             <Stack gap={2}>
               <SegmentedControl
@@ -114,12 +115,14 @@ export function Product({ id }: { id: string }) {
                 value={String(weight)}
                 onChange={(v) => setPicked(Number(v))}
               />
-              <small className="body">
+              <Text>
                 <strong data-testid="weight-estimate">{'≈\u00a0' + eur(estimate)}</strong>
                 {' · '}
                 {t('product.estimate', { weight: weightLabel(weight) })}
-              </small>
-              <small className="caption">{t('product.realWeight')}</small>
+              </Text>
+              <Text variant="caption" muted>
+                {t('product.realWeight')}
+              </Text>
             </Stack>
           )}
           {!weighed && !out && (
@@ -132,9 +135,9 @@ export function Product({ id }: { id: string }) {
             />
           )}
           {line && (
-            <small className="caption" data-testid="already-in-cart">
+            <Text variant="caption" muted data-testid="already-in-cart">
               {t('product.alreadyInCart')}
-            </small>
+            </Text>
           )}
           {out ? (
             <Button variant="secondary" disabled>

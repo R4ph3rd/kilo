@@ -1,9 +1,9 @@
 import type { StorefrontBannerView } from '@kilo/core';
 import {
+  CategoryTile,
   Container,
   Grid,
   HeroBanner,
-  ProductImage,
   Stack,
   type HeroSlide,
 } from '@kilo/design-system';
@@ -89,17 +89,14 @@ export function Home() {
           <h2 className="title">{t('home.categories')}</h2>
           <Grid min="size-card-w" gap={4}>
             {storefront.categories.map((c) => (
-              <a
+              <CategoryTile
                 key={c.id}
-                href={href.category(c.id)}
                 data-testid={`category-tile-${c.id}`}
-                aria-label={c.name}
-              >
-                <Stack gap={2}>
-                  <ProductImage alt="" category={ctx.categoryOf(c.id)} ratio="landscape" />
-                  <strong className="heading">{c.name}</strong>
-                </Stack>
-              </a>
+                label={c.name}
+                category={ctx.categoryOf(c.id)}
+                href={href.category(c.id)}
+                count={storefront.products.filter((p) => p.categoryId === c.id).length}
+              />
             ))}
           </Grid>
         </Stack>

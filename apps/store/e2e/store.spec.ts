@@ -81,6 +81,7 @@ test('offer basket adds one line, drawer updates and removes, Commander shows th
   await expect(drawer.getByTestId('cart-line-o:o-panier-legumes')).toBeVisible();
   await drawer.getByRole('button', { name: 'Augmenter' }).first().click();
   await expect(page.getByRole('button', { name: /^Panier, 2 articles/ })).toBeVisible();
+  await noHorizontalOverflow(page);
   await shot(page, 'cart', testInfo);
   await drawer.getByRole('button', { name: 'Commander' }).click();
   await expect(page.getByText(/Bientôt disponible : la commande en ligne/)).toBeVisible();
@@ -94,4 +95,22 @@ test('Se connecter opens the notice', async ({ page }) => {
   await page.goto(DEMO);
   await page.getByRole('button', { name: 'Se connecter' }).first().click();
   await expect(page.getByText('Décision provisoire')).toBeVisible();
+});
+
+test('cart page has no horizontal overflow', async ({ page }, testInfo) => {
+  await page.goto(`${DEMO}#/produit/p-lentilles`);
+  await page.getByRole('button', { name: 'Ajouter au panier' }).click();
+  await page.goto(`${DEMO}#/offre/o-panier-legumes`);
+  await page.getByRole('button', { name: 'Ajouter le panier' }).click();
+  await page.goto(`${DEMO}#/panier`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Votre panier');
+  await expect(page.getByTestId('cart-line-p:p-lentilles')).toBeVisible();
+  await noHorizontalOverflow(page);
+  await shot(page, 'cart-page', testInfo);
+});
+
+test('footer lists the hours from Lundi', async ({ page }) => {
+  await page.goto(DEMO);
+  const days = await page.locator('footer dt').allTextContents();
+  expect(days[0]).toBe('Lun');
 });

@@ -123,6 +123,9 @@ export const fr = {
   'error.config': 'Le fichier de configuration du site est introuvable. Réessayez dans un instant.',
   'error.network': 'Impossible de joindre le magasin. Vérifiez votre connexion, puis réessayez.',
   'error.server': 'Le magasin n’a pas pu répondre. Réessayez dans un instant.',
+  'error.notConfiguredTitle': 'La boutique n’est pas encore configurée',
+  'error.not_configured':
+    'Le magasin n’a pas encore publié sa boutique en ligne. Revenez bientôt, ou passez nous voir en magasin.',
   'error.retry': 'Réessayer',
   'error.siteName': 'Boutique',
 } as const;
