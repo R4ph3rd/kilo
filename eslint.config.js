@@ -45,6 +45,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      // Packaged server output (apps/server/release/kilo-server-*/store holds the built storefront).
+      'apps/server/release/**',
       '**/node_modules/**',
       '**/coverage/**',
       'docs/**',
@@ -70,7 +72,11 @@ export default tseslint.config(
     rules: { ...reactHooks.configs.recommended.rules },
   },
   {
-    files: ['apps/desktop/src/**/*.{ts,tsx}', 'apps/server-launcher/src/**/*.{ts,tsx}'],
+    files: [
+      'apps/desktop/src/**/*.{ts,tsx}',
+      'apps/server-launcher/src/**/*.{ts,tsx}',
+      'apps/store/src/**/*.{ts,tsx}',
+    ],
     ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': [

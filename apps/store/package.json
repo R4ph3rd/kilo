@@ -9,6 +9,8 @@
     "preview": "vite preview --port 4310 --strictPort",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
+    "build:storybook": "node ../../scripts/build-storybook.mjs dist/storybook",
+    "build:web:full": "pnpm run build && pnpm run build:storybook",
     "e2e": "playwright test"
   },
   "dependencies": {
