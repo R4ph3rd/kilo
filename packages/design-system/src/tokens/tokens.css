@@ -98,6 +98,7 @@
   --size-touch-xl: 72px; /* Encaisser. */
   --size-tile-h: 136px; /* Product tile height. */
   --size-ticket-w: 400px; /* Ticket panel width on a 15 inch screen. */
+  --size-camera-ratio: 4 / 3; /* Aspect ratio of the camera preview (width / height). */
   --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
   --font-sans: "Figtree", system-ui, sans-serif;
   --text-display-xl: 800 64px/64px var(--font-display); /* Weighed total on the checkout screen. */

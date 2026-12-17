@@ -46,6 +46,11 @@ export { ActionFeedback } from './components/ActionFeedback/ActionFeedback';
 export type { ActionFeedbackProps } from './components/ActionFeedback/ActionFeedback';
 export { QrCode } from './components/QrCode/QrCode';
 export type { QrCodeProps } from './components/QrCode/QrCode';
+export { CameraPreview } from './components/CameraPreview/CameraPreview';
+export type {
+  CameraPreviewProps,
+  CameraPreviewState,
+} from './components/CameraPreview/CameraPreview';
 export { Toast } from './components/Toast/Toast';
 export type { ToastProps } from './components/Toast/Toast';
 export { ProgressBar } from './components/ProgressBar/ProgressBar';
