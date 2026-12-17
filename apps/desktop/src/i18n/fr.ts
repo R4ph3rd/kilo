@@ -1334,6 +1334,16 @@ export const fr = {
     'Serveur injoignable : les archives s’afficheront dès le retour du réseau. La caisse continue.',
   'compliance.archives.err.missing': 'Cette archive n’existe pas encore sur le serveur.',
   'compliance.archives.err.refused': 'Le serveur a refusé la demande. Vérifiez l’association.',
+  // K-POS-031: register screen pilot fixes
+  'pos.weigh.manual.open': 'Saisir le poids',
+  'pos.weigh.manual.title': 'Poids saisi à la main',
+  'pos.weigh.manual.field': 'Poids saisi',
+  'pos.weigh.manual.err': 'Poids invalide : saisissez un poids en kg, par exemple 0,742.',
+  'pos.weigh.manual.add': 'Ajouter le poids saisi',
+  'pos.weigh.manual.cancel': 'Revenir à la balance',
+  'pos.line.manualWeight': 'Poids saisi',
+  'provisional.m72':
+    'Poids saisi à la main : accepté en magasin d’essai seulement, signalé « poids saisi » sur le ticket.',
 } as const;
 
 export type MessageKey = keyof typeof fr;
