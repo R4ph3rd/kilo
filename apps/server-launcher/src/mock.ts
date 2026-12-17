@@ -6,6 +6,10 @@ export interface MockOptions {
   /** Scenario played after `start_server`: setup then running (default), straight to running, or an error. */
   scenario?: 'setup' | 'running' | 'error-port' | 'error-db';
   delayMs?: number;
+  /** Last used port returned by `launcher_settings` (default 3000). */
+  savedPort?: number;
+  /** Start on open like the real launcher (default true). */
+  autoStart?: boolean;
 }
 
 const STATUS: LauncherStatus = {
@@ -74,6 +78,9 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
     emit,
     core: {
       async invoke(cmd, args) {
+        if (cmd === 'launcher_settings') {
+          return { port: opts.savedPort ?? 3000, autoStart: opts.autoStart ?? true };
+        }
         if (cmd === 'start_server') {
           snapshot.running = true;
           snapshot.lastError = null;

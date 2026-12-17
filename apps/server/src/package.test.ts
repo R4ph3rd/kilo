@@ -147,7 +147,7 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       const launched = spawn('node', ['dist/main.js', '--launcher'], {
         cwd: pkg,
         env: lenv,
-        stdio: ['ignore', 'pipe', 'ignore'],
+        stdio: ['pipe', 'pipe', 'ignore'],
       });
       child = launched;
       let out1 = '';
@@ -170,7 +170,11 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(typeof st.setupToken).toBe('string');
       // The token is only in the JSON line, never in plain text.
       expect(out1.split(st.setupToken as string).length - 1).toBe(1);
-      launched.kill();
+      // K-PLT-110: `stop` on stdin closes the server gracefully, exit code 0 (no signal involved).
+      const exited = new Promise<number | null>((r) => launched.once('exit', (code) => r(code)));
+      launched.stdin!.write('stop\n');
+      expect(await exited).toBe(0);
+      await expect(fetch(`http://127.0.0.1:${lport}/health`)).rejects.toThrow();
 
       // Busy port: error line with EADDRINUSE, non-zero exit.
       const holder = createServer();

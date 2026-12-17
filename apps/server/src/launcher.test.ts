@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PassThrough } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
 import {
   LAUNCHER_PREFIX,
   LauncherReporter,
@@ -6,6 +7,7 @@ import {
   errorMessage,
   formatLauncherLine,
   isLauncherMode,
+  watchStopRequests,
   type LauncherMessage,
 } from './launcher';
 import { SetupController } from './setup';
@@ -89,5 +91,33 @@ describe('status follows the setup state', () => {
     expect(parsed).toHaveLength(2);
     expect(parsed[0]).toMatchObject({ state: 'setup', setupToken: 'secret-token' });
     expect(parsed[1]).toMatchObject({ state: 'running', setupToken: null });
+  });
+});
+
+describe('watchStopRequests (graceful stop on stdin)', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+
+  it('stops once on a `stop` line', async () => {
+    const input = new PassThrough();
+    const onStop = vi.fn();
+    watchStopRequests(input, onStop);
+    input.write('hello\n');
+    await tick();
+    expect(onStop).not.toHaveBeenCalled();
+    input.write('stop\r\n');
+    input.write('stop\n');
+    await tick();
+    input.end();
+    await tick();
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops when stdin ends (launcher gone)', async () => {
+    const input = new PassThrough();
+    const onStop = vi.fn();
+    watchStopRequests(input, onStop);
+    input.end();
+    await tick();
+    expect(onStop).toHaveBeenCalledTimes(1);
   });
 });

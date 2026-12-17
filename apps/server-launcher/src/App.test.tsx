@@ -18,8 +18,8 @@ const status = (over: Partial<LauncherStatus> = {}): LauncherStatus => ({
   ...over,
 });
 
-function install() {
-  const bridge = createMockBridge({ delayMs: 1000000 });
+function install(opts: Parameters<typeof createMockBridge>[0] = {}) {
+  const bridge = createMockBridge({ delayMs: 1000000, autoStart: false, ...opts });
   const invoke = vi.spyOn(bridge.core, 'invoke');
   let closeHandler: ((e: { preventDefault(): void }) => void) | undefined;
   const destroy = vi.fn().mockResolvedValue(undefined);
@@ -225,5 +225,63 @@ describe('Kilo Serveur window', () => {
     act(() => close()!({ preventDefault }));
     expect(preventDefault).not.toHaveBeenCalled();
     expect(destroy).toHaveBeenCalled();
+  });
+
+  describe('auto start on open (K-PLT-110)', () => {
+    it('starts with the last used port without any click', async () => {
+      const { invoke } = install({ autoStart: true, savedPort: 3100 });
+      render(<App />);
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('start_server', { port: 3100 }));
+      expect(screen.getByLabelText(/Port/)).toBeDisabled();
+      expect(screen.getByLabelText(/Port/)).toHaveValue('3100');
+      expect(screen.getByTestId('state-badge')).toHaveTextContent('Démarrage');
+      expect(invoke.mock.calls.filter(([c]) => c === 'start_server')).toHaveLength(1);
+    });
+
+    it('does not start again when the server already runs', async () => {
+      const { invoke } = install({ autoStart: true });
+      invoke.mockImplementation(async (cmd) =>
+        cmd === 'launcher_settings'
+          ? { port: 3000, autoStart: true }
+          : { running: true, lastStatus: status({ state: 'running', setupToken: null }) },
+      );
+      render(<App />);
+      await waitFor(() =>
+        expect(screen.getByTestId('state-badge')).toHaveTextContent('En service'),
+      );
+      expect(invoke).not.toHaveBeenCalledWith('start_server', expect.anything());
+    });
+
+    it('shows the error and the start button when the port is busy', async () => {
+      const bridge = createMockBridge({ scenario: 'error-port', delayMs: 0, savedPort: 3000 });
+      window.__TAURI__ = bridge;
+      render(<App />);
+      await waitFor(() => expect(screen.getByTestId('state-badge')).toHaveTextContent('Erreur'));
+      expect(screen.getByText('Le port 3000 est déjà occupé')).toBeInTheDocument();
+      expect(screen.getByTestId('start-button')).toBeEnabled();
+      expect(screen.getByLabelText(/Port/)).toBeEnabled();
+    });
+
+    it('shows the error and the start button when the start command fails', async () => {
+      const { invoke } = install({ autoStart: true });
+      invoke.mockImplementation(async (cmd) => {
+        if (cmd === 'launcher_settings') return { port: 3000, autoStart: true };
+        if (cmd === 'start_server') throw 'resources missing';
+        return { running: false };
+      });
+      render(<App />);
+      await waitFor(() => expect(screen.getByTestId('state-badge')).toHaveTextContent('Erreur'));
+      expect(screen.getByText('Le serveur n’a pas pu démarrer')).toBeInTheDocument();
+      expect(screen.getByTestId('start-button')).toBeEnabled();
+    });
+
+    it('does not start when the settings are unavailable', async () => {
+      const { invoke } = install();
+      invoke.mockRejectedValue('nope');
+      render(<App />);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(invoke).not.toHaveBeenCalledWith('start_server', expect.anything());
+      expect(screen.getByTestId('start-button')).toBeInTheDocument();
+    });
   });
 });

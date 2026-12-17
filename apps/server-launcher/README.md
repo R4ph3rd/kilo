@@ -25,7 +25,11 @@ Dev overrides: `KILO_SERVER_DIR` (folder holding `dist/main.js`) and `KILO_NODE`
 
 Spawns `node dist/main.js --launcher` in `server/` with `KILO_CONFIG=<app data dir>/kilo-server.json` and
 `PORT` (default 3000). Stdout lines prefixed `KILO_LAUNCHER ` (JSON object with a string `type`) are forwarded;
-other lines and malformed JSON are ignored. The child is killed when the app exits. The setup token is kept in
+other lines and malformed JSON are ignored. The window starts the server on open with the last used port
+(`launcher.json` in the app data folder, default 3000; command `launcher_settings` returns `{ port, autoStart }`).
+Stop is graceful (K-PLT-110): the launcher writes `stop\n` on the server's stdin (a `stop` line or stdin EOF makes
+`--launcher` mode close Fastify and the database pool and exit 0), waits up to 5 s, then kills. Same on Windows and macOS.
+The child is stopped the same way when the app exits. The setup token is kept in
 memory only (last status), never written to disk or logged.
 
 ## API for K-PLT-102 (`window.__TAURI__` / `@tauri-apps/api`)

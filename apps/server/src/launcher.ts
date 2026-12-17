@@ -1,4 +1,6 @@
 import { networkInterfaces } from 'node:os';
+import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { isLanHost } from '@kilo/core';
 
 /** Prefix of every machine-readable line, so the launcher can filter it from other logs. */
@@ -92,4 +94,24 @@ export class LauncherReporter {
   error(err: unknown): void {
     this.write(formatLauncherLine(errorMessage(err)));
   }
+}
+
+/**
+ * Graceful stop channel of the launcher (K-PLT-110): the launcher writes `stop\n` on our stdin
+ * (no POSIX signal needed, so it behaves the same on Windows and macOS). A `stop` line or the end
+ * of stdin (launcher gone) calls `onStop`, once. Other lines are ignored.
+ */
+export function watchStopRequests(input: Readable, onStop: () => void): () => void {
+  let done = false;
+  const stop = (): void => {
+    if (done) return;
+    done = true;
+    onStop();
+  };
+  const rl = createInterface({ input });
+  rl.on('line', (line) => {
+    if (line.trim().toLowerCase() === 'stop') stop();
+  });
+  rl.on('close', stop);
+  return () => rl.close();
 }

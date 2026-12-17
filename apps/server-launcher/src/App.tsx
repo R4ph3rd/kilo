@@ -28,14 +28,19 @@ const BADGE: Record<ViewState, { tone: Tone; label: string }> = {
 };
 
 export function App() {
-  const { model, start, stop } = useServer();
+  const { model, savedPort, start, stop } = useServer();
   const [portText, setPortText] = useState('3000');
   const [confirmClose, setConfirmClose] = useState(false);
   const runningRef = useRef(false);
+  const edited = useRef(false);
   const view = viewState(model);
   const status = model.status;
   const locked = model.running || model.pending;
   const port = parsePort(portText);
+  // The last used port fills the field once known.
+  useEffect(() => {
+    if (savedPort !== null && !edited.current) setPortText(String(savedPort));
+  }, [savedPort]);
   useEffect(() => {
     runningRef.current = locked;
   }, [locked]);
@@ -109,7 +114,10 @@ export function App() {
               autoComplete="off"
               value={locked && status ? String(status.port) : portText}
               disabled={locked}
-              onChange={(e) => setPortText(e.target.value.trim())}
+              onChange={(e) => {
+                edited.current = true;
+                setPortText(e.target.value.trim());
+              }}
               data-testid="port-field"
             />
             {model.running || model.pending ? (
