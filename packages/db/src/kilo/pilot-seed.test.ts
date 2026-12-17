@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fromBase64Url, SimulatedSigner, type Verifier } from '@kilo/core';
-import { parisDay } from './dates.js';
+import { addDays, parisDay } from './dates.js';
 import { KiloError } from './errors.js';
-import { loadPilotDataset, PilotMismatchError, type PilotDataset } from './pilot-seed.js';
+import {
+  loadPilotDataset,
+  openingHoursText,
+  PilotMismatchError,
+  type PilotDataset,
+} from './pilot-seed.js';
 import { createQueries } from './queries.js';
 import { KiloState } from './state.js';
 import { makePos } from './test-util.js';
@@ -123,7 +128,7 @@ function recompute(ds: PilotDataset) {
 describe.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])('loadPilotDataset %s', (file) => {
   it('replays through the real commands, audit clean, stock and lots match, second load refused', async () => {
     const ds = read(file);
-    const { kilo, store, opts } = fresh();
+    const { kilo, store, opts, ctl } = fresh();
     const t0 = Date.now();
     const r = await loadPilotDataset(kilo, ds, opts);
     const seconds = (Date.now() - t0) / 1000;
@@ -179,6 +184,40 @@ describe.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])('loadPilotDatas
     expect(audit.items.filter((i) => i.severity === 'blocking')).toEqual([]);
     expect(audit.ok).toBe(true);
 
+    // storefront events (K-PLT-117): every dataset entry is mapped, the projection is consistent
+    const sf = ds.storefront!;
+    expect(r.storefront).toEqual({
+      products: sf.products.length,
+      banners: sf.banners.length,
+      offers: sf.offers.length,
+      pickup: true,
+    });
+    expect(events.filter((e) => e.type === 'storefront.product_set').length).toBe(
+      sf.products.length,
+    );
+    expect(events.filter((e) => e.type === 'storefront.banner_set').length).toBe(sf.banners.length);
+    expect(events.filter((e) => e.type === 'storefront.offer_set').length).toBe(sf.offers.length);
+    expect(events.filter((e) => e.type === 'storefront.pickup_set').length).toBe(1);
+    const published = sf.products.filter((p) => p.online);
+    const q = createQueries(s);
+    const online = q.storefrontProducts();
+    expect(online.filter((o) => o.settings.published).length).toBe(published.length);
+    expect(online.filter((o) => o.settings.featured).length).toBe(
+      sf.products.filter((p) => p.featured).length,
+    );
+    const view = q.storefront(ctl.now);
+    expect(view.store.name).toBe(sf.pickup.store_name);
+    expect(view.store.hours).toBe(openingHoursText(sf.pickup.opening_hours));
+    expect(view.store.pickupInfo).toBe(sf.pickup.instructions);
+    expect(view.products.length).toBeGreaterThan(0);
+    expect(view.products.length).toBeLessThanOrEqual(published.length);
+    // banners and offers are dated from offsets relative to the base day (Paris)
+    const bannerEvents = events.filter((e) => e.type === 'storefront.banner_set');
+    const first = bannerEvents[0]!.payload as { banner: { startsAt: string; endsAt: string } };
+    const b0 = sf.banners[0]!;
+    expect(parisDay(first.banner.startsAt)).toBe(addDays(BASE_DAY, b0.start_offset_days));
+    expect(parisDay(first.banner.endsAt)).toBe(addDays(BASE_DAY, b0.end_offset_days + 1));
+
     // a second load is refused and writes nothing
     const before = (await store.all()).length;
     await expect(loadPilotDataset(kilo, ds, opts)).rejects.toMatchObject({
@@ -186,6 +225,22 @@ describe.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])('loadPilotDatas
     });
     expect((await store.all()).length).toBe(before);
   }, 600_000);
+});
+
+describe('openingHoursText', () => {
+  it('groups consecutive days with equal hours and names closed days', () => {
+    expect(
+      openingHoursText({
+        '0': ['14:00', '19:00'],
+        '1': ['09:30', '19:30'],
+        '2': ['09:30', '19:30'],
+        '3': ['09:30', '19:30'],
+        '4': ['09:30', '19:30'],
+        '5': ['09:30', '19:30'],
+        '6': null,
+      }),
+    ).toBe('Lun 14h-19h, Mar-Sam 9h30-19h30, Dim fermé');
+  });
 });
 
 describe('loadPilotDataset guards', () => {
