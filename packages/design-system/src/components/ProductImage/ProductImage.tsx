@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import {
   CategoryIllustration,
@@ -22,7 +22,7 @@ export interface ProductImageProps extends CommonProps {
   fill?: boolean;
 }
 
-/** Aspect-ratio box around a lazy `<img>`. No layout shift, graceful fallback to an illustration. */
+/** Aspect-ratio box around a lazy `<img>` (photo first, cover crop, subtle skeleton while loading). No layout shift, the category illustration is only the fallback when there is no photo or it fails. */
 export function ProductImage({
   src,
   alt,
@@ -36,7 +36,16 @@ export function ProductImage({
   'data-testid': testId,
 }: ProductImageProps) {
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const showPhoto = !!src && failed !== src;
+  // A cached image can be complete before React attaches onLoad.
+  const ref = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img?.complete && img.naturalWidth > 0) setLoaded(src ?? null);
+    },
+    [src],
+  );
+  const loading = showPhoto && loaded !== src;
   return (
     <div
       className={cx(
@@ -44,6 +53,7 @@ export function ProductImage({
         'kl-pimg--' + ratio,
         fill && 'kl-pimg--fill',
         dimmed && 'kl-pimg--dim',
+        loading && 'kl-pimg--loading',
         className,
       )}
       id={id}
@@ -51,10 +61,12 @@ export function ProductImage({
     >
       {showPhoto ? (
         <img
+          ref={ref}
           src={src}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
+          onLoad={() => setLoaded(src ?? null)}
           onError={() => setFailed(src ?? null)}
         />
       ) : (

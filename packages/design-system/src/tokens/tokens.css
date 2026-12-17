@@ -35,8 +35,13 @@
   --scrim: rgba(11,5,29,0.55); /* Backdrop behind dialogs. */
   --label-paper: #ffffff; /* Printed label stock. Same in both themes. */
   --label-ink: #000000; /* Printed label ink (thermal printers print one colour). */
+  --hero: #ffa8cd; /* Full-bleed storefront hero and ticker band ground (saturated brand pink). Same in both themes. */
+  --on-hero: #0b051d; /* Text and dark call to action on hero. Contrast 10:1 on hero. */
+  --hero-accent: #fff0a0; /* Stamp word and highlights on hero. */
+  --hero-plate: #fffdf8; /* Rim of the round plates of a `PlateCluster`. */
   --shadow-card: 0 1px 2px rgba(11,5,29,0.06), 0 1px 3px rgba(11,5,29,0.08); /* Resting tiles and cards. */
   --shadow-raised: 0 6px 16px rgba(11,5,29,0.12); /* Toasts, popovers, pressed-up panels. */
+  --shadow-plate: 0 18px 32px rgba(11,5,29,0.28), 0 4px 8px rgba(11,5,29,0.16); /* Round plates of the hero cluster. */
   --shadow-overlay: 0 24px 56px rgba(11,5,29,0.28); /* Dialogs. */
 }
 [data-theme="dark"] {
@@ -75,6 +80,10 @@
   --scrim: rgba(0,0,0,0.65);
   --label-paper: #ffffff;
   --label-ink: #000000;
+  --hero: #ffa8cd;
+  --on-hero: #0b051d;
+  --hero-accent: #fff0a0;
+  --hero-plate: #fffdf8;
 }
 :root {
   --space-1: 4px; /* Icon to text inside badges. */
@@ -109,6 +118,12 @@
   --size-content-w: 1280px; /* Maximum width of the storefront content (`Container`). */
   --size-detail-media-w: 560px; /* Maximum width of the media column of `ProductDetail` (picture beside the product information). */
   --size-aside-w: 240px; /* Width of the category list beside the product grid on desktop. */
+  --size-plate-lg: 264px; /* Largest plate of a `PlateCluster` on desktop. */
+  --size-plate-md: 184px; /* Medium plate of a `PlateCluster` on desktop. */
+  --size-plate-sm: 128px; /* Small plate of a `PlateCluster` on desktop. */
+  --size-hero-media-h: 440px; /* Height of the media side of `BrandHero` on desktop. */
+  --size-story-media-h: 400px; /* Height of the media of a `StoryBlock` on desktop. */
+  --size-ticker-h: 56px; /* Height of the `TickerBand`. */
   /* Breakpoints: informational (media queries cannot use var()), mirrored by literals in storefront.css. */
   --bp-sm: 480px; /* Large phones. */
   --bp-md: 768px; /* Tablets: header expands, category list, side drawer. */
@@ -117,6 +132,8 @@
   --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
   --font-sans: "Figtree", system-ui, sans-serif;
   --text-display-xl: 800 64px/64px var(--font-display); /* Weighed total on the checkout screen. */
+  --text-display-hero: 800 60px/56px var(--font-display); /* Storefront hero headline on phones. */
+  --text-display-hero-lg: 800 112px/100px var(--font-display); /* Storefront hero headline from md. */
   --text-display-lg: 800 44px/46px var(--font-display); /* Ticket total, amount to pay. */
   --text-title: 700 30px/34px var(--font-display); /* Screen titles. */
   --text-heading: 700 22px/26px var(--font-display); /* Card and section headings, tile prices. */
@@ -127,6 +144,8 @@
   --text-overline: 700 12px/16px var(--font-sans); /* Uppercase badges only. */
   /* Font sizes alone, same values as the --text-* shorthands, for rules that set size without the full shorthand. */
   --text-size-display-xl: 64px;
+  --text-size-display-hero: 60px;
+  --text-size-display-hero-lg: 112px;
   --text-size-display-lg: 44px;
   --text-size-title: 30px;
   --text-size-heading: 22px;
@@ -148,6 +167,20 @@
   font-family: var(--font-display);
   font-size: 64px;
   line-height: 64px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.display-hero {
+  font-family: var(--font-display);
+  font-size: 60px;
+  line-height: 56px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.display-hero-lg {
+  font-family: var(--font-display);
+  font-size: 112px;
+  line-height: 100px;
   font-weight: 800;
   letter-spacing: 0;
 }
