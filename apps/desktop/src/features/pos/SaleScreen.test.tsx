@@ -146,10 +146,7 @@ describe('Vente', () => {
     const user = userEvent.setup();
     const { unmount } = renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
-    await user.selectOptions(
-      await screen.findByLabelText(t('pos.prices.product')),
-      rig.seed.tomates,
-    );
+    await user.click(await screen.findByRole('cell', { name: 'Tomates grappe' }));
     await user.type(await screen.findByLabelText(/Code article/), '12345');
     await user.click(screen.getByRole('button', { name: t('pos.labels.save') }));
     if (layout === 'weight')
