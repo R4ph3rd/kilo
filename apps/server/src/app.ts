@@ -66,6 +66,8 @@ export function parseTrustProxy(raw: string | undefined): boolean | number | str
     .filter(Boolean);
 }
 
+const MOBILE_DEVICE_ID = /^mobile-[A-Za-z0-9-]{1,64}$/;
+
 export function buildApp(options: AppOptions = {}) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT_BYTES,
@@ -383,7 +385,7 @@ export function buildApp(options: AppOptions = {}) {
         .header('retry-after', String(Math.ceil(wait / 1000)))
         .send({ error: 'too_many_attempts' });
     }
-    const body = req.body as { code?: unknown } | null;
+    const body = req.body as { code?: unknown; deviceId?: unknown } | null;
     const code =
       typeof body === 'object' && body !== null && typeof body.code === 'string'
         ? normalizePairingCode(body.code)
@@ -396,16 +398,29 @@ export function buildApp(options: AppOptions = {}) {
       return reply.code(400).send({ error: 'invalid_code' });
     }
     pairLimiter.succeed(key);
+    const role = rec.role ?? 'manager';
+    let deviceId = rec.deviceId;
+    // A mobile code may re-claim a known active mobile device of the same store, so a phone
+    // that logged out keeps its identity (and its local events). Never for other roles.
+    const wanted = typeof body?.deviceId === 'string' ? body.deviceId : '';
+    if (
+      role === 'mobile' &&
+      MOBILE_DEVICE_ID.test(wanted) &&
+      (await repo.hasActiveDevice(rec.storeId, wanted, 'mobile'))
+    ) {
+      await repo.revokeDevice(wanted, t, rec.storeId);
+      deviceId = wanted;
+    }
     const token = generateToken();
     await repo.saveToken({
       tokenHash: sha256Hex(token),
       storeId: rec.storeId,
-      deviceId: rec.deviceId,
+      deviceId,
       ...(rec.label === undefined ? {} : { label: rec.label }),
-      role: rec.role ?? 'manager',
+      role,
       createdAt: t,
     });
-    return { storeId: rec.storeId, deviceId: rec.deviceId, token };
+    return { storeId: rec.storeId, deviceId, token, role };
   });
 
   app.post<{ Params: { storeId: string }; Body: unknown }>(

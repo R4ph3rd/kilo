@@ -42,6 +42,8 @@ export interface DeviceRegistry {
   findToken(tokenHash: string): Promise<TokenRecord | undefined>;
   /** Revokes every token of the device (in one store when given). Returns how many were revoked. */
   revokeDevice(deviceId: string, now: number, storeId?: string): Promise<number>;
+  /** True when the device has at least one non-revoked token of that role in that store. */
+  hasActiveDevice(storeId: string, deviceId: string, role: DeviceRole): Promise<boolean>;
 }
 
 /** The server signing key pair, as JWK. The private part never leaves the server. */
@@ -142,6 +144,15 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       n++;
     }
     return n;
+  }
+
+  async hasActiveDevice(storeId: string, deviceId: string, role: DeviceRole): Promise<boolean> {
+    for (const rec of this.tokenRecords.values()) {
+      if (rec.storeId !== storeId || rec.deviceId !== deviceId) continue;
+      if ((rec.role ?? 'manager') !== role || this.revoked.has(rec.tokenHash)) continue;
+      return true;
+    }
+    return false;
   }
 
   private serverKey: ServerKeyRecord | undefined;
