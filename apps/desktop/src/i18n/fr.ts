@@ -201,6 +201,8 @@ export const fr = {
     'Le serveur ne répond pas. Vérifiez l’adresse et que le serveur est démarré.',
   'installer.error.insecure':
     'Adresse non sécurisée : le code d’installation et les mots de passe ne doivent pas circuler en clair sur Internet. Utilisez une adresse https, ou une adresse http du réseau du magasin : adresse privée (par exemple 192.168.x.x, 10.x.x.x ou 172.16 à 172.31), nom en .local, ou nom court sans point.',
+  'installer.error.badUrl':
+    'Adresse invalide. Saisissez l’adresse complète du serveur, avec http:// ou https:// au début, par exemple https://kilo.example ou http://192.168.1.20:3000.',
   'installer.error.unauthorized':
     'Code d’installation incorrect. Recopiez-le depuis la console du serveur, à l’étape Bienvenue.',
   'installer.error.forbidden': 'Ce serveur est déjà installé. Il n’y a plus rien à installer.',

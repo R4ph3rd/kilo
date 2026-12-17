@@ -26,7 +26,7 @@ import { t } from '../../i18n';
 import {
   buildAdminUrl,
   createSetupApi,
-  isInsecureServerUrl,
+  serverUrlProblem,
   SetupApiError,
   type InstallerFetch,
   type SetupApi,
@@ -142,8 +142,9 @@ export function InstallerScreen({
   // Welcome: contact the server, refuse an installed one.
   const checkServer = async () => {
     setError(null);
-    if (isInsecureServerUrl(url)) {
-      setError(t('installer.error.insecure'));
+    const problem = serverUrlProblem(url);
+    if (problem !== null) {
+      setError(t(`installer.error.${problem}`));
       return;
     }
     setBusy(true);

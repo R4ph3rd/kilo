@@ -16,7 +16,7 @@ const CASHIER: User = { id: 'u-cashier', name: 'Caissière', role: 'cashier' };
 
 const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'receiver' };
 
-/** Wait budget for a screen that mounts and reads the store (findBy default is 1 s). */
+/** Wait budget for a screen that mounts and reads the store: 8 s, the same as `asyncUtilTimeout` in test/helpers. */
 const SCREEN_LOAD = { timeout: 8000 };
 
 interface Rig {
