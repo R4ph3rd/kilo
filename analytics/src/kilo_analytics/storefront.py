@@ -1,4 +1,4 @@
-"""Storefront content for the pilot datasets (K-ANA-010). Synthetic, deterministic, no images.
+"""Storefront content for the pilot datasets (K-ANA-010). Synthetic, deterministic. Product photos are referenced by key (K-ANA-011).
 
 Called by `pilot.build`; uses its own RNG so the rest of the dataset stays byte-identical.
 Descriptions are generated from short original templates per illustration key (no copied text).
@@ -6,6 +6,8 @@ Descriptions are generated from short original templates per illustration key (n
 from __future__ import annotations
 
 import random
+
+from .photos.catalog import match as match_photo
 
 EURO = 1_000_000
 ILLUSTRATION_KEYS = ["fruits", "legumes", "vrac-sucre", "vrac-sale", "epicerie", "boissons", "cremerie", "hygiene-maison", "autre"]
@@ -78,7 +80,8 @@ def build_storefront(kind: str, seed: int, products: list[dict], cur_price: dict
         is_on = p["ref"] in online
         plist.append({"product": p["ref"], "online": is_on,
                       "description": rng.choice(DESCRIPTIONS[key]).format(n=p["name"]) if is_on else None,
-                      "featured": p["ref"] in featured})
+                      "featured": p["ref"] in featured,
+                      "photo": match_photo(p["name"], p["category"])[0]})
 
     def basket(ref, title, desc, cats_spec, start, end, key):
         used: set[str] = set()

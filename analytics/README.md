@@ -225,3 +225,15 @@ Assumptions and limits (synthetic, not evidence about real shops):
 - "Panier anti-gaspi du jour" is a banner only (no dedicated offer): it points to an existing basket, since the brief asks for 3 to 4 offers. Open point for the product owner.
 - Percent offers are not checked against the floor margin (20 %): at -20 % on a 30 % target margin the real margin drops to roughly 12 % (HT), below the floor. Whether offers may go under the floor is a rule to decide (flag for the post-MVP checklist).
 - The pickup phone number, address and hours are fictional (hours copy the store opening hours).
+
+## Photos produits (K-ANA-011)
+
+`fixtures/product-photos/` holds 136 synthetic product pictures (one per product type, 800x600 WebP, plus 400x300 in `thumbs/`) and `manifest.json` (key, file, French alt text, sha256, size, generator version). They are procedurally drawn with Canvas 2D in the pre-installed Chromium (key light, contact shadows, grain, individually drawn grains and particles). They are illustrations, not photographs, and show no real product or brand. Labels carry only the product name.
+
+Regenerate (about 2 minutes, needs Node and Chromium, no network, seed 11):
+
+    cd analytics && uv run python -m kilo_analytics.photos.build
+
+Options: `--keys a,b` re-renders some keys, `--sheet-only` rebuilds `out/k-ana-011/contact-sheet.png` (git-ignored), `--no-datasets` skips rewriting the pilot files. Code: `src/kilo_analytics/photos/` (`catalog.py` specs, keyword table and category fallback; `core.js`, `produce.js`, `bulk.js`, `pack.js` engine; `render.mjs` driver). Rendering is deterministic on the same Chromium build; the sha256 in the manifest may differ on another build.
+
+Each `storefront.products[].photo` of both pilot datasets is a manifest key chosen from the product name (keyword table, category fallback). Coverage: bulk 300/300 by keyword (85 distinct photos), greengrocer 120/120 by keyword (61 distinct); none by fallback. Semoule uses the boulgour picture, sesame and sunflower oil the rapeseed oil bottle, Papayes a pear-shaped orange fruit. Tests: `tests/test_photos.py`.
