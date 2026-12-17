@@ -26,6 +26,7 @@ import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
 import { SyncPanel } from '../sync/SyncPanel';
 import { AboutPanel } from './AboutPanel';
+import { MobileSetupPanel } from './MobileSetupPanel';
 import { DynamicSettings } from './DynamicSettings';
 import { StoreSetupGuide } from './StoreSetupGuide';
 import { TrialDatasetPanel } from './TrialDatasetPanel';
@@ -179,6 +180,7 @@ export function SettingsScreen() {
       <TrialDatasetPanel />
       <DynamicSettings />
       <SyncPanel />
+      <MobileSetupPanel />
       <AboutPanel />
       {storybook && (
         <Inline align="start">
