@@ -23,7 +23,13 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <div
-      className={cx('kl-page', !nav && 'kl-page--nonav', !top && 'kl-page--notop', className)}
+      className={cx(
+        'kl-page',
+        !nav && 'kl-page--nonav',
+        !top && 'kl-page--notop',
+        !!aside && 'kl-page--aside',
+        className,
+      )}
       id={id}
       data-testid={testId}
     >

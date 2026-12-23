@@ -74,4 +74,36 @@ describe('DataTable', () => {
     expect(onBtn).toHaveBeenCalledTimes(2);
     expect(onRow).not.toHaveBeenCalled();
   });
+
+  describe('fit columns and row hover', () => {
+    it('marks a fit column on header and cells, and keeps price cells not right-aligned', () => {
+      const { container } = render(
+        <DataTable
+          columns={[
+            { key: 'a', label: 'Produit', fit: true },
+            { key: 'b', label: 'Prix' },
+          ]}
+          rows={[{ a: 'Riz', b: '6,30 €' }]}
+        />,
+      );
+      expect(container.querySelectorAll('.is-fit')).toHaveLength(2);
+      expect(container.querySelectorAll('.is-num')).toHaveLength(0);
+    });
+    it('a clickable row is one hit area: a click on any cell triggers it', async () => {
+      const onRow = vi.fn();
+      render(
+        <DataTable
+          columns={[
+            { key: 'a', label: 'Produit' },
+            { key: 'b', label: 'Prix' },
+          ]}
+          rows={[{ a: 'Riz', b: '6,30 €' }]}
+          onRow={onRow}
+        />,
+      );
+      await userEvent.click(screen.getByText('6,30 €'));
+      expect(onRow).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('6,30 €').closest('tr')).toHaveClass('is-clickable');
+    });
+  });
 });

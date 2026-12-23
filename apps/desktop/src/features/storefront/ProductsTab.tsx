@@ -23,6 +23,7 @@ import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { normalizeText } from '../../lib/search';
+import { TrialPhotosSender } from '../settings/TrialPhotosSender';
 import { useStorefrontData } from './data';
 import { ImagePicker } from './ImagePicker';
 import { illustrationOf } from './illustration';
@@ -173,6 +174,7 @@ export function ProductsTab() {
     <Stack gap={4} data-testid="storefront-products">
       <small className="caption">{t('storefront.products.intro')}</small>
       {fault && <Banner tone="danger" title={fault} />}
+      <TrialPhotosSender />
       <Panel tone="sunken">
         <Stack gap={3}>
           <Inline gap={3} align="end">
@@ -251,6 +253,7 @@ export function ProductsTab() {
               label={t('storefront.image.choose')}
               alt={editedRow.name}
               category={illustrationOf(editedRow.category)}
+              categoryLabel={editedRow.category || undefined}
               imageId={editing.draft.imageId}
               src={imageSrc(editing.draft.imageId)}
               base={base}

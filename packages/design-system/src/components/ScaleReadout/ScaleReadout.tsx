@@ -4,6 +4,7 @@ import { Badge, type Tone } from '../Badge/Badge';
 import { Button } from '../Button/Button';
 import { eur } from '../eur/eur';
 import { Icon, type IconName } from '../Icon/Icon';
+import { IconButton } from '../IconButton/IconButton';
 
 export type ScaleState = 'stable' | 'settling' | 'disconnected';
 
@@ -34,6 +35,10 @@ export interface ScaleReadoutProps extends CommonProps {
    * becomes focusable (role button, tabIndex 0) and Enter triggers it too; unset: not focusable.
    */
   onWeightDoubleClick?: () => void;
+  /** Icon-only « Saisir le poids » button right next to the weight value (typed-weight entry on trial stores). Absent: no button. */
+  onManualEntry?: () => void;
+  /** Accessible name of the manual entry button. */
+  manualEntryLabel?: string;
 }
 
 const GRAMS_PER_KG = 1000;
@@ -77,6 +82,8 @@ export function ScaleReadout({
   onAdd,
   actionLabel = 'Ajouter au ticket',
   onWeightDoubleClick,
+  onManualEntry,
+  manualEntryLabel = 'Saisir le poids',
   className,
   id,
   'data-testid': testId,
@@ -102,20 +109,30 @@ export function ScaleReadout({
           {view.badge}
         </Badge>
       </div>
-      <output
-        className="display-xl"
-        {...(onWeightDoubleClick && {
-          role: 'button',
-          tabIndex: 0,
-          onDoubleClick: onWeightDoubleClick,
-          onKeyDown: (e: KeyboardEvent<HTMLOutputElement>) => {
-            if (e.key === 'Enter') onWeightDoubleClick();
-          },
-        })}
-      >
-        {st === 'disconnected' ? '—' : shown}
-        <small> kg</small>
-      </output>
+      <div className="kl-scale__reading">
+        <output
+          className="display-xl"
+          {...(onWeightDoubleClick && {
+            role: 'button',
+            tabIndex: 0,
+            onDoubleClick: onWeightDoubleClick,
+            onKeyDown: (e: KeyboardEvent<HTMLOutputElement>) => {
+              if (e.key === 'Enter') onWeightDoubleClick();
+            },
+          })}
+        >
+          {st === 'disconnected' ? '—' : shown}
+          <small> kg</small>
+        </output>
+        {onManualEntry && (
+          <IconButton
+            icon="edit"
+            label={manualEntryLabel}
+            variant="secondary"
+            onClick={onManualEntry}
+          />
+        )}
+      </div>
       <dl>
         <div>
           <dt>Tare</dt>

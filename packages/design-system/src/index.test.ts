@@ -24,8 +24,8 @@ const exported = Object.entries(ds)
   .map(([k]) => k);
 
 describe('public API', () => {
-  it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur the layout primitives and the 15 storefront components (K-DSY-024)', () => {
-    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2 + 1 + 15 + 2 + 1 + 3);
+  it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur the layout primitives and the 15 storefront components (K-DSY-024) and the 5 landing components (K-DSY-030)', () => {
+    expect(exported).toHaveLength(43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2 + 1 + 15 + 2 + 1 + 3 + 5);
     for (const n of [
       'Icon',
       'Button',
@@ -64,6 +64,11 @@ describe('public API', () => {
       'CategoryIllustration',
       'ProductImage',
       'StoreFooter',
+      'BrandHero',
+      'PlateCluster',
+      'TickerBand',
+      'SectionIntro',
+      'StoryBlock',
     ]) {
       expect(exported).toContain(n);
     }
@@ -79,6 +84,6 @@ describe('public API', () => {
   });
   it('exposes the token name lists and the icon names', () => {
     expect(ds.colorTokens).toContain('leaf');
-    expect(ds.iconNames).toHaveLength(53);
+    expect(ds.iconNames).toHaveLength(54);
   });
 });

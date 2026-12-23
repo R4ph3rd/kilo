@@ -44,6 +44,12 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 | K-DSY-030 | design-system | design-system-agent | sonnet | - | item 13: catchy storefront landing components |
 | K-POS-034 | pos (db) | backend-builder | sonnet | - | items 6, 9, 10: recover abandoned ticket, bag tare settings, trial data with bins and prices |
 | K-PLT-123 | platform (server, installer) | backend-builder | sonnet | - | item 14: « Repartir de zéro » archives existing data |
+| K-PLT-126 | platform (server, installer) | backend-builder | sonnet | K-PLT-123 | item 14 revised: « Repartir de zéro » really deletes (human decision 2026-12-23) |
+| K-ANA-012 | analytics | analysis-agent | sonnet | - | simple transparent fruit and vegetable images, none for specific products (feedback 2026-12-23) |
+| K-DSY-031 | design system | design-system-agent | sonnet | K-ANA-012 | cut-outs on tints, image-less cards |
+| K-PLT-125 | platform (desktop) | frontend-builder | sonnet | K-ANA-012 | trial store uploads produce photos |
+| K-DSY-032 | design system | design-system-agent | sonnet | K-DSY-031 | HeroBanner contain, larger plate subjects |
+| K-PLT-127 | platform (desktop) | frontend-builder | sonnet | - | image upload keeps transparency |
 | K-ANA-011 | analytics | analysis-agent | sonnet | - | product photos generated locally (human decision 2026-12-17) |
 | K-PLT-124 | platform (server, launcher) | backend-builder | sonnet | - | bug: deleted database reported as « PostgreSQL introuvable » |
 | K-POS-033 | pos (desktop) | frontend-builder | sonnet | K-DSY-028, K-DSY-029, K-POS-034 | items 1-5, 7-12 in the till |
@@ -69,6 +75,8 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 - D8 No new dependency: React, Vite and the design system already in the repo; routing by URL hash or the History API in a few lines.
 
 - D9 Installer « Repartir de zéro » (feedback item 14) archives the existing database, roles and config under a dated name instead of deleting them, because invariant 10 forbids deletion. True deletion needs the human to amend invariant 10 (M8-14).
+- D9 (revised 2026-12-23) Human decision: « Suppression ». « Repartir de zéro » now really deletes: DROP DATABASE and DROP ROLE for the Kilo database and roles, and deletes the config file (K-PLT-126). This is a scoped, human-approved exception to invariant 10: only the installer, only in setup mode, only after a typed confirmation. No application path of the running app deletes data. Fiscal retention of deleted tickets is tracked as M8-18.
+- D10 Product images are shown with `fit="contain"` on the aisle tint everywhere in the store, merchant photos included, for one consistent look. Products without an image show the tint and the aisle name, no illustration (feedback 2026-12-23).
 
 ## Risks
 

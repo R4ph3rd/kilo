@@ -33,9 +33,14 @@ describe('OfferCard', () => {
     expect(screen.getByText('−20 % sur les fruits')).toBeInTheDocument();
     expect(container.querySelector('.kl-price')).toBeNull();
   });
-  it('without a photo it shows the category illustration', () => {
-    const { container } = render(<OfferCard title="x" category="cremerie" ctaLabel="Voir" />);
-    expect(container.querySelector('svg')).toHaveClass('kl-ill--cremerie');
+  it('without a photo it shows no picture and no illustration, only the tint and label', () => {
+    const { container } = render(
+      <OfferCard title="x" category="cremerie" categoryLabel="Crèmerie" ctaLabel="Voir" />,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg.kl-ill')).toBeNull();
+    expect(container.querySelector('.kl-pimg--cat-cremerie')).toBeInTheDocument();
+    expect(container.querySelector('.kl-pimg__ph')).toHaveTextContent('Crèmerie');
   });
   it('title is a link with href', () => {
     render(<OfferCard title="Panier" href="#/offres/1" ctaLabel="Voir" />);

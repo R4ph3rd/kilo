@@ -33,6 +33,16 @@ describe('store app', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
+  it('moves focus to the home heading after a route change, not on first load', async () => {
+    window.location.hash = '#/panier';
+    render(<App fetchImpl={mockFetch()} />);
+    await screen.findByRole('heading', { level: 1 });
+    window.location.hash = '#/';
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Local/ })).toHaveFocus(),
+    );
+  });
+
   it('shows a French error with retry, never a blank page', async () => {
     const f = mockFetch(false);
     render(<App fetchImpl={f} />);

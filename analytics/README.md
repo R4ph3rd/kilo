@@ -225,3 +225,15 @@ Assumptions and limits (synthetic, not evidence about real shops):
 - "Panier anti-gaspi du jour" is a banner only (no dedicated offer): it points to an existing basket, since the brief asks for 3 to 4 offers. Open point for the product owner.
 - Percent offers are not checked against the floor margin (20 %): at -20 % on a 30 % target margin the real margin drops to roughly 12 % (HT), below the floor. Whether offers may go under the floor is a rule to decide (flag for the post-MVP checklist).
 - The pickup phone number, address and hours are fictional (hours copy the store opening hours).
+
+## Images fruits et légumes (K-ANA-012)
+
+`fixtures/product-photos/` holds 53 simple illustrations of fresh fruit, vegetables and herbs (one per produce type), each a 600x600 WebP with a real alpha channel on a fully transparent background (no board, no scene, no shadow box, no text), plus a 200x200 thumb in `thumbs/` and `manifest.json` (key, file, thumb, French alt text such as "Pomme rouge, illustration", sha256, size, kind `produce`, generator version `k-ana-012/1.0`). Each file is 60 KB or less (largest about 31 KB, 0.9 MB in total). They are synthetic vector illustrations drawn in SVG (one builder per shape family, light from the top left, subject scaled to 80 % of the square) and rendered by the pre-installed Chromium. They are not photographs and show no real product or brand. Only fresh produce has an image: bulk, grocery, dried fruit, pulses, cereals, dairy, drinks, household and conserves have none.
+
+Regenerate (images, manifest, contact sheet, `photo` field of both pilot datasets):
+
+    cd analytics && uv run python -m kilo_analytics.photos.build
+
+Options: `--keys a,b` re-renders some keys, `--no-datasets` skips rewriting the pilot files. The contact sheet goes to `out/k-ana-012/contact-sheet.png` (git-ignored, checkerboard and light green tint). Code: `src/kilo_analytics/photos/` (`catalog.py` keys, labels, keyword table, produce categories; `shapes.js` drawings; `render.mjs` Chromium driver that centres and exports). Rendering is deterministic on the same Chromium build; the sha256 may differ on another build.
+
+A `storefront.products[].photo` exists only when the product is in a fresh produce category (fruits, agrumes, fruits_exotiques, legumes, salades_herbes, champignons) and its name matches the keyword table; every other product has no `photo` field. Coverage: bulk 0 products with an image (0 produce products), greengrocer 96 of 96 produce products with a key (53 distinct keys), 0 produce products without key, 0 non-produce products with a photo. Mandarines use the clementine image, Nectarines the peach, Coriandre has its own image, Laitue and Salade batavia the salad. Tests: `tests/test_photos.py`.

@@ -32,7 +32,7 @@ test('POS: manual price, sale paid in cash, drawer, then Z with zero gap', async
   await nav(page, 'Prix');
   await page.getByRole('button', { name: 'Saisie manuelle et étiquettes' }).click();
   await page
-    .getByRole('button', { name: /^Modifier le prix de/ })
+    .getByRole('row', { name: /^Modifier le prix de/ })
     .first()
     .click();
   await page.getByLabel(/Prix TTC/).fill('2,50');
@@ -74,7 +74,7 @@ test('POS: cash received above the total shows the change and the Z stays net of
   await nav(page, 'Prix');
   await page.getByRole('button', { name: 'Saisie manuelle et étiquettes' }).click();
   await page
-    .getByRole('button', { name: /^Modifier le prix de/ })
+    .getByRole('row', { name: /^Modifier le prix de/ })
     .first()
     .click();
   await page.getByLabel(/Prix TTC/).fill('2,50');

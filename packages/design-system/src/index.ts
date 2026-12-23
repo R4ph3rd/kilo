@@ -82,14 +82,29 @@ export type {
   ProductTileProps,
 } from './components/ProductTile/ProductTile';
 export { TicketLine } from './components/TicketLine/TicketLine';
-export type { TicketLineProps } from './components/TicketLine/TicketLine';
+export type {
+  TicketLineActions,
+  TicketLineLabels,
+  TicketLineProps,
+} from './components/TicketLine/TicketLine';
 export { TicketPanel } from './components/TicketPanel/TicketPanel';
 export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel/TicketPanel';
 export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
 export { formatGrams } from './components/ScaleReadout/ScaleReadout';
 export type { ScaleReadoutProps, ScaleState } from './components/ScaleReadout/ScaleReadout';
-export { TarePicker } from './components/TarePicker/TarePicker';
-export type { TareContainer, TarePickerProps } from './components/TarePicker/TarePicker';
+export {
+  TarePicker,
+  TARE_NONE,
+  TARE_BAG_KRAFT,
+  TARE_BAG_PLASTIC,
+} from './components/TarePicker/TarePicker';
+export type {
+  TareBags,
+  TareContainer,
+  TarePickerLabels,
+  TarePickerProps,
+  TypedTare,
+} from './components/TarePicker/TarePicker';
 export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
 export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
 export { DayClose } from './components/DayClose/DayClose';
@@ -193,6 +208,17 @@ export type {
 } from './components/ProductCard/ProductCard';
 export { OfferCard } from './components/OfferCard/OfferCard';
 export type { OfferCardProps } from './components/OfferCard/OfferCard';
+// Storefront landing (K-DSY-030)
+export { BrandHero } from './components/BrandHero/BrandHero';
+export type { BrandHeroProps } from './components/BrandHero/BrandHero';
+export { PlateCluster } from './components/PlateCluster/PlateCluster';
+export type { Plate, PlateClusterProps } from './components/PlateCluster/PlateCluster';
+export { TickerBand } from './components/TickerBand/TickerBand';
+export type { TickerBandProps } from './components/TickerBand/TickerBand';
+export { StoryBlock } from './components/StoryBlock/StoryBlock';
+export type { StoryBlockProps, StoryStat } from './components/StoryBlock/StoryBlock';
+export { SectionIntro } from './components/SectionIntro/SectionIntro';
+export type { SectionIntroProps } from './components/SectionIntro/SectionIntro';
 export { HeroBanner } from './components/HeroBanner/HeroBanner';
 export type {
   HeroSlide,

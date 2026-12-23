@@ -46,3 +46,19 @@ export const Blocking: Story = {
     children: <ProgressBar label="Produits et lots" value={45} showValue />,
   },
 };
+
+const LONG = Array.from({ length: 40 }, (_, i) => `Ligne ${i + 1} : Riz basmati 0,742 kg`);
+/** Open the story: the page behind does not scroll, the body scrolls, Escape, scrim click and the cross close. */
+export const LongContentScrolls: Story = {
+  args: {
+    info: true,
+    title: 'Détail de la commande',
+    children: (
+      <ul>
+        {LONG.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    ),
+  },
+};

@@ -189,4 +189,27 @@ describe('ScaleReadout action', () => {
     render(<ScaleReadout product="P" weight="1,000" pricePerKg={1_000_000} total={1_000_000} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('puts an icon-only manual entry button next to the weight, inside the reading row', async () => {
+    const onManualEntry = vi.fn();
+    const { container } = render(
+      <ScaleReadout
+        product="Riz"
+        grams={742}
+        pricePerKg={6_300_000}
+        onManualEntry={onManualEntry}
+      />,
+    );
+    const btn = screen.getByRole('button', { name: 'Saisir le poids' });
+    expect(btn).toHaveTextContent('');
+    const row = container.querySelector('.kl-scale__reading')!;
+    expect(row).toContainElement(btn);
+    expect(row.querySelector('output')).toBeInTheDocument();
+    await userEvent.click(btn);
+    expect(onManualEntry).toHaveBeenCalledTimes(1);
+  });
+  it('renders no manual entry button without onManualEntry', () => {
+    render(<ScaleReadout product="Riz" grams={742} pricePerKg={6_300_000} />);
+    expect(screen.queryByRole('button', { name: 'Saisir le poids' })).toBeNull();
+  });
 });

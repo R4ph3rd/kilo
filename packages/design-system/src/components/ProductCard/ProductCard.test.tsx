@@ -10,6 +10,20 @@ const weights = [
 ];
 
 describe('ProductCard', () => {
+  it('without imageSrc: no img, no illustration, label on the tint, grid slot kept', () => {
+    const { container } = render(
+      <ProductCard {...base} category="vrac-sale" categoryLabel="Vrac salé" />,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg.kl-ill')).toBeNull();
+    expect(container.querySelector('.kl-pimg--landscape.kl-pimg--empty')).toHaveTextContent(
+      'Vrac salé',
+    );
+  });
+  it('with imageSrc the cut-out is contained', () => {
+    const { container } = render(<ProductCard {...base} imageSrc="/p.webp" />);
+    expect(container.querySelector('.kl-pimg')).toHaveClass('kl-pimg--contain');
+  });
   it('in stock: name, price, availability chip, add button', () => {
     const onAdd = vi.fn();
     render(<ProductCard {...base} description="Croquantes" onAdd={onAdd} />);

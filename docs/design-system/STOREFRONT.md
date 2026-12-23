@@ -60,3 +60,34 @@ Add to cart: set `feedback="Ajouté au panier"` and bump `feedbackKey` on the ca
 ## Out of scope here (decision for the orchestrator)
 
 Product page, search results page, checkout and account screens are composed by the app from these components. A product detail layout can be requested later.
+
+## Catchy landing (K-DSY-030)
+
+Reference composition: `Storefront/Home` (stories `Mobile` 375 and `Desktop` 1280, light and dark). The hero and the ticker are full-bleed: they sit under `StoreHeader` and outside `Container`; the rest of the page is a `Container gap={12}`.
+
+```tsx
+<StoreHeader name=... accountLabel="Se connecter" cartCount={n} ... />   // sticky, outline « Se connecter », « Panier »
+<BrandHero
+  headline={['Frais', 'Local', 'En vrac']}
+  kicker={['Nouveau : commandez en ligne', 'Fruits et légumes de saison']}
+  ctaLabel="Découvrir la boutique" ctaHref="#/produits"
+  note="Sans compte. Retrait en magasin."
+  stampWord="Miam"
+  media={<PlateCluster plates={[{ src, alt, category }, ...]} />}
+/>
+<TickerBand items={['Vrac', 'Local', 'De saison']} />
+<Container gap={12}>
+  offers, favourites (ProductCard imageSrc), rayons (CategoryTile imageSrc),
+  <SectionIntro headline=... lead=... />
+  <StoryBlock media={<ProductImage src alt category fill />} headline=... stat={{ value: '70 %', label: 'de nos produits en vrac' }} />
+  <StoryBlock side="right" ... />
+</Container>
+<StoreFooter ... />
+```
+
+- Photos first (R-S9): pass real product photos everywhere; the illustration is only the fallback. The stories use small neutral placeholder pictures generated locally (`src/storefront/photos/`, procedural renders, no third-party image). The app supplies the real photos.
+- New tokens (additive): colours `hero`, `on-hero`, `hero-accent`, `hero-plate`; shadow `shadow-plate`; type `display-hero` (60px) and `display-hero-lg` (112px); sizes `size-plate-lg|md|sm`, `size-hero-media-h`, `size-story-media-h`, `size-ticker-h`. The headline steps use the existing breakpoints in CSS: `display-hero` below lg, `display-hero-lg` from lg.
+- Phone budget: the hero is about 78% of an 812px viewport and the CTA is visible without scrolling.
+- Motion: the ticker (CSS animation, `speed` slow, normal, fast) pauses on hover; plate float, stamp pop, photo shimmer and fade all stop under `prefers-reduced-motion`.
+- Accessibility: the ticker has one visually hidden text, the scrolling copies are `aria-hidden`; the stamp word is decorative; the headline is the page h1.
+- `StoreHeader`: « Se connecter » is now an outline (`secondary`) button from md.

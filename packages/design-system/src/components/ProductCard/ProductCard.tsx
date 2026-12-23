@@ -52,8 +52,10 @@ export interface ProductCardProps extends CommonProps {
   name: string;
   description?: string;
   imageSrc?: string;
-  /** Category illustration shown when there is no photo. */
+  /** Category: tint behind the picture and of the placeholder when there is no picture. */
   category?: StoreCategory;
+  /** Category label shown in small caps on the placeholder when there is no picture (« Vrac salé »). */
+  categoryLabel?: string;
   /** TTC price in integer micro-euros (per unit, or per kg for a weighed product). */
   price: number;
   /** Integer micro-euros below `price`: promo. */
@@ -89,6 +91,7 @@ export function ProductCard({
   description,
   imageSrc,
   category,
+  categoryLabel,
   price,
   promoPrice,
   unit,
@@ -133,6 +136,8 @@ export function ProductCard({
           src={imageSrc}
           alt={name}
           category={category}
+          categoryLabel={categoryLabel}
+          fit="contain"
           ratio="landscape"
           dimmed={out}
         />

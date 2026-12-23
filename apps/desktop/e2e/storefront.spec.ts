@@ -19,7 +19,8 @@ import {
 const READY_MS = 30_000;
 const STORE = 'store-m8';
 const SHOTS = resolve(process.cwd(), 'test-results/k-plt-118');
-// 1x1 PNG: the page resizes it to JPEG in a canvas, then uploads it with the device token.
+// 1x1 half-transparent PNG: the page redraws it in a canvas, keeps the alpha (WebP), then uploads
+// it with the device token.
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
@@ -273,10 +274,23 @@ test.describe('K-PLT-118: Gestion > Boutique en ligne against a real server', ()
       regularPriceTtcMicros: 9_000_000,
     });
     expect(s.store).toMatchObject({ address: '12 rue des Halles, Lyon', hours: 'Mar-Sam 9h-19h' });
-    // The photo is served publicly as the JPEG the page produced.
+    // The photo is served publicly as the WebP the page produced, still transparent.
     const img = await fetch(`${server.url}/v1/public/images/${lent.imageId}`);
     expect(img.status).toBe(200);
-    expect(img.headers.get('content-type')).toBe('image/jpeg');
+    expect(img.headers.get('content-type')).toBe('image/webp');
+    const alpha = await page.evaluate(
+      async (bytes) => {
+        const bmp = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+        const canvas = document.createElement('canvas');
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(bmp, 0, 0);
+        return ctx.getImageData(0, 0, 1, 1).data[3]!;
+      },
+      [...new Uint8Array(await img.arrayBuffer())],
+    );
+    expect(alpha).toBeLessThan(255);
     await context.close();
   });
 });

@@ -95,7 +95,7 @@ export function StoreHeader({
                 />
               </span>
               <span className="kl-sh__acc-full">
-                <Button variant="ghost" icon="user" onClick={onAccountClick}>
+                <Button variant="secondary" icon="user" onClick={onAccountClick}>
                   {accountLabel}
                 </Button>
               </span>

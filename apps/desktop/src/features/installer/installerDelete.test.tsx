@@ -1,4 +1,4 @@
-import type { SetupArchiveResult } from '@kilo/core';
+import type { SetupDeleteResult } from '@kilo/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
@@ -28,25 +28,29 @@ const EXISTING = {
     }),
   ],
 };
-const ARCHIVED: SetupArchiveResult = {
-  stamp: '20261217_1030',
-  database: { from: 'kilo', to: 'kilo_archive_20261217_1030' },
-  roles: [],
-  config: null,
+const ARCHIVED: SetupDeleteResult = {
+  database: { name: 'kilo', deleted: true },
+  roles: [
+    { name: 'kilo_owner', deleted: true },
+    { name: 'kilo_app', deleted: true },
+  ],
+  config: { path: '/x/kilo-server.json', deleted: false },
 };
 
 function mock(prechecks: unknown[], archive: { status: number; json?: unknown }) {
   const calls: string[] = [];
+  const bodies: Record<string, unknown> = {};
   let p = 0;
-  const fn: InstallerFetch = async (url) => {
+  const fn: InstallerFetch = async (url, init) => {
     const path = new URL(url).pathname;
     calls.push(path);
+    if (init?.body) bodies[path] = JSON.parse(String(init.body));
     const reply =
       path === '/setup/status'
         ? { status: 200, json: { configured: false, version: '1', setupTokenRequired: true } }
         : path === '/setup/precheck'
           ? { status: 200, json: prechecks[Math.min(p++, prechecks.length - 1)] }
-          : path === '/setup/archive-existing'
+          : path === '/setup/delete-existing'
             ? archive
             : { status: 404 };
     return {
@@ -55,7 +59,7 @@ function mock(prechecks: unknown[], archive: { status: number; json?: unknown })
       headers: { get: () => null },
     };
   };
-  return { fn, calls };
+  return { fn, calls, bodies };
 }
 
 async function click(name: string) {
@@ -76,7 +80,7 @@ async function toChecks() {
 
 beforeEach(() => localStorage.clear());
 
-describe('installer: Repartir de zéro (K-PLT-123)', () => {
+describe('installer: Repartir de zéro (K-PLT-126)', () => {
   it('hides the action when nothing exists yet', async () => {
     const { fn } = mock([FRESH], { status: 200, json: ARCHIVED });
     render(<InstallerScreen fetch={fn} />);
@@ -85,17 +89,38 @@ describe('installer: Repartir de zéro (K-PLT-123)', () => {
     expect(screen.queryByRole('button', { name: t('installer.archive.button') })).toBeNull();
   });
 
-  it('asks for confirmation, archives, shows feedback and re-runs the checks', async () => {
-    const { fn, calls } = mock([EXISTING, FRESH], { status: 200, json: ARCHIVED });
+  it('lists the targets and the warning, enables delete only after typing SUPPRIMER, sends the confirmation', async () => {
+    const { fn, calls, bodies } = mock([EXISTING, FRESH], { status: 200, json: ARCHIVED });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
     await click(t('installer.archive.button'));
     expect(await screen.findByText(t('installer.archive.explain'))).toBeInTheDocument();
-    expect(calls).not.toContain('/setup/archive-existing');
+    expect(screen.getByText(t('installer.archive.warning'))).toBeInTheDocument();
+    expect(screen.getByText(t('installer.archive.recommend'))).toBeInTheDocument();
+    expect(screen.getByText(t('installer.archive.provisional'))).toBeInTheDocument();
+    expect(
+      screen.getByText(t('installer.archive.target.database', { name: 'kilo' })),
+    ).toBeInTheDocument();
+    expect(screen.getByText(t('installer.archive.target.config'))).toBeInTheDocument();
+    const del = screen.getByRole('button', { name: t('installer.archive.confirm') });
+    expect(del).toBeDisabled();
+    const field = screen.getByLabelText(t('installer.archive.typeLabel', { word: 'SUPPRIMER' }));
+    fireEvent.change(field, { target: { value: 'supprimer' } });
+    expect(del).toBeDisabled();
+    fireEvent.click(del);
+    expect(calls).not.toContain('/setup/delete-existing');
+    fireEvent.change(field, { target: { value: 'SUPPRIMER' } });
     await click(t('installer.archive.confirm'));
     expect(
-      await screen.findByText(t('installer.archive.done', { n: 1 }), undefined, waitUi),
+      await screen.findByText(
+        t('installer.archive.done', {
+          list: `${t('installer.archive.done.database')}, ${t('installer.archive.done.roles', { n: 2 })}`,
+        }),
+        undefined,
+        waitUi,
+      ),
     ).toBeInTheDocument();
+    expect(bodies['/setup/delete-existing']).toMatchObject({ confirm: 'SUPPRIMER' });
     expect(calls.filter((c) => c === '/setup/precheck')).toHaveLength(2);
     await waitFor(
       () =>
@@ -104,20 +129,26 @@ describe('installer: Repartir de zéro (K-PLT-123)', () => {
     );
   });
 
-  it('cancelling the confirmation archives nothing', async () => {
+  it('cancelling the confirmation deletes nothing', async () => {
     const { fn, calls } = mock([EXISTING], { status: 200, json: ARCHIVED });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
     await click(t('installer.archive.button'));
     await click(t('installer.archive.cancel'));
-    expect(calls).not.toContain('/setup/archive-existing');
+    expect(calls).not.toContain('/setup/delete-existing');
   });
 
-  it('shows an error banner when the archive fails', async () => {
+  it('shows an error banner when the deletion fails', async () => {
     const { fn } = mock([EXISTING], { status: 500, json: { error: 'apply_failed' } });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
     await click(t('installer.archive.button'));
+    fireEvent.change(
+      screen.getByLabelText(t('installer.archive.typeLabel', { word: 'SUPPRIMER' })),
+      {
+        target: { value: 'SUPPRIMER' },
+      },
+    );
     await click(t('installer.archive.confirm'));
     expect(
       await screen.findByText(t('installer.error.applyFailed'), undefined, waitUi),

@@ -86,7 +86,13 @@ export function CartLine({
       role="group"
       aria-label={name}
     >
-      <ProductImage src={imageSrc} alt="" category={category} className="kl-cline__img" />
+      <ProductImage
+        src={imageSrc}
+        alt=""
+        category={category}
+        fit="contain"
+        className="kl-cline__img"
+      />
       <div className="kl-cline__main">
         <p className="kl-cline__name">{name}</p>
         {unitPrice !== undefined && (

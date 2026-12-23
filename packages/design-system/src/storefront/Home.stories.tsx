@@ -1,5 +1,19 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import pommeRouge from './photos/pomme-rouge.webp';
+import poire from './photos/poire.webp';
+import citron from './photos/citron.webp';
+import carotte from './photos/carotte.webp';
+import tomate from './photos/tomate-grappe.webp';
+import salade from './photos/salade.webp';
+import fraise from './photos/fraise.webp';
+import poireau from './photos/poireau.webp';
+import { BrandHero } from '../components/BrandHero/BrandHero';
+import { PlateCluster } from '../components/PlateCluster/PlateCluster';
+import { ProductImage } from '../components/ProductImage/ProductImage';
+import { SectionIntro } from '../components/SectionIntro/SectionIntro';
+import { StoryBlock } from '../components/StoryBlock/StoryBlock';
+import { TickerBand } from '../components/TickerBand/TickerBand';
 import { CartDrawer } from '../components/CartDrawer/CartDrawer';
 import { CartLine } from '../components/CartLine/CartLine';
 import { CartSummary } from '../components/CartSummary/CartSummary';
@@ -7,7 +21,7 @@ import { CategoryTile } from '../components/CategoryTile/CategoryTile';
 import { CategoryNav } from '../components/CategoryNav/CategoryNav';
 import { Container } from '../components/Container/Container';
 import { Grid } from '../components/Grid/Grid';
-import { HeroBanner, type HeroSlide } from '../components/HeroBanner/HeroBanner';
+import type { HeroSlide } from '../components/HeroBanner/HeroBanner';
 import { OfferCard } from '../components/OfferCard/OfferCard';
 import { ProductCard, type Availability } from '../components/ProductCard/ProductCard';
 import { SearchField } from '../components/SearchField/SearchField';
@@ -32,11 +46,13 @@ interface Product {
   unit: 'kg' | 'pièce';
   stock: Availability;
   weighed?: boolean;
+  image?: string;
 }
 
 const PRODUCTS: Product[] = [
   {
     id: 'pommes',
+    image: pommeRouge,
     name: 'Pommes Gala',
     description: 'Croquantes et sucrées, de saison.',
     category: 'fruits',
@@ -46,6 +62,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'poires',
+    image: poire,
     name: 'Poires Conférence',
     description: 'Fondantes, cueillies près de chez vous.',
     category: 'fruits',
@@ -56,6 +73,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'carottes',
+    image: carotte,
     name: 'Carottes',
     description: 'Bottes de carottes fraîches.',
     category: 'legumes',
@@ -82,6 +100,16 @@ const PRODUCTS: Product[] = [
     unit: 'kg',
     stock: 'ok',
     weighed: true,
+  },
+  {
+    id: 'tomates',
+    image: tomate,
+    name: 'Tomates grappe',
+    description: 'Mûries au soleil.',
+    category: 'legumes',
+    price: 4_500_000,
+    unit: 'kg',
+    stock: 'ok',
   },
   {
     id: 'bonbons',
@@ -116,14 +144,26 @@ const PRODUCTS: Product[] = [
 const CATEGORIES = [
   { id: 'all', label: 'Tout', count: PRODUCTS.length },
   { id: 'fruits', label: 'Fruits', count: 2 },
-  { id: 'legumes', label: 'Légumes', count: 1 },
+  { id: 'legumes', label: 'Légumes', count: 2 },
   { id: 'vrac-sucre', label: 'Vrac sucré', count: 1 },
   { id: 'vrac-sale', label: 'Vrac salé et céréales', count: 2 },
   { id: 'boissons', label: 'Boissons', count: 1 },
   { id: 'cremerie', label: 'Crèmerie', count: 1 },
 ];
 
-const SLIDES: HeroSlide[] = [
+const RAYON_PHOTOS: Record<string, string> = {
+  fruits: poire,
+  legumes: carotte,
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  'vrac-sucre': 'Vrac sucré',
+  'vrac-sale': 'Vrac salé',
+  boissons: 'Boissons',
+  cremerie: 'Crèmerie',
+};
+
+export const SLIDES: HeroSlide[] = [
   {
     id: 'saison',
     title: 'Les fruits de saison sont arrivés',
@@ -180,8 +220,85 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         onCartClick={() => setOpen(true)}
         onMenuClick={() => {}}
       />
-      <Container gap={8}>
-        <HeroBanner slides={SLIDES} />
+      <BrandHero
+        headline={['Frais', 'Local', 'En vrac']}
+        kicker={['Nouveau : commandez en ligne', 'Fruits et légumes de saison']}
+        ctaLabel="Découvrir la boutique"
+        ctaHref="#/produits"
+        note="Sans compte. Retrait en magasin."
+        stampWord="Miam"
+        media={
+          <PlateCluster
+            plates={[
+              { src: pommeRouge, alt: 'Pommes', category: 'fruits' },
+              { src: citron, alt: 'Citrons', category: 'fruits' },
+              { src: salade, alt: 'Salades', category: 'legumes' },
+              { src: fraise, alt: 'Fraises', category: 'fruits' },
+            ]}
+          />
+        }
+      />
+      <TickerBand items={['Vrac', 'Local', 'De saison']} />
+      <Container gap={12}>
+        <section aria-labelledby="home-offers">
+          <h2 className="heading" id="home-offers">
+            Offres et paniers en cours
+          </h2>
+          <Grid min="size-offer-w" gap={4}>
+            <OfferCard
+              title="Panier de saison"
+              category="legumes"
+              categoryLabel="Panier"
+              validity="Jusqu'au 31/12/2026"
+              items={['2 kg de pommes Gala', '1 kg de carottes', '500 g de lentilles']}
+              price={12_000_000}
+              originalPrice={15_000_000}
+              ctaLabel="Ajouter le panier"
+            />
+            <OfferCard
+              title="Fruits secs en vrac"
+              category="vrac-sale"
+              categoryLabel="Vrac salé"
+              badge="−20 %"
+              validity="Jusqu'au 15/01/2027"
+              description="Amandes, noix et abricots secs, à la pesée."
+              ctaLabel="Voir les produits"
+            />
+          </Grid>
+        </section>
+        <section aria-labelledby="home-fav">
+          <h2 className="heading" id="home-fav">
+            Les favoris de la semaine
+          </h2>
+          <Grid min="size-card-w" gap={4}>
+            {PRODUCTS.filter((p) => p.image)
+              .slice(0, 4)
+              .map((p) => (
+                <ProductCard
+                  key={p.id}
+                  name={p.name}
+                  description={p.description}
+                  category={p.category}
+                  categoryLabel={CATEGORY_LABELS[p.category]}
+                  imageSrc={p.image}
+                  price={p.price}
+                  promoPrice={p.promoPrice}
+                  unit={p.unit}
+                  stock={p.stock}
+                  quantity={p.weighed ? 0 : (qty[p.id] ?? 0)}
+                  onAdd={() => add(p)}
+                  onQuantityChange={(n) => setQty({ ...qty, [p.id]: n })}
+                  weightOptions={p.weighed ? weights : undefined}
+                  weight={grams[p.id] ?? 500}
+                  onWeightChange={(g) => setGrams({ ...grams, [p.id]: g })}
+                  estimatedTotal={p.weighed ? weighedTotal(p) : undefined}
+                  inCart={p.weighed && !!qty[p.id]}
+                  feedback={added?.id === p.id ? 'Ajouté au panier' : undefined}
+                  feedbackKey={added?.n}
+                />
+              ))}
+          </Grid>
+        </section>
         <section aria-labelledby="home-rayons">
           <h2 className="heading" id="home-rayons">
             Nos rayons
@@ -192,36 +309,48 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
                 key={c.id}
                 label={c.label}
                 category={c.id as StoreCategory}
+                imageSrc={RAYON_PHOTOS[c.id]}
                 href={'#/rayon/' + c.id}
                 count={c.count}
               />
             ))}
           </Grid>
         </section>
-        <section aria-labelledby="home-offers">
-          <h2 className="heading" id="home-offers">
-            Offres et paniers en cours
-          </h2>
-          <Grid min="size-offer-w" gap={4}>
-            <OfferCard
-              title="Panier de saison"
+        <SectionIntro
+          headline="Quelle que soit votre semaine, on a de quoi la remplir"
+          lead="Des fruits et légumes de saison, du vrac à la pesée et de la crèmerie fermière : commandez en ligne, retirez en magasin."
+        />
+        <StoryBlock
+          media={
+            <ProductImage src={salade} alt="Salade fraîche" category="legumes" fit="contain" fill />
+          }
+          headline="Le vrac, c'est moins d'emballages et plus de goût"
+          stat={{ value: '70 %', label: 'de nos produits en vrac' }}
+        >
+          <p>
+            Servez-vous la quantité exacte, repartez avec votre contenant. Le prix réel est celui de
+            la pesée.
+          </p>
+        </StoryBlock>
+        <StoryBlock
+          side="right"
+          media={
+            <ProductImage
+              src={poireau}
+              alt="Poireaux de saison"
               category="legumes"
-              validity="Jusqu'au 31/12/2026"
-              items={['2 kg de pommes Gala', '1 kg de carottes', '500 g de lentilles']}
-              price={12_000_000}
-              originalPrice={15_000_000}
-              ctaLabel="Ajouter le panier"
+              fit="contain"
+              fill
             />
-            <OfferCard
-              title="Fruits secs en vrac"
-              category="vrac-sale"
-              badge="−20 %"
-              validity="Jusqu'au 15/01/2027"
-              description="Amandes, noix et abricots secs, à la pesée."
-              ctaLabel="Voir les produits"
-            />
-          </Grid>
-        </section>
+          }
+          headline="Du primeur, cueilli près de chez vous"
+          stat={{ value: '48 h', label: 'entre le champ et le rayon' }}
+        >
+          <p>
+            Nos producteurs livrent plusieurs fois par semaine : de saison, mûrs, sans
+            intermédiaire.
+          </p>
+        </StoryBlock>
         <SidebarLayout
           asideLabel="Catégories"
           aside={
@@ -240,6 +369,8 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
                 name={p.name}
                 description={p.description}
                 category={p.category}
+                categoryLabel={CATEGORY_LABELS[p.category]}
+                imageSrc={p.image}
                 price={p.price}
                 promoPrice={p.promoPrice}
                 unit={p.unit}
@@ -287,6 +418,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
           <CartLine
             key={p.id}
             name={p.name}
+            imageSrc={p.image}
             category={p.category}
             unit={p.unit}
             unitPrice={unitOf(p)}
@@ -300,6 +432,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
           <CartLine
             key={p.id}
             name={p.name}
+            imageSrc={p.image}
             category={p.category}
             unit={p.unit}
             unitPrice={unitOf(p)}

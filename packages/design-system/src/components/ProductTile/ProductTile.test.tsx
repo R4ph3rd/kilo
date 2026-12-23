@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ProductTile } from './ProductTile';
@@ -74,5 +76,27 @@ describe('ProductTile', () => {
     );
     expect(screen.getByText('Top de la semaine')).toBeInTheDocument();
     expect(screen.queryByText('Top ventes')).not.toBeInTheDocument();
+  });
+  it('a tap plays a transient flash and leaves no selected state behind', async () => {
+    vi.useFakeTimers();
+    const onAdd = vi.fn();
+    render(<ProductTile name="Riz" price={1_000_000} onAdd={onAdd} />);
+    const b = screen.getByRole('button');
+    fireEvent.click(b);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(b).toHaveClass('is-flash');
+    expect(b).not.toHaveClass('is-selected');
+    act(() => {
+      vi.advanceTimersByTime(260);
+    });
+    expect(b).not.toHaveClass('is-flash');
+    expect(b).not.toHaveClass('is-selected');
+    expect(b).not.toHaveAttribute('aria-pressed');
+    vi.useRealTimers();
+  });
+  it('flash css is transient and disabled under reduced motion', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../styles/kilo.css'), 'utf8');
+    expect(css).toMatch(/\.kl-tile\.is-flash\{animation:kl-tile-flash \.25s/);
+    expect(css).toMatch(/prefers-reduced-motion:reduce\)\{\.kl-tile\.is-flash\{animation:none/);
   });
 });

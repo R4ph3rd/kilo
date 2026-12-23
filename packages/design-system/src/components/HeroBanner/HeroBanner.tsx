@@ -19,6 +19,8 @@ export interface HeroSlide {
   /** Link target of the call to action. */
   ctaHref?: string;
   onCta?: () => void;
+  /** Picture fit of this slide, overrides the banner `fit`. */
+  fit?: 'cover' | 'contain';
 }
 
 export interface HeroBannerLabels {
@@ -41,6 +43,8 @@ const DEFAULT_LABELS: HeroBannerLabels = {
 
 export interface HeroBannerProps extends CommonProps {
   slides: HeroSlide[];
+  /** `contain`: transparent cut-out, whole subject visible on the slide tone with a ground shadow. `cover` (default): photo cropped to the media box. A slide `fit` wins. */
+  fit?: 'cover' | 'contain';
   /** Controlled index. */
   index?: number;
   defaultIndex?: number;
@@ -60,6 +64,7 @@ function prefersReducedMotion(): boolean {
 /** Promo banner carousel. One slide: no controls. Keyboard accessible, no swipe needed. */
 export function HeroBanner({
   slides,
+  fit = 'cover',
   index,
   defaultIndex = 0,
   onIndexChange,
@@ -99,40 +104,48 @@ export function HeroBanner({
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      {slides.map((s, i) => (
-        <div
-          key={s.id}
-          className={cx('kl-hero__slide', 'kl-tone-' + (s.tone ?? 'leaf'))}
-          role={multi ? 'group' : undefined}
-          aria-roledescription={multi ? 'diapositive' : undefined}
-          aria-label={multi ? l.slide(i + 1, total) : undefined}
-          hidden={i !== cur}
-        >
-          <div className="kl-hero__text">
-            <h2 className="kl-hero__title">{s.title}</h2>
-            {s.text && <p className="kl-hero__lead">{s.text}</p>}
-            {s.ctaLabel &&
-              (s.ctaHref ? (
-                <a className="kl-btn kl-btn--primary kl-btn--lg kl-hero__cta" href={s.ctaHref}>
-                  <span>{s.ctaLabel}</span>
-                </a>
-              ) : (
-                <Button variant="primary" size="lg" onClick={s.onCta} className="kl-hero__cta">
-                  {s.ctaLabel}
-                </Button>
-              ))}
+      {slides.map((s, i) => {
+        // Without a picture there is no cut-out: the illustration keeps the cover layout.
+        const slideFit = s.imageSrc ? (s.fit ?? fit) : 'cover';
+        return (
+          <div
+            key={s.id}
+            className={cx('kl-hero__slide', 'kl-tone-' + (s.tone ?? 'leaf'))}
+            role={multi ? 'group' : undefined}
+            aria-roledescription={multi ? 'diapositive' : undefined}
+            aria-label={multi ? l.slide(i + 1, total) : undefined}
+            hidden={i !== cur}
+          >
+            <div className="kl-hero__text">
+              <h2 className="kl-hero__title">{s.title}</h2>
+              {s.text && <p className="kl-hero__lead">{s.text}</p>}
+              {s.ctaLabel &&
+                (s.ctaHref ? (
+                  <a className="kl-btn kl-btn--primary kl-btn--lg kl-hero__cta" href={s.ctaHref}>
+                    <span>{s.ctaLabel}</span>
+                  </a>
+                ) : (
+                  <Button variant="primary" size="lg" onClick={s.onCta} className="kl-hero__cta">
+                    {s.ctaLabel}
+                  </Button>
+                ))}
+            </div>
+            <div
+              className={cx('kl-hero__media', slideFit === 'contain' && 'kl-hero__media--contain')}
+            >
+              <ProductImage
+                src={s.imageSrc}
+                alt={s.imageAlt ?? ''}
+                category={s.category}
+                fallback="illustration"
+                fit={slideFit}
+                eager={i === 0}
+                fill
+              />
+            </div>
           </div>
-          <div className="kl-hero__media">
-            <ProductImage
-              src={s.imageSrc}
-              alt={s.imageAlt ?? ''}
-              category={s.category}
-              eager={i === 0}
-              fill
-            />
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {multi && (
         <div className="kl-hero__controls">
           <IconButton

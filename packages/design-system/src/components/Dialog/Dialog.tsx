@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import type { CommonProps } from '../../internal/cx';
 import { cx } from '../../internal/cx';
 import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
 
 export interface DialogProps extends CommonProps {
   title: string;
@@ -19,9 +20,19 @@ export interface DialogProps extends CommonProps {
   inline?: boolean;
   /** Long operation: no action buttons, Escape and scrim do nothing, focus stays on the dialog, aria-busy. Put a ProgressBar in children. */
   blocking?: boolean;
+  /** Close cross at the top right (calls `onCancel`). Default true; never shown when `blocking`. */
+  closeButton?: boolean;
+  /** Accessible name of the close cross. Default « Fermer la fenêtre » (distinct from the info button `closeLabel`). */
+  dismissLabel?: string;
+  /** A click on the scrim calls `onCancel`. Default true, except for a `danger` dialog (default false: a destructive confirm is not dismissed by a stray tap). Never when `blocking`. */
+  dismissOnScrim?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }
+
+/** Number of open modal dialogs: the page behind scrolls only when it reaches zero. */
+let scrollLocks = 0;
+let savedOverflow = '';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -39,6 +50,9 @@ export function Dialog({
   onCancel,
   inline,
   blocking,
+  closeButton = true,
+  dismissLabel = 'Fermer la fenêtre',
+  dismissOnScrim,
   className,
   id,
   'data-testid': testId,
@@ -50,8 +64,23 @@ export function Dialog({
     if (inline) return;
     const previous = document.activeElement as HTMLElement | null;
     if (blocking) ref.current?.focus();
-    else ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => previous?.focus?.();
+    else
+      ref.current
+        ?.querySelector<HTMLElement>(
+          FOCUSABLE.split(', ')
+            .map((f) => `${f}:not(.kl-dialog__close)`)
+            .join(', '),
+        )
+        ?.focus();
+    // Scroll lock on the page behind (the dialog body scrolls instead).
+    if (scrollLocks++ === 0) {
+      savedOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      if (--scrollLocks === 0) document.body.style.overflow = savedOverflow;
+      previous?.focus?.();
+    };
   }, [inline, blocking]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (blocking) {
@@ -94,9 +123,19 @@ export function Dialog({
       aria-busy={blocking ? true : undefined}
       tabIndex={blocking ? -1 : undefined}
     >
-      <h2 id={titleId} className="title">
-        {title}
-      </h2>
+      <div className="kl-dialog__head">
+        <h2 id={titleId} className="title">
+          {title}
+        </h2>
+        {closeButton && !blocking && (
+          <IconButton
+            className="kl-dialog__close"
+            icon="x"
+            label={dismissLabel}
+            onClick={onCancel}
+          />
+        )}
+      </div>
       <div className="kl-dialog__body">{children}</div>
       {!blocking && (
         <div className="kl-dialog__actions">
@@ -126,7 +165,13 @@ export function Dialog({
   return inline ? (
     box
   ) : (
-    <div className="kl-scrim" onMouseDown={blocking ? (e) => e.preventDefault() : undefined}>
+    <div
+      className="kl-scrim"
+      onMouseDown={(e) => {
+        if (blocking) e.preventDefault();
+        else if (e.target === e.currentTarget && (dismissOnScrim ?? !danger)) onCancel?.();
+      }}
+    >
       {box}
     </div>
   );

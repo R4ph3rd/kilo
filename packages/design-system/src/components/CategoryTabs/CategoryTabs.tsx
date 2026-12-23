@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
+import { useSlidingPill } from '../../internal/useSlidingPill';
 
 export interface CategoryTabsProps extends CommonProps {
   categories: string[];
@@ -21,8 +22,17 @@ export function CategoryTabs({
     setSeen(active);
     if (active !== undefined) setA(active);
   }
+  const ref = useRef<HTMLDivElement>(null);
+  useSlidingPill(ref, 'button[aria-selected=true]', [a, categories.length]);
   return (
-    <div className={cx('kl-tabs', className)} id={id} data-testid={testId} role="tablist">
+    <div
+      ref={ref}
+      className={cx('kl-tabs kl-slide', className)}
+      id={id}
+      data-testid={testId}
+      role="tablist"
+    >
+      <span className="kl-slide__pill" aria-hidden="true" />
       {categories.map((c) => (
         <button
           type="button"

@@ -3,6 +3,8 @@ import {
   fitWithin,
   JPEG_QUALITY,
   MAX_SIDE,
+  MAX_UPLOAD_BYTES,
+  WEBP_QUALITY,
   resizeImage,
   uploadImage,
   type CanvasLike,
@@ -13,6 +15,7 @@ function stubEnv(
   width: number,
   height: number,
   blob: Blob | null = new Blob(['jpeg'], { type: 'image/jpeg' }),
+  alpha = 255,
 ) {
   const draw = vi.fn();
   const toBlob = vi.fn((done: (b: Blob | null) => void) => done(blob));
@@ -25,11 +28,13 @@ function stubEnv(
       return {
         width: w,
         height: h,
-        getContext: () => ({ drawImage: draw, fillRect: vi.fn(), fillStyle: '' }),
+        getContext: () => ({
+          drawImage: draw,
+          getImageData: () => ({ data: [0, 0, 0, 255, 0, 0, 0, alpha] }),
+        }),
         toBlob,
       } as unknown as CanvasLike;
     },
-    ground: () => '',
   };
   return { env, draw, toBlob, created, close };
 }
@@ -59,6 +64,62 @@ describe('resizeImage', () => {
     expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', JPEG_QUALITY);
     expect(JPEG_QUALITY).toBe(0.85);
     expect(close).toHaveBeenCalled();
+  });
+  it.each(['image/png', 'image/webp'])(
+    'keeps the alpha of a transparent %s and encodes WebP',
+    async (type) => {
+      const webp = new Blob(['webp'], { type: 'image/webp' });
+      const { env, toBlob, created } = stubEnv(800, 600, webp, 0);
+      const res = await resizeImage(new Blob(['x'], { type }), env);
+      expect(res).toEqual({ ok: true, blob: webp });
+      expect(created).toEqual([{ w: 800, h: 600 }]);
+      expect(toBlob).toHaveBeenCalledTimes(1);
+      expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/webp', WEBP_QUALITY);
+    },
+  );
+  it('treats a single half-transparent pixel as transparency', async () => {
+    const { env, toBlob } = stubEnv(8, 8, undefined, 254);
+    await resizeImage(new Blob(['x'], { type: 'image/png' }), env);
+    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/webp', WEBP_QUALITY);
+  });
+  it('keeps the PNG the browser answers when it cannot encode WebP', async () => {
+    const png = new Blob(['png'], { type: 'image/png' });
+    const { env } = stubEnv(800, 600, png, 0);
+    expect(await resizeImage(new Blob(['x'], { type: 'image/png' }), env)).toEqual({
+      ok: true,
+      blob: png,
+    });
+  });
+  it('encodes an opaque JPEG or WebP as JPEG', async () => {
+    for (const type of ['image/jpeg', 'image/webp']) {
+      const { env, toBlob } = stubEnv(800, 600);
+      await resizeImage(new Blob(['x'], { type }), env);
+      expect(toBlob).toHaveBeenCalledTimes(1);
+      expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', JPEG_QUALITY);
+    }
+  });
+  it('shrinks a transparent picture until it fits the server limit', async () => {
+    const heavy = new Blob([new Uint8Array(MAX_UPLOAD_BYTES + 1)], { type: 'image/png' });
+    const light = new Blob(['png'], { type: 'image/png' });
+    const { env, toBlob, created } = stubEnv(2400, 2400, heavy, 0);
+    toBlob
+      .mockImplementationOnce((done) => done(heavy))
+      .mockImplementationOnce((done) => done(light));
+    expect(await resizeImage(new Blob(['x'], { type: 'image/png' }), env)).toEqual({
+      ok: true,
+      blob: light,
+    });
+    expect(created).toEqual([
+      { w: 1200, h: 1200 },
+      { w: 900, h: 900 },
+    ]);
+  });
+  it('stops shrinking at a small size and leaves the refusal to the upload', async () => {
+    const heavy = new Blob([new Uint8Array(MAX_UPLOAD_BYTES + 1)], { type: 'image/png' });
+    const { env, created } = stubEnv(2400, 2400, heavy, 0);
+    const res = await resizeImage(new Blob(['x'], { type: 'image/png' }), env);
+    expect(res).toEqual({ ok: true, blob: heavy });
+    expect(created.at(-1)!.w).toBeLessThanOrEqual(400);
   });
   it('refuses a file that is not an image', async () => {
     const { env } = stubEnv(10, 10);

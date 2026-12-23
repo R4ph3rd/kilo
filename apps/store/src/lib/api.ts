@@ -1,5 +1,6 @@
 import type { Storefront } from '@kilo/core';
 import { DEMO_STOREFRONT } from './demo';
+import { preloadDemoPhotos } from './demoPhotos';
 
 export interface StoreConfig {
   /** Base URL of the Kilo server. Empty: same origin (the server serves the site at /boutique/). */
@@ -58,7 +59,10 @@ export async function fetchStorefront(
   fetchImpl: typeof fetch = fetch,
   previous?: StorefrontSnapshot,
 ): Promise<StorefrontSnapshot> {
-  if (config.demo) return { storefront: DEMO_STOREFRONT, etag: null };
+  if (config.demo) {
+    await preloadDemoPhotos();
+    return { storefront: DEMO_STOREFRONT, etag: null };
+  }
   let res: Response;
   try {
     const headers: Record<string, string> = {};
