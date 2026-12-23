@@ -59,9 +59,9 @@ export function RepackForm({ canPrint, onQueued }: { canPrint: boolean; onQueued
   };
   return (
     <Panel title={t('labels.repack.title')} raised>
-      <Stack gap={4}>
+      <Stack gap={4} maxWidth="size-form-w">
         {error && <Banner tone="danger" title={error} />}
-        <Grid min="size-offer-w" gap={4}>
+        <Grid min="size-field-w" gap={4}>
           <Select
             label={t('labels.repack.lot')}
             options={options}

@@ -79,7 +79,7 @@ export function DynamicSettings() {
         <Inline gap={4} align="start">
           <TextField
             label={t('settings.dyn.weights.pop')}
-            aria-description={t('settings.dyn.help.pop')}
+            description={t('settings.dyn.help.pop')}
             inputMode="decimal"
             suffix="%"
             value={form.pop}
@@ -88,7 +88,7 @@ export function DynamicSettings() {
           />
           <TextField
             label={t('settings.dyn.weights.arr')}
-            aria-description={t('settings.dyn.help.arr')}
+            description={t('settings.dyn.help.arr')}
             inputMode="decimal"
             suffix="%"
             value={form.arr}
@@ -96,7 +96,7 @@ export function DynamicSettings() {
           />
           <TextField
             label={t('settings.dyn.weights.clr')}
-            aria-description={t('settings.dyn.help.clr')}
+            description={t('settings.dyn.help.clr')}
             inputMode="decimal"
             suffix="%"
             value={form.clr}
@@ -105,7 +105,7 @@ export function DynamicSettings() {
         </Inline>
         <TextField
           label={t('settings.dyn.zoneSize')}
-          aria-description={t('settings.dyn.help.zoneSize')}
+          description={t('settings.dyn.help.zoneSize')}
           hint={t('settings.dyn.zoneSize.hint')}
           inputMode="numeric"
           value={form.zoneSize}
@@ -116,7 +116,7 @@ export function DynamicSettings() {
         <Inline gap={4} align="start">
           <TextField
             label={t('settings.dyn.clearance.fresh')}
-            aria-description={t('settings.dyn.help.fresh')}
+            description={t('settings.dyn.help.fresh')}
             inputMode="decimal"
             suffix={t('settings.dyn.days')}
             value={form.fresh}
@@ -125,7 +125,7 @@ export function DynamicSettings() {
           />
           <TextField
             label={t('settings.dyn.clearance.dry')}
-            aria-description={t('settings.dyn.help.dry')}
+            description={t('settings.dyn.help.dry')}
             inputMode="decimal"
             suffix={t('settings.dyn.days')}
             value={form.dry}
@@ -136,7 +136,7 @@ export function DynamicSettings() {
         <Inline gap={4} align="start">
           <TextField
             label={t('settings.dyn.cover')}
-            aria-description={t('settings.dyn.help.coverDays')}
+            description={t('settings.dyn.help.coverDays')}
             hint={t('settings.dyn.cover.hint')}
             inputMode="decimal"
             suffix={t('settings.dyn.days')}
@@ -146,7 +146,7 @@ export function DynamicSettings() {
           />
           <TextField
             label={t('settings.dyn.arrival')}
-            aria-description={t('settings.dyn.help.arrivalWindowHours')}
+            description={t('settings.dyn.help.arrivalWindowHours')}
             hint={t('settings.dyn.arrival.hint')}
             inputMode="decimal"
             suffix={t('settings.dyn.hours')}

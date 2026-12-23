@@ -105,6 +105,7 @@ export function DiscountPresets() {
       <TextField
         onKeyDown={onEditKey}
         label={t('management.presets.label')}
+        hideLabel
         value={editing!.draft.label}
         onChange={(e) => setDraft({ label: e.target.value })}
         error={err('label')}
@@ -116,6 +117,7 @@ export function DiscountPresets() {
         <Select
           onKeyDown={onEditKey}
           label={t('management.presets.mode')}
+          hideLabel
           value={editing!.draft.mode}
           options={[
             { value: 'percent', label: t('management.presets.mode.percent') },
@@ -126,6 +128,7 @@ export function DiscountPresets() {
         <TextField
           onKeyDown={onEditKey}
           label={t(`management.presets.value.${editing!.draft.mode}`)}
+          hideLabel
           inputMode="decimal"
           suffix={editing!.draft.mode === 'percent' ? '%' : '€'}
           value={editing!.draft.value}

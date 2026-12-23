@@ -169,8 +169,9 @@ describe('Seuil de stock bas', () => {
     ] as const;
     for (const key of labels) {
       const el = await fieldOf(t(key));
-      expect(el).toHaveAttribute('aria-description');
-      expect(el.getAttribute('aria-description')!.length).toBeGreaterThan(20);
+      const ids = (el.getAttribute('aria-describedby') ?? '').split(' ');
+      const text = ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+      expect(text.length).toBeGreaterThan(20);
     }
     for (const name of ['settings.dyn.save', 'settings.dyn.reset'] as const)
       expect(screen.getByRole('button', { name: t(name) })).toHaveAttribute('aria-description');
