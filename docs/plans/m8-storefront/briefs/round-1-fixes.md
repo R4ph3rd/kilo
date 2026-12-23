@@ -36,3 +36,8 @@ Paths: `apps/store/`.
 2. Hero plates must never show empty tints on first paint: preload or render the hero cut-outs eagerly (`eager`), and in demo mode wait for the hero images.
 3. D2 wording: online ordering is not available in this version and nothing is sent to the store. Replace « Préparez ici, retirez en magasin », « Nous vous attendons à la caisse » and similar copy by wording that does not imply a prepared order, e.g. « Composez votre liste ici, retrouvez tout en rayon ». Grep `apps/store/src/i18n/fr.ts` for every such promise.
 4. Store tests, typecheck, store e2e (free port), screenshots 1280 and 390 at deviceScaleFactor 1 that you look at.
+
+## K-ANA-013 (analysis-agent, sonnet): trial data never promises a prepared order — D2, D11
+
+Paths: `analytics/`.
+The storefront section of `pilot_bulk.json` and `pilot_greengrocer.json` (and the generator that writes it) must not imply an order is sent or prepared: pickup text (« Présentez votre numéro de commande… Votre commande est préparée et mise de côté pendant 24 h »), product descriptions (« À retirer en magasin »), banner (« prêts à retirer ») and any similar copy. Replace with neutral store-visit wording (« Composez votre liste en ligne, retrouvez tout en rayon », opening hours, address). Keep the same seed and the `photo` fields. Add a pytest that greps the storefront strings for « commande », « retir », « préparé », « mise de côté ». `uv run pytest` and `pnpm --filter @kilo/db test` green.
