@@ -253,6 +253,7 @@ export function ProductsTab() {
               label={t('storefront.image.choose')}
               alt={editedRow.name}
               category={illustrationOf(editedRow.category)}
+              categoryLabel={editedRow.category || undefined}
               imageId={editing.draft.imageId}
               src={imageSrc(editing.draft.imageId)}
               base={base}
