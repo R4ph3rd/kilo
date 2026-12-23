@@ -476,6 +476,20 @@
   min-height: 0;
   position: relative;
 }
+/* Cut-out (K-DSY-032): the whole subject, on the slide tone. The box is out of flow so the
+   picture's intrinsic size never stretches the slide. */
+.kl-hero__media--contain .kl-pimg {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  background: transparent;
+  --pimg-pad: 4%;
+}
+.kl-hero__media--contain .kl-pimg--contain::before {
+  left: 30%;
+  right: 30%;
+  bottom: 4%;
+}
 .kl-hero__text {
   display: flex;
   flex-direction: column;
@@ -1429,15 +1443,16 @@
   position: relative;
   min-width: 0;
 }
+/* Kept off the cut-outs (K-DSY-032): above the cluster on phones, in the free corner from md. */
 .kl-bhero__stamp {
   position: absolute;
   right: 0;
-  bottom: 0;
+  top: calc(var(--space-4) * -1);
   padding: var(--space-1) var(--space-4) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--hero-accent);
   color: var(--on-hero);
-  font: var(--text-display-hero);
+  font: var(--text-display-lg);
   font-style: italic;
   text-transform: uppercase;
   letter-spacing: -0.02em;
@@ -1467,23 +1482,25 @@
   position: absolute;
   aspect-ratio: 1 / 1;
   border-radius: var(--radius-pill);
-  border: var(--space-2) solid var(--hero-plate);
+  border: var(--space-1) solid var(--hero-plate);
   background: var(--hero-plate);
   box-shadow: var(--shadow-plate);
   overflow: hidden;
   animation: kl-float 6s ease-in-out infinite;
 }
+/* K-DSY-032: a cut-out keeps about 10% transparent margin of its own, so this small inner
+   padding makes the subject fill 70 to 75% of the plate diameter. */
 .kl-plate .kl-pimg {
-  --pimg-pad: 18%;
+  --pimg-pad: 2%;
   border-radius: var(--radius-pill);
 }
 .kl-plate .kl-pimg--contain img {
   padding: var(--pimg-pad);
 }
 .kl-plate .kl-pimg--contain::before {
-  left: 30%;
-  right: 30%;
-  bottom: 17%;
+  left: 25%;
+  right: 25%;
+  bottom: 7%;
 }
 .kl-plate--1 {
   width: calc(var(--size-plate-lg) * var(--plate-k));
@@ -1688,9 +1705,10 @@
     height: calc(var(--size-plate-lg) * var(--plate-k) * 1.3);
   }
   .kl-bhero__stamp {
-    font: var(--text-display-lg);
-    font-style: italic;
-    text-transform: uppercase;
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: 0;
   }
   .kl-story {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -54,6 +54,32 @@ describe('HeroBanner', () => {
       'aria-current',
     );
   });
+  it('covers by default, contains on request, and the slide fit wins', () => {
+    const pics: HeroSlide[] = [
+      { id: 'a', title: 'A', imageSrc: '/a.webp', imageAlt: 'A' },
+      { id: 'b', title: 'B', imageSrc: '/b.webp', imageAlt: 'B', fit: 'cover' },
+      { id: 'c', title: 'C' },
+    ];
+    const media = (c: HTMLElement) =>
+      [...c.querySelectorAll('.kl-hero__media')].map((m) => [
+        m.classList.contains('kl-hero__media--contain'),
+        !!m.querySelector('.kl-pimg--contain'),
+      ]);
+    const off = [false, false];
+    const on = [true, true];
+    expect(media(render(<HeroBanner slides={pics} />).container)).toEqual([off, off, off]);
+    expect(media(render(<HeroBanner slides={pics} fit="contain" />).container)).toEqual([
+      on,
+      off,
+      off,
+    ]);
+    const perSlide = pics.map((s): HeroSlide => ({ ...s, fit: 'contain' }));
+    expect(media(render(<HeroBanner slides={perSlide} fit="cover" />).container)).toEqual([
+      on,
+      on,
+      off,
+    ]);
+  });
   it('a single banner has no controls', () => {
     render(<HeroBanner slides={[slides[0] as HeroSlide]} />);
     expect(screen.queryByRole('button', { name: /Bannière/ })).toBeNull();
