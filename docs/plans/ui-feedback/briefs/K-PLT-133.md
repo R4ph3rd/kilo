@@ -9,3 +9,4 @@ Acceptance:
 4. `pnpm --filter @kilo/desktop test && pnpm --filter @kilo/desktop typecheck && pnpm lint`, prettier, e2e `register-tabs.spec.ts` green (unique port, config copy outside the repo, `reuseExistingServer: false`, `VITE_KILO_SIM=1`, `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `--trace off`). If the DS lacks something, report a component request; do not add CSS.
 
 Working rules, commit format and report: docs/plans/ui-feedback.md. Commit `K-PLT-133: <summary>`. Work only inside your own worktree.
+5. (added) Desktop test for F1: after a phone photo, « Retirer l'image » + « Enregistrer » in ProductsTab leaves no image; a normal save keeps the photo.
