@@ -105,6 +105,8 @@ export function ClosingScreen() {
       const r = await kilo.closeDay(counted, floatMicros, data.day);
       setConfirming(false);
       setError(null);
+      // Each day's Z starts with nothing counted.
+      setCounted(0);
       setFeedback({ message: t('pos.z.done', { day: frDate(r.day) }), key: Date.now() });
     } catch (e) {
       setConfirming(false);
@@ -140,6 +142,7 @@ export function ClosingScreen() {
         />
       )}
       <DayClose
+        key={data.closed ? `closed-${data.closed.day}` : data.day}
         layout="split"
         labels={labels}
         date={frDate(data.closed ? data.closed.day : data.day)}
