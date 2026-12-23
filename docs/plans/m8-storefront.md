@@ -57,6 +57,8 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 | K-POS-037 | pos (desktop) | frontend-builder | sonnet | review round 1 | price-changed marker scope; installer naming |
 | K-PLT-128 | platform (store) | frontend-builder | sonnet | review round 1 | bulk stat, eager hero, D2 wording |
 | K-ANA-013 | analytics | analysis-agent | sonnet | review round 1 | trial storefront copy never promises a prepared order |
+| K-POS-038 | pos (desktop tests) | frontend-builder | sonnet | review round 2 | recovery tests wait for the remount |
+| K-PLT-129 | server setup | backend-builder | sonnet | review round 2 | delete-check integration coverage |
 | K-ANA-011 | analytics | analysis-agent | sonnet | - | product photos generated locally (human decision 2026-12-17) |
 | K-PLT-124 | platform (server, launcher) | backend-builder | sonnet | - | bug: deleted database reported as « PostgreSQL introuvable » |
 | K-POS-033 | pos (desktop) | frontend-builder | sonnet | K-DSY-028, K-DSY-029, K-POS-034 | items 1-5, 7-12 in the till |

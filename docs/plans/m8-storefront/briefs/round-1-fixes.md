@@ -41,3 +41,13 @@ Paths: `apps/store/`.
 
 Paths: `analytics/`.
 The storefront section of `pilot_bulk.json` and `pilot_greengrocer.json` (and the generator that writes it) must not imply an order is sent or prepared: pickup text (« Présentez votre numéro de commande… Votre commande est préparée et mise de côté pendant 24 h »), product descriptions (« À retirer en magasin »), banner (« prêts à retirer ») and any similar copy. Replace with neutral store-visit wording (« Composez votre liste en ligne, retrouvez tout en rayon », opening hours, address). Keep the same seed and the `photo` fields. Add a pytest that greps the storefront strings for « commande », « retir », « préparé », « mise de côté ». `uv run pytest` and `pnpm --filter @kilo/db test` green.
+
+## Round 2 fixes (docs/reviews/m8-storefront-round-2.md)
+
+### K-POS-038 (frontend-builder, sonnet): recovery tests race the remount — finding F1
+
+Paths: `apps/desktop/src/`. In `apps/desktop/src/features/pos/SaleScreen.test.tsx` (lines about 633, 651, 676, 696, 720) the tests grab the ticket panel before the till remounts after « Récupérer le ticket » (`App.tsx` `reopenKey`). Wait for the banner to disappear, or re-query the panel inside the assertion, in all five recovery tests. Acceptance: the file passes 20 runs in a row (`for i in $(seq 20); do pnpm --filter @kilo/desktop exec vitest run src/features/pos/SaleScreen.test.tsx || break; done`), then the full desktop suite passes.
+
+### K-PLT-129 (backend-builder, sonnet): delete-check coverage — finding F2
+
+Paths: `apps/server/src/setup*.ts`. Add PG integration cases: a database with a `schema_migrations(name)` table but no `0001_events.sql` row is refused; a real Kilo database under a custom name (passed in the request and recorded as Kilo by the check) is deleted. Fix the check if a case fails.
