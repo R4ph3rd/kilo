@@ -164,7 +164,7 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-DSY-031 | design-system-agent | sonnet | 1 | DONE (33a56f0) |
 | K-DSY-032 | design-system-agent | sonnet | 1 | DONE (2ba3ff7) |
 | K-DSY-033 | design-system-agent | haiku | 2 | DONE (9986106) |
-| K-POS-035 | frontend-builder | sonnet | 2 | IN_PROGRESS |
+| K-POS-035 | frontend-builder | sonnet | 2 | DONE (82c15af) |
 | K-POS-036 | frontend-builder | sonnet | 2 | DONE (2aafcc8) |
 | K-PLT-126 | frontend-builder | sonnet | 2 | DONE (c3d9dd2) |
 | K-PLT-127 | frontend-builder | sonnet | 2 | DONE (a965f70) |
@@ -172,3 +172,4 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-128 | frontend-builder | sonnet | 3 | DONE (a2c0173; App/Workspace/fr hunks landed early in e7a1f17) |
 | K-DSY-034 | design-system-agent | sonnet | 3 | DONE (a315f02) |
 | K-PLT-130 | frontend-builder | sonnet | 3 | DONE (7c744ec) |
+| K-DSY-035 | design-system-agent | sonnet | 4 | IN_PROGRESS |
