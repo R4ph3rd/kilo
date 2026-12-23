@@ -77,7 +77,7 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-10 | Images are never deleted (invariant 10): unreferenced images accumulate, retention rule to decide | Append-only table | OPEN |
 | M8-11 | Weighed items in the online cart are estimates (« ≈ », « Prix au poids réel »); a basket is one cart line at the displayed price, the final price is confirmed in store; pricing rule at pickup is a legal and commercial decision | Display only | PLACEHOLDER-UI (Boutique) |
 | M8-12 | Store opening hours are free text parsed heuristically for the site footer; a structured hours field would be cleaner | Heuristic parse | OPEN |
-| M8-13 | No real product photography is shipped; original SVG category illustrations are the fallback | Illustrations | OPEN |
+| M8-13 | No real product photography is shipped: fresh produce uses synthetic transparent cut-outs (K-ANA-012), every other product shows the aisle tint and name, no image (D10, D11) | Synthetic produce cut-outs only | OPEN |
 | M8-14 | Installer « Repartir de zéro »: human decided true deletion on 2026-12-23 (DROP DATABASE, DROP ROLE, config deleted), scoped exception to invariant 10 limited to the installer in setup mode with typed confirmation (K-PLT-126) | Deletion, installer only | DECIDED |
 | M8-15 | Recovering an interrupted (abandoned) ticket: fiscal treatment of abandoned and recovered tickets (NF525) to confirm | New ticket linked to the abandoned one | PLACEHOLDER |
 | M8-16 | Default bag tares « Sac kraft » and « Sac plastique » are placeholders until weighed by the store | Set in Gestion | PLACEHOLDER |

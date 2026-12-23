@@ -50,6 +50,12 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 | K-PLT-125 | platform (desktop) | frontend-builder | sonnet | K-ANA-012 | trial store uploads produce photos |
 | K-DSY-032 | design system | design-system-agent | sonnet | K-DSY-031 | HeroBanner contain, larger plate subjects |
 | K-PLT-127 | platform (desktop) | frontend-builder | sonnet | - | image upload keeps transparency |
+| K-DSY-033 | design system | design-system-agent | sonnet | K-DSY-032 | HeroBanner contain slides without image show the tint only |
+| K-POS-035 | pos (e2e) | frontend-builder | haiku | K-DSY-029 | e2e close-button locators exact |
+| K-POS-036 | pos (core, db), server setup | backend-builder | sonnet | review round 1 | recovery restores cancelled lines and discounts; delete-existing checks the target is Kilo |
+| K-DSY-034 | design system | design-system-agent | sonnet | review round 1 | till layout never clips; image-less CategoryTile |
+| K-POS-037 | pos (desktop) | frontend-builder | sonnet | review round 1 | price-changed marker scope; installer naming |
+| K-PLT-128 | platform (store) | frontend-builder | sonnet | review round 1 | bulk stat, eager hero, D2 wording |
 | K-ANA-011 | analytics | analysis-agent | sonnet | - | product photos generated locally (human decision 2026-12-17) |
 | K-PLT-124 | platform (server, launcher) | backend-builder | sonnet | - | bug: deleted database reported as « PostgreSQL introuvable » |
 | K-POS-033 | pos (desktop) | frontend-builder | sonnet | K-DSY-028, K-DSY-029, K-POS-034 | items 1-5, 7-12 in the till |
@@ -77,6 +83,8 @@ Phase 1 (this plan, release 0.0.3): a polished, responsive storefront (`apps/sto
 - D9 Installer « Repartir de zéro » (feedback item 14) archives the existing database, roles and config under a dated name instead of deleting them, because invariant 10 forbids deletion. True deletion needs the human to amend invariant 10 (M8-14).
 - D9 (revised 2026-12-23) Human decision: « Suppression ». « Repartir de zéro » now really deletes: DROP DATABASE and DROP ROLE for the Kilo database and roles, and deletes the config file (K-PLT-126). This is a scoped, human-approved exception to invariant 10: only the installer, only in setup mode, only after a typed confirmation. No application path of the running app deletes data. Fiscal retention of deleted tickets is tracked as M8-18.
 - D10 Product images are shown with `fit="contain"` on the aisle tint everywhere in the store, merchant photos included, for one consistent look. Products without an image show the tint and the aisle name, no illustration (feedback 2026-12-23).
+- D11 (orchestrator, review round 1) The no-image rule also covers aisle tiles: a tile without a produce cut-out shows the tint and label only. Store copy never implies a prepared order (D2): « Composez votre liste ici, retrouvez tout en rayon ».
+- Note: K-DSY-025/026/027 were delivered inside K-DSY-024's brief scope (storefront components) and K-DSY-033 and K-POS-035 were briefed inline in the spawn prompts; their scope is recorded in the rows above and in the merge commits.
 
 ## Risks
 
