@@ -86,13 +86,8 @@ export const GrowsFromTableRow: Story = {
           ]}
           rows={TICKETS}
           rowLabel={(r) => `Ouvrir le ticket ${String(r.no)}`}
-          onRow={(r) =>
-            setOpen({
-              no: String(r.no),
-              // The clicked row holds the focus: it is the origin of the animation.
-              origin: (document.activeElement as HTMLElement | null)?.closest('tr') ?? null,
-            })
-          }
+          // The row element is the origin of the animation.
+          onRow={(r, row) => setOpen({ no: String(r.no), origin: row })}
         />
         {open && (
           <Dialog

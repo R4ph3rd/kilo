@@ -29,7 +29,26 @@ describe('DataTable', () => {
     const onRow = vi.fn();
     render(<DataTable columns={columns} rows={rows} onRow={onRow} />);
     await userEvent.click(screen.getByText('Yaourt fermier'));
-    expect(onRow).toHaveBeenCalledWith(rows[0]);
+    expect(onRow).toHaveBeenCalledWith(rows[0], expect.any(HTMLTableRowElement));
+  });
+  it('passes the row element as second argument on click and keyboard', async () => {
+    const onRow = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        onRow={onRow}
+        rowLabel={(r) => `Lot ${String(r.p)}`}
+      />,
+    );
+    const row = screen.getByRole('row', { name: 'Lot Yaourt fermier' });
+    await userEvent.click(screen.getByText('Yaourt fermier'));
+    expect(onRow).toHaveBeenLastCalledWith(rows[0], row);
+    expect(onRow.mock.calls[0]![1]).toBeInstanceOf(HTMLTableRowElement);
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onRow).toHaveBeenLastCalledWith(rows[0], row);
+    expect(onRow.mock.calls[1]![1]).toBe(row);
   });
   it('leaves rows non-interactive without onRow', () => {
     render(<DataTable columns={columns} rows={rows} rowLabel={() => 'x'} />);
@@ -52,10 +71,10 @@ describe('DataTable', () => {
     await userEvent.tab();
     expect(screen.getByRole('row', { name: 'Lot Yaourt fermier' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(onRow).toHaveBeenLastCalledWith(rows[0]);
+    expect(onRow.mock.lastCall![0]).toEqual(rows[0]);
     await userEvent.tab();
     await userEvent.keyboard(' ');
-    expect(onRow).toHaveBeenLastCalledWith(rows[1]);
+    expect(onRow.mock.lastCall![0]).toEqual(rows[1]);
     expect(onRow).toHaveBeenCalledTimes(2);
   });
   it('does not double-trigger the row from a button in a cell', async () => {
