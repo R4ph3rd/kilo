@@ -30,3 +30,7 @@
 ## Report
 
 Standard format (docs/harness/templates/agent-report.md), with the commit hash and the new photo file names.
+
+## Extra item (from the K-POS-033 report)
+
+7. TicketLine swipe: in the open state the round « Remise » and « Supprimer » bubbles stick out slightly past the right edge of the TicketPanel. Keep them inside the panel (clip or inset), without losing the stretch and bounce.
