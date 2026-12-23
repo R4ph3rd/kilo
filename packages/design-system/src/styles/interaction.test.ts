@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(resolve(import.meta.dirname, 'interaction.css'), 'utf8');
+const kilo = readFileSync(resolve(import.meta.dirname, 'kilo.css'), 'utf8');
 const index = readFileSync(resolve(import.meta.dirname, '../index.css'), 'utf8');
 const tokens = readFileSync(resolve(import.meta.dirname, '../tokens/tokens.css'), 'utf8');
 
@@ -19,6 +20,20 @@ describe('interaction styles (R-G7)', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '');
     expect(outside).not.toContain(':hover');
   });
+  it('kilo.css and the table rules carry no :hover outside @media (hover: hover) (F7)', () => {
+    const strip = (c: string) => c.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(strip(kilo)).not.toContain(':hover');
+    const block = css.slice(css.indexOf('@media (hover: hover) {'));
+    expect(block).toContain('.kl-table tr.is-clickable:hover > td');
+    expect(block).toContain('.kl-table__sort:hover');
+    expect(block).toContain('.kl-table__handle:hover');
+    expect(block).toContain('.kl-btn--danger-outline:hover');
+  });
+  it('clickable table rows hover on surface-hover', () => {
+    expect(css).toMatch(
+      /\.kl-table tr\.is-clickable:hover > td\s*\{\s*background:\s*var\(--surface-hover\)/,
+    );
+  });
   it('hover of a disabled control is excluded', () => {
     const start = css.indexOf('@media (hover: hover) {');
     const block = css.slice(start, css.indexOf('\n}\n', start));
@@ -28,7 +43,7 @@ describe('interaction styles (R-G7)', () => {
       .filter((p) => p.includes(':hover'));
     expect(selectors.length).toBeGreaterThan(10);
     for (const sel of selectors) {
-      if (/\.kl-held__row|\.kl-refund__row|\.kl-swipe/.test(sel)) continue; // rows, not controls
+      if (/\.kl-held__row|\.kl-refund__row|\.kl-swipe|\.kl-table/.test(sel)) continue; // rows and table parts, not disableable controls
       expect(sel, sel).toMatch(/:disabled|:has\(:disabled\)|:focus-within|\.kl-check/);
     }
   });
@@ -44,7 +59,6 @@ describe('interaction styles (R-G7)', () => {
     expect(css).toMatch(/\.kl-page--aside \.kl-page__nav\s*\{[^}]*min-height:\s*0/);
   });
   it('nav padding is wider than the focus ring so the ring is not clipped', () => {
-    const kilo = readFileSync(resolve(import.meta.dirname, 'kilo.css'), 'utf8');
     expect(kilo).toMatch(/\.kl-nav\{[^}]*padding:var\(--space-2\)/);
   });
   it('uses tokens only: no hex colour and no px literal', () => {

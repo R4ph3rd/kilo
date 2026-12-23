@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { Button } from '../Button/Button';
+import { Stack } from '../Stack/Stack';
 import { TextField } from '../TextField/TextField';
 import { DlcBadge } from '../DlcBadge/DlcBadge';
 import { eur, eurPrecise } from '../eur/eur';
@@ -216,4 +217,28 @@ function InlineEditDemo() {
 export const InlineEdit: Story = {
   args: { columns: cols, rows: data },
   render: () => <InlineEditDemo />,
+};
+
+/** `wrap` on the long text column: at a narrow width it wraps at word boundaries, numbers and amounts stay whole. */
+export const WrapColumn: Story = {
+  args: { columns: cols, rows: data },
+  render: () => (
+    <Stack maxWidth="size-form-w">
+      <DataTable
+        columns={[
+          { key: 'name', label: 'Produit', wrap: true },
+          { key: 'lot', label: 'Lot' },
+          { key: 'qty', label: 'Quantité', num: true },
+        ]}
+        rows={[
+          {
+            name: 'Barquette de fruits (etiquette prix) pour la vente à emporter',
+            lot: 'L-2041',
+            qty: '12,500 kg',
+          },
+          { name: 'Lentilles vertes', lot: 'L-2042', qty: '3,250 kg' },
+        ]}
+      />
+    </Stack>
+  ),
 };

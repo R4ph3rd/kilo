@@ -38,3 +38,19 @@ export const NotDue: Story = { args: { ...WithGap.args, counted: 562_300_000 } }
 export const CountedCashEntry: Story = {
   args: { ...WithGap.args, counted: 0, onCountedChange: () => {} },
 };
+/** K-DSY-036: figures left, keypad right, stacked when the container is narrower than two columns. */
+export const SplitWithKeypad: Story = {
+  args: {
+    ...WithGap.args,
+    layout: 'split',
+    counted: 0,
+    onCountedChange: () => {},
+    onClose: () => {},
+    vat: [
+      { rate: '5,5 %', base: 1_250_000_000, tax: 68_750_000 },
+      { rate: '20 %', base: 130_000_000, tax: 26_000_000 },
+    ],
+  },
+};
+/** Day already closed: counted cash shown, no keypad, no button. */
+export const SplitClosed: Story = { args: { ...WithGap.args, layout: 'split' } };

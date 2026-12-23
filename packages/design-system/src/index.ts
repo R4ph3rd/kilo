@@ -109,8 +109,8 @@ export type {
 } from './components/TarePicker/TarePicker';
 export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
 export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
-export { DayClose } from './components/DayClose/DayClose';
-export type { DayCloseProps, DayCloseVatRow } from './components/DayClose/DayClose';
+export { DayClose, DEFAULT_DAY_CLOSE_LABELS } from './components/DayClose/DayClose';
+export type { DayCloseLabels, DayCloseProps, DayCloseVatRow } from './components/DayClose/DayClose';
 export { DiscountDialog } from './components/DiscountDialog/DiscountDialog';
 export type {
   DiscountMode,
