@@ -15,12 +15,13 @@ import {
 } from '@kilo/design-system';
 import type { DecodedScan, MatchResult, Product, SupplierProduct } from '@kilo/core';
 import type { Kilo, ProductLookup, ScanResult } from '@kilo/db';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { useScanner } from '../../lib/useScanner';
+import { onCameraScan } from './cameraScanBus';
 import { LineEditor, type LineMatch } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
@@ -278,6 +279,8 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   );
 
   useScanner(onScan, true);
+  // Phone shell: the camera scanner feeds the same handler as a HID scanner.
+  useEffect(() => onCameraScan(onScan), [onScan]);
 
   // ---- line actions ----
   const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineConfirm) =>

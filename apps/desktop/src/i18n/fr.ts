@@ -1695,6 +1695,39 @@ export const fr = {
   'storefront.preview.copyFailed':
     'Le lien n’a pas pu être copié. Sélectionnez-le et copiez-le à la main.',
   'storefront.preview.open': 'Ouvrir',
+  'mobile.title': 'Kilo mobile',
+  'mobile.tabs': 'Sections de l’application mobile',
+  'mobile.tab.reception': 'Réception',
+  'mobile.tab.photos': 'Photos produits',
+  'mobile.scan.start': 'Scanner avec la caméra',
+  'mobile.scan.stop': 'Arrêter la caméra',
+  'mobile.scan.camera': 'Aperçu de la caméra pour scanner un QR code ou un code-barres',
+  'mobile.scan.cameraError': 'La caméra n’est pas disponible. Saisissez le code à la main.',
+  'mobile.scan.manual': 'Code saisi à la main',
+  'mobile.scan.submit': 'Valider',
+  'mobile.reception.hint': 'Scannez le QR de la commande ou le code-barres d’un produit reçu.',
+  'mobile.reception.noDelivery':
+    'Ouvrez ou reprenez d’abord une livraison pour y ajouter des produits.',
+  'mobile.photos.scanHint': 'Scannez le code-barres du produit pour le choisir.',
+  'mobile.photos.search': 'Rechercher un produit',
+  'mobile.photos.unknown': 'Code inconnu : cherchez le produit par son nom.',
+  'mobile.photos.take': 'Photo du produit',
+  'mobile.photos.takeButton': 'Prendre une photo',
+  'mobile.photos.preview': 'Aperçu : vérifiez la photo avant de l’envoyer.',
+  'mobile.photos.send': 'Envoyer la photo',
+  'mobile.photos.retry': 'Réessayer',
+  'mobile.photos.sent': 'Photo de « {name} » enregistrée',
+  'mobile.photos.err.unpaired': 'Cet appareil n’est pas associé au serveur. La photo est gardée.',
+  'mobile.photos.err.offline':
+    'Serveur injoignable. La photo est gardée : réessayez avec le réseau.',
+  'mobile.photos.err.forbidden': 'Le serveur a refusé la photo. Associez de nouveau l’appareil.',
+  'mobile.photos.err.too_large': 'La photo est trop lourde (2 Mo au plus). Reprenez-la.',
+  'mobile.photos.err.unsupported': 'Ce format n’est pas accepté. Utilisez JPEG, PNG ou WebP.',
+  'mobile.photos.err.rate_limited': 'Trop d’envois. Patientez une minute puis réessayez.',
+  'mobile.photos.err.failed': 'L’envoi a échoué. La photo est gardée : réessayez.',
+  'mobile.photos.err.bad_file': 'La photo n’a pas pu être lue. Reprenez-la.',
+  'mobile.photos.err.save':
+    'La photo est envoyée mais n’a pas pu être rattachée au produit. Réessayez.',
 } as const;
 
 export type MessageKey = keyof typeof fr;

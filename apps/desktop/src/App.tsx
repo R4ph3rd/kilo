@@ -41,6 +41,7 @@ import { PricingScreen } from './features/pricing/PricingScreen';
 import { ReturnsScreen } from './features/pos/ReturnsScreen';
 import { SaleScreen } from './features/pos/SaleScreen';
 import { TicketPrintView } from './features/pos/TicketPrintView';
+import { MobileGate } from './features/mobile/MobileGate';
 import { StockScreen } from './features/stock/StockScreen';
 import { LabelsScreen } from './features/labels/LabelsScreen';
 
@@ -275,9 +276,11 @@ export function App({
       archiveFetch={archiveFetch}
     >
       <PrintProvider>
-        <AuthGate>
-          <Shell />
-        </AuthGate>
+        <MobileGate>
+          <AuthGate>
+            <Shell />
+          </AuthGate>
+        </MobileGate>
       </PrintProvider>
     </ServicesProvider>
   );
