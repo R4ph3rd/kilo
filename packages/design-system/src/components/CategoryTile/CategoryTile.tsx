@@ -41,7 +41,7 @@ export function CategoryTile({
       onClick={onClick}
     >
       <span className="kl-ctile__art">
-        <ProductImage src={imageSrc} alt="" category={category} fill />
+        <ProductImage src={imageSrc} alt="" category={category} fallback="illustration" fill />
       </span>
       <span className="kl-ctile__text">
         <span className="kl-ctile__label">{label}</span>

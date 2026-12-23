@@ -264,6 +264,11 @@ describe('TicketLine swipe actions', () => {
 });
 
 describe('TicketLine swipe styles', () => {
+  it('keeps the bubbles inside the panel: the swipe and its actions clip, the lines never scroll sideways', () => {
+    expect(css).toMatch(/\.kl-swipe\{[^}]*overflow:clip;contain:paint/);
+    expect(css).toMatch(/\.kl-swipe__actions\{[^}]*overflow:clip\}/);
+    expect(css).toMatch(/\.kl-ticket__lines\{[^}]*overflow-x:hidden/);
+  });
   const css = readFileSync(resolve(import.meta.dirname, '../../styles/kilo.css'), 'utf8');
   it('uses transforms with pan-y so vertical scroll stays native', () => {
     expect(css).toMatch(/\.kl-swipe__fg\{[^}]*touch-action:pan-y[^}]*transform:translateX/);

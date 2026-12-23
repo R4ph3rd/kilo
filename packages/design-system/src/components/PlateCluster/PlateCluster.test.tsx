@@ -18,14 +18,21 @@ describe('PlateCluster', () => {
     expect(screen.getByRole('img', { name: 'Pommes' })).toHaveAttribute('loading', 'eager');
     expect(screen.queryByRole('img', { name: 'Cinquième' })).toBeNull();
   });
-  it('falls back to the category illustration for a plate without photo', () => {
+  it('shows the plate tint only (no illustration) for a plate without picture', () => {
     const { container } = render(<PlateCluster plates={plates} />);
-    expect(container.querySelector('.kl-plate--3 svg')).toHaveClass('kl-ill--vrac-sale');
+    expect(container.querySelector('.kl-plate--3 svg')).toBeNull();
+    expect(container.querySelector('.kl-plate--3 img')).toBeNull();
+    expect(container.querySelector('.kl-plate--3 .kl-pimg--cat-vrac-sale')).toBeInTheDocument();
   });
-  it('falls back to the illustration when a photo fails', () => {
+  it('contains the cut-outs on the plate instead of cropping them', () => {
+    const { container } = render(<PlateCluster plates={plates} />);
+    expect(container.querySelector('.kl-plate--1 .kl-pimg')).toHaveClass('kl-pimg--contain');
+  });
+  it('drops to the tint when a picture fails', () => {
     const { container } = render(<PlateCluster plates={plates.slice(0, 2)} />);
     fireEvent.error(screen.getByRole('img', { name: 'Pommes' }));
-    expect(container.querySelector('.kl-plate--1 svg')).toHaveClass('kl-ill--fruits');
+    expect(container.querySelector('.kl-plate--1 svg')).toBeNull();
+    expect(container.querySelector('.kl-plate--1 img')).toBeNull();
     expect(container.firstChild).toHaveClass('kl-plates--n2');
   });
   it('can be lazy', () => {

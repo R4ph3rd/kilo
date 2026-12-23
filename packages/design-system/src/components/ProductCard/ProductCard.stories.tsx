@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import pomme from '../../storefront/photos/pomme-rouge.webp';
+import poire from '../../storefront/photos/poire.webp';
+import carotte from '../../storefront/photos/carotte.webp';
+import citron from '../../storefront/photos/citron.webp';
 import { Grid } from '../Grid/Grid';
 import { ProductCard, type ProductCardProps } from './ProductCard';
 
@@ -13,6 +17,7 @@ const meta = {
     price: 3_200_000,
     unit: 'kg',
     category: 'fruits',
+    imageSrc: pomme,
   },
 } satisfies Meta<typeof ProductCard>;
 export default meta;
@@ -33,6 +38,8 @@ export const Weighed: Story = {
   args: {
     name: 'Lentilles vertes du Puy',
     category: 'vrac-sale',
+    categoryLabel: 'Vrac salé',
+    imageSrc: undefined,
     description: 'En vrac, à la pesée.',
     price: 6_300_000,
     weightOptions: weights,
@@ -64,6 +71,8 @@ function Interactive(args: ProductCardProps) {
         {...args}
         name="Amandes entières"
         category="vrac-sale"
+        categoryLabel="Vrac salé"
+        imageSrc={undefined}
         price={14_900_000}
         unit="kg"
         weightOptions={weights}
@@ -75,3 +84,69 @@ function Interactive(args: ProductCardProps) {
   );
 }
 export const Interactive_: Story = { name: 'Interactive', render: (a) => <Interactive {...a} /> };
+
+/** Produce with transparent cut-outs next to épicerie and vrac products that have no picture: the grid stays aligned. */
+export const MixedGrid: Story = {
+  render: () => (
+    <Grid min="size-card-w" gap={4}>
+      <ProductCard
+        name="Pommes Gala"
+        category="fruits"
+        imageSrc={pomme}
+        price={3_200_000}
+        unit="kg"
+      />
+      <ProductCard
+        name="Poires Conférence"
+        category="fruits"
+        imageSrc={poire}
+        price={3_900_000}
+        promoPrice={3_100_000}
+        unit="kg"
+        stock="low"
+      />
+      <ProductCard
+        name="Carottes"
+        category="legumes"
+        imageSrc={carotte}
+        price={1_250_000}
+        unit="kg"
+      />
+      <ProductCard
+        name="Citrons"
+        category="fruits"
+        imageSrc={citron}
+        price={3_800_000}
+        unit="kg"
+        stock="out"
+      />
+      <ProductCard
+        name="Lentilles vertes du Puy"
+        category="vrac-sale"
+        categoryLabel="Vrac salé"
+        price={6_300_000}
+        unit="kg"
+        weightOptions={weights}
+        weight={500}
+        estimatedTotal={3_150_000}
+      />
+      <ProductCard
+        name="Fraises tagada"
+        category="vrac-sucre"
+        categoryLabel="Vrac sucré"
+        price={12_500_000}
+        unit="kg"
+        weightOptions={weights}
+        weight={250}
+      />
+      <ProductCard
+        name="Jus de pomme"
+        category="boissons"
+        categoryLabel="Boissons"
+        price={3_450_000}
+        unit="pièce"
+      />
+      <ProductCard name="Lait fermier" category="cremerie" price={1_950_000} unit="pièce" />
+    </Grid>
+  ),
+};

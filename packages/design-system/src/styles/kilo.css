@@ -154,7 +154,7 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-ticket{display:flex;flex-direction:column;width:var(--size-ticket-w);max-width:100%;max-height:100%;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
 .kl-ticket header{display:flex;justify-content:space-between;align-items:center;padding:var(--space-4) var(--space-6) var(--space-2)}
 .kl-ticket header{flex:none}
-.kl-ticket__lines{flex:1 1 auto;min-height:0;padding:0;overflow-y:auto;overscroll-behavior:contain}
+.kl-ticket__lines{flex:1 1 auto;min-height:0;padding:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .kl-ticket__lines>:not(.kl-swipe):not(.kl-line){margin:0 var(--space-6)}
 .kl-ticket__lines .kl-line{padding-inline:var(--space-6)}
 .kl-ticket footer{flex:none;border-top:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) var(--space-6) var(--space-6)}
@@ -300,12 +300,12 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 @media (prefers-reduced-motion:reduce){.kl-progress--indeterminate .kl-progress__fill{animation:none;width:100%;opacity:.5}}
 
 /* Swipe actions of a ticket line (K-DSY-028): transforms only, vertical scroll stays native. */
-.kl-swipe{position:relative;overflow:hidden;--kl-swipe-w:calc(2 * var(--size-touch) + 3 * var(--space-3));--kl-swipe-p:0}
+.kl-swipe{position:relative;overflow:hidden;overflow:clip;contain:paint;max-width:100%;--kl-swipe-w:calc(2 * var(--size-touch) + 3 * var(--space-3));--kl-swipe-p:0}
 .kl-swipe.is-open{--kl-swipe-p:1;--kl-swipe-x:calc(-1 * var(--kl-swipe-w))}
 .kl-swipe__fg{position:relative;background:var(--surface);touch-action:pan-y;user-select:none;transform:translateX(var(--kl-swipe-x,0));transition:transform .45s cubic-bezier(.34,1.56,.64,1);cursor:grab}
 .kl-swipe.is-dragging .kl-swipe__fg{transition:none;cursor:grabbing}
 .kl-swipe__fg:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-.kl-swipe__actions{position:absolute;inset-block:0;right:0;width:var(--kl-swipe-w);display:flex;align-items:center;justify-content:center;gap:var(--space-3);padding-right:var(--space-3);box-sizing:border-box}
+.kl-swipe__actions{position:absolute;inset-block:0;right:0;width:var(--kl-swipe-w);display:flex;align-items:center;justify-content:center;gap:var(--space-3);padding-right:var(--space-4);box-sizing:border-box;overflow:clip}
 .kl-swipe:not(.is-open):not(.is-dragging) .kl-swipe__actions{visibility:hidden;transition:visibility 0s .45s}
 .kl-swipe__btn{transform:scale(var(--kl-swipe-p));opacity:var(--kl-swipe-p);transition:transform .2s,opacity .2s}
 .kl-swipe__btn.kl-btn--secondary{background:var(--surface-sunken);border-color:var(--line-strong)}

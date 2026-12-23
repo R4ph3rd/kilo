@@ -1279,6 +1279,77 @@
   }
 }
 
+/* ---------- Cut-outs and image-less placeholder (K-DSY-031) ---------- */
+.kl-pimg {
+  --pimg-tint: var(--surface-sunken);
+  --pimg-pad: 12%;
+  background: var(--pimg-tint);
+}
+.kl-pimg--cat-fruits {
+  --pimg-tint: var(--blush-soft);
+}
+.kl-pimg--cat-legumes {
+  --pimg-tint: var(--leaf-soft);
+}
+.kl-pimg--cat-vrac-sucre {
+  --pimg-tint: var(--citrus-soft);
+}
+.kl-pimg--cat-vrac-sale {
+  --pimg-tint: var(--amber-soft);
+}
+.kl-pimg--cat-boissons,
+.kl-pimg--cat-hygiene {
+  --pimg-tint: var(--info-soft);
+}
+.kl-pimg--cat-cremerie {
+  --pimg-tint: var(--lilac-soft);
+}
+.kl-pimg--contain img {
+  position: relative;
+  box-sizing: border-box;
+  padding: calc(var(--pimg-pad) / 2) var(--pimg-pad);
+  object-fit: contain;
+}
+/* Soft ground shadow under the subject, drawn in CSS. */
+.kl-pimg--contain::before {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 6%;
+  height: 6%;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--ink) 22%, transparent) 0%,
+    transparent 70%
+  );
+}
+.kl-pimg--contain.kl-pimg--loading::before,
+.kl-pimg--dim::before {
+  display: none;
+}
+.kl-pimg__ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  text-align: center;
+  font: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.kl-pimg--empty {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.kl-cline__img.kl-pimg--empty {
+  box-shadow: none;
+}
+
 /* ---------- BrandHero (K-DSY-030) ---------- */
 .kl-bhero {
   background: var(--hero);
@@ -1403,7 +1474,16 @@
   animation: kl-float 6s ease-in-out infinite;
 }
 .kl-plate .kl-pimg {
+  --pimg-pad: 18%;
   border-radius: var(--radius-pill);
+}
+.kl-plate .kl-pimg--contain img {
+  padding: var(--pimg-pad);
+}
+.kl-plate .kl-pimg--contain::before {
+  left: 30%;
+  right: 30%;
+  bottom: 17%;
 }
 .kl-plate--1 {
   width: calc(var(--size-plate-lg) * var(--plate-k));
