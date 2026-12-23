@@ -9,7 +9,7 @@
 - M6 First release: DONE. Review round 6 APPROVE (`docs/reviews/m6-release-round-6.md`), human packet `docs/reviews/m6-release-human-packet.md`. Merged to the working branch and main, released as v0.0.1. Round-6 follow-ups (F1 relative `http:host` address, F2-F4 nits) carried into M7.
 - M7 Pilot feedback: DONE. Review round 4 APPROVE (`docs/reviews/m7-pilot-feedback-round-4.md`, after main CI fixes K-PLT-113..115), human packet `docs/reviews/m7-pilot-feedback-human-packet.md`. Merged to the working branch and main; release v0.0.2 by Release workflow dispatch (draft, the human publishes it). Provisional items M7-1 to M7-7 in the checklist.
 - M8 Boutique en ligne (click & collect), phase 1: IN_PROGRESS. Plan `docs/plans/m8-storefront.md`, branch `kilo/m8-storefront`. Wave 1 running (K-DSY-024, K-PLT-116, K-ANA-010). Release 0.0.3 after APPROVE. Phase 2 (accounts, orders, hosting) is M9 and needs invariant 10 changed (human confirmation).
-- UI feedback (15 items, 2026-12-23, session eager-keller): REVIEW round 2 CHANGES_REQUESTED, fixing (wave R2-a). Plan `docs/plans/ui-feedback.md`, branch `kilo/ui-feedback` (cut from `kilo/m8-wave4`), working branch `claude/eager-keller-1pi265`. Wave 1: K-DSY-031, K-DSY-032.
+- UI feedback (15 items, 2026-12-23, session eager-keller): REVIEW round 2 fixes merged, re-test then round 3. Plan `docs/plans/ui-feedback.md`, branch `kilo/ui-feedback` (cut from `kilo/m8-wave4`), working branch `claude/eager-keller-1pi265`. Wave 1: K-DSY-031, K-DSY-032.
 - Human rule (2026-12-16, fiscal): fiscal, NF525 and security questions do not block. Each is written in the milestone plan and in `docs/plans/post-mvp-checklist.md`; where it shows on screen, the UI flags it as « Décision provisoire » with the placeholder in force.
 - Human rule (2026-12-16, delivery): once a milestone is done (APPROVE, merged to main, main CI green), go straight on to the next milestone without waiting, until a first release is published.
 - Human rule (2026-12-16, git): every merge the orchestrator makes (task branch into a feature branch, feature branch into the working branch, working branch into main) is made under the human's GitHub profile: `git -c user.name=R4ph3rd -c user.email=43202876+R4ph3rd@users.noreply.github.com merge --no-ff ...` (GitHub no-reply address, never the private email). Task commits by agents keep their own identity.
@@ -181,5 +181,5 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-134 | backend-builder | sonnet | R2-a | DONE |
 | K-POS-039 | frontend-builder | sonnet | R2-a | DONE |
 | K-DSY-037 | design-system-agent | sonnet | R2-a | DONE |
-| K-PLT-135 | frontend-builder | sonnet | R2-b | IN_PROGRESS |
+| K-PLT-135 | frontend-builder | sonnet | R2-b | DONE |
 | K-PLT-133 | frontend-builder | sonnet | R1-b | DONE |
