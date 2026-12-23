@@ -62,27 +62,27 @@ export const fr = {
     'Renseignez l’hôte, un port entre 1 et 65535 et le compte administrateur.',
   'installer.checks.title': 'Vérifications',
   'installer.checks.running': 'Vérification en cours…',
-  'installer.archive.found':
+  'installer.delete.found':
     'Des données existent déjà (base ou comptes). Par défaut elles seront réutilisées.',
-  'installer.archive.button': 'Repartir de zéro',
-  'installer.archive.confirmTitle': 'Supprimer définitivement les données Kilo ?',
-  'installer.archive.confirm': 'Supprimer définitivement',
-  'installer.archive.cancel': 'Garder les données existantes',
-  'installer.archive.explain': 'Seront supprimés de ce serveur PostgreSQL :',
-  'installer.archive.target.database': 'la base de données Kilo « {name} »',
-  'installer.archive.target.roles': 'les deux comptes Kilo « {owner} » et « {app} »',
-  'installer.archive.target.config': 'le fichier de configuration du serveur Kilo',
-  'installer.archive.warning':
+  'installer.delete.button': 'Repartir de zéro',
+  'installer.delete.confirmTitle': 'Supprimer définitivement les données Kilo ?',
+  'installer.delete.confirm': 'Supprimer définitivement',
+  'installer.delete.cancel': 'Garder les données existantes',
+  'installer.delete.explain': 'Seront supprimés de ce serveur PostgreSQL :',
+  'installer.delete.target.database': 'la base de données Kilo « {name} »',
+  'installer.delete.target.roles': 'les deux comptes Kilo « {owner} » et « {app} »',
+  'installer.delete.target.config': 'le fichier de configuration du serveur Kilo',
+  'installer.delete.warning':
     'Les tickets, le stock et l’archive fiscale seront perdus définitivement. Il sera impossible de les récupérer.',
-  'installer.archive.recommend':
+  'installer.delete.recommend':
     'Avant de continuer, exportez les archives fiscales (et faites une sauvegarde si vous voulez pouvoir revenir en arrière).',
-  'installer.archive.typeLabel': 'Tapez {word} pour confirmer',
-  'installer.archive.done': 'Supprimé : {list}. Vérifications relancées.',
-  'installer.archive.done.database': 'base de données',
-  'installer.archive.done.roles': '{n} compte(s)',
-  'installer.archive.done.config': 'fichier de configuration',
-  'installer.archive.done.nothing': 'rien n’existait',
-  'installer.archive.provisional':
+  'installer.delete.typeLabel': 'Tapez {word} pour confirmer',
+  'installer.delete.done': 'Supprimé : {list}. Vérifications relancées.',
+  'installer.delete.done.database': 'base de données',
+  'installer.delete.done.roles': '{n} compte(s)',
+  'installer.delete.done.config': 'fichier de configuration',
+  'installer.delete.done.nothing': 'rien n’existait',
+  'installer.delete.provisional':
     'Décision provisoire : la suppression définitive est autorisée ici par décision de l’équipe, mais la durée légale de conservation des données de caisse reste à confirmer. En cas de doute, ne supprimez pas.',
   'installer.checks.rerun': 'Relancer les vérifications',
   'installer.checks.failBlocks':

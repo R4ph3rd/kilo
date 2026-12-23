@@ -18,12 +18,12 @@ import type {
   SyncTransport,
 } from '@kilo/db';
 import type { User } from '@kilo/core';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import type { IdentityStore } from './app/identity';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
-import { PriceChangedContext, RecoveryContext } from './app/recovery';
+import { RecoveredLinesContext, RecoveryContext, type RecoveredLines } from './app/recovery';
 import { errorMessage } from './lib/errors';
 import { RecoverBanner } from './features/pos/RecoverBanner';
 import { PrintProvider, usePrint } from './app/print';
@@ -124,7 +124,17 @@ function Shell() {
   const [recoverable, setRecoverable] = useState<RecoverableTicket | null>(null);
   const [recoverError, setRecoverError] = useState<string | null>(null);
   const [recoverBusy, setRecoverBusy] = useState(false);
-  const [priceChanged, setPriceChanged] = useState<readonly string[]>([]);
+  const [recoveredLines, setRecoveredLines] = useState<RecoveredLines | null>(null);
+  const forgetRecovered = useCallback(
+    (recoveredFrom: string | undefined) => {
+      setRecoveredLines((r) => (r && r.recoveredFrom === recoveredFrom ? null : r));
+    },
+    [setRecoveredLines],
+  );
+  const recoveredState = useMemo(
+    () => ({ recovered: recoveredLines, forget: forgetRecovered }),
+    [recoveredLines, forgetRecovered],
+  );
   // Bumped after a recovery so the till remounts and reads the ticket now in the open slot.
   const [reopenKey, setReopenKey] = useState(0);
   const recovering = useRef(false);
@@ -153,7 +163,10 @@ function Shell() {
     setRecoverError(null);
     try {
       const r = await kilo.recoverAbandonedTicket(recoverable.ticketId, drafts);
-      setPriceChanged(r.priceChangedProductIds);
+      setRecoveredLines({
+        recoveredFrom: r.recoveredFrom,
+        lineIds: r.draft.lines.map((_, i) => String(i)),
+      });
       setRecoverable(null);
       setReopenKey((n) => n + 1);
       navigate('sale');
@@ -169,7 +182,7 @@ function Shell() {
   if (printing) return <Section route={route} />;
   return (
     <RecoveryContext.Provider value={ready}>
-      <PriceChangedContext.Provider value={priceChanged}>
+      <RecoveredLinesContext.Provider value={recoveredState}>
         <PageLayout
           nav={
             <SideNav
@@ -244,7 +257,7 @@ function Shell() {
             </ErrorBoundary>
           </Stack>
         </PageLayout>
-      </PriceChangedContext.Provider>
+      </RecoveredLinesContext.Provider>
     </RecoveryContext.Provider>
   );
 }

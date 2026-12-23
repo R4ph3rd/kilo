@@ -125,10 +125,10 @@ export function InstallerScreen({
 
   const [precheck, setPrecheck] = useState<SetupPrecheckResult | null>(null);
   const [warnConfirmed, setWarnConfirmed] = useState(false);
-  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [typedWord, setTypedWord] = useState('');
-  const [archiveError, setArchiveError] = useState<string | null>(null);
-  const [archiveFeedback, setArchiveFeedback] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteFeedback, setDeleteFeedback] = useState('');
 
   const [mode, setMode] = useState<'recommended' | 'custom'>('recommended');
   const [appUrl, setAppUrl] = useState('');
@@ -194,13 +194,13 @@ export function InstallerScreen({
   }, [api, host, port, adminUser, adminPassword]);
 
   /** « Repartir de zéro »: deletes what exists (typed confirmation), then checks again. */
-  const runArchive = async () => {
+  const runDelete = async () => {
     if (typedWord !== SETUP_DELETE_CONFIRMATION) return;
-    setConfirmArchive(false);
+    setConfirmDelete(false);
     setTypedWord('');
     setBusy(true);
     setError(null);
-    setArchiveError(null);
+    setDeleteError(null);
     try {
       const r = await api().deleteExisting({
         adminUrl: adminUrl(),
@@ -208,16 +208,16 @@ export function InstallerScreen({
       });
       const roles = r.roles.filter((x) => x.deleted).length;
       const parts = [
-        r.database.deleted ? t('installer.archive.done.database') : '',
-        roles > 0 ? t('installer.archive.done.roles', { n: roles }) : '',
-        r.config.deleted ? t('installer.archive.done.config') : '',
+        r.database.deleted ? t('installer.delete.done.database') : '',
+        roles > 0 ? t('installer.delete.done.roles', { n: roles }) : '',
+        r.config.deleted ? t('installer.delete.done.config') : '',
       ].filter((x) => x !== '');
-      const list = parts.length > 0 ? parts.join(', ') : t('installer.archive.done.nothing');
-      setArchiveFeedback(t('installer.archive.done', { list }));
+      const list = parts.length > 0 ? parts.join(', ') : t('installer.delete.done.nothing');
+      setDeleteFeedback(t('installer.delete.done', { list }));
       setBusy(false);
       await runPrecheck();
     } catch (e) {
-      setArchiveError(errorText(asError(e)));
+      setDeleteError(errorText(asError(e)));
     } finally {
       setBusy(false);
     }
@@ -484,56 +484,56 @@ export function InstallerScreen({
             </Inline>
             {existingFound && (
               <Stack gap={2}>
-                <small className="caption">{t('installer.archive.found')}</small>
+                <small className="caption">{t('installer.delete.found')}</small>
                 <Inline justify="start">
                   <Button
                     variant="secondary"
-                    icon="box"
+                    icon="trash"
                     disabled={busy}
-                    onClick={() => setConfirmArchive(true)}
+                    onClick={() => setConfirmDelete(true)}
                   >
-                    {t('installer.archive.button')}
+                    {t('installer.delete.button')}
                   </Button>
                 </Inline>
               </Stack>
             )}
-            <ActionFeedback message={archiveFeedback} onDismiss={() => setArchiveFeedback('')} />
-            {archiveError && <Banner tone="danger" title={archiveError} />}
-            {confirmArchive && (
+            <ActionFeedback message={deleteFeedback} onDismiss={() => setDeleteFeedback('')} />
+            {deleteError && <Banner tone="danger" title={deleteError} />}
+            {confirmDelete && (
               <Dialog
-                title={t('installer.archive.confirmTitle')}
-                confirmLabel={t('installer.archive.confirm')}
-                cancelLabel={t('installer.archive.cancel')}
+                title={t('installer.delete.confirmTitle')}
+                confirmLabel={t('installer.delete.confirm')}
+                cancelLabel={t('installer.delete.cancel')}
                 danger
                 dismissOnScrim={false}
                 confirmDisabled={typedWord !== SETUP_DELETE_CONFIRMATION}
-                onConfirm={() => void runArchive()}
+                onConfirm={() => void runDelete()}
                 onCancel={() => {
-                  setConfirmArchive(false);
+                  setConfirmDelete(false);
                   setTypedWord('');
                 }}
               >
                 <Stack gap={2}>
-                  <small className="caption">{t('installer.archive.explain')}</small>
+                  <small className="caption">{t('installer.delete.explain')}</small>
                   <Stack gap={1}>
                     <small className="caption">
-                      {t('installer.archive.target.database', { name: dbName })}
+                      {t('installer.delete.target.database', { name: dbName })}
                     </small>
                     <small className="caption">
-                      {t('installer.archive.target.roles', { owner: ownerName, app: appName })}
+                      {t('installer.delete.target.roles', { owner: ownerName, app: appName })}
                     </small>
-                    <small className="caption">{t('installer.archive.target.config')}</small>
+                    <small className="caption">{t('installer.delete.target.config')}</small>
                   </Stack>
-                  <Banner tone="danger" title={t('installer.archive.warning')} />
-                  <small className="caption">{t('installer.archive.recommend')}</small>
+                  <Banner tone="danger" title={t('installer.delete.warning')} />
+                  <small className="caption">{t('installer.delete.recommend')}</small>
                   <ProvisionalNotice
                     title={t('installer.provisional.title')}
                     tag={t('installer.provisional.tag')}
                   >
-                    {t('installer.archive.provisional')}
+                    {t('installer.delete.provisional')}
                   </ProvisionalNotice>
                   <TextField
-                    label={t('installer.archive.typeLabel', { word: SETUP_DELETE_CONFIRMATION })}
+                    label={t('installer.delete.typeLabel', { word: SETUP_DELETE_CONFIRMATION })}
                     autoComplete="off"
                     value={typedWord}
                     onChange={(e) => setTypedWord(e.target.value)}

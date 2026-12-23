@@ -62,6 +62,17 @@ for (const size of [
   });
 }
 
+// K-POS-037: top bar and nav « Réglages » stay on screen on the till. This needs the layout fix of
+// K-DSY-034 (design system): it fails without it and is run by the orchestrator once both merge.
+test('top bar and « Réglages » are visible on the till at 1024x768', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openTill(page);
+  await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole('navigation').getByRole('button', { name: 'Réglages', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 test('pin edit on then off: a tile tap adds a line again', async ({ page }) => {
   await openTill(page);
   const edit = page.getByTestId('pin-edit');
