@@ -87,3 +87,14 @@ Decision U6 (orchestrator, from the K-PLT-129 brief "latest event wins"): for a 
 | K-PLT-133 | frontend-builder | sonnet | R1-b | F4 (app), F6, F8 |
 
 Acceptance commands are in the round-1 review's fix-task table and in each brief.
+
+## Review round 2 fixes (docs/reviews/ui-feedback-round-2.md)
+
+U6 is refined: only an explicit removal marker removes an image. A settings save without an image and without the marker leaves the image unchanged. The human confirms U6 at the final review.
+
+| Task | Owner | Model | Wave | Closes |
+| --- | --- | --- | --- | --- |
+| K-PLT-134 | backend-builder | sonnet | R2-a | F11 (contract) |
+| K-POS-039 | frontend-builder | sonnet | R2-a | F12, F14 |
+| K-DSY-037 | design-system-agent | sonnet | R2-a | F13 |
+| K-PLT-135 | frontend-builder | sonnet | R2-b | F11 (UI) |
