@@ -1,41 +1,93 @@
-// Demo photos. Single switch point: when the K-ANA-011 photos (analytics/fixtures/product-photos/manifest.json)
-// land, replace the imports and the PHOTO_OF table below with the manifest; nothing else changes.
-import amandes from '../../../../packages/design-system/src/storefront/photos/amandes.jpg';
-import citrons from '../../../../packages/design-system/src/storefront/photos/citrons.jpg';
-import lentilles from '../../../../packages/design-system/src/storefront/photos/lentilles.jpg';
-import noix from '../../../../packages/design-system/src/storefront/photos/noix.jpg';
-import poires from '../../../../packages/design-system/src/storefront/photos/poires.jpg';
-import pommes from '../../../../packages/design-system/src/storefront/photos/pommes.jpg';
-import tomates from '../../../../packages/design-system/src/storefront/photos/tomates.jpg';
+// Demo photos: the K-ANA-011 generated product photos (analytics/fixtures/product-photos).
+// Files are loaded lazily by Vite, so only the photos the demo uses are emitted.
+import manifest from '../../../../analytics/fixtures/product-photos/manifest.json';
 
 const PREFIX = 'demo:';
 
-/** Photo key by demo product id. Products without an entry show the category illustration. */
+interface Entry {
+  key: string;
+  file: string;
+  thumb: string;
+  alt: string;
+}
+
+const ENTRIES = new Map<string, Entry>((manifest.photos as Entry[]).map((p) => [p.key, p]));
+const LOADERS = import.meta.glob('../../../../analytics/fixtures/product-photos/**/*.webp', {
+  query: '?url',
+  import: 'default',
+}) as Record<string, () => Promise<string>>;
+const loaderOf = (rel: string) =>
+  LOADERS[`../../../../analytics/fixtures/product-photos/${rel}`] as
+    | (() => Promise<string>)
+    | undefined;
+
+/** Manifest key of each demo product, offer and banner. Products without an entry show the illustration. */
 const PHOTO_OF: Record<string, string> = {
-  'p-pommes': 'pommes',
-  'p-poires': 'poires',
-  'p-clementines': 'citrons',
-  'p-citrons': 'citrons',
-  'p-carottes': 'tomates',
-  'p-poireaux': 'tomates',
-  'p-fraises': 'tomates',
-  'p-caramels': 'noix',
-  'p-lentilles': 'lentilles',
-  'p-riz': 'lentilles',
-  'p-flocons': 'lentilles',
+  'p-pommes': 'pomme-rouge',
+  'p-poires': 'poire',
+  'p-clementines': 'clementine',
+  'p-citrons': 'citron',
+  'p-carottes': 'carotte',
+  'p-courges': 'courge',
+  'p-poireaux': 'poireau',
+  'p-salade': 'salade',
+  'p-fraises': 'fraise',
+  'p-chocolat': 'chocolat',
+  'p-lentilles': 'lentilles-vertes',
   'p-amandes': 'amandes',
-  'p-noix': 'noix',
+  'p-riz': 'riz-basmati',
+  'p-flocons': 'flocons-avoine',
+  'p-huile': 'huile-olive',
+  'p-miel': 'miel',
+  'p-pates': 'penne',
+  'p-the': 'the-vert',
+  'p-cafe': 'cafe-grains',
+  'p-lait': 'lait',
+  'p-yaourt': 'yaourt',
+  'p-savon': 'savon-marseille',
+  'p-sac': 'sacs-vrac-coton',
+  'o-panier-legumes': 'carotte',
+  'o-panier-gouter': 'pomme-rouge',
+  'o-fruits': 'clementine',
+  'b-saison': 'pomme-rouge',
+  'b-vrac': 'lentilles-vertes',
+  'b-panier': 'tomate-grappe',
 };
 
-const SRC: Record<string, string> = { amandes, citrons, lentilles, noix, poires, pommes, tomates };
-
-/** The image id a demo product carries, or undefined when it has no photo. */
-export function demoImageId(productId: string): string | undefined {
-  const key = PHOTO_OF[productId];
+/** The image id a demo product, offer or banner carries, or undefined when it has no photo. */
+export function demoImageId(id: string): string | undefined {
+  const key = PHOTO_OF[id];
   return key ? `${PREFIX}${key}` : undefined;
 }
 
-/** Resolves a demo image id to its bundled file; any other id is not a demo photo. */
-export function demoPhotoSrc(imageId: string | undefined): string | undefined {
-  return imageId?.startsWith(PREFIX) ? SRC[imageId.slice(PREFIX.length)] : undefined;
+const urls = new Map<string, string>();
+
+/** Loads the files of the photos the demo uses (400x300 thumb and 800x600 file). Call before showing the demo. */
+export async function preloadDemoPhotos(): Promise<void> {
+  const keys = new Set(Object.values(PHOTO_OF));
+  await Promise.all(
+    [...keys].flatMap((key) => {
+      const e = ENTRIES.get(key);
+      if (!e) return [];
+      return [e.file, e.thumb].map(async (rel) => {
+        const load = loaderOf(rel);
+        if (load) urls.set(rel, await load());
+      });
+    }),
+  );
+}
+
+/** Resolves a demo image id: the thumb for cards, tiles and cart lines, the full file for pages and the hero. */
+export function demoPhotoSrc(
+  imageId: string | undefined,
+  size: 'thumb' | 'full' = 'thumb',
+): string | undefined {
+  if (!imageId?.startsWith(PREFIX)) return undefined;
+  const e = ENTRIES.get(imageId.slice(PREFIX.length));
+  return e ? urls.get(size === 'full' ? e.file : e.thumb) : undefined;
+}
+
+/** Alt text of a demo photo from the manifest. */
+export function demoPhotoAlt(imageId: string | undefined): string | undefined {
+  return imageId?.startsWith(PREFIX) ? ENTRIES.get(imageId.slice(PREFIX.length))?.alt : undefined;
 }

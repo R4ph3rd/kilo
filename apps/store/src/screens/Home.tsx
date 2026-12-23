@@ -49,7 +49,7 @@ function slideOf(b: StorefrontBannerView, i: number, ctx: ReturnType<typeof useS
     id: b.id,
     title: b.title,
     text: b.text || undefined,
-    imageSrc: ctx.imageSrc(b.imageId),
+    imageSrc: ctx.imageSrc(b.imageId, 'full'),
     imageAlt: b.imageId ? b.title : undefined,
     category,
     tone: TONES[i % TONES.length],
@@ -82,8 +82,8 @@ export function Home() {
     .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
     .slice(0, 3);
   const plates = plateProducts.map((p) => ({
-    src: imageSrc(p.imageId),
-    alt: p.name,
+    src: imageSrc(p.imageId, 'full'),
+    alt: demoPhotoAlt(p.imageId) ?? p.name,
     category: categoryOf(p.categoryId),
   }));
   const bulk = products.filter((p) => p.unit === 'kg');
@@ -93,7 +93,7 @@ export function Home() {
   const photoOfCategory = (id: string) => products.find((p) => p.categoryId === id && p.imageId);
   const story = (p: (typeof products)[number] | undefined, alt: string) => (
     <ProductImage
-      src={imageSrc(p?.imageId)}
+      src={imageSrc(p?.imageId, 'full')}
       alt={alt}
       category={p ? categoryOf(p.categoryId) : 'autre'}
       fill

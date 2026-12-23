@@ -78,7 +78,7 @@ export function Product({ id }: { id: string }) {
       <ProductDetail
         media={
           <ProductImage
-            src={imageSrc(product.imageId)}
+            src={imageSrc(product.imageId, 'full')}
             alt={product.name}
             category={categoryOf(product.categoryId)}
             ratio="square"

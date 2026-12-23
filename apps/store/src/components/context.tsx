@@ -17,7 +17,8 @@ export interface CartApi {
 
 export interface StoreContextValue {
   storefront: Storefront;
-  imageSrc: (imageId: string | undefined) => string | undefined;
+  /** `full` for pages and the hero, `thumb` (default) for cards, tiles and cart lines. */
+  imageSrc: (imageId: string | undefined, size?: 'thumb' | 'full') => string | undefined;
   categoryOf: (categoryId: string) => StoreCategory;
   cart: CartApi;
   openCart: () => void;

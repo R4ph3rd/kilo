@@ -180,7 +180,7 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
   const ctx = useMemo<StoreContextValue>(
     () => ({
       storefront,
-      imageSrc: (id) => demoPhotoSrc(id) ?? imageUrl(config, id),
+      imageSrc: (id, size) => demoPhotoSrc(id, size) ?? imageUrl(config, id),
       categoryOf: (categoryId) => categoryMap.get(categoryId) ?? 'autre',
       cart,
       openCart: () => setDrawer(true),
