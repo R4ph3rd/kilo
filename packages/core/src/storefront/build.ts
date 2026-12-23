@@ -1,5 +1,6 @@
 // Pure storefront projection (D5, D7). No I/O; deterministic for a given (source, now).
 import { divRound } from '../money.js';
+import { effectiveImageId } from './source.js';
 import {
   STOREFRONT_DEFAULT_STEP_MICROS,
   type Availability,
@@ -91,6 +92,7 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       p.lowStockThreshold !== undefined && p.lowStockThreshold > 0
         ? p.lowStockThreshold
         : (source.lowStockSettings[p.id] ?? 0);
+    const image = effectiveImageId(source, p.id);
     products.push({
       id: p.id,
       name: p.name,
@@ -99,7 +101,7 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       unit: p.saleUnit,
       priceTtcMicros: price,
       availability: availabilityOf(source.stock[p.id] ?? 0, threshold),
-      ...(cfg.imageId ? { imageId: cfg.imageId } : {}),
+      ...(image ? { imageId: image } : {}),
       featured: cfg.featured === true,
       sortRank: cfg.sortRank ?? null,
     });

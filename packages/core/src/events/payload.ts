@@ -510,6 +510,7 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
   'storefront.product_set': obj({ settings: validateProductSettings }),
+  'product.photo_set': obj({ productId: str, imageId: str }),
   'storefront.banner_set': obj({ banner: validateBanner }),
   'storefront.offer_set': obj({ offer: validateOffer }),
   'storefront.pickup_set': obj({ pickup: validatePickup }),

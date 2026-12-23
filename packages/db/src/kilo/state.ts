@@ -652,6 +652,7 @@ export class KiloState {
         break;
       }
       case 'storefront.product_set':
+      case 'product.photo_set':
       case 'storefront.banner_set':
       case 'storefront.offer_set':
       case 'storefront.pickup_set':

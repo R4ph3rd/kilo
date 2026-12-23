@@ -35,4 +35,5 @@ export type {
   SaveBannerInput,
   SaveOfferInput,
   SetProductOnlineInput,
+  SetProductPhotoInput,
 } from './storefront-commands.js';

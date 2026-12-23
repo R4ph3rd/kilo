@@ -539,7 +539,9 @@ describe('projection', () => {
     ];
     expect(
       names.filter((n) =>
-        /^(delete|remove|update(?!DraftLine)|destroy|set(?!ManualPrice|Setting)|put)/i.test(n),
+        /^(delete|remove|update(?!DraftLine)|destroy|set(?!ManualPrice|Setting|ProductPhoto)|put)/i.test(
+          n,
+        ),
       ),
     ).toEqual([]);
   });

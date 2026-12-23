@@ -5,6 +5,7 @@ import {
   validateOffer,
   validatePickup,
   validateProductSettings,
+  effectiveImageId,
   type BasketItem,
   type Id,
   type StorefrontBanner,
@@ -29,6 +30,12 @@ export interface SetProductOnlineInput {
   imageId?: string;
   featured?: boolean;
   sortRank?: number;
+}
+
+export interface SetProductPhotoInput {
+  productId: Id;
+  /** Image id returned by `POST /v1/storefront/images`. */
+  imageId: string;
 }
 
 export interface SaveBannerInput {
@@ -72,6 +79,11 @@ export function createStorefrontCommands(deps: PosDeps) {
     if (!role || !can(role, 'settings'))
       throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot change the online store`);
   }
+  function needPhoto(s: KiloState): void {
+    const role = deps.role(s);
+    if (!role || !can(role, 'product.photo'))
+      throw new KiloError('forbidden', `${role ?? 'unknown role'} cannot set a product photo`);
+  }
   function needProduct(s: KiloState, id: string): void {
     if (!s.products.has(id)) throw new KiloError('not_found', `product ${id}`);
   }
@@ -101,6 +113,24 @@ export function createStorefrontCommands(deps: PosDeps) {
         if (cur && same(cur, settings)) return cur;
         await emit([{ type: 'storefront.product_set', actor, payload: { settings } }]);
         return settings;
+      });
+    },
+
+    /**
+     * Manager or receiver (`product.photo`). Appends `product.photo_set`: the photo of a product.
+     * It touches no other storefront setting: the online flag is unchanged and nothing is
+     * published. The latest write wins, history stays in the log; an equal photo is skipped.
+     */
+    setProductPhoto(input: SetProductPhotoInput): Promise<{ productId: Id; imageId: string }> {
+      return command(async (s) => {
+        needPhoto(s);
+        const imageId = typeof input.imageId === 'string' ? input.imageId.trim() : '';
+        if (!imageId) bad('imageId: non-empty string');
+        needProduct(s, input.productId);
+        const photo = { productId: input.productId, imageId };
+        if (effectiveImageId(s.storefront, photo.productId) === imageId) return photo;
+        await emit([{ type: 'product.photo_set', actor, payload: photo }]);
+        return photo;
       });
     },
 
