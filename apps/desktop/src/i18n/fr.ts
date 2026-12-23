@@ -358,6 +358,26 @@ export const fr = {
   'about.unsigned':
     'Builds non signés : Windows peut afficher un avertissement, l’Android est un APK de débogage, l’iOS ne tourne que dans le simulateur. Les mises à jour sont manuelles, depuis la page de publication.',
   'trial.progress.label': 'Chargement du jeu d’essai',
+  'trial.photos.progress': 'Photos envoyées : {done} / {total}',
+  'trial.photos.cancel': 'Annuler l’envoi',
+  'trial.photos.send': 'Envoyer les photos d’essai',
+  'trial.photos.done': '{count} photos envoyées.',
+  'trial.photos.none': 'Aucune photo d’essai à envoyer pour ce magasin.',
+  'trial.photos.allSent': 'Les photos d’essai sont toutes envoyées.',
+  'trial.photos.later':
+    '{count} produits publiés attendent leur photo d’essai. Envoyez-les quand le serveur est joignable.',
+  'trial.photos.unpaired':
+    'Ce poste n’est pas relié au serveur : les photos d’essai de {count} produits seront envoyées plus tard.',
+  'trial.photos.cancelled':
+    'Envoi annulé. Il reste {count} photos à envoyer ; vous pouvez reprendre.',
+  'trial.photos.failed': '{count} photos n’ont pas pu être envoyées. Vous pouvez réessayer.',
+  'trial.photos.stopped.offline':
+    'Le serveur est injoignable. Les photos seront envoyées plus tard ; reprenez l’envoi quand le réseau revient.',
+  'trial.photos.stopped.unpaired':
+    'Ce poste n’est pas relié au serveur : les photos seront envoyées plus tard.',
+  'trial.photos.stopped.forbidden':
+    'Seul un gérant relié au serveur peut envoyer les photos. Elles seront envoyées plus tard.',
+  'trial.photos.stopped.failed': 'L’envoi des photos a échoué. Vous pouvez réessayer.',
   'settings.storybook': 'Ouvrir le design system',
   'storage.error.title': 'Stockage local indisponible',
   'storage.error.body':

@@ -178,3 +178,13 @@ Desktop editor of what the store site shows. Code: `apps/desktop/src/features/st
 ### Landing de la boutique (K-PLT-122, M8)
 
 `apps/store/src/screens/Home.tsx`: `BrandHero` (h1 of the page, CTA scrolls to the offers), `TickerBand`, banners, offers, favourites, rayons (`CategoryTile` with the photo of a product of the aisle), `SectionIntro` and two `StoryBlock`s. Stats are computed from the storefront (count of products sold by the kilo, count of products), nothing invented. No kicker promises online ordering (D2). Demo photos: `apps/store/src/lib/demoPhotos.ts` (the 7 DS placeholders, imageIds `demo:<key>`), the one file to change when the K-ANA-011 manifest lands.
+
+### Photos du jeu d'essai (K-PLT-125, M8)
+
+Code: `apps/desktop/src/features/settings/trialPhotos.ts` and `TrialPhotosSender.tsx`. The 53 produce illustrations of `analytics/fixtures/product-photos/` (K-ANA-012, 600x600 WebP) are bundled lazily by `import.meta.glob(..., { query: '?url' })` (separate asset files, about 0,9 Mo added to `dist`, nothing inlined in the JS).
+
+- Which products: published products of a trial store whose name matches a product of the greengrocer fixture carrying `storefront.products[].photo`, and without `imageId`. The bulk fixture has no photos: the panel says « Aucune photo d'essai à envoyer pour ce magasin. » Nothing is invented for other products.
+- `runPhotoUpload`: one upload per distinct key (reuses `uploadImage`; the server is idempotent by sha256), then `saveProductOnline` with `imageId` and the other settings kept. Throttle one upload every 2 s (30/min), on 429 waits `Retry-After` (60 s without header, 5 retries then the product counts as failed). Cancellable (`AbortSignal`); resumable because products that already have an `imageId` are not in the job list. Stops with a reason on offline, unpaired or 403.
+- UI: after « Charger un jeu d'essai » (Réglages) the upload starts on its own when the device is paired, with `ProgressBar` « Photos envoyées : 34 / 85 » and « Annuler l'envoi »; the end is an `ActionFeedback`. Otherwise (and in Gestion › Boutique en ligne › Produits, trial store only) a banner says the photos will be sent later and « Envoyer les photos d'essai » starts the same run.
+- Tests: `trialPhotos.test.ts` (dedup, throttle, Retry-After, resume, errors, writes), `pilotDataset.test.tsx` (unpaired, paired, bulk), `e2e/trial-photos.spec.ts` (real server, full run about 4,6 min, public storefront and `image/webp`).
+- Strings: `trial.photos.*`.
