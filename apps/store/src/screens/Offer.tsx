@@ -48,6 +48,7 @@ export function Offer({ id }: { id: string }) {
     description: offer.description || undefined,
     validity: validity(offer),
     imageSrc: imageSrc(offer.imageId),
+    categoryLabel: offer.kind === 'basket' ? t('offer.label.basket') : t('offer.label.percent'),
   };
   const products = storefront.products.filter(
     (p) => offer.kind === 'percent' && offer.productIds.includes(p.id),

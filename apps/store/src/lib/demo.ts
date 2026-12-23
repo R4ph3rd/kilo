@@ -221,6 +221,7 @@ export const DEMO_STOREFRONT: Storefront = {
   banners: [
     {
       id: 'b-saison',
+      ...(demoImageId('b-saison') ? { imageId: demoImageId('b-saison') } : {}),
       title: 'Les fruits de saison sont arrivés',
       text: 'Pommes, poires et clémentines, cueillies près de chez nous.',
       link: { kind: 'category', targetId: 'Fruits' },
@@ -239,6 +240,7 @@ export const DEMO_STOREFRONT: Storefront = {
     },
     {
       id: 'b-panier',
+      ...(demoImageId('b-panier') ? { imageId: demoImageId('b-panier') } : {}),
       title: 'Le panier de la semaine',
       text: 'Fruits et légumes frais, prêt à retirer en magasin.',
       link: { kind: 'offer', targetId: 'o-panier-legumes' },
@@ -250,7 +252,7 @@ export const DEMO_STOREFRONT: Storefront = {
   offers: [
     {
       id: 'o-panier-legumes',
-      imageId: 'demo:tomates',
+      ...(demoImageId('o-panier-legumes') ? { imageId: demoImageId('o-panier-legumes') } : {}),
       kind: 'basket',
       title: 'Panier de légumes de saison',
       description: 'Une sélection de légumes frais pour toute la semaine.',
@@ -266,7 +268,7 @@ export const DEMO_STOREFRONT: Storefront = {
     },
     {
       id: 'o-panier-gouter',
-      imageId: 'demo:pommes',
+      ...(demoImageId('o-panier-gouter') ? { imageId: demoImageId('o-panier-gouter') } : {}),
       kind: 'basket',
       title: 'Panier goûter',
       description: 'Pommes, amandes et chocolat pour les petites faims.',
@@ -282,7 +284,7 @@ export const DEMO_STOREFRONT: Storefront = {
     },
     {
       id: 'o-fruits',
-      imageId: 'demo:poires',
+      ...(demoImageId('o-fruits') ? { imageId: demoImageId('o-fruits') } : {}),
       kind: 'percent',
       title: '−15 % sur les fruits et les amandes',
       description: 'Une remise sur une sélection de fruits et de fruits secs.',

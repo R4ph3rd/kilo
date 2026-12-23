@@ -14,6 +14,7 @@ export function StoreOfferCard({ offer }: { offer: StorefrontOfferView }) {
     description: offer.description || undefined,
     validity: validity(offer),
     imageSrc: imageSrc(offer.imageId),
+    categoryLabel: offer.kind === 'basket' ? t('offer.label.basket') : t('offer.label.percent'),
     href: href.offer(offer.id),
     onCta: () => navigate(href.offer(offer.id)),
   };

@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 const SHOTS = 'test-results/k-plt-122';
 const DEMO = '/?demo=1';
 
-test.use({ reducedMotion: 'reduce' });
+test.use({ reducedMotion: 'reduce', deviceScaleFactor: 1 });
 test.beforeAll(() => mkdirSync(SHOTS, { recursive: true }));
 
 async function shot(page: Page, name: string, testInfo: { project: { name: string } }) {
@@ -123,27 +123,26 @@ test('cart page has no horizontal overflow', async ({ page }, testInfo) => {
 
 test('footer lists the hours from Lundi', async ({ page }) => {
   await page.goto(DEMO);
-  const days = await page.locator('footer dt').allTextContents();
-  expect(days[0]).toBe('Lun');
+  await expect(page.locator('footer dt').first()).toHaveText('Lun');
 });
 
 test('landing: hero with CTA above the fold, ticker, sections', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(DEMO);
   const cta = page.getByRole('button', { name: 'Découvrir la boutique' });
   await expect(cta).toBeVisible();
   const box = await cta.boundingBox();
   expect(box).not.toBeNull();
-  expect(box!.y + box!.height).toBeLessThanOrEqual(812);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   await expect(page.getByText('Vrac, Local, De saison')).toBeAttached();
   await expect(page.getByText('Nouveau : préparez votre panier en ligne')).toBeVisible();
   await expect(page.getByText(/commandez en ligne/i)).toHaveCount(0);
   await expect(page.getByText('Nos rayons')).toBeVisible();
   await expect(page.getByText('Préparez ici, retirez en magasin')).toBeVisible();
   await noHorizontalOverflow(page);
-  await page.screenshot({ path: `${SHOTS}/landing-fold-375.png` });
+  await page.screenshot({ path: `${SHOTS}/landing-fold-390.png` });
   await loadAll(page);
-  await page.screenshot({ path: `${SHOTS}/landing-full-375.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/landing-full-390.png`, fullPage: true });
   await cta.click();
   await expect(page.getByText('Offres et paniers en cours')).toBeInViewport();
 });
@@ -151,7 +150,7 @@ test('landing: hero with CTA above the fold, ticker, sections', async ({ page })
 test('landing screenshots at 1280 and product page at both sizes', async ({ page }) => {
   const sizes: [number, number][] = [
     [1280, 800],
-    [375, 812],
+    [390, 844],
   ];
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
@@ -165,6 +164,10 @@ test('landing screenshots at 1280 and product page at both sizes', async ({ page
     await page.goto(`${DEMO}#/produit/p-pommes`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pommes Gala');
     await expect(page.locator('main img').first()).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/product-${w}.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/product-photo-${w}.png`, fullPage: true });
+    await page.goto(`${DEMO}#/produit/p-lentilles`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lentilles vertes du Puy');
+    await expect(page.locator('main img')).toHaveCount(0);
+    await page.screenshot({ path: `${SHOTS}/product-nophoto-${w}.png`, fullPage: true });
   }
 });

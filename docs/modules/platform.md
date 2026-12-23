@@ -177,7 +177,7 @@ Desktop editor of what the store site shows. Code: `apps/desktop/src/features/st
 
 ### Landing de la boutique (K-PLT-122, M8)
 
-`apps/store/src/screens/Home.tsx`: `BrandHero` (h1 of the page, CTA scrolls to the offers), `TickerBand`, banners, offers, favourites, rayons (`CategoryTile` with the photo of a product of the aisle), `SectionIntro` and two `StoryBlock`s. Stats are computed from the storefront (count of products sold by the kilo, count of products), nothing invented. No kicker promises online ordering (D2). Demo photos: `apps/store/src/lib/demoPhotos.ts` (the 7 DS placeholders, imageIds `demo:<key>`), the one file to change when the K-ANA-011 manifest lands.
+`apps/store/src/screens/Home.tsx`: `BrandHero` (h1 of the page, CTA scrolls to the offers), `TickerBand`, banners, offers, favourites, rayons (`CategoryTile` with the photo of a product of the aisle), `SectionIntro` and two `StoryBlock`s. Stats are computed from the storefront (count of products sold by the kilo, count of products), nothing invented. No kicker promises online ordering (D2). Demo photos: `apps/store/src/lib/demoPhotos.ts`, the produce cut-outs of `analytics/fixtures/product-photos/` (thumb for cards, tiles and cart lines, full file for the product page, hero and banners), loaded before the demo storefront is shown. Only fresh produce has a photo; other products show the tinted placeholder with their aisle name. The demo key list is repeated in the `import.meta.glob` patterns, so a new demo photo is added in both places.
 
 ### Photos du jeu d'essai (K-PLT-125, M8)
 

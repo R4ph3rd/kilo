@@ -12,7 +12,7 @@ const OPTIONS = weightOptions();
 
 /** A catalogue card wired to the cart: add, quantity or weight, with the confirmation under the button. */
 export function StoreProductCard({ product }: { product: StorefrontProduct }) {
-  const { cart, categoryOf, imageSrc } = useStore();
+  const { cart, categoryOf, categoryName, imageSrc } = useStore();
   const line = cart.find('product', product.id);
   const weighed = product.unit === 'kg';
   const [pickedWeight, setPickedWeight] = useState<number | null>(null);
@@ -30,6 +30,7 @@ export function StoreProductCard({ product }: { product: StorefrontProduct }) {
       description={product.description || undefined}
       imageSrc={imageSrc(product.imageId)}
       category={categoryOf(product.categoryId)}
+      categoryLabel={categoryName(product.categoryId)}
       price={product.priceTtcMicros}
       promoPrice={product.promo?.priceTtcMicros}
       unit={weighed ? 'kg' : 'pièce'}

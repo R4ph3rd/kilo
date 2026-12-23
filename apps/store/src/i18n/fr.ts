@@ -98,6 +98,8 @@ export const fr = {
   'offer.priceNote': 'Le prix final est confirmé en magasin.',
   'offer.notFound': 'Cette offre est terminée',
   'offer.notFoundText': 'Découvrez les offres en cours sur la page d’accueil.',
+  'offer.label.basket': 'Panier',
+  'offer.label.percent': 'Offre',
   'offer.goHome': 'Voir les offres en cours',
   'offer.item.kg': '{weight} de {name}',
   'offer.item.piece': '{count} × {name}',

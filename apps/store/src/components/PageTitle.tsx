@@ -8,6 +8,13 @@ export function resetFirstPage(): void {
   firstPage = true;
 }
 
+/** True when focus should move to the heading: every page but the first of the session. Uses up the exemption. */
+export function consumeFocusTurn(): boolean {
+  const move = !firstPage;
+  firstPage = false;
+  return move;
+}
+
 interface Props {
   /** Visible heading, the one `h1` of the page. */
   title: string;
