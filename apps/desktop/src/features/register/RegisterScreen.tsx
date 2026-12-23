@@ -14,6 +14,7 @@ import {
   StatCard,
   TextField,
   type DataTableRow,
+  type DataTableSort,
 } from '@kilo/design-system';
 import type {
   Kilo,
@@ -28,12 +29,6 @@ import { useKiloQuery, useServices } from '../../app/services';
 import { usePrint } from '../../app/print';
 import { downloadText } from '../../lib/download';
 import { fmtQty, frDate, todayParis } from '../../lib/format';
-
-/** Same shape as the DS DataTable sort state (the type is not exported from the DS index yet). */
-export interface RegisterSort {
-  key: string;
-  dir: 'asc' | 'desc';
-}
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 
@@ -126,7 +121,7 @@ function compareValues(a: SortValue, b: SortValue): number {
 }
 
 /** Rows ordered by the sort state. Stable: ties keep the default (arrival) order. `null` is the default order. */
-export function sortRegisterRows(rows: RegisterRow[], sort: RegisterSort | null): RegisterRow[] {
+export function sortRegisterRows(rows: RegisterRow[], sort: DataTableSort | null): RegisterRow[] {
   if (!sort) return rows;
   const sign = sort.dir === 'asc' ? 1 : -1;
   return rows
@@ -143,7 +138,7 @@ export function sortRegisterRows(rows: RegisterRow[], sort: RegisterSort | null)
 }
 
 /** Group key of a row: by day for date columns (default order included), by value for low-cardinality columns, none otherwise. */
-export function registerGroupKey(r: RegisterRow, sort: RegisterSort | null): string {
+export function registerGroupKey(r: RegisterRow, sort: DataTableSort | null): string {
   switch (sort?.key ?? 'date') {
     case 'date':
       return frDate(r.receivedAt);
@@ -170,7 +165,7 @@ export function RegisterScreen() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [lotId, setLotId] = useState<string | null>(null);
-  const [sort, setSort] = useState<RegisterSort | null>(null);
+  const [sort, setSort] = useState<DataTableSort | null>(null);
 
   const data = useKiloQuery(readOptions);
   const productLabels = labelsOf(data?.products ?? []);

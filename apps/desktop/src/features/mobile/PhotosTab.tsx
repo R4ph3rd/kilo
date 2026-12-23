@@ -165,6 +165,7 @@ export function PhotosTab() {
           <FileField
             label={t('mobile.photos.take')}
             accept={ACCEPTED_IMAGES}
+            capture="environment"
             busy={busy}
             buttonLabel={t('mobile.photos.takeButton')}
             busyLabel={t('storefront.image.busy')}
