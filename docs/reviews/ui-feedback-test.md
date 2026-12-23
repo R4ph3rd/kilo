@@ -58,3 +58,15 @@ Branch `kilo/ui-feedback`. Verify at 9d578ee; server/db with PostgreSQL and K-PL
 | cargo check | not run (ENV: GTK3) |
 
 Fixed: F1 (K-PLT-132 + desktop test in K-PLT-133), F2/F3/F5 (K-DSY-036, K-POS-038), F4/F6/F8 (K-DSY-036, K-PLT-133), F7 (K-DSY-036).
+
+## Re-test after review round 2 fixes (f46165c)
+
+| Stage | Result |
+| --- | --- |
+| install, lint, typecheck, build | pass |
+| unit tests (both PostgreSQL URLs) | 2,965 passed, 1 skip: core 730, design-system 654, server-launcher 22, db 514 + 1 skip (`synthetic.test.ts:67`, pre-existing), server 461, store 32, desktop 552 |
+| analytics pytest | 180 passed |
+| desktop e2e (full) | 39 passed, 0 skipped |
+| cargo check | not run (ENV: GTK3) |
+
+Fixed: F11 (K-PLT-134 marker `imageRemoved`, K-PLT-135 editor), F12/F14 (K-POS-039), F13 + F15 doc nits (K-DSY-037). Timing-sensitive tests (db audit budget, server sync 4 h cut, desktop pilotDataset) passed first run.
