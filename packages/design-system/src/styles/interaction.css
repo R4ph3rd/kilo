@@ -85,6 +85,14 @@
     color: var(--ink);
     background: var(--surface-sunken-hover);
   }
+  /* Press and pressed states win over hover (F13): same specificity as the hover rules above, so they come after them. */
+  .kl-table tr.is-clickable:active > td {
+    background: var(--line);
+  }
+  .kl-table__handle[aria-pressed='true']:hover {
+    background: var(--ink);
+    color: var(--ink-inverse);
+  }
   .kl-btn--secondary:hover:not(:disabled) {
     background: var(--surface-hover);
     border-color: var(--ink);
