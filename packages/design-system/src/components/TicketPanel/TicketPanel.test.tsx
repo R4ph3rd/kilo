@@ -228,14 +228,20 @@ describe('TicketPanel', () => {
     expect(list.contains(footer)).toBe(false);
     expect(screen.getByRole('button', { name: /Encaisser/ })).toBeInTheDocument();
   });
-  it('scrolls the newest line into view', () => {
+  it('scrolls only its list to the newest line, never with scrollIntoView', () => {
     const spy = vi.fn();
     Element.prototype.scrollIntoView = spy;
     const l = (n: number) =>
       Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: `P${i}`, total: 1_000_000 }));
-    const { rerender } = render(<TicketPanel number="1" lines={l(2)} />);
-    expect(spy).not.toHaveBeenCalled();
+    const { container, rerender } = render(<TicketPanel number="1" lines={l(2)} />);
+    const list = container.querySelector('.kl-ticket__lines') as HTMLElement;
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 500 });
+    expect(list.scrollTop).toBe(0);
     rerender(<TicketPanel number="1" lines={l(3)} />);
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(list.scrollTop).toBe(500);
+    list.scrollTop = 40;
+    rerender(<TicketPanel number="1" lines={l(2)} />);
+    expect(list.scrollTop).toBe(40);
+    expect(spy).not.toHaveBeenCalled();
   });
 });

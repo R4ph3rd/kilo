@@ -99,6 +99,7 @@ export const sizeTokens = [
   'size-hero-media-h',
   'size-story-media-h',
   'size-ticker-h',
+  'size-nav-compact-h',
 ] as const;
 export type SizeToken = (typeof sizeTokens)[number];
 

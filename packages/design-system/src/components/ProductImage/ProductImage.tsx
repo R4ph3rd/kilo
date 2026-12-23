@@ -16,7 +16,7 @@ export interface ProductImageProps extends CommonProps {
   categoryLabel?: string;
   /** `contain`: transparent cut-out, whole subject visible with inner padding, on the soft category tint and a ground shadow. `cover`: photo cropped to the box (default). */
   fit?: 'cover' | 'contain';
-  /** When there is no picture: `text` placeholder (default) or the category `illustration` (aisle tiles, hero banners only). */
+  /** When there is no picture: `text` placeholder (default) or the category `illustration` (`cover` hero banners only). */
   fallback?: 'text' | 'illustration';
   /** Box shape: `square` 1/1, `landscape` 4/3, `wide` 16/9. Default `square`. */
   ratio?: 'square' | 'landscape' | 'wide';

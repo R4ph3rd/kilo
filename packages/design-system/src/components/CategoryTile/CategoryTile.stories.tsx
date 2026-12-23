@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { Grid } from '../Grid/Grid';
 import { storeCategories } from '../CategoryIllustration/CategoryIllustration';
 import { CategoryTile } from './CategoryTile';
+import pomme from '../../storefront/photos/pomme-rouge.webp';
 
 const meta = {
   title: 'Storefront/CategoryTile',
@@ -13,6 +14,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+export const WithCutOut: Story = { args: { imageSrc: pomme } };
 export const WithoutCount: Story = { args: { count: undefined } };
 export const Rayons: Story = {
   render: () => (
