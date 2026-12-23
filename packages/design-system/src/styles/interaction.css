@@ -179,6 +179,24 @@ html {
   flex: 1 1 auto;
 }
 
+/* One-screen page: the side nav never makes the page taller. It scrolls inside its own column, so the top bar stays fully visible and the ticket keeps the window height. The nav padding (space-2) is wider than the focus ring (width plus offset), so the ring is never clipped (R-G2). */
+.kl-page--aside {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.kl-page--aside .kl-page__nav {
+  min-height: 0;
+  overflow: hidden;
+}
+.kl-page--aside .kl-nav {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.kl-page--aside .kl-nav button {
+  flex: none;
+}
+
 /* Price review card: one line for the name, the cost badge never wraps under it, equal height in a grid. */
 .kl-review {
   height: 100%;

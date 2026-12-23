@@ -49,6 +49,28 @@ export const Till: Story = {
   ),
 };
 
+const NAV_11 = Array.from({ length: 11 }, (_, i) => ({
+  id: `n${i}`,
+  label: `Section ${i + 1}`,
+  icon: 'grid' as const,
+}));
+
+/** 1280x800 with 11 nav items: the nav scrolls in its column, the top bar and the ticket stay put. */
+export const TillElevenNavItems: Story = {
+  parameters: { layout: 'fullscreen', viewport: { defaultViewport: 'kiloDesktop' } },
+  render: () => (
+    <PageLayout
+      nav={<SideNav items={NAV_11} active="n0" />}
+      top={<TopBar title="Caisse" store="Épicerie du Marché" user="Camille" />}
+      aside={<TicketPanel number="0148" lines={[]} />}
+    >
+      <Panel title="Zone épinglée" tone="sunken">
+        <ProductTile name="Flocons d’avoine" price={3_100_000} category="dry" pinned />
+      </Panel>
+    </PageLayout>
+  ),
+};
+
 const short = (
   <Inline gap={3}>
     <ProductTile name="Flocons d’avoine" price={3_100_000} category="dry" pinned />
