@@ -83,7 +83,10 @@ export function ClosingScreen() {
     payments: t('pos.z.payments'),
     method: t('pos.z.col.method'),
     amount: t('pos.z.col.amount'),
-    tickets: t('pos.z.tickets', { count: '{count}' }),
+    // French plural: 0 and 1 are singular, hence two keys.
+    tickets: t(show.salesCount < 2 ? 'pos.z.tickets.one' : 'pos.z.tickets', {
+      count: show.salesCount,
+    }),
     vat: t('pos.z.vat'),
     rate: t('pos.z.col.rate'),
     base: t('pos.z.col.base'),

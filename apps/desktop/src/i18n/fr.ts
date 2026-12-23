@@ -1214,6 +1214,7 @@ export const fr = {
   'pos.z.col.tax': 'TVA',
   'pos.z.col.cash': 'Espèces',
   'pos.z.tickets': '{count} tickets',
+  'pos.z.tickets.one': '{count} ticket',
   'pos.z.total': 'Total',
   'pos.z.expected': 'Espèces attendues',
   'pos.z.counted': 'Espèces comptées',

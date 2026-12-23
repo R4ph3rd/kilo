@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TicketDraft } from '@kilo/core';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -407,5 +407,20 @@ describe('Prix: edition dans le tableau', () => {
     await user.type(screen.getByLabelText(/Prix TTC/), '9,99{Escape}');
     expect(screen.queryByLabelText(/Prix TTC/)).toBeNull();
     expect((await rig.kilo.queries.priceOf(rig.seed.lentilles))?.priceTtcMicros).toBe(before);
+  });
+});
+
+describe('Z ticket count plural', () => {
+  it('writes « 0 ticket », « 1 ticket » and « 2 tickets » in the Z', async () => {
+    renderPos(rig, 'closing');
+    expect(await screen.findByText('0 ticket')).toBeInTheDocument();
+    cleanup();
+    await twoLentilles();
+    renderPos(rig, 'closing');
+    expect(await screen.findByText('1 ticket')).toBeInTheDocument();
+    cleanup();
+    await twoLentilles();
+    renderPos(rig, 'closing');
+    expect(await screen.findByText('2 tickets')).toBeInTheDocument();
   });
 });
