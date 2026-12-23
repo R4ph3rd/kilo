@@ -65,6 +65,19 @@ describe('Retours', () => {
     expect(screen.getByLabelText(t('pos.returns.number'))).toBeInTheDocument();
   });
 
+  it('printer unavailable on Réimprimer shows the banner inside the open dialog', async () => {
+    await twoLentilles();
+    rig.printer.print = async () => 'unavailable';
+    const user = userEvent.setup();
+    renderPos(rig, 'returns', CASHIER);
+    await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: t('pos.returns.duplicate') }));
+    expect(
+      await within(screen.getByRole('dialog')).findByText(t('pos.print.unavailable')),
+    ).toBeInTheDocument();
+  });
+
   it('a scanned ticket code opens the ticket', async () => {
     const { sale } = await twoLentilles();
     renderPos(rig, 'returns', CASHIER);

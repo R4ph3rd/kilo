@@ -163,7 +163,7 @@ export function ReturnsScreen() {
         onDismiss={() => setNotice(null)}
         data-testid="returns-feedback"
       />
-      {error && <Banner tone="danger" title={error} />}
+      {error && !(ticket && refundable) && <Banner tone="danger" title={error} />}
       <Panel title={t('pos.returns.find')}>
         <Stack gap={3}>
           <Inline align="end" gap={4}>
@@ -225,6 +225,7 @@ export function ReturnsScreen() {
           }}
         >
           <Stack gap={4}>
+            {error && <Banner tone="danger" title={error} />}
             <Inline>
               <Button variant="secondary" icon="printer" onClick={() => void duplicate()}>
                 {t('pos.returns.duplicate')}

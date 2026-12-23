@@ -689,7 +689,11 @@ export function SaleScreen() {
               <Tabs
                 label={t('pos.zone.tabs')}
                 value={zoneTab}
-                onChange={setZoneTab}
+                onChange={(v) => {
+                  // Pin edit only applies in the Catalogue tab: leaving it ends the mode, never hidden.
+                  if (v !== 'catalogue') setPinEdit(false);
+                  setZoneTab(v);
+                }}
                 keepMounted
                 tabs={[
                   {
