@@ -30,7 +30,7 @@ CATEGORY_KEY = {
 DESCRIPTIONS = {  # gender- and number-neutral wording: {n} can be masculine, feminine or plural
     "fruits": ["{n} : la sélection de saison, du goût et de la fraîcheur. À croquer nature ou à glisser dans un dessert.",
                "{n} : choix du jour pour le goûter, la salade de fruits ou la compote. Maturité et saveur au rendez-vous.",
-               "{n} : un plaisir de saison, juteux et parfumé. À retirer en magasin, prêt à déguster."],
+               "{n} : un plaisir de saison, juteux et parfumé. À retrouver en rayon et à déguster sans attendre."],
     "legumes": ["{n} : la fraîcheur du marché, à cuisiner en poêlée, en soupe ou à croquer cru.",
                 "{n} : sélection de saison, croquante et pleine de saveur. Idéal pour des repas frais et colorés.",
                 "{n} : simple à préparer et très gourmand. Un bon réflexe pour les plats mijotés comme pour les salades."],
@@ -52,11 +52,12 @@ DESCRIPTIONS = {  # gender- and number-neutral wording: {n} can be masculine, fe
     "hygiene-maison": ["{n} : un geste pratique pour la maison, sans emballage inutile. Efficace au quotidien.",
                        "{n} : pour entretenir la maison simplement, avec la juste quantité.",
                        "{n} : un essentiel du ménage, à remplir dans votre flacon."],
-    "autre": ["{n} : un produit de notre sélection, disponible en magasin. Passez le retirer en toute simplicité."],
+    "autre": ["{n} : un produit de notre sélection, disponible en magasin. À découvrir en rayon."],
 }
 
-PICKUP_INSTRUCTIONS = ("Présentez votre numéro de commande (ou le QR code reçu) au comptoir à l'entrée du magasin. "
-                       "Votre commande est préparée et mise de côté pendant 24 h après l'heure choisie. "
+# Online ordering does not exist in this version (D2, D11): no storefront string may say an order is sent, prepared or held.
+PICKUP_INSTRUCTIONS = ("Composez votre liste en ligne, retrouvez tout en rayon. "
+                       "Le magasin vous accueille aux horaires d'ouverture indiqués, à cette adresse : {address}. "
                        "Pensez à apporter vos sacs et contenants.")
 
 
@@ -134,7 +135,7 @@ def build_storefront(kind: str, seed: int, products: list[dict], cur_price: dict
         ]
         banners = [
             ("ban-001", "Arrivage de clémentines de Corse", "Juteuses et sans pépins, cette semaine seulement", "Voir les agrumes", {"type": "category", "category": "agrumes"}, "fruits", -2, 10),
-            ("ban-002", "Le panier de la semaine", "Fruits et légumes de saison, prêts à retirer", "Voir le panier", {"type": "offer", "ref": "off-001"}, "legumes", 0, 6),
+            ("ban-002", "Le panier de la semaine", "Fruits et légumes de saison, à retrouver en rayon", "Voir le panier", {"type": "offer", "ref": "off-001"}, "legumes", 0, 6),
             ("ban-003", "Panier anti-gaspi du jour", "Des fruits bien mûrs à petit prix", "Voir le panier", {"type": "offer", "ref": "off-002"}, "fruits", 0, 0),
         ]
     return {
@@ -145,5 +146,5 @@ def build_storefront(kind: str, seed: int, products: list[dict], cur_price: dict
         "offers": offers,
         "pickup": {"store_name": store["name"], "address": store["address"], "phone": "04 00 00 00 00",
                    "opening_hours": {str(k): (None if v is None else list(v)) for k, v in store["hours"].items()},
-                   "slot_minutes": 30, "min_prep_minutes": 120, "max_days_ahead": 3, "instructions": PICKUP_INSTRUCTIONS},
+                   "slot_minutes": 30, "min_prep_minutes": 120, "max_days_ahead": 3, "instructions": PICKUP_INSTRUCTIONS.format(address=store["address"])},
     }

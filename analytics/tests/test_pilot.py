@@ -410,3 +410,32 @@ def test_storefront_content(ds):
     pk = sf["pickup"]
     assert pk["address"] == ds["store"]["address"] and pk["instructions"] and pk["opening_hours"]
     assert "image" not in json.dumps(sf).lower()
+
+
+# D2, D11 (K-ANA-013): no online ordering in this version, so no string may say an order is sent, prepared or held.
+ORDER_WORDING = ("commande", "retir", "préparé", "mise de côté")
+
+
+def _strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from _strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _strings(value)
+
+
+def _order_wording(sf):
+    return [s for s in _strings(sf) if any(w in s.casefold() for w in ORDER_WORDING)]
+
+
+def test_storefront_never_promises_an_order(ds):
+    assert _order_wording(ds["storefront"]) == []
+
+
+@pytest.mark.parametrize("name", ["pilot_bulk.json", "pilot_greengrocer.json"])
+def test_committed_storefront_never_promises_an_order(name):
+    sf = json.loads((FIX / name).read_text(encoding="utf-8"))["storefront"]
+    assert list(_strings(sf)) and _order_wording(sf) == []
