@@ -39,6 +39,7 @@ export function storefrontSourceOf(state: KiloState): StorefrontSource {
     src.step = { value: rule.stepMicros, at: rule.at, eventId: rule.eventId };
   src.online = state.storefront.online;
   src.photos = state.storefront.photos;
+  src.settingsImages = state.storefront.settingsImages;
   src.banners = state.storefront.banners;
   src.offers = state.storefront.offers;
   src.pickup = state.storefront.pickup;
@@ -58,7 +59,10 @@ function withImage(
   settings: StorefrontProductSettings,
   imageId: string | undefined,
 ): StorefrontProductSettings {
-  return imageId ? { ...settings, imageId } : settings;
+  const rest = { ...settings };
+  delete rest.imageId;
+  delete rest.imageRemoved;
+  return imageId ? { ...rest, imageId } : rest;
 }
 
 export function createStorefrontQueries(state: KiloState, ctx: { now: () => string }) {

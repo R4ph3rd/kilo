@@ -17,6 +17,11 @@ export interface StorefrontProductSettings {
   description?: string;
   /** Reference of an uploaded image (K-PLT-117). */
   imageId?: string;
+  /**
+   * Explicit removal marker (K-PLT-134): `true` only when the manager chose to remove the image.
+   * A settings write with neither `imageId` nor this marker leaves the image unchanged.
+   */
+  imageRemoved?: boolean;
   featured?: boolean;
   /** Ascending order, lower first. */
   sortRank?: number;
@@ -200,6 +205,11 @@ export interface StorefrontSource {
   online: Record<Id, Stamped<StorefrontProductSettings>>;
   /** Product photos (`product.photo_set`), latest write per product wins. */
   photos: Record<Id, Stamped<string>>;
+  /**
+   * Image writes of the settings events (K-PLT-134): an id for a chosen image, null for an
+   * explicit removal. Settings events that touch neither do not appear here.
+   */
+  settingsImages?: Record<Id, Stamped<string | null>>;
   banners: Record<Id, Stamped<StorefrontBanner>>;
   offers: Record<Id, Stamped<StorefrontOffer>>;
   pickup: Stamped<StorefrontPickup> | null;

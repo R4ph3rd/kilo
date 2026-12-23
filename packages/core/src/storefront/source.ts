@@ -17,6 +17,7 @@ export function emptyStorefrontSource(): StorefrontSource {
     step: null,
     online: {},
     photos: {},
+    settingsImages: {},
     banners: {},
     offers: {},
     pickup: null,
@@ -29,19 +30,28 @@ function newer(cur: { at: string; eventId: string } | null | undefined, e: KiloE
 const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({ value, at: e.at, eventId: e.id });
 
 /**
- * Image of a product (decision U6): the latest write wins between the storefront settings and the
- * photo event, ordered by (event time, event id). The settings event is the full record, so a
- * settings event saved after a photo without `imageId` is an explicit removal of the image.
+ * Image of a product (decision U6, refined by K-PLT-134): the latest image write wins between the
+ * settings events and the photo events, ordered by (event time, event id). A settings write
+ * counts only when it sets `imageId` or carries the explicit `imageRemoved` marker; a settings
+ * write with neither leaves the image as it was.
  */
 export function effectiveImageId(s: StorefrontSource, productId: string): string | undefined {
   const online = s.online[productId];
+  const write: Stamped<string | null> | undefined =
+    s.settingsImages?.[productId] ??
+    (online?.value.imageId ? stamp0(online.value.imageId, online) : undefined);
   const photo = s.photos?.[productId];
-  if (!photo) return online?.value.imageId;
-  if (!online) return photo.value;
-  return online.at > photo.at || (online.at === photo.at && online.eventId > photo.eventId)
-    ? online.value.imageId
+  if (!photo) return write?.value ?? undefined;
+  if (!write) return photo.value;
+  return write.at > photo.at || (write.at === photo.at && write.eventId > photo.eventId)
+    ? (write.value ?? undefined)
     : photo.value;
 }
+const stamp0 = <T>(value: T, o: { at: string; eventId: string }): Stamped<T> => ({
+  value,
+  at: o.at,
+  eventId: o.eventId,
+});
 
 function resolve(src: StorefrontSource, proposalId: string): void {
   const p = src.proposals[proposalId];
@@ -123,6 +133,12 @@ export function reduceStorefrontSource(
     case 'storefront.product_set': {
       const p = event.payload.settings;
       if (newer(s.online[p.productId], event)) s.online[p.productId] = stamp(p, event);
+      const touched = p.imageId ? p.imageId : p.imageRemoved === true ? null : undefined;
+      if (touched !== undefined) {
+        if (!s.settingsImages) s.settingsImages = {};
+        if (newer(s.settingsImages[p.productId], event))
+          s.settingsImages[p.productId] = stamp(touched, event);
+      }
       break;
     }
     case 'product.photo_set': {

@@ -8,10 +8,24 @@ import { effectiveImageId } from './source.js';
 // photo event, ordered by (event time, event id); a photo never publishes a product.
 const ev = (id: string, at: string, type: string, payload: unknown): KiloEvent =>
   ({ id, at, type, payload }) as unknown as KiloEvent;
-const settings = (id: string, at: string, imageId?: string, productId = 'p1', published = false) =>
+const settings = (
+  id: string,
+  at: string,
+  imageId?: string,
+  productId = 'p1',
+  published = false,
+  imageRemoved = false,
+) =>
   ev(id, at, 'storefront.product_set', {
-    settings: { productId, published, ...(imageId ? { imageId } : {}) },
+    settings: {
+      productId,
+      published,
+      ...(imageId ? { imageId } : {}),
+      ...(imageRemoved ? { imageRemoved: true } : {}),
+    },
   });
+const removal = (id: string, at: string, productId = 'p1') =>
+  settings(id, at, undefined, productId, false, true);
 const photo = (id: string, at: string, imageId: string, productId = 'p1') =>
   ev(id, at, 'product.photo_set', { productId, imageId });
 const T1 = '2026-03-01T08:00:00.000Z';
@@ -68,12 +82,22 @@ describe('effectiveImageId', () => {
     expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBe('new');
   });
 
-  it('removal wins: settings saved without image after a photo removes it (U6)', () => {
-    const evs = [photo('a', T1, 'img-p'), settings('b', T2)];
+  it('an explicit removal after a photo removes it (U6)', () => {
+    const evs = [photo('a', T1, 'img-p'), removal('b', T2)];
     expect(effectiveImageId(storefrontSourceFrom(evs), 'p1')).toBeUndefined();
     expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBeUndefined();
-    const withImg = [settings('a', T1, 'img-s'), photo('b', T2, 'img-p'), settings('c', T3)];
+    const withImg = [settings('a', T1, 'img-s'), photo('b', T2, 'img-p'), removal('c', T3)];
     expect(effectiveImageId(storefrontSourceFrom(withImg), 'p1')).toBeUndefined();
+  });
+
+  it('a settings write without image and without marker leaves the image alone (K-PLT-134)', () => {
+    const evs = [settings('a', T1), photo('b', T2, 'img-p'), settings('c', T3)];
+    expect(effectiveImageId(storefrontSourceFrom(evs), 'p1')).toBe('img-p');
+    expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBe('img-p');
+    const kept = [settings('a', T1, 'img-s'), settings('b', T2)];
+    expect(effectiveImageId(storefrontSourceFrom(kept), 'p1')).toBe('img-s');
+    const afterRemoval = [...evs, removal('d', '2026-03-04T08:00:00.000Z')];
+    expect(effectiveImageId(storefrontSourceFrom(afterRemoval), 'p1')).toBeUndefined();
   });
 
   it('a later photo replaces the image after a removal; an older removal does not hide a newer photo', () => {
@@ -116,12 +140,12 @@ describe('buildStorefront uses the effective image', () => {
     );
   });
 
-  it('a later settings save without image removes the photo from the built storefront', () => {
-    const evs = [
-      photo('z1', '2026-03-05T00:00:00.000Z', 'img-new', 'tom'),
-      settings('z2', '2026-03-06T00:00:00.000Z', undefined, 'tom', true),
-    ];
-    expect(imageOf(evs, 'tom')).toBeUndefined();
+  it('a later removal removes the photo from the built storefront, a plain save does not', () => {
+    const photoEv = photo('z1', '2026-03-05T00:00:00.000Z', 'img-new', 'tom');
+    const plain = settings('z2', '2026-03-06T00:00:00.000Z', undefined, 'tom', true);
+    expect(imageOf([photoEv, plain], 'tom')).toBe('img-new');
+    const rm = settings('z2', '2026-03-06T00:00:00.000Z', undefined, 'tom', true, true);
+    expect(imageOf([photoEv, rm], 'tom')).toBeUndefined();
   });
 
   it('a photo does not publish an unpublished product', () => {

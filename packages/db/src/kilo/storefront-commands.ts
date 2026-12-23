@@ -27,7 +27,10 @@ export interface SetProductOnlineInput {
   productId: Id;
   published: boolean;
   description?: string;
+  /** Set only when the user picked an image. Leave both this and `imageRemoved` unset to keep it. */
   imageId?: string;
+  /** `true` only after the explicit removal of the image (« Retirer l'image »). */
+  imageRemoved?: boolean;
   featured?: boolean;
   sortRank?: number;
 }
@@ -103,6 +106,7 @@ export function createStorefrontCommands(deps: PosDeps) {
           published: input.published,
           description: input.description,
           imageId: input.imageId,
+          imageRemoved: input.imageRemoved === true ? true : undefined,
           featured: input.featured,
           sortRank: input.sortRank,
         });
@@ -110,13 +114,19 @@ export function createStorefrontCommands(deps: PosDeps) {
         if (problem) bad(problem);
         needProduct(s, settings.productId);
         const cur = s.storefront.online[settings.productId]?.value;
-        // A removal after a photo must still be written: skip only if the image shown is the same.
-        if (
-          cur &&
-          same(cur, settings) &&
-          effectiveImageId(s.storefront, settings.productId) === settings.imageId
-        )
-          return cur;
+        // Skip only a write that changes nothing, image included: a chosen image or a removal
+        // marker must still be written when the image shown differs.
+        const shown = effectiveImageId(s.storefront, settings.productId);
+        const imageSame = settings.imageRemoved
+          ? shown === undefined
+          : settings.imageId
+            ? shown === settings.imageId
+            : true;
+        const curCmp =
+          cur && !settings.imageId && !settings.imageRemoved
+            ? clean({ ...cur, imageId: undefined, imageRemoved: undefined })
+            : cur;
+        if (cur && same(curCmp, settings) && imageSame) return cur;
         await emit([{ type: 'storefront.product_set', actor, payload: { settings } }]);
         return settings;
       });
