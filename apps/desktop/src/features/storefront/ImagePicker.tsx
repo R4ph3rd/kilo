@@ -14,7 +14,8 @@ import { resizeImage, uploadImage, type UploadFailure } from './imageUpload';
 export const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp';
 
 /**
- * Photo of a product, banner or offer: pick a file, it is resized in the browser (1200 px, JPEG),
+ * Photo of a product, banner or offer: pick a file, it is resized in the browser (1200 px; JPEG, or WebP/PNG when it
+ * has transparency),
  * uploaded to the server (manager only, needs the network) and its id handed to the form.
  * « Retirer la photo » only clears the reference: nothing is deleted.
  */
@@ -22,6 +23,7 @@ export function ImagePicker({
   label,
   alt,
   category = 'autre',
+  categoryLabel,
   imageId,
   src,
   base,
@@ -32,6 +34,8 @@ export function ImagePicker({
   label: string;
   alt: string;
   category?: StoreCategory;
+  /** Aisle name of the product, shown on the placeholder as in the store. */
+  categoryLabel?: string;
   imageId: string | undefined;
   /** Public URL of the current photo, when known. */
   src: string | undefined;
@@ -66,7 +70,14 @@ export function ImagePicker({
 
   return (
     <Stack gap={3} data-testid="image-picker">
-      <ProductImage src={src} alt={imageId ? alt : ''} category={category} ratio={ratio} />
+      <ProductImage
+        src={src}
+        alt={imageId ? alt : ''}
+        category={category}
+        categoryLabel={categoryLabel}
+        fit="contain"
+        ratio={ratio}
+      />
       <FileField
         label={label}
         accept={ACCEPTED_IMAGES}

@@ -1,10 +1,13 @@
 // Product, banner and offer photos (D6): resized in the browser, then sent to the server. Offline,
 // a refusal or a bad file are results, never exceptions.
 
-/** Longest side kept, JPEG quality, and the server limit (K-PLT-117). */
+/** Longest side kept, encoding quality (JPEG and WebP), and the server limit (K-PLT-117). */
 export const MAX_SIDE = 1200;
 export const JPEG_QUALITY = 0.85;
+export const WEBP_QUALITY = 0.85;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+/** Below this long side a transparent picture is no longer shrunk to fit the limit. */
+const MIN_SIDE = 400;
 
 /** Size after fitting the longest side within `max`; never enlarges. Integer maths. */
 export function fitWithin(
@@ -31,8 +34,7 @@ export interface DecodedImage {
 export interface CanvasLike {
   getContext(kind: '2d'): {
     drawImage(source: never, x: number, y: number, w: number, h: number): void;
-    fillRect(x: number, y: number, w: number, h: number): void;
-    fillStyle: string;
+    getImageData(x: number, y: number, w: number, h: number): { data: ArrayLike<number> };
   } | null;
   toBlob(done: (blob: Blob | null) => void, type: string, quality: number): void;
   width: number;
@@ -42,8 +44,6 @@ export interface CanvasLike {
 export interface ResizeEnv {
   decode(file: Blob): Promise<DecodedImage>;
   createCanvas(width: number, height: number): CanvasLike;
-  /** Ground colour under transparent pixels (from the theme tokens), or '' for none. */
-  ground(): string;
 }
 
 export const browserEnv: ResizeEnv = {
@@ -57,7 +57,6 @@ export const browserEnv: ResizeEnv = {
     c.height = height;
     return c as unknown as CanvasLike;
   },
-  ground: () => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(),
 };
 
 /** Test seam: the environment `resizeImage` uses when none is given. */
@@ -66,7 +65,21 @@ export const resizeSeam: { env: ResizeEnv } = { env: browserEnv };
 export type ResizeResult =
   { ok: true; blob: Blob } | { ok: false; reason: 'unsupported' | 'failed' };
 
-/** Fits the picture within 1200 px on its long side and encodes JPEG at about 0.85. */
+/** True when one pixel at least is not fully opaque (RGBA bytes, alpha every fourth). */
+function hasAlpha(rgba: ArrayLike<number>): boolean {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! < 255) return true;
+  return false;
+}
+
+const encode = (canvas: CanvasLike, type: string, quality: number) =>
+  new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+
+/**
+ * Fits the picture within 1200 px on its long side. An opaque picture is encoded as JPEG at about
+ * 0.85. A picture with transparency (a cut-out) keeps it, never flattened: WebP, or PNG when the
+ * browser cannot encode WebP (`toBlob` then answers PNG by itself). A transparent result above the
+ * server limit (PNG mostly) is redrawn smaller.
+ */
 export async function resizeImage(
   file: Blob,
   env: ResizeEnv = resizeSeam.env,
@@ -80,21 +93,25 @@ export async function resizeImage(
     return { ok: false, reason: 'unsupported' };
   }
   try {
-    const size = fitWithin(img.width, img.height, max);
-    if (size.width === 0) return { ok: false, reason: 'unsupported' };
-    const canvas = env.createCanvas(size.width, size.height);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return { ok: false, reason: 'failed' };
-    const ground = env.ground();
-    if (ground !== '') {
-      ctx.fillStyle = ground;
-      ctx.fillRect(0, 0, size.width, size.height);
+    for (let side = max; ; side = Math.floor((side * 3) / 4)) {
+      const size = fitWithin(img.width, img.height, side);
+      if (size.width === 0) return { ok: false, reason: 'unsupported' };
+      const canvas = env.createCanvas(size.width, size.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return { ok: false, reason: 'failed' };
+      ctx.drawImage(img.source as never, 0, 0, size.width, size.height);
+      // JPEG has no alpha channel: no need to read its pixels.
+      const transparent =
+        file.type !== 'image/jpeg' &&
+        hasAlpha(ctx.getImageData(0, 0, size.width, size.height).data);
+      const blob = transparent
+        ? await encode(canvas, 'image/webp', WEBP_QUALITY)
+        : await encode(canvas, 'image/jpeg', JPEG_QUALITY);
+      if (!blob) return { ok: false, reason: 'failed' };
+      // Too heavy even when small: `uploadImage` refuses it with `too_large`.
+      if (!transparent || blob.size <= MAX_UPLOAD_BYTES || side <= MIN_SIDE)
+        return { ok: true, blob };
     }
-    ctx.drawImage(img.source as never, 0, 0, size.width, size.height);
-    const blob = await new Promise<Blob | null>((done) =>
-      canvas.toBlob(done, 'image/jpeg', JPEG_QUALITY),
-    );
-    return blob ? { ok: true, blob } : { ok: false, reason: 'failed' };
   } catch {
     return { ok: false, reason: 'failed' };
   } finally {

@@ -1537,7 +1537,8 @@ export const fr = {
   'storefront.availability.low': 'Bientôt épuisé',
   'storefront.availability.out': 'Épuisé',
   'storefront.image.choose': 'Photo',
-  'storefront.image.hint': 'JPEG, PNG ou WebP. La photo est réduite à 1200 px avant l’envoi.',
+  'storefront.image.hint':
+    'JPEG, PNG ou WebP. La photo est réduite à 1200 px avant l’envoi ; la transparence est conservée.',
   'storefront.image.busy': 'Envoi de la photo en cours…',
   'storefront.image.uploaded': 'Photo envoyée. Enregistrez pour la publier.',
   'storefront.image.remove': 'Retirer la photo',

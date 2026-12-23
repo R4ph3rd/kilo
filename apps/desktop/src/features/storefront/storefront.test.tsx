@@ -174,13 +174,11 @@ describe('Photos', () => {
           height: 1,
           getContext: () => ({
             drawImage: () => undefined,
-            fillRect: () => undefined,
-            fillStyle: '',
+            getImageData: () => ({ data: [0, 0, 0, 255] }),
           }),
           toBlob: (done: (b: Blob | null) => void) =>
             done(new Blob(['jpeg'], { type: 'image/jpeg' })),
         }) as unknown as CanvasLike,
-      ground: () => '',
     };
     resizeSeam.env = env;
     return env;
@@ -213,8 +211,14 @@ describe('Photos', () => {
     stubResize();
     const fetch = answer(201, { imageId: 'img-42' });
     const editor = await openPaired();
+    // Preview as in the store: cut-out fit, aisle name on the placeholder.
+    const { category } = await online(rig.seed.tomates);
+    expect(category).not.toBe('');
+    const picker = within(editor).getByTestId('image-picker');
+    expect(picker.querySelector('.kl-pimg__ph')).toHaveTextContent(category);
     await pickFile(editor);
     expect(await within(editor).findByText(t('storefront.image.uploaded'))).toBeInTheDocument();
+    expect(picker.querySelector('.kl-pimg')).toHaveClass('kl-pimg--contain');
     const [url, init] = fetch.mock.calls[0] as unknown as [
       string,
       { headers: Record<string, string> },
