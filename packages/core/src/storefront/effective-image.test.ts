@@ -1,0 +1,112 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { KiloEvent } from '../events/types.js';
+import { buildStorefront, storefrontSourceFrom } from './index.js';
+import { effectiveImageId } from './source.js';
+
+// Precedence (K-PLT-129): the latest write wins between the storefront settings image and the
+// photo event, ordered by (event time, event id); a photo never publishes a product.
+const ev = (id: string, at: string, type: string, payload: unknown): KiloEvent =>
+  ({ id, at, type, payload }) as unknown as KiloEvent;
+const settings = (id: string, at: string, imageId?: string, productId = 'p1', published = false) =>
+  ev(id, at, 'storefront.product_set', {
+    settings: { productId, published, ...(imageId ? { imageId } : {}) },
+  });
+const photo = (id: string, at: string, imageId: string, productId = 'p1') =>
+  ev(id, at, 'product.photo_set', { productId, imageId });
+const T1 = '2026-03-01T08:00:00.000Z';
+const T2 = '2026-03-02T08:00:00.000Z';
+const T3 = '2026-03-03T08:00:00.000Z';
+
+describe('effectiveImageId', () => {
+  it('is undefined without any image', () => {
+    expect(effectiveImageId(storefrontSourceFrom([]), 'p1')).toBeUndefined();
+    expect(effectiveImageId(storefrontSourceFrom([settings('a', T1)]), 'p1')).toBeUndefined();
+  });
+
+  it('uses the storefront image alone', () => {
+    expect(effectiveImageId(storefrontSourceFrom([settings('a', T1, 'img-s')]), 'p1')).toBe(
+      'img-s',
+    );
+  });
+
+  it('uses a photo alone and does not make the product online', () => {
+    const src = storefrontSourceFrom([photo('a', T1, 'img-p')]);
+    expect(effectiveImageId(src, 'p1')).toBe('img-p');
+    expect(src.online['p1']).toBeUndefined();
+  });
+
+  it('keeps the online flag of an unpublished product when a photo is set', () => {
+    const src = storefrontSourceFrom([
+      settings('a', T1, undefined, 'p1', false),
+      photo('b', T2, 'x'),
+    ]);
+    expect(src.online['p1']?.value.published).toBe(false);
+  });
+
+  it('with both, the latest write wins (matches the brief: latest event wins)', () => {
+    const photoLater = storefrontSourceFrom([settings('a', T1, 'img-s'), photo('b', T2, 'img-p')]);
+    expect(effectiveImageId(photoLater, 'p1')).toBe('img-p');
+    const settingsLater = storefrontSourceFrom([
+      photo('a', T1, 'img-p'),
+      settings('b', T2, 'img-s'),
+    ]);
+    expect(effectiveImageId(settingsLater, 'p1')).toBe('img-s');
+  });
+
+  it('breaks a same-instant tie by event id, whatever the arrival order', () => {
+    const a = [settings('a', T1, 'img-s'), photo('b', T1, 'img-p')];
+    expect(effectiveImageId(storefrontSourceFrom(a), 'p1')).toBe('img-p');
+    expect(effectiveImageId(storefrontSourceFrom([...a].reverse()), 'p1')).toBe('img-p');
+    const b = [photo('a', T1, 'img-p'), settings('b', T1, 'img-s')];
+    expect(effectiveImageId(storefrontSourceFrom(b), 'p1')).toBe('img-s');
+  });
+
+  it('a later photo replaces an earlier one, in any order', () => {
+    const evs = [photo('a', T1, 'old'), photo('b', T2, 'new')];
+    expect(effectiveImageId(storefrontSourceFrom(evs), 'p1')).toBe('new');
+    expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBe('new');
+  });
+
+  it('ignores the photo of another product', () => {
+    const src = storefrontSourceFrom([settings('a', T1, 'img-s'), photo('b', T2, 'other', 'p2')]);
+    expect(effectiveImageId(src, 'p1')).toBe('img-s');
+    expect(effectiveImageId(storefrontSourceFrom([photo('b', T2, 'other', 'p2')]), 'p1')).toBe(
+      undefined,
+    );
+  });
+});
+
+describe('buildStorefront uses the effective image', () => {
+  const vector = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8')) as {
+    now: string;
+    events: KiloEvent[];
+  };
+  const imageOf = (extra: KiloEvent[], id: string) =>
+    buildStorefront(storefrontSourceFrom([...vector.events, ...extra]), vector.now).products.find(
+      (p) => p.id === id,
+    )?.imageId;
+
+  it('shows a photo on a published product without storefront image', () => {
+    expect(imageOf([], 'qui')).toBeUndefined();
+    expect(imageOf([photo('z1', T3, 'img-photo', 'qui')], 'qui')).toBe('img-photo');
+  });
+
+  it('a later photo overrides the settings image, an earlier one does not', () => {
+    expect(imageOf([photo('z1', '2026-03-05T00:00:00.000Z', 'img-new', 'tom')], 'tom')).toBe(
+      'img-new',
+    );
+    expect(imageOf([photo('z1', '2026-02-01T00:00:00.000Z', 'img-old', 'tom')], 'tom')).toBe(
+      'img-tom',
+    );
+  });
+
+  it('a photo does not publish an unpublished product', () => {
+    const built = buildStorefront(
+      storefrontSourceFrom([...vector.events, photo('z1', T3, 'img-x', 'sec')]),
+      vector.now,
+    );
+    const base = buildStorefront(storefrontSourceFrom(vector.events), vector.now);
+    expect(built.products.map((p) => p.id)).toEqual(base.products.map((p) => p.id));
+  });
+});
