@@ -1,6 +1,7 @@
 import type { Storefront } from '@kilo/core';
 import { DEMO_STOREFRONT } from './demo';
-import { preloadDemoPhotos } from './demoPhotos';
+import { demoPhotoSrc, preloadDemoPhotos } from './demoPhotos';
+import { decodeImages, heroPlateProducts } from './landing';
 
 export interface StoreConfig {
   /** Base URL of the Kilo server. Empty: same origin (the server serves the site at /boutique/). */
@@ -61,6 +62,10 @@ export async function fetchStorefront(
 ): Promise<StorefrontSnapshot> {
   if (config.demo) {
     await preloadDemoPhotos();
+    // The first screen never shows empty plates: the hero cut-outs are decoded before the page.
+    await decodeImages(
+      heroPlateProducts(DEMO_STOREFRONT).map((p) => demoPhotoSrc(p.imageId, 'full')),
+    );
     return { storefront: DEMO_STOREFRONT, etag: null };
   }
   let res: Response;

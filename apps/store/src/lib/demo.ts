@@ -34,7 +34,7 @@ export const DEMO_STOREFRONT: Storefront = {
     address: '12 rue des Halles\n69001 Lyon',
     phone: '04 78 00 00 00',
     hours: 'Dim 9h-13h, Mar-Sam 9h30-19h30, Lun fermé',
-    pickupInfo: 'Retrait à la caisse, sur présentation de votre panier. Prévoyez vos contenants.',
+    pickupInfo: 'Produits en libre-service et à la pesée. Prévoyez vos contenants.',
   },
   categories: [
     { id: 'Fruits', name: 'Fruits', illustration: 'fruits' },
@@ -242,7 +242,7 @@ export const DEMO_STOREFRONT: Storefront = {
       id: 'b-panier',
       ...(demoImageId('b-panier') ? { imageId: demoImageId('b-panier') } : {}),
       title: 'Le panier de la semaine',
-      text: 'Fruits et légumes frais, prêt à retirer en magasin.',
+      text: 'Des légumes frais à retrouver en rayon.',
       link: { kind: 'offer', targetId: 'o-panier-legumes' },
       startsAt: '2026-12-01T00:00:00.000Z',
       endsAt: '2027-03-01T00:00:00.000Z',

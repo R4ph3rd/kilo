@@ -176,6 +176,12 @@ const discount = obj({
   bps: optional(nonNegInt),
   amountMicros: int,
 });
+const discountSpec = obj({
+  type: oneOf('percent', 'amount'),
+  label: optional(anyStr),
+  bps: optional(nonNegInt),
+  amountMicros: optional(nonNegInt),
+});
 const sale = obj({
   id: str,
   at: str,
@@ -393,6 +399,9 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     totalMicros: int,
     reason: nullable(anyStr),
     openedAt: optional(str),
+    cancelledLineIndexes: optional(arrayOf(nonNegInt)),
+    lineDiscounts: optional(arrayOf(obj({ lineIndex: nonNegInt, discount: discountSpec }))),
+    ticketDiscount: optional(discountSpec),
   }),
   'sale.recovered': obj({
     abandonedTicketId: str,

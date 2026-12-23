@@ -72,6 +72,7 @@ export interface RecoverableTicket {
   businessDay: string;
   /** `interrupted` (crash or reload), or the reason given when the cashier abandoned it. */
   reason: string | null;
+  /** Active lines only: cancelled ones are not counted. */
   lineCount: number;
   totalMicros: number;
   openedAt?: string;
@@ -656,7 +657,7 @@ export function createQueries(
       ticketId: latest.ticketId,
       businessDay: latest.businessDay,
       reason: latest.reason,
-      lineCount: latest.lines.length,
+      lineCount: latest.lines.length - (latest.cancelledLineIndexes?.length ?? 0),
       totalMicros: latest.totalMicros,
       ...(latest.openedAt !== undefined ? { openedAt: latest.openedAt } : {}),
       abandonedAt: state.abandonedByTicket.get(latest.ticketId)?.at ?? '',

@@ -22,6 +22,7 @@ import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { heroLabels } from '../i18n/labels';
 import { demoPhotoAlt } from '../lib/demoPhotos';
+import { bulkProducts, heroPlateProducts } from '../lib/landing';
 import { href } from '../lib/route';
 
 const TONES = ['blush', 'leaf', 'amber', 'lilac'] as const;
@@ -87,19 +88,15 @@ export function Home() {
   }, [storefront.store.name]);
 
   // Photo first: featured products lead, any other product with a photo fills the cluster.
-  const withPhoto = products.filter((p) => p.imageId);
-  const plateProducts = [...featured.filter((p) => p.imageId), ...withPhoto]
-    .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
-    .slice(0, 3);
-  const plates = plateProducts.map((p) => ({
+  const plates = heroPlateProducts(storefront).map((p) => ({
     src: imageSrc(p.imageId, 'full'),
     alt: demoPhotoAlt(p.imageId) ?? p.name,
     category: categoryOf(p.categoryId),
   }));
-  const bulk = products.filter((p) => p.unit === 'kg');
-  const bulkPhoto = bulk.find((p) => p.imageId) ?? withPhoto[0];
-  const otherPhoto =
-    withPhoto.find((p) => p.id !== bulkPhoto?.id && p.unit !== 'kg') ?? withPhoto[1];
+  // The bulk story only shows loose goods: without a photo of one, the tinted placeholder.
+  const bulk = bulkProducts(storefront);
+  const bulkStory = bulk.find((p) => p.imageId) ?? bulk[0];
+  const freshStory = products.find((p) => p.imageId && !bulk.includes(p));
   const photoOfCategory = (id: string) => products.find((p) => p.categoryId === id && p.imageId);
   const story = (p: (typeof products)[number] | undefined, alt: string) => (
     <ProductImage
@@ -121,7 +118,7 @@ export function Home() {
         onCta={scrollToStart}
         note={t('home.hero.note')}
         stampWord={t('home.hero.stamp')}
-        media={plates.length >= 2 ? <PlateCluster plates={plates} /> : undefined}
+        media={plates.length >= 2 ? <PlateCluster plates={plates} eager /> : undefined}
       />
       <TickerBand items={[t('home.ticker.1'), t('home.ticker.2'), t('home.ticker.3')]} />
       <Container gap={12}>
@@ -171,9 +168,12 @@ export function Home() {
         <SectionIntro headline={t('home.intro.headline')} lead={t('home.intro.lead')} />
         {bulk.length > 0 && (
           <StoryBlock
-            media={story(bulkPhoto, t('home.story.alt.bulk'))}
+            media={story(bulkStory, t('home.story.alt.bulk'))}
             headline={t('home.story.bulk.headline')}
-            stat={{ value: String(bulk.length), label: t('home.story.bulk.stat') }}
+            stat={{
+              value: String(bulk.length),
+              label: t(bulk.length > 1 ? 'home.story.bulk.stat' : 'home.story.bulk.statOne'),
+            }}
           >
             <Text>{t('home.story.bulk.text')}</Text>
           </StoryBlock>
@@ -181,7 +181,7 @@ export function Home() {
         {products.length > 0 && (
           <StoryBlock
             side="right"
-            media={story(otherPhoto, t('home.story.alt.fresh'))}
+            media={story(freshStory, t('home.story.alt.fresh'))}
             headline={t('home.story.pickup.headline')}
             stat={{ value: String(products.length), label: t('home.story.pickup.stat') }}
           >

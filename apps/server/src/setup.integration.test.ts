@@ -203,6 +203,59 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
     expect((await app.inject({ url: '/setup/status' })).json().configured).toBe(false);
   });
 
+  it('refuses to delete a database that is not a Kilo database (K-POS-036)', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    const n = { database: `other_${sfx}`, ownerRole: `kilo_no_${sfx}`, appRole: `kilo_na_${sfx}` };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const configPath = join(dir, 'kilo-server.json');
+    const repository = switchableRepository(new MemoryServerEventRepository());
+    const setup = new SetupController({
+      configPath,
+      configured: false,
+      repository,
+      version: 't',
+      port: 3000,
+      token: 'tok',
+    });
+    const app = buildApp({ repository, setup });
+    const del = () =>
+      app.inject({
+        method: 'POST',
+        url: '/setup/delete-existing',
+        headers: { authorization: 'Bearer tok' },
+        payload: { adminUrl: ADMIN_URL, ...n, confirm: 'SUPPRIMER' },
+      });
+    const url = new URL(ADMIN_URL!);
+    url.pathname = `/${n.database}`;
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const other = new pg.Client({ connectionString: url.toString() });
+    other.on('error', () => undefined);
+    try {
+      await admin.query(`CREATE DATABASE ${n.database}`);
+      await admin.query(`CREATE ROLE ${n.ownerRole}`);
+      await other.connect();
+      // Another application with tables of the same names is still not Kilo.
+      await other.query('CREATE TABLE events (id int)');
+      await other.query('CREATE TABLE schema_migrations (version text)');
+      await writeFile(configPath, '{}');
+
+      const res = await del();
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().reason).toBe('this is not a Kilo database, nothing was deleted');
+      expect((await other.query('SELECT count(*) FROM events')).rowCount).toBe(1);
+      expect(
+        (await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [n.ownerRole])).rowCount,
+      ).toBe(1);
+      await stat(configPath);
+    } finally {
+      await other.end().catch(() => undefined);
+      await admin.query(`DROP DATABASE IF EXISTS ${n.database} WITH (FORCE)`);
+      await admin.query(`DROP ROLE IF EXISTS ${n.ownerRole}`);
+      await admin.end();
+    }
+  });
+
   it('deletes existing data for real (K-PLT-126), is idempotent, then a fresh install works', async () => {
     const sfx = randomBytes(4).toString('hex');
     const n = {
