@@ -121,3 +121,30 @@ describe('Remises prédéfinies', () => {
     expect(screen.queryByText('X')).toBeNull();
   });
 });
+
+describe('Sacs de pesée', () => {
+  it('shows the default bag tares and saves new ones with a feedback', async () => {
+    const store = makeStore();
+    const kilo = seedKilo(store);
+    const user = userEvent.setup();
+    renderApp(store, 'management');
+    const kraft = await screen.findByLabelText(t('management.bags.kraft'));
+    expect(kraft).toHaveValue('8');
+    expect(screen.getByLabelText(t('management.bags.plastic'))).toHaveValue('3');
+    expect(screen.getByTestId('provisional-m816')).toBeInTheDocument();
+    await user.clear(kraft);
+    await user.type(kraft, '12');
+    await user.click(screen.getByRole('button', { name: t('management.bags.save') }));
+    expect(await screen.findByText(t('management.bags.saved'))).toBeInTheDocument();
+    expect(await kilo.queries.bagTares()).toEqual({ kraftGrams: 12, plasticGrams: 3 });
+  });
+
+  it('refuses a value above 200 g', async () => {
+    const user = userEvent.setup();
+    renderApp(makeStore(), 'management');
+    const plastic = await screen.findByLabelText(t('management.bags.plastic'));
+    await user.clear(plastic);
+    await user.type(plastic, '250');
+    expect(screen.getByRole('button', { name: t('management.bags.save') })).toBeDisabled();
+  });
+});

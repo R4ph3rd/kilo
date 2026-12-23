@@ -69,3 +69,10 @@ Every ticket is an append-only event with frozen prices and the allocated lot pe
 ## Escalation triggers
 
 Fiscal closure logic. Scale protocol or model choice. A missing design-system component (ProductTile, ZoneGrid, NumPad, WeightReadout, TicketLine).
+
+## Till feedback (K-POS-033)
+
+- Ticket lines show the product name only (`compact`), quantity pill and total. A line has no selected state: « Remise » and « Supprimer » are the two round buttons of the sideways swipe (keyboard: focus the line, ArrowLeft). The ticket panel scrolls inside the screen, total and Encaisser stay visible.
+- Abandoned-ticket banner: « Récupérer le ticket » (`recoverAbandonedTicket`, lines with a changed price get « Prix modifié depuis ») or « Ignorer ». Décision provisoire M8-15 (NF525 treatment to confirm).
+- Weighing: « Sac kraft » and « Sac plastique » next to « Sans contenant » (grams from Gestion > Sacs de pesée, 0 to 200, defaults 8 g and 3 g, Décision provisoire M8-16); the manual-entry icon button sits next to the weight value.
+- Catalogue pin edit uses the `pin-edit` icon; a tap on a tile only flashes, `selected` is for pin-edit mode.

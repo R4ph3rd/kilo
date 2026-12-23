@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   DataTable,
+  Dialog,
   EmptyState,
   Grid,
   Inline,
@@ -293,48 +294,53 @@ function TracePanel({
   const unit = useUnit(kilo, trace.lot.productId);
   const events = eventsOf(trace, unit);
   return (
-    <Stack gap={3} data-testid="lot-trace">
-      <Grid columns={3} gap={4}>
-        <StatCard
-          label={t('register.trace.remaining')}
-          value={fmtQty(trace.remaining, unit)}
-          tone="leaf"
+    <Dialog
+      info
+      title={t('register.trace.title', { lot: trace.lot.lotNumber, product: trace.productName })}
+      confirmLabel={t('register.trace.close')}
+      closeLabel={t('register.trace.close')}
+      onCancel={onClose}
+    >
+      <Stack gap={3} data-testid="lot-trace">
+        <Grid min="size-tile-w" gap={4}>
+          <StatCard
+            label={t('register.trace.remaining')}
+            value={fmtQty(trace.remaining, unit)}
+            tone="leaf"
+          />
+          <StatCard label={t('register.trace.sold')} value={fmtQty(trace.totals.sold, unit)} />
+          <StatCard
+            label={t('register.trace.lost')}
+            value={fmtQty(trace.totals.lost, unit)}
+            tone="amber"
+          />
+        </Grid>
+        <LotTrace
+          lot={trace.lot.lotNumber}
+          product={trace.productName}
+          supplier={trace.supplierName}
+          received={frDate(trace.lot.receivedAt)}
+          events={events.map(({ type, label, when, qty }) => ({ type, label, when, qty }))}
+          onExport={() =>
+            void kilo
+              .exportRegisterCsv({ lotNumber: trace.lot.lotNumber })
+              .then((csv) => downloadText(`lot-${trace.lot.lotNumber}.csv`, csv))
+          }
         />
-        <StatCard label={t('register.trace.sold')} value={fmtQty(trace.totals.sold, unit)} />
-        <StatCard
-          label={t('register.trace.lost')}
-          value={fmtQty(trace.totals.lost, unit)}
-          tone="amber"
+        <Banner
+          tone="info"
+          title={
+            trace.inBins.length === 0
+              ? t('register.trace.noBins')
+              : t('register.trace.bins', {
+                  bins: trace.inBins
+                    .map((b) => `${b.code} (${fmtQty(b.quantity, 'kg')})`)
+                    .join(', '),
+                })
+          }
         />
-      </Grid>
-      <LotTrace
-        lot={trace.lot.lotNumber}
-        product={trace.productName}
-        supplier={trace.supplierName}
-        received={frDate(trace.lot.receivedAt)}
-        events={events.map(({ type, label, when, qty }) => ({ type, label, when, qty }))}
-        onExport={() =>
-          void kilo
-            .exportRegisterCsv({ lotNumber: trace.lot.lotNumber })
-            .then((csv) => downloadText(`lot-${trace.lot.lotNumber}.csv`, csv))
-        }
-      />
-      <Banner
-        tone="info"
-        title={
-          trace.inBins.length === 0
-            ? t('register.trace.noBins')
-            : t('register.trace.bins', {
-                bins: trace.inBins.map((b) => `${b.code} (${fmtQty(b.quantity, 'kg')})`).join(', '),
-              })
-        }
-      />
-      <Inline justify="end">
-        <Button variant="ghost" onClick={onClose}>
-          {t('register.trace.close')}
-        </Button>
-      </Inline>
-    </Stack>
+      </Stack>
+    </Dialog>
   );
 }
 

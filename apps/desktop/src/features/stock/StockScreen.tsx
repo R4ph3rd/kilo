@@ -215,21 +215,23 @@ export function StockScreen() {
 
       <Stack gap={2}>
         <h2 className="title">{t('stock.products.title')}</h2>
-        <Inline align="center" gap={3}>
-          <SearchField
-            placeholder={t('stock.search.placeholder')}
-            aria-label={t('stock.search.placeholder')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Chip selected={below} onChange={setBelow}>
-            {t('stock.filter.below')}
-          </Chip>
-          <Chip selected={byDlc} onChange={setByDlc}>
-            {t('stock.filter.dlc')}
-          </Chip>
+        <Inline align="center" justify="between" gap={3} data-testid="stock-toolbar">
+          <Inline align="center" gap={3}>
+            <SearchField
+              placeholder={t('stock.search.placeholder')}
+              aria-label={t('stock.search.placeholder')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Chip selected={below} onChange={setBelow}>
+              {t('stock.filter.below')}
+            </Chip>
+            <Chip selected={byDlc} onChange={setByDlc}>
+              {t('stock.filter.dlc')}
+            </Chip>
+          </Inline>
           <Button
-            variant="secondary"
+            variant="primary"
             icon="plus"
             onClick={() => {
               setFeedback(null);
@@ -326,8 +328,19 @@ export function StockScreen() {
           </EmptyState>
         ) : (
           <Grid min="size-ticket-w" gap={4}>
-            {data.bins.map((b) =>
-              b.filled ? (
+            {data.bins.map((b) => {
+              const labels = {
+                lot: t('stock.bincard.lot'),
+                dlc: t('stock.bincard.dlc'),
+                filledAt: t('stock.bincard.filledAt'),
+                lowStock: t('stock.bincard.lowStock'),
+                remaining: t('stock.bincard.remaining'),
+                refill: t('stock.bincard.refill'),
+                unitKg: t('unit.kg'),
+                unitPiece: t('unit.piece.one'),
+                empty: t('stock.bins.emptyBin'),
+              };
+              return b.filled ? (
                 <BinCard
                   key={b.id}
                   code={b.code}
@@ -338,31 +351,19 @@ export function StockScreen() {
                   remaining={b.remainingGrams / 1000}
                   capacity={b.capacityGrams / 1000}
                   unit="kg"
-                  labels={{
-                    lot: t('stock.bincard.lot'),
-                    dlc: t('stock.bincard.dlc'),
-                    filledAt: t('stock.bincard.filledAt'),
-                    lowStock: t('stock.bincard.lowStock'),
-                    remaining: t('stock.bincard.remaining'),
-                    refill: t('stock.bincard.refill'),
-                    unitKg: t('unit.kg'),
-                    unitPiece: t('unit.piece.one'),
-                  }}
+                  labels={labels}
                   onRefill={() => setRefill(b)}
                 />
               ) : (
-                <Panel key={b.id} title={b.code} raised>
-                  <Stack gap={3}>
-                    <small className="caption">{t('stock.bins.emptyBin')}</small>
-                    <Inline>
-                      <Button variant="secondary" icon="scan" onClick={() => setRefill(b)}>
-                        {t('stock.bins.fill')}
-                      </Button>
-                    </Inline>
-                  </Stack>
-                </Panel>
-              ),
-            )}
+                <BinCard
+                  key={b.id}
+                  code={b.code}
+                  empty
+                  labels={labels}
+                  onRefill={() => setRefill(b)}
+                />
+              );
+            })}
           </Grid>
         )}
       </Stack>
