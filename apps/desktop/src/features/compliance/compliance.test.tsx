@@ -250,7 +250,8 @@ describe('Conformité: closures', () => {
     expect(row).toHaveFocus();
     await user.keyboard('{Enter}');
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getAllByRole('button')).toHaveLength(1);
+    // The info button plus the DS close cross, nothing else.
+    expect(dialog.getAllByRole('button')).toHaveLength(2);
     expect(dialog.getByRole('button', { name: t('compliance.z.close') })).toBeVisible();
     expect(dialog.queryByRole('button', { name: t('common.ok') })).toBeNull();
   });

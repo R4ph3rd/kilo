@@ -5,6 +5,8 @@ import { t } from '../../i18n';
 import { todayParis } from '../../lib/format';
 import { seedDelivered } from '../../test/delivered';
 import { createKilo } from '@kilo/db';
+import type { RegisterRow } from '@kilo/db';
+import { registerGroupKey, sortRegisterRows } from './RegisterScreen';
 import { CLOCK, makeStore, renderApp, seedKilo } from '../../test/helpers';
 
 const download = vi.hoisted(() => vi.fn());
@@ -187,5 +189,76 @@ describe('Register screen', () => {
     await user.click(await screen.findByRole('button', { name: t('register.tab.upward') }));
     await user.click(screen.getByRole('button', { name: t('register.upward.search') }));
     expect(await screen.findByText(t('register.upward.none.title'))).toBeInTheDocument();
+  });
+});
+
+const row = (over: Partial<RegisterRow>): RegisterRow => ({
+  lotId: 'l',
+  receivedAt: '2026-11-19T10:00:00.000Z',
+  deliveryId: null,
+  deliveryNoteNumber: null,
+  supplierId: null,
+  supplierName: 'Moulin',
+  productId: 'p',
+  productName: 'Lentilles',
+  saleUnit: 'kg',
+  lotNumber: 'A',
+  internalLot: false,
+  expiry: null,
+  expiryKind: 'none',
+  origin: null,
+  quantity: 0,
+  ...over,
+});
+
+describe('Register sorting and groups', () => {
+  const rows = [
+    row({ lotId: '1', receivedAt: '2026-11-19T10:00:00.000Z', lotNumber: 'B', quantity: 900 }),
+    row({ lotId: '2', receivedAt: '2026-11-19T08:00:00.000Z', lotNumber: 'A', quantity: 10_000 }),
+    row({ lotId: '3', receivedAt: '2026-11-18T09:00:00.000Z', lotNumber: 'C', quantity: 2_500 }),
+  ];
+  const ids = (r: RegisterRow[]) => r.map((x) => x.lotId).join('');
+
+  it('sorts on underlying values: dates, amounts, text', () => {
+    expect(ids(sortRegisterRows(rows, { key: 'date', dir: 'asc' }))).toBe('321');
+    expect(ids(sortRegisterRows(rows, { key: 'qty', dir: 'asc' }))).toBe('132');
+    expect(ids(sortRegisterRows(rows, { key: 'qty', dir: 'desc' }))).toBe('231');
+    expect(ids(sortRegisterRows(rows, { key: 'lot', dir: 'asc' }))).toBe('213');
+    expect(ids(sortRegisterRows(rows, null))).toBe('123');
+  });
+
+  it('groups rows of 19/11 and 18/11 apart in the default and date orders', () => {
+    const keys = rows.map((r) => registerGroupKey(r, null));
+    expect(keys).toEqual(['19/11/2026', '19/11/2026', '18/11/2026']);
+    expect(new Set(keys).size).toBe(2);
+    expect(registerGroupKey(rows[0]!, { key: 'lot', dir: 'asc' })).toBe('');
+    expect(registerGroupKey(rows[0]!, { key: 'product', dir: 'asc' })).toBe('Lentilles');
+  });
+
+  it('cycles ascending, descending, default on date, text and amount headers', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store), ['2027-09-01', '2027-08-18']);
+    const user = userEvent.setup();
+    renderApp(store, 'register');
+    await screen.findByRole('cell', { name: 'LOT1' });
+    const firstLot = () =>
+      within(screen.getAllByRole('row')[1]!).getAllByRole('cell')[4]!.textContent;
+    const header = (key: string) =>
+      screen.getByRole('columnheader', { name: new RegExp(t(`register.col.${key}`)) });
+    const defaultFirst = firstLot();
+    for (const key of ['dlc', 'lot', 'qty']) {
+      const th = header(key);
+      await user.click(within(th).getByRole('button'));
+      expect(header(key)).toHaveAttribute('aria-sort', 'ascending');
+      if (key === 'dlc') expect(firstLot()).toBe('LOT2');
+      if (key === 'lot') expect(firstLot()).toBe('LOT1');
+      await user.click(within(header(key)).getByRole('button'));
+      expect(header(key)).toHaveAttribute('aria-sort', 'descending');
+      if (key === 'dlc') expect(firstLot()).toBe('LOT1');
+      if (key === 'lot') expect(firstLot()).toBe('LOT2');
+      await user.click(within(header(key)).getByRole('button'));
+      expect(header(key)).toHaveAttribute('aria-sort', 'none');
+      expect(firstLot()).toBe(defaultFirst);
+    }
   });
 });
