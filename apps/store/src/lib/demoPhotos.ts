@@ -12,16 +12,23 @@ interface Entry {
 }
 
 const ENTRIES = new Map<string, Entry>((manifest.photos as Entry[]).map((p) => [p.key, p]));
-const LOADERS = import.meta.glob('../../../../analytics/fixtures/product-photos/**/*.webp', {
-  query: '?url',
-  import: 'default',
-}) as Record<string, () => Promise<string>>;
+// Literal list of the demo keys: Vite emits only the files the patterns match (a `**` glob would emit all 53).
+const LOADERS = import.meta.glob(
+  [
+    '../../../../analytics/fixtures/product-photos/{pomme-rouge,poire,clementine,citron,carotte,courge,poireau,salade}.webp',
+    '../../../../analytics/fixtures/product-photos/thumbs/{pomme-rouge,poire,clementine,citron,carotte,courge,poireau,salade}.webp',
+  ],
+  { query: '?url&no-inline', import: 'default' },
+) as Record<string, () => Promise<string>>;
 const loaderOf = (rel: string) =>
   LOADERS[`../../../../analytics/fixtures/product-photos/${rel}`] as
-    | (() => Promise<string>)
-    | undefined;
+    (() => Promise<string>) | undefined;
 
-/** Manifest key of each demo product, offer and banner. Products without an entry show the illustration. */
+/**
+ * Manifest key of each demo product, offer and banner. Only fresh produce has a photo (transparent cut-outs of
+ * K-ANA-012); grocery, bulk, dried fruit and sweets have none and show the tinted placeholder.
+ * The analytics manifest is used rather than the 8 DS files: it has 53 cut-outs and a 400x300 thumb per photo.
+ */
 const PHOTO_OF: Record<string, string> = {
   'p-pommes': 'pomme-rouge',
   'p-poires': 'poire',
@@ -31,27 +38,11 @@ const PHOTO_OF: Record<string, string> = {
   'p-courges': 'courge',
   'p-poireaux': 'poireau',
   'p-salade': 'salade',
-  'p-fraises': 'fraise',
-  'p-chocolat': 'chocolat',
-  'p-lentilles': 'lentilles-vertes',
-  'p-amandes': 'amandes',
-  'p-riz': 'riz-basmati',
-  'p-flocons': 'flocons-avoine',
-  'p-huile': 'huile-olive',
-  'p-miel': 'miel',
-  'p-pates': 'penne',
-  'p-the': 'the-vert',
-  'p-cafe': 'cafe-grains',
-  'p-lait': 'lait',
-  'p-yaourt': 'yaourt',
-  'p-savon': 'savon-marseille',
-  'p-sac': 'sacs-vrac-coton',
   'o-panier-legumes': 'carotte',
   'o-panier-gouter': 'pomme-rouge',
   'o-fruits': 'clementine',
   'b-saison': 'pomme-rouge',
-  'b-vrac': 'lentilles-vertes',
-  'b-panier': 'tomate-grappe',
+  'b-panier': 'carotte',
 };
 
 /** The image id a demo product, offer or banner carries, or undefined when it has no photo. */

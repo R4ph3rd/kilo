@@ -31,7 +31,7 @@ import { ALL_CATEGORIES, href, navigate } from '../lib/route';
 const OPTIONS = weightOptions().map((o) => ({ value: String(o.value), label: o.label }));
 
 export function Product({ id }: { id: string }) {
-  const { storefront, cart, categoryOf, imageSrc } = useStore();
+  const { storefront, cart, categoryOf, categoryName, imageSrc } = useStore();
   const product = storefront.products.find((p) => p.id === id);
   const [quantity, setQuantity] = useState(1);
   const [picked, setPicked] = useState<number | null>(null);
@@ -81,6 +81,8 @@ export function Product({ id }: { id: string }) {
             src={imageSrc(product.imageId, 'full')}
             alt={product.name}
             category={categoryOf(product.categoryId)}
+            categoryLabel={categoryName(product.categoryId)}
+            fit="contain"
             ratio="square"
             eager
             dimmed={out}

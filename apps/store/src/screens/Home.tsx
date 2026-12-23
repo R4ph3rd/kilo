@@ -1,5 +1,6 @@
 import type { StorefrontBannerView } from '@kilo/core';
 import { useEffect } from 'react';
+import { consumeFocusTurn } from '../components/PageTitle';
 import {
   BrandHero,
   CategoryTile,
@@ -20,6 +21,7 @@ import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { heroLabels } from '../i18n/labels';
+import { demoPhotoAlt } from '../lib/demoPhotos';
 import { href } from '../lib/route';
 
 const TONES = ['blush', 'leaf', 'amber', 'lilac'] as const;
@@ -67,10 +69,18 @@ function scrollToStart(): void {
 
 export function Home() {
   const ctx = useStore();
-  const { storefront, imageSrc, categoryOf } = ctx;
+  const { storefront, imageSrc, categoryOf, categoryName } = ctx;
   const { products, categories, offers } = storefront;
   const featured = products.filter((p) => p.featured);
   const slides = storefront.banners.map((b, i) => slideOf(b, i, ctx));
+
+  // The hero headline is the page h1: like PageTitle, move focus there after a route change.
+  useEffect(() => {
+    if (!consumeFocusTurn()) return;
+    const h1 = document.querySelector('h1');
+    h1?.setAttribute('tabindex', '-1');
+    h1?.focus();
+  }, []);
 
   useEffect(() => {
     document.title = `${t('page.home')} · ${storefront.store.name || t('error.siteName')}`;
@@ -95,6 +105,8 @@ export function Home() {
     <ProductImage
       src={imageSrc(p?.imageId, 'full')}
       alt={alt}
+      fit="contain"
+      categoryLabel={p ? categoryName(p.categoryId) : undefined}
       category={p ? categoryOf(p.categoryId) : 'autre'}
       fill
     />
