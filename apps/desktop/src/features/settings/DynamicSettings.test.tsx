@@ -154,4 +154,25 @@ describe('Seuil de stock bas', () => {
     await user.click(dialog.getByRole('button', { name: t('product.lowStock.confirm') }));
     expect(await dialog.findByText(t('receiving.product.err.lowStock'))).toBeInTheDocument();
   });
+
+  it('gives every control an explanatory accessible description', async () => {
+    renderApp(makeStore(), 'management');
+    const labels = [
+      'settings.dyn.weights.pop',
+      'settings.dyn.weights.arr',
+      'settings.dyn.weights.clr',
+      'settings.dyn.zoneSize',
+      'settings.dyn.clearance.fresh',
+      'settings.dyn.clearance.dry',
+      'settings.dyn.cover',
+      'settings.dyn.arrival',
+    ] as const;
+    for (const key of labels) {
+      const el = await fieldOf(t(key));
+      expect(el).toHaveAttribute('aria-description');
+      expect(el.getAttribute('aria-description')!.length).toBeGreaterThan(20);
+    }
+    for (const name of ['settings.dyn.save', 'settings.dyn.reset'] as const)
+      expect(screen.getByRole('button', { name: t(name) })).toHaveAttribute('aria-description');
+  });
 });

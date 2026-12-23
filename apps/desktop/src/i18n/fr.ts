@@ -1141,6 +1141,26 @@ export const fr = {
   'settings.dyn.cover.hint': 'Stock bas sous ce nombre de jours de ventes moyennes.',
   'settings.dyn.arrival': 'Fenêtre d’arrivage',
   'settings.dyn.arrival.hint': 'Durée pendant laquelle un arrivage remonte dans la zone.',
+  'settings.dyn.help.pop':
+    'Poids des ventes récentes dans le classement : plus il est haut, plus les produits qui se vendent bien montent dans la zone dynamique.',
+  'settings.dyn.help.arr':
+    'Poids de la récence des arrivages : plus il est haut, plus les nouveaux produits montent dans la zone dynamique.',
+  'settings.dyn.help.clr':
+    'Poids des produits à écouler : plus il est haut, plus les produits proches de leur date limite montent dans la zone dynamique.',
+  'settings.dyn.help.zoneSize':
+    'Nombre de produits affichés dans la zone dynamique de la caisse, entre 12 et 18 : plus il est grand, plus la zone occupe de place.',
+  'settings.dyn.help.fresh':
+    'Nombre de jours avant la date limite sous lequel un produit frais est considéré à écouler et favorisé dans la zone dynamique.',
+  'settings.dyn.help.dry':
+    'Nombre de jours avant la date limite sous lequel un produit sec est considéré à écouler et favorisé dans la zone dynamique.',
+  'settings.dyn.help.coverDays':
+    'Un produit dont le stock couvre moins de ce nombre de jours de ventes moyennes est signalé en stock bas et peut quitter les premières places.',
+  'settings.dyn.help.arrivalWindowHours':
+    'Durée en heures pendant laquelle un arrivage est considéré récent et peut remonter dans la zone dynamique.',
+  'settings.dyn.help.save':
+    'Enregistre les paramètres de la caisse dynamique et recalcule la zone au prochain moment calme, jamais pendant un ticket ouvert.',
+  'settings.dyn.help.reset':
+    'Remet tous les paramètres de la caisse dynamique à leurs valeurs par défaut, après confirmation.',
   'settings.dyn.save': 'Enregistrer les réglages',
   'settings.dyn.done.saved':
     'Réglages enregistrés. Ils s’appliquent au prochain moment sans ticket ouvert.',
@@ -1460,16 +1480,20 @@ export const fr = {
   'management.presets.mode.amount': 'Montant',
   'management.presets.value.percent': 'Pourcentage de remise',
   'management.presets.value.amount': 'Montant de la remise',
-  'management.presets.add': 'Ajouter une remise',
-  'management.presets.apply': 'Valider la remise',
+  'management.presets.add': 'Nouvelle remise',
+  'management.presets.new': 'nouvelle remise',
+  'management.presets.validate': 'Valider {name}',
+  'management.presets.validateShort': 'Valider',
+  'management.presets.handle': 'Déplacer la remise {name}',
+  'management.presets.reorder.grab':
+    '{name} saisie, position {pos} sur {total}. Flèches haut et bas pour déplacer.',
+  'management.presets.reorder.move': '{name} : position {pos} sur {total}.',
+  'management.presets.reorder.drop': '{name} déposée en position {pos} sur {total}.',
+  'management.presets.reorder.cancel': 'Déplacement de {name} annulé.',
   'management.presets.save': 'Enregistrer les remises',
   'management.presets.saved': 'Remises enregistrées.',
-  'management.presets.up': 'Monter {name}',
-  'management.presets.down': 'Descendre {name}',
   'management.presets.edit': 'Modifier {name}',
   'management.presets.remove': 'Supprimer {name}',
-  'management.presets.upShort': 'Monter',
-  'management.presets.downShort': 'Descendre',
   'management.presets.editShort': 'Modifier',
   'management.presets.removeShort': 'Supprimer',
   'management.presets.err.label': 'Nom : saisissez un nom de 1 à 40 caractères.',
