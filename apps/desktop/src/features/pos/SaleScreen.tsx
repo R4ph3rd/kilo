@@ -3,6 +3,7 @@ import {
   POS_PINNED_KEY,
   presetToDiscount,
   type DiscountSpec,
+  type DraftLine,
   type TicketDraft,
 } from '@kilo/core';
 import {
@@ -30,7 +31,7 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
-import { usePriceChanged, useRecovered } from '../../app/recovery';
+import { useRecovered, useRecoveredLines } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
@@ -80,7 +81,7 @@ type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value
 export function SaleScreen() {
   const { kilo, devices, drafts, session, reportError, tillLocked } = useServices();
   const recovered = useRecovered();
-  const priceChanged = usePriceChanged();
+  const { recovered: recoveredLines, forget: forgetRecovered } = useRecoveredLines();
   const print = usePrint();
   const aside = useAsideTarget();
   const data = useKiloQuery(readPos);
@@ -168,15 +169,17 @@ export function SaleScreen() {
       // recorded as abandoned (interrupted) first.
       const slot = await drafts.loadOpen();
       if (slot && slot.id !== snapshot.id) {
-        if (slot.draft.lines.length > 0 && kilo)
+        if (slot.draft.lines.length > 0 && kilo) {
           await kilo.abandonTicket({ ...slot.draft, id: slot.id }, 'interrupted');
+          forgetRecovered(slot.draft.recoveredFrom);
+        }
         // An id-less draft would otherwise inherit the id of the ticket in the slot.
         await drafts.clearOpen();
       }
       await drafts.saveOpen(snapshot);
       setSaveError(null);
     }).catch((e: unknown) => setSaveError(errorMessage(e)));
-  }, [draft, open, drafts, enqueue, recovered, hydrated, kilo]);
+  }, [draft, open, drafts, enqueue, recovered, hydrated, kilo, forgetRecovered]);
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
   const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
@@ -359,6 +362,7 @@ export function SaleScreen() {
       const amount = method === 'cash' ? Math.max(received, due) : due;
       const payments = [...(draft.payments ?? []), { method, amountMicros: amount }];
       const { sale } = await kilo.completeSale({ ...draft, payments });
+      forgetRecovered(draft.recoveredFrom);
       const names = new Map(data.items.map((i) => [i.product.id, i.product.name]));
       const change = sale.changeMicros ?? 0;
       const message =
@@ -421,6 +425,7 @@ export function SaleScreen() {
     if (!kilo) return;
     try {
       await kilo.abandonTicket(draft, 'abandoned');
+      forgetRecovered(draft.recoveredFrom);
       resetTicket();
       setAbandonOpen(false);
       confirmed(t('pos.abandon.done'));
@@ -438,6 +443,7 @@ export function SaleScreen() {
       const h = (await drafts.list()).find((x) => x.id === id);
       if (!h) return;
       await kilo.abandonTicket(h.draft, 'held_cancelled');
+      forgetRecovered(h.draft.recoveredFrom);
       await drafts.resume(id);
     } catch (e) {
       fail(e);
@@ -534,6 +540,16 @@ export function SaleScreen() {
     />
   );
 
+  // Only lines of the recovered ticket, and only when the price they are pinned to is outdated.
+  const priceChangedSinceRecovery = (l: DraftLine, lineId: string): boolean => {
+    if (!recoveredLines || recoveredLines.recoveredFrom !== draft.recoveredFrom) return false;
+    if (!recoveredLines.lineIds.includes(lineId)) return false;
+    if (l.kind === 'free' || l.kind === 'label_price' || !l.snapshotId) return false;
+    const pinnedPrice = data.snapshotPrice[l.snapshotId];
+    const current = byId.get(l.productId)?.price?.unitPriceMicros;
+    return pinnedPrice !== undefined && current !== undefined && pinnedPrice !== current;
+  };
+
   const panelLines = draft.lines.map((l, i) => {
     const p = preview.lines[i];
     const pl = p?.priced;
@@ -542,9 +558,7 @@ export function SaleScreen() {
       ...(manual ? [t('pos.line.manualWeight')] : []),
       ...(p?.stockCheck ? [t('pos.line.stockCheck')] : []),
       ...(p?.labelOutdated ? [t('pos.line.labelOutdated')] : []),
-      ...(l.kind !== 'free' && priceChanged.includes(l.productId)
-        ? [t('pos.line.priceChanged')]
-        : []),
+      ...(priceChangedSinceRecovery(l, String(i)) ? [t('pos.line.priceChanged')] : []),
     ];
     let quantity: string | undefined;
     if (pl && (l.kind === 'weight' || l.kind === 'label_weight'))
@@ -587,19 +601,27 @@ export function SaleScreen() {
     />
   );
 
-  // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
-  if (tillLocked) return <TillLocked />;
-
-  return (
-    <Stack gap={4}>
-      {aside ? createPortal(ticket, aside) : ticket}
-      {toast && <Toast>{toast}</Toast>}
+  // The confirmation sits under the ticket, next to the buttons that triggered it: its reserved
+  // line would otherwise open a gap between the banners above the catalogue.
+  const ticketColumn = (
+    <>
+      {ticket}
       <ActionFeedback
         message={feedback?.message}
         triggerKey={feedback?.key}
         onDismiss={() => setFeedback(null)}
         data-testid="sale-feedback"
       />
+    </>
+  );
+
+  // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
+  if (tillLocked) return <TillLocked />;
+
+  return (
+    <Stack gap={4}>
+      {aside ? createPortal(ticketColumn, aside) : ticketColumn}
+      {toast && <Toast>{toast}</Toast>}
       {notice && <Banner tone={notice.tone} title={notice.text} />}
       {preview.lines.some((l) => l.labelOutdated) && <Provisional id="f11" compact />}
       {draft.lines.some((l) => l.kind === 'weight' && l.weightSource === 'manual') && (

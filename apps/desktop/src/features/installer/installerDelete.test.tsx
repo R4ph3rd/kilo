@@ -86,35 +86,35 @@ describe('installer: Repartir de zéro (K-PLT-126)', () => {
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
     await screen.findByText(t('installer.checks.rerun'), undefined, waitUi);
-    expect(screen.queryByRole('button', { name: t('installer.archive.button') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('installer.delete.button') })).toBeNull();
   });
 
   it('lists the targets and the warning, enables delete only after typing SUPPRIMER, sends the confirmation', async () => {
     const { fn, calls, bodies } = mock([EXISTING, FRESH], { status: 200, json: ARCHIVED });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
-    await click(t('installer.archive.button'));
-    expect(await screen.findByText(t('installer.archive.explain'))).toBeInTheDocument();
-    expect(screen.getByText(t('installer.archive.warning'))).toBeInTheDocument();
-    expect(screen.getByText(t('installer.archive.recommend'))).toBeInTheDocument();
-    expect(screen.getByText(t('installer.archive.provisional'))).toBeInTheDocument();
+    await click(t('installer.delete.button'));
+    expect(await screen.findByText(t('installer.delete.explain'))).toBeInTheDocument();
+    expect(screen.getByText(t('installer.delete.warning'))).toBeInTheDocument();
+    expect(screen.getByText(t('installer.delete.recommend'))).toBeInTheDocument();
+    expect(screen.getByText(t('installer.delete.provisional'))).toBeInTheDocument();
     expect(
-      screen.getByText(t('installer.archive.target.database', { name: 'kilo' })),
+      screen.getByText(t('installer.delete.target.database', { name: 'kilo' })),
     ).toBeInTheDocument();
-    expect(screen.getByText(t('installer.archive.target.config'))).toBeInTheDocument();
-    const del = screen.getByRole('button', { name: t('installer.archive.confirm') });
+    expect(screen.getByText(t('installer.delete.target.config'))).toBeInTheDocument();
+    const del = screen.getByRole('button', { name: t('installer.delete.confirm') });
     expect(del).toBeDisabled();
-    const field = screen.getByLabelText(t('installer.archive.typeLabel', { word: 'SUPPRIMER' }));
+    const field = screen.getByLabelText(t('installer.delete.typeLabel', { word: 'SUPPRIMER' }));
     fireEvent.change(field, { target: { value: 'supprimer' } });
     expect(del).toBeDisabled();
     fireEvent.click(del);
     expect(calls).not.toContain('/setup/delete-existing');
     fireEvent.change(field, { target: { value: 'SUPPRIMER' } });
-    await click(t('installer.archive.confirm'));
+    await click(t('installer.delete.confirm'));
     expect(
       await screen.findByText(
-        t('installer.archive.done', {
-          list: `${t('installer.archive.done.database')}, ${t('installer.archive.done.roles', { n: 2 })}`,
+        t('installer.delete.done', {
+          list: `${t('installer.delete.done.database')}, ${t('installer.delete.done.roles', { n: 2 })}`,
         }),
         undefined,
         waitUi,
@@ -123,8 +123,7 @@ describe('installer: Repartir de zéro (K-PLT-126)', () => {
     expect(bodies['/setup/delete-existing']).toMatchObject({ confirm: 'SUPPRIMER' });
     expect(calls.filter((c) => c === '/setup/precheck')).toHaveLength(2);
     await waitFor(
-      () =>
-        expect(screen.queryByRole('button', { name: t('installer.archive.button') })).toBeNull(),
+      () => expect(screen.queryByRole('button', { name: t('installer.delete.button') })).toBeNull(),
       waitUi,
     );
   });
@@ -133,8 +132,8 @@ describe('installer: Repartir de zéro (K-PLT-126)', () => {
     const { fn, calls } = mock([EXISTING], { status: 200, json: ARCHIVED });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
-    await click(t('installer.archive.button'));
-    await click(t('installer.archive.cancel'));
+    await click(t('installer.delete.button'));
+    await click(t('installer.delete.cancel'));
     expect(calls).not.toContain('/setup/delete-existing');
   });
 
@@ -142,14 +141,14 @@ describe('installer: Repartir de zéro (K-PLT-126)', () => {
     const { fn } = mock([EXISTING], { status: 500, json: { error: 'apply_failed' } });
     render(<InstallerScreen fetch={fn} />);
     await toChecks();
-    await click(t('installer.archive.button'));
+    await click(t('installer.delete.button'));
     fireEvent.change(
-      screen.getByLabelText(t('installer.archive.typeLabel', { word: 'SUPPRIMER' })),
+      screen.getByLabelText(t('installer.delete.typeLabel', { word: 'SUPPRIMER' })),
       {
         target: { value: 'SUPPRIMER' },
       },
     );
-    await click(t('installer.archive.confirm'));
+    await click(t('installer.delete.confirm'));
     expect(
       await screen.findByText(t('installer.error.applyFailed'), undefined, waitUi),
     ).toBeInTheDocument();

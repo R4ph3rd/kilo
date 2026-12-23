@@ -11,11 +11,28 @@ export function useRecovered(): boolean {
 }
 
 /**
- * Products of the ticket just taken back whose price changed since it was abandoned. The
- * recovered lines keep their old price snapshots (invariant 3), the till flags them.
+ * The lines of the ticket just taken back. A line id is its position in the draft: lines are only
+ * appended or marked cancelled, never removed or reordered. The till flags those whose pinned
+ * snapshot price differs from the current one (invariant 3); lines added later, and every other
+ * ticket, are never flagged.
  */
-export const PriceChangedContext = createContext<readonly string[]>([]);
+export interface RecoveredLines {
+  /** `recoveredFrom` of the recovered draft: it survives hold and resume, the ticket id does not. */
+  recoveredFrom: string;
+  lineIds: readonly string[];
+}
 
-export function usePriceChanged(): readonly string[] {
-  return useContext(PriceChangedContext);
+export interface RecoveredLinesState {
+  recovered: RecoveredLines | null;
+  /** Forgets the lines once that ticket is validated, cancelled or abandoned. */
+  forget(recoveredFrom: string | undefined): void;
+}
+
+export const RecoveredLinesContext = createContext<RecoveredLinesState>({
+  recovered: null,
+  forget: () => undefined,
+});
+
+export function useRecoveredLines(): RecoveredLinesState {
+  return useContext(RecoveredLinesContext);
 }

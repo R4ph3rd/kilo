@@ -638,6 +638,98 @@ describe('Vente', () => {
     expect((await rig.drafts.loadOpen())?.draft.lines).toHaveLength(1);
   });
 
+  it('flags only the outdated lines of the recovered ticket, and no later ticket', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    const ticket = within(screen.getByTestId('ticket-panel'));
+    await ticket.findByText(t('pos.line.priceChanged'));
+    // Same product added again: a new line at the current price, not flagged.
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(() => expect(ticket.getAllByText('Lentilles vertes 500 g')).toHaveLength(2));
+    expect(ticket.getAllByText(t('pos.line.priceChanged'))).toHaveLength(1);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    await user.click(await tile(rig.seed.lentilles));
+    expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(ticket.queryByText(t('pos.line.priceChanged'))).toBeNull();
+  });
+
+  it('drops the marker when the recovered ticket is abandoned', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    const ticket = within(screen.getByTestId('ticket-panel'));
+    await ticket.findByText(t('pos.line.priceChanged'));
+    await user.click(screen.getByRole('button', { name: t('pos.abandon') }));
+    await user.click(screen.getByRole('button', { name: t('pos.abandon.confirm') }));
+    await waitFor(() => expect(ticket.queryByText('Lentilles vertes 500 g')).toBeNull());
+    await user.click(await tile(rig.seed.lentilles));
+    expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(ticket.queryByText(t('pos.line.priceChanged'))).toBeNull();
+  });
+
+  it('keeps the marker while the recovered ticket is held, then resumed', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    const ticket = within(screen.getByTestId('ticket-panel'));
+    await ticket.findByText(t('pos.line.priceChanged'));
+    await user.click(ticket.getByRole('button', { name: 'En attente' }));
+    await waitFor(() => expect(ticket.queryByText('Lentilles vertes 500 g')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: /En attente \(1\)/ }));
+    await user.click(await screen.findByRole('button', { name: /^Reprendre le ticket/ }));
+    expect(await ticket.findByText(t('pos.line.priceChanged'))).toBeInTheDocument();
+  });
+
+  it('brings a ticket abandoned at 3,75 € back at 3,75 €, cancelled line and discounts kept', async () => {
+    const user = userEvent.setup();
+    const line = { kind: 'unit' as const, productId: rig.seed.lentilles };
+    await rig.drafts.saveOpen({
+      lines: [
+        { ...line, quantityMilli: 1000 },
+        { ...line, quantityMilli: 4000, discount: { type: 'percent', bps: 5000 } },
+      ],
+      cancelledLineIndexes: [0],
+      discount: { type: 'percent', bps: 2500 },
+    });
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    expect(banner).toHaveTextContent(/3,75/);
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    const ticket = within(screen.getByTestId('ticket-panel'));
+    expect(await ticket.findByText('Annulée')).toBeInTheDocument();
+    expect(ticket.getAllByText('Lentilles vertes 500 g')).toHaveLength(2);
+    expect(pay()).toHaveTextContent(/3,75/);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const all = await sales();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.sale.totalMicros).toBe(3_750_000);
+  });
+
   it('ignores the interrupted ticket: the banner goes, the till stays empty', async () => {
     const user = userEvent.setup();
     const first = renderPos(rig, 'sale');
