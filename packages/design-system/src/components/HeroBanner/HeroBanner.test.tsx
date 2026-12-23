@@ -67,18 +67,46 @@ describe('HeroBanner', () => {
       ]);
     const off = [false, false];
     const on = [true, true];
+    const empty = [true, false];
     expect(media(render(<HeroBanner slides={pics} />).container)).toEqual([off, off, off]);
     expect(media(render(<HeroBanner slides={pics} fit="contain" />).container)).toEqual([
       on,
       off,
-      off,
+      empty,
     ]);
     const perSlide = pics.map((s): HeroSlide => ({ ...s, fit: 'contain' }));
     expect(media(render(<HeroBanner slides={perSlide} fit="cover" />).container)).toEqual([
       on,
       on,
-      off,
+      empty,
     ]);
+  });
+  it('a contain slide without image has no illustration and no picture, text kept', () => {
+    const none: HeroSlide = { id: 'v', title: 'Vrac', category: 'vrac-sale', tone: 'amber' };
+    for (const ui of [
+      <HeroBanner key="banner" slides={[none]} fit="contain" />,
+      <HeroBanner key="slide" slides={[{ ...none, fit: 'contain' }]} />,
+    ]) {
+      const { container, unmount } = render(ui);
+      expect(container.querySelector('svg')).toBeNull();
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.querySelector('.kl-hero__media')).toBeEmptyDOMElement();
+      expect(container.querySelector('.kl-hero__slide')).toHaveClass('kl-tone-amber');
+      expect(screen.getByRole('heading', { name: 'Vrac' })).toBeVisible();
+      unmount();
+    }
+  });
+  it('a cover slide without image keeps the illustration', () => {
+    const { container } = render(<HeroBanner slides={[slides[1] as HeroSlide]} />);
+    expect(container.querySelector('.kl-hero__media svg')).not.toBeNull();
+  });
+  it('a contain picture that fails to load leaves no illustration', () => {
+    const { container } = render(
+      <HeroBanner slides={[{ id: 'a', title: 'A', imageSrc: '/a.webp' }]} fit="contain" />,
+    );
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
   });
   it('a single banner has no controls', () => {
     render(<HeroBanner slides={[slides[0] as HeroSlide]} />);

@@ -11,7 +11,7 @@ export interface HeroSlide {
   text?: string;
   imageSrc?: string;
   imageAlt?: string;
-  /** Illustration when there is no photo. */
+  /** Illustration when a `cover` slide has no photo. */
   category?: StoreCategory;
   /** Background of the text side. Default `leaf`. */
   tone?: 'leaf' | 'blush' | 'lilac' | 'amber';
@@ -43,7 +43,7 @@ const DEFAULT_LABELS: HeroBannerLabels = {
 
 export interface HeroBannerProps extends CommonProps {
   slides: HeroSlide[];
-  /** `contain`: transparent cut-out, whole subject visible on the slide tone with a ground shadow. `cover` (default): photo cropped to the media box. A slide `fit` wins. */
+  /** `contain`: transparent cut-out, whole subject visible on the slide tone with a ground shadow; a slide without `imageSrc` shows the tone alone. `cover` (default): photo cropped to the media box, category illustration without `imageSrc`. A slide `fit` wins. */
   fit?: 'cover' | 'contain';
   /** Controlled index. */
   index?: number;
@@ -105,8 +105,8 @@ export function HeroBanner({
       onBlur={() => setPaused(false)}
     >
       {slides.map((s, i) => {
-        // Without a picture there is no cut-out: the illustration keeps the cover layout.
-        const slideFit = s.imageSrc ? (s.fit ?? fit) : 'cover';
+        const slideFit = s.fit ?? fit;
+        const contain = slideFit === 'contain';
         return (
           <div
             key={s.id}
@@ -130,18 +130,19 @@ export function HeroBanner({
                   </Button>
                 ))}
             </div>
-            <div
-              className={cx('kl-hero__media', slideFit === 'contain' && 'kl-hero__media--contain')}
-            >
-              <ProductImage
-                src={s.imageSrc}
-                alt={s.imageAlt ?? ''}
-                category={s.category}
-                fallback="illustration"
-                fit={slideFit}
-                eager={i === 0}
-                fill
-              />
+            <div className={cx('kl-hero__media', contain && 'kl-hero__media--contain')}>
+              {/* A `contain` slide without a picture stays empty: the slide tone only (D10). */}
+              {(s.imageSrc || !contain) && (
+                <ProductImage
+                  src={s.imageSrc}
+                  alt={s.imageAlt ?? ''}
+                  category={s.category}
+                  fallback={contain ? 'text' : 'illustration'}
+                  fit={slideFit}
+                  eager={i === 0}
+                  fill
+                />
+              )}
             </div>
           </div>
         );
