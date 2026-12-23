@@ -256,6 +256,80 @@ describe('storefront commands', () => {
   });
 });
 
+describe('product photo (product.photo_set)', () => {
+  const IMG1 = '11111111-1111-4111-8111-111111111111';
+  const IMG2 = '22222222-2222-4222-8222-222222222222';
+
+  it('is allowed to manager and receiver, refused to cashier', async () => {
+    for (const role of ['manager', 'receiver'] as const) {
+      const { kilo } = await setup(role);
+      expect(await kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 })).toEqual({
+        productId: 'tom',
+        imageId: IMG1,
+      });
+    }
+    const { kilo, store } = await setup('cashier');
+    const n = (await store.all()).length;
+    expect(await code(kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 }))).toBe('forbidden');
+    expect((await store.all()).length).toBe(n);
+  });
+
+  it('validates input and the product', async () => {
+    const { kilo } = await setup('receiver');
+    expect(await code(kilo.setProductPhoto({ productId: 'tom', imageId: ' ' }))).toBe(
+      'invalid_input',
+    );
+    expect(await code(kilo.setProductPhoto({ productId: 'nope', imageId: IMG1 }))).toBe(
+      'not_found',
+    );
+  });
+
+  it('leaves the online flag and settings untouched and publishes nothing', async () => {
+    const { kilo, store } = await setup('manager');
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 });
+    expect((await store.all()).filter((e) => e.type === 'storefront.product_set')).toHaveLength(0);
+    expect((await kilo.queries.storefront(NOW)).products).toEqual([]);
+    const row = (await kilo.queries.storefrontProducts()).find((r) => r.productId === 'tom')!;
+    expect(row.settings).toEqual({ productId: 'tom', published: false, imageId: IMG1 });
+
+    await kilo.saveProductOnline({ productId: 'len', published: true, description: 'x' });
+    await kilo.setProductPhoto({ productId: 'len', imageId: IMG2 });
+    const len = (await kilo.queries.storefrontProducts()).find((r) => r.productId === 'len')!;
+    expect(len.settings).toMatchObject({ published: true, description: 'x', imageId: IMG2 });
+    const sf = await kilo.queries.storefront(NOW);
+    expect(sf.products.map((p) => [p.id, p.imageId])).toEqual([['len', IMG2]]);
+  });
+
+  it('latest wins, history is kept, an equal photo is skipped', async () => {
+    const { kilo, store } = await setup('receiver');
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 });
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 });
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG2 });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG2);
+    const photos = (await store.all()).filter((e) => e.type === 'product.photo_set');
+    expect(photos).toHaveLength(2);
+    // replayed in reverse order, same result
+    expect(storefrontSourceFrom([...(await store.all())].reverse()).photos['tom']?.value).toBe(
+      IMG2,
+    );
+  });
+
+  it('a later settings image replaces the photo, a later photo replaces the settings image', async () => {
+    const { kilo } = await setup('manager');
+    await kilo.saveProductOnline({ productId: 'tom', published: true, imageId: IMG1 });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG1);
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG2 });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG2);
+    await kilo.saveProductOnline({
+      productId: 'tom',
+      published: true,
+      imageId: IMG1,
+      description: 'new',
+    });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG1);
+  });
+});
+
 describe('storefront projection equivalence and replay', () => {
   it('the db projection and the core fold of the event log give the same storefront', async () => {
     const { kilo, store } = await setup();

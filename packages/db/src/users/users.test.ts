@@ -301,6 +301,7 @@ describe('role guard', () => {
       'label.print': true,
       'register.export': true,
       'chain.audit': true,
+      'product.photo': true,
       settings: true,
     },
     cashier: {
@@ -314,6 +315,7 @@ describe('role guard', () => {
       'label.print': true,
       'register.export': false,
       'chain.audit': false,
+      'product.photo': false,
       settings: false,
     },
     receiver: {
@@ -327,6 +329,7 @@ describe('role guard', () => {
       'label.print': true,
       'register.export': false,
       'chain.audit': false,
+      'product.photo': true,
       settings: false,
     },
   };

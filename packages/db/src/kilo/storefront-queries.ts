@@ -1,6 +1,7 @@
 // Storefront (« Boutique en ligne », M8) read model: the editor lists and the public projection.
 import {
   buildStorefront,
+  effectiveImageId,
   emptyStorefrontSource,
   type Storefront,
   type StorefrontBanner,
@@ -37,6 +38,7 @@ export function storefrontSourceOf(state: KiloState): StorefrontSource {
   if (rule?.stepMicros != null)
     src.step = { value: rule.stepMicros, at: rule.at, eventId: rule.eventId };
   src.online = state.storefront.online;
+  src.photos = state.storefront.photos;
   src.banners = state.storefront.banners;
   src.offers = state.storefront.offers;
   src.pickup = state.storefront.pickup;
@@ -52,6 +54,13 @@ export interface StorefrontProductRow {
   settings: StorefrontProductSettings;
 }
 
+function withImage(
+  settings: StorefrontProductSettings,
+  imageId: string | undefined,
+): StorefrontProductSettings {
+  return imageId ? { ...settings, imageId } : settings;
+}
+
 export function createStorefrontQueries(state: KiloState, ctx: { now: () => string }) {
   return {
     /** Every product with its online settings (never configured: unpublished). Sorted by name. */
@@ -62,11 +71,18 @@ export function createStorefrontQueries(state: KiloState, ctx: { now: () => stri
           name: p.name,
           category: p.category,
           saleUnit: p.saleUnit,
-          settings: state.storefront.online[p.id]?.value ?? { productId: p.id, published: false },
+          settings: withImage(
+            state.storefront.online[p.id]?.value ?? { productId: p.id, published: false },
+            effectiveImageId(state.storefront, p.id),
+          ),
         }))
         .sort((a, b) =>
           a.name < b.name ? -1 : a.name > b.name ? 1 : a.productId < b.productId ? -1 : 1,
         );
+    },
+    /** Photo (image id) of a product: the latest of its photo events and its online settings. */
+    productPhoto(productId: string): string | undefined {
+      return effectiveImageId(state.storefront, productId);
     },
     /** Banners ordered by `order` then id; retired ones only with `includeRemoved`. */
     storefrontBanners(opts: { includeRemoved?: boolean } = {}): StorefrontBanner[] {

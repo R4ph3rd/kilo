@@ -16,6 +16,7 @@ export function emptyStorefrontSource(): StorefrontSource {
     settings: { storeName: null, storeAddress: null },
     step: null,
     online: {},
+    photos: {},
     banners: {},
     offers: {},
     pickup: null,
@@ -26,6 +27,21 @@ function newer(cur: { at: string; eventId: string } | null | undefined, e: KiloE
   return !cur || cur.at < e.at || (cur.at === e.at && cur.eventId < e.id);
 }
 const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({ value, at: e.at, eventId: e.id });
+
+/**
+ * Image of a product: the latest of the storefront settings image and the photo event (a photo
+ * taken later replaces the settings image, a settings image saved later replaces the photo).
+ */
+export function effectiveImageId(s: StorefrontSource, productId: string): string | undefined {
+  const online = s.online[productId];
+  const photo = s.photos?.[productId];
+  const onlineImage = online?.value.imageId;
+  if (!photo) return onlineImage;
+  if (!onlineImage || !online) return photo.value;
+  return online.at > photo.at || (online.at === photo.at && online.eventId > photo.eventId)
+    ? onlineImage
+    : photo.value;
+}
 
 function resolve(src: StorefrontSource, proposalId: string): void {
   const p = src.proposals[proposalId];
@@ -107,6 +123,12 @@ export function reduceStorefrontSource(
     case 'storefront.product_set': {
       const p = event.payload.settings;
       if (newer(s.online[p.productId], event)) s.online[p.productId] = stamp(p, event);
+      break;
+    }
+    case 'product.photo_set': {
+      const p = event.payload;
+      if (!s.photos) s.photos = {};
+      if (newer(s.photos[p.productId], event)) s.photos[p.productId] = stamp(p.imageId, event);
       break;
     }
     case 'storefront.banner_set': {

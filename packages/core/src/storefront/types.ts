@@ -198,6 +198,8 @@ export interface StorefrontSource {
   /** Store-level rounding step, latest write wins. */
   step: Stamped<number> | null;
   online: Record<Id, Stamped<StorefrontProductSettings>>;
+  /** Product photos (`product.photo_set`), latest write per product wins. */
+  photos: Record<Id, Stamped<string>>;
   banners: Record<Id, Stamped<StorefrontBanner>>;
   offers: Record<Id, Stamped<StorefrontOffer>>;
   pickup: Stamped<StorefrontPickup> | null;

@@ -447,15 +447,45 @@ describeRepos('product images', () => {
     expect(res.json()).toEqual({ error: 'image_too_large' });
   });
 
-  it('needs a manager device token (401 without, 403 for register, mobile and static tokens)', async () => {
+  it('needs a manager or mobile device token (401 without, 403 for register and static tokens)', async () => {
     const { app } = await seeded(await newRepo(), {
       tokens: new DeviceTokens({ tokStatic: { storeId: 'S', deviceId: 'ST' } }),
     });
     expect((await upload(app, tinyPng(), 'image/png', null)).statusCode).toBe(401);
     expect((await upload(app, tinyPng(), 'image/png', 'wrong')).statusCode).toBe(401);
-    for (const t of ['tokRegister', 'tokMobile', 'tokStatic'])
+    for (const t of ['tokRegister', 'tokStatic'])
       expect((await upload(app, tinyPng(), 'image/png', t)).statusCode, t).toBe(403);
     expect((await upload(app, tinyPng(), 'image/png', 'tokManager')).statusCode).toBe(201);
+    expect((await upload(app, tinyPng(7, 7), 'image/png', 'tokMobile')).statusCode).toBe(201);
+  });
+
+  it('accepts a product.photo_set event pushed by a mobile device and shows it in the storefront', async () => {
+    const { push, get } = await seeded(await newRepo());
+    expect((await push('tokManager', 'A', await chainOf('A', vector.events))).statusCode).toBe(200);
+    const pid = (vector.expected as unknown as { products: { id: string }[] }).products[0]!.id;
+    const img = '33333333-3333-4333-8333-333333333333';
+    const photo = {
+      id: 'photo-1',
+      type: 'product.photo_set',
+      at: '2030-01-01T00:00:00.000Z',
+      payload: { productId: pid, imageId: img },
+    };
+    const res = await push('tokMobile', 'M', await chainOf('M', [photo]));
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ accepted: 1 });
+    const sf = (await get()).json() as { products: { id: string; imageId?: string }[] };
+    expect(sf.products.find((p) => p.id === pid)?.imageId).toBe(img);
+  });
+
+  it('refuses a malformed product.photo_set event', async () => {
+    const { push } = await seeded(await newRepo());
+    const bad = {
+      id: 'photo-2',
+      type: 'product.photo_set',
+      at: '2030-01-01T00:00:00.000Z',
+      payload: { productId: 'p' },
+    };
+    expect((await push('tokMobile', 'M', await chainOf('M', [bad]))).statusCode).not.toBe(200);
   });
 
   it('rejects before reading the body when unauthenticated, even for a wrong type', async () => {

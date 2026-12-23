@@ -2,7 +2,7 @@
 //
 // - GET /v1/public/storefront, GET /v1/public/stores/:storeId/storefront: the `Storefront` of
 //   `@kilo/core`, built from the store's events (D5: nothing else is exposed).
-// - POST /v1/storefront/images (device token, manager role) and GET /v1/public/images/:id (D6).
+// - POST /v1/storefront/images (device token, manager or mobile role) and GET /v1/public/images/:id (D6).
 // Public routes need no token; they are read-only and cacheable.
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -241,7 +241,8 @@ export function registerStorefront(app: FastifyInstance, opts: StorefrontOptions
   );
 
   /**
-   * Device token with the manager role (the role that manages settings, hence the store editor).
+   * Device token with the manager role (the store editor) or the mobile role (product photos,
+   * provisional decision U-2).
    * Static `KILO_DEVICE_TOKENS` entries carry no role and are refused, like mobile setup codes.
    * Runs before the body is read, so an unauthenticated client cannot make the server buffer it.
    */
@@ -257,8 +258,10 @@ export function registerStorefront(app: FastifyInstance, opts: StorefrontOptions
             .header('www-authenticate', 'Bearer')
             .send({ error: 'unauthorized' });
         }
-        if (identity.role !== 'manager') {
-          return reply.code(403).send({ error: 'forbidden', reason: 'manager role required' });
+        if (identity.role !== 'manager' && identity.role !== 'mobile') {
+          return reply
+            .code(403)
+            .send({ error: 'forbidden', reason: 'manager or mobile role required' });
         }
         (req as FastifyRequest & { kiloIdentity?: DeviceIdentity }).kiloIdentity = identity;
         const t = now();

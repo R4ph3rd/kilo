@@ -268,6 +268,8 @@ export interface EventPayloads {
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
   /** Online settings of a product (« Boutique en ligne »). Latest write per product wins. */
   'storefront.product_set': { settings: StorefrontProductSettings };
+  /** Photo of a product (e.g. taken on the phone). Latest write per product wins; never publishes. */
+  'product.photo_set': { productId: Id; imageId: string };
   /** A promo banner, created or edited; `removed: true` retires it (never deleted). */
   'storefront.banner_set': { banner: StorefrontBanner };
   /** An offer (panier or percentage), created or edited; `removed: true` retires it. */
@@ -318,6 +320,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'grid.computed': true,
   'correction.recorded': true,
   'storefront.product_set': true,
+  'product.photo_set': true,
   'storefront.banner_set': true,
   'storefront.offer_set': true,
   'storefront.pickup_set': true,
