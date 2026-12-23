@@ -34,15 +34,17 @@
 | K-POS-036 | frontend-builder | sonnet | 2 | 6, 7, 8, 9 | K-DSY-031, K-DSY-032 |
 | K-PLT-126 | frontend-builder | sonnet | 2 | 6, 11, 12 (Registre and other tables) | K-DSY-031, K-DSY-032 |
 | K-PLT-127 | frontend-builder | sonnet | 2 | 10, 13, 14 | K-DSY-031 |
-| K-PLT-128 | frontend-builder | sonnet | 2 | 15 (mobile app) | K-DSY-032 |
+| K-PLT-129 | backend-builder | sonnet | 2 | 15 (photo contract, mobile upload) | - |
+| K-PLT-128 | frontend-builder | sonnet | 3 | 15 (mobile app) | K-DSY-032, K-PLT-129 |
 
 Briefs: `docs/plans/ui-feedback/briefs/`.
 
 ## Waves
 
 1. K-DSY-031 and K-DSY-032 in parallel (worktrees; INDEX.md, RULES.md and tokens merge additively).
-2. The five frontend tasks in parallel (worktrees; disjoint feature folders, `fr.ts` additive).
-3. `/test` (build-agent, haiku), then `/review` (reviewer, opus), fix loop until APPROVE.
+2. K-POS-035, K-POS-036, K-PLT-126, K-PLT-127 (frontend) and K-PLT-129 (backend) in parallel (worktrees; disjoint folders, `fr.ts` additive). K-PLT-129 may start now.
+3. K-PLT-128 (mobile app) after K-PLT-129.
+4. `/test` (build-agent, haiku), then `/review` (reviewer, opus), fix loop until APPROVE.
 
 ## Decisions by the orchestrator (provisional)
 
