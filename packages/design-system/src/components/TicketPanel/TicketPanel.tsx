@@ -61,13 +61,11 @@ export function TicketPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const count = lines.length;
   const prevCount = useRef(count);
-  // The newest line scrolls into view, so the cashier sees what was just added.
+  // The newest line scrolls into view, so the cashier sees what was just added. Only the list is
+  // scrolled: `scrollIntoView` would also scroll the ancestors and push the top bar off screen.
   useEffect(() => {
-    if (count > prevCount.current) {
-      const last = listRef.current?.lastElementChild;
-      if (last && 'scrollIntoView' in last)
-        (last as HTMLElement).scrollIntoView({ block: 'nearest' });
-    }
+    const list = listRef.current;
+    if (list && count > prevCount.current) list.scrollTop = list.scrollHeight;
     prevCount.current = count;
   }, [count]);
   const active = lines.filter((l) => !l.voided);

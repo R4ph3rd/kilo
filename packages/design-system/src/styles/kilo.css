@@ -111,6 +111,8 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-nav button>span{position:relative;display:grid;place-items:center;width:56px;height:32px;border-radius:var(--radius-pill)}
 .kl-nav button[aria-current=page]{color:var(--ink)}
 .kl-nav button[aria-current=page]>span{background:var(--blush);color:var(--on-blush)}
+/* Short screens: compact items (still 48px targets) so the whole till nav fits. 880px = size-nav-compact-h. */
+@media (max-height:880px){.kl-nav{gap:0}.kl-nav button{min-height:var(--size-touch);justify-content:center;gap:0;padding:var(--space-1) 0}.kl-nav button>span{height:var(--space-6)}}
 .kl-nav em{position:absolute;top:-2px;right:4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ink);color:var(--ink-inverse);font-style:normal;font-size:var(--text-size-overline);line-height:20px}
 .kl-tabs{position:relative;display:flex;gap:var(--space-2);overflow-x:auto;padding:var(--space-1)}
 .kl-tabs button{min-height:var(--size-touch);padding:0 var(--space-5);border:0;border-radius:var(--radius-pill);background:var(--surface-sunken);font-weight:600;white-space:nowrap}
@@ -335,7 +337,7 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-panel--sunken{background:var(--surface-sunken);border-color:transparent}
 .kl-panel--raised{box-shadow:var(--shadow-card)}
 .kl-panel>.kl-panel__title{margin:0}
-.kl-page{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;grid-template-areas:"nav top" "nav main";min-height:100vh;background:var(--bg);color:var(--ink)}
+.kl-page{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;grid-template-areas:"nav top" "nav main";min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink)}
 .kl-page--nonav{grid-template-columns:1fr;grid-template-areas:"top" "main"}
 .kl-page--notop{grid-template-rows:1fr;grid-template-areas:"nav main"}
 .kl-page--nonav.kl-page--notop{grid-template-areas:"main"}
@@ -346,8 +348,12 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-page__main--split>.kl-page__content{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-4)}
 .kl-page__aside{flex:none}
 /* With an aside the page is exactly one screen tall: the centre scrolls on its own and the aside (ticket) keeps its total and actions in view (K-DSY-028). */
-.kl-page--aside{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-.kl-page--aside .kl-page__main{overflow:hidden;min-height:0;align-items:stretch}
+.kl-page--aside{height:100vh;height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:hidden;overflow:clip}
+.kl-page--aside.kl-page--notop{grid-template-rows:minmax(0,1fr)}
+.kl-page--aside .kl-page__nav{min-height:0;overflow:hidden;overflow:clip}
+.kl-page--aside .kl-nav{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.kl-page--aside .kl-nav button{flex:none}
+.kl-page--aside .kl-page__main{overflow:hidden;overflow:clip;min-height:0;align-items:stretch}
 .kl-page--aside .kl-page__content{overflow-y:auto;min-height:0}
 .kl-page--aside .kl-page__aside{display:flex;flex-direction:column;min-height:0}
 .kl-page--aside .kl-page__aside>*{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:100%}
