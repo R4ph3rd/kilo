@@ -82,3 +82,9 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-15 | Recovering an interrupted (abandoned) ticket: fiscal treatment of abandoned and recovered tickets (NF525) to confirm | New ticket linked to the abandoned one | PLACEHOLDER |
 | M8-16 | Default bag tares « Sac kraft » and « Sac plastique » are placeholders until weighed by the store | Set in Gestion | PLACEHOLDER |
 | M8-17 | « Ouvrir » on the shop link uses window.open; in the Tauri desktop app opening the system browser may need the opener plugin (new dependency, human gate); « Copier le lien » works everywhere | Copy link | OPEN |
+
+## UI feedback (2026-12-23)
+
+- U-1 Remboursement par chèque retiré de l'écran Retours (espèces et carte seulement, demande du 2026-12-23). Décider si le remboursement par chèque revient après le MVP.
+- U-2 `POST /v1/storefront/images` ouvert aux jetons d'appareil `mobile` (photos des fiches produits depuis le téléphone, 30 images/min de 2 Mo max). À revoir : portée `photo` dédiée sur le jeton, quota par magasin, modération avant publication, nettoyage des images orphelines.
+- U-3 Le QR code de commande n'a pas de format défini : l'app mobile envoie tout code scanné au même `kilo.scan` que la caisse.
