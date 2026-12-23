@@ -39,6 +39,11 @@ test('home shows banners, offers and featured products', async ({ page }, testIn
   await expect(page.getByText('Nos coups de cœur')).toBeVisible();
   await expect(page.getByTestId('product-card-p-miel')).toBeVisible();
   await expect(page.getByText('Retrait en magasin').first()).toBeVisible();
+  // D10: banner photos are cut-outs shown whole, never cropped.
+  await expect(page.getByRole('group', { name: '1 sur 3' }).locator('img')).toHaveCSS(
+    'object-fit',
+    'contain',
+  );
   await noHorizontalOverflow(page);
   await shot(page, 'home', testInfo);
 });

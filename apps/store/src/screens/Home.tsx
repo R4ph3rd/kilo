@@ -127,7 +127,7 @@ export function Home() {
       <Container gap={12}>
         <Stack gap={12} id="home-start">
           {slides.length > 0 && (
-            <HeroBanner slides={slides} autoplayMs={7000} labels={heroLabels} />
+            <HeroBanner slides={slides} fit="contain" autoplayMs={7000} labels={heroLabels} />
           )}
           {offers.length > 0 && (
             <Stack gap={4}>
