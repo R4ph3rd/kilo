@@ -261,6 +261,31 @@ describe('Photos', () => {
     );
   });
 
+  it('keeps a phone photo that arrives after the editor opened when saving without touching the image', async () => {
+    const editor = await openPaired();
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-2' });
+    await userEvent.click(
+      within(editor).getByRole('button', { name: t('storefront.products.save') }),
+    );
+    await within(editor).findByText(t('storefront.products.saved', { name: 'Tomates grappe' }));
+    expect((await online(rig.seed.tomates)).settings.imageId).toBe('phone-2');
+  });
+
+  it('does not overwrite a newer phone photo when publishing', async () => {
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-3' });
+    await openPaired();
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-4' });
+    await userEvent.click(
+      screen.getByRole('switch', {
+        name: t('storefront.products.publishOne', { name: 'Tomates grappe' }),
+      }),
+    );
+    await waitFor(async () =>
+      expect((await online(rig.seed.tomates)).settings.published).toBe(true),
+    );
+    expect((await online(rig.seed.tomates)).settings.imageId).toBe('phone-4');
+  });
+
   it.each([
     [403, 'forbidden'],
     [413, 'too_large'],

@@ -32,6 +32,8 @@ interface Draft {
   rank: string;
   featured: boolean;
   imageId: string | undefined;
+  /** What the user did to the image in this editor session; untouched leaves it alone on save. */
+  imageEdit: 'picked' | 'removed' | undefined;
 }
 
 const AVAILABILITY = {
@@ -50,6 +52,7 @@ function draftOf(row: StorefrontProductRow): Draft {
     rank: s.sortRank === undefined ? '' : String(s.sortRank),
     featured: s.featured === true,
     imageId: s.imageId,
+    imageEdit: undefined,
   };
 }
 
@@ -100,7 +103,6 @@ export function ProductsTab() {
       productId: row.productId,
       published: s.published,
       ...(s.description !== undefined ? { description: s.description } : {}),
-      ...(s.imageId !== undefined ? { imageId: s.imageId } : {}),
       ...(s.featured !== undefined ? { featured: s.featured } : {}),
       ...(s.sortRank !== undefined ? { sortRank: s.sortRank } : {}),
       ...patch,
@@ -156,7 +158,8 @@ export function ProductsTab() {
         published: row.settings.published,
         featured: d.featured,
         description: d.description,
-        ...(d.imageId ? { imageId: d.imageId } : {}),
+        ...(d.imageEdit === 'picked' && d.imageId ? { imageId: d.imageId } : {}),
+        ...(d.imageEdit === 'removed' ? { imageRemoved: true } : {}),
         ...(rank !== '' ? { sortRank: Number(rank) } : {}),
       });
       setSaved(t('storefront.products.saved', { name: row.name }));
@@ -255,7 +258,9 @@ export function ProductsTab() {
               src={imageSrc(editing.draft.imageId)}
               base={base}
               token={token}
-              onChange={(imageId) => patchDraft({ imageId })}
+              onChange={(imageId) =>
+                patchDraft({ imageId, imageEdit: imageId ? 'picked' : 'removed' })
+              }
             />
             <Inline gap={3} justify="end">
               <Button variant="secondary" onClick={() => setEditing(null)}>
