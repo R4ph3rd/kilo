@@ -9,7 +9,7 @@ export interface StoryStat {
 }
 
 export interface StoryBlockProps extends CommonProps {
-  /** Picture side (a `ProductImage`, photo first). Rounded and cropped by the block. */
+  /** Picture side (a `ProductImage`, `fit="contain"` for a produce cut-out on its soft tint). Rounded and clipped by the block. */
   media: ReactNode;
   headline: string;
   /** Paragraph(s). */

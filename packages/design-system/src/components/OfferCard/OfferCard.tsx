@@ -15,6 +15,8 @@ export interface OfferCardProps extends CommonProps {
   validity?: string;
   imageSrc?: string;
   category?: StoreCategory;
+  /** Small caps label of the placeholder when there is no picture. */
+  categoryLabel?: string;
   /** Offer price TTC, integer micro-euros (panier). */
   price?: number;
   /** Value of the same content bought separately, integer micro-euros: shows the struck price and the percent. */
@@ -37,6 +39,7 @@ export function OfferCard({
   validity,
   imageSrc,
   category,
+  categoryLabel,
   price,
   originalPrice,
   badge,
@@ -51,7 +54,14 @@ export function OfferCard({
   return (
     <article className={cx('kl-offer', className)} id={id} data-testid={testId} aria-label={title}>
       <div className="kl-offer__media">
-        <ProductImage src={imageSrc} alt={title} category={category} ratio="wide" />
+        <ProductImage
+          src={imageSrc}
+          alt={title}
+          category={category}
+          categoryLabel={categoryLabel}
+          fit="contain"
+          ratio="wide"
+        />
         {badge && (
           <Badge tone="blush" icon="tag" className="kl-offer__badge">
             {badge}

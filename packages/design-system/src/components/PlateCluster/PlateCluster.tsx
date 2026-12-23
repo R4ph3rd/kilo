@@ -3,11 +3,11 @@ import type { StoreCategory } from '../CategoryIllustration/CategoryIllustration
 import { ProductImage } from '../ProductImage/ProductImage';
 
 export interface Plate {
-  /** Photo URL (cropped to a circle, cover). Without it, or if it fails, the category illustration is shown. */
+  /** Transparent cut-out (contained on the round plate with a soft ground shadow, never cropped). Without it, or if it fails, the plate shows the category tint only. */
   src?: string;
   /** Alternative text. Empty string marks the plate decorative. */
   alt: string;
-  /** Fallback illustration. Default `autre`. */
+  /** Tint of the plate surface. Default `autre`. */
   category?: StoreCategory;
 }
 
@@ -18,7 +18,7 @@ export interface PlateClusterProps extends CommonProps {
   eager?: boolean;
 }
 
-/** Overlapping round photo plates with a warm rim and a soft shadow. Photo first. They float gently (not under reduced motion). */
+/** Overlapping round plates with a warm rim and a soft shadow, a transparent produce cut-out sitting on each. They float gently (not under reduced motion). */
 export function PlateCluster({
   plates,
   eager = true,
@@ -35,7 +35,14 @@ export function PlateCluster({
     >
       {shown.map((p, i) => (
         <div key={i} className={cx('kl-plate', 'kl-plate--' + (i + 1))}>
-          <ProductImage src={p.src} alt={p.alt} category={p.category} eager={eager} fill />
+          <ProductImage
+            src={p.src}
+            alt={p.alt}
+            category={p.category}
+            fit="contain"
+            eager={eager}
+            fill
+          />
         </div>
       ))}
     </div>

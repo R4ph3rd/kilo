@@ -10,6 +10,13 @@ const weights = [
 const text = (el: Element | null) => el?.textContent?.replace(/[\u00a0\u202f]/g, ' ');
 
 describe('CartLine', () => {
+  it('without a picture it collapses to a small tinted square (no img, no illustration, no text)', () => {
+    const { container } = render(<CartLine name="Lentilles" category="vrac-sale" lineTotal={1} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg.kl-ill')).toBeNull();
+    expect(container.querySelector('.kl-cline__img')).toHaveClass('kl-pimg--empty');
+    expect(container.querySelector('.kl-pimg__ph')).toBeNull();
+  });
   it('counted: name, unit price, stepper (min 1), total, remove', () => {
     const onQty = vi.fn();
     const onRemove = vi.fn();
