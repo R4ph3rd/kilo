@@ -176,6 +176,6 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-POS-037 | frontend-builder | sonnet | 4 | DONE (e2e 37 passed, 1 env-skip) |
 | K-PLT-131 | backend-builder | sonnet | test | DONE (core effectiveImageId tests) |
 | K-PLT-132 | backend-builder | sonnet | R1-a | IN_PROGRESS |
-| K-DSY-036 | design-system-agent | sonnet | R1-a | IN_PROGRESS |
-| K-POS-038 | frontend-builder | sonnet | R1-b | TODO |
-| K-PLT-133 | frontend-builder | sonnet | R1-b | TODO |
+| K-DSY-036 | design-system-agent | sonnet | R1-a | DONE |
+| K-POS-038 | frontend-builder | sonnet | R1-b | IN_PROGRESS |
+| K-PLT-133 | frontend-builder | sonnet | R1-b | IN_PROGRESS |
