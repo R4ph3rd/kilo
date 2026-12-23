@@ -15,7 +15,8 @@ describe('BinCard', () => {
   it('shows identity, lot info and the quantity with a French decimal', () => {
     render(<BinCard {...base} remaining={2.4} />);
     expect(screen.getByText('BAC-014')).toBeInTheDocument();
-    expect(screen.getByText('Lot L2410-22 · DDM 03/2028 · rempli le 12/12')).toBeInTheDocument();
+    expect(screen.getByText('Lot L2410-22 · DDM 03/2028')).toBeInTheDocument();
+    expect(screen.getByText('rempli le 12/12')).toBeInTheDocument();
     expect(screen.getByText('2,4 / 15 kg')).toBeInTheDocument();
   });
   it('exposes a meter', () => {
@@ -63,5 +64,34 @@ describe('BinCard', () => {
       <BinCard {...base} remaining={12} capacity={40} unit="pièce" labels={{ unitPiece: 'pc' }} />,
     );
     expect(screen.getByText('12 / 40 pc')).toBeInTheDocument();
+  });
+
+  it('empty bin keeps the card structure with the same lines and the refill action', async () => {
+    const onRefill = vi.fn();
+    const { container } = render(<BinCard code="BAC-020" empty onRefill={onRefill} />);
+    expect(screen.getAllByText('Bac vide').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.kl-bin__meta small')).toHaveLength(2);
+    expect(screen.queryByText('Stock bas')).toBeNull();
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Remplir' }));
+    expect(onRefill).toHaveBeenCalledTimes(1);
+  });
+  it('always renders the same blocks so cards of different content align', () => {
+    const { container } = render(
+      <>
+        <BinCard
+          {...base}
+          product="Noix de cajou bio origine Vietnam grand calibre"
+          remaining={1}
+        />
+        <BinCard {...base} remaining={14} />
+        <BinCard code="BAC-3" empty />
+      </>,
+    );
+    const shapes = Array.from(container.querySelectorAll('article')).map((a) =>
+      Array.from(a.children).map((c) => c.className.split(' ')[0] || c.tagName),
+    );
+    expect(shapes[1]).toEqual(shapes[0]);
+    expect(shapes[2]).toEqual(shapes[0]);
   });
 });

@@ -126,14 +126,14 @@ export function PricesScreen() {
           <DataTable
             caption={t('pos.prices.list')}
             columns={[
-              { key: 'name', label: t('pos.prices.col.name') },
-              { key: 'price', label: t('pos.prices.col.price'), num: true },
+              { key: 'name', label: t('pos.prices.col.name'), fit: true },
+              { key: 'price', label: t('pos.prices.col.price') },
             ]}
             rows={shown.map((i) => ({
               name: i.product.name,
               price:
                 editing === i.product.id ? (
-                  <Inline gap={2} align="end" justify="end">
+                  <Inline gap={2} align="center">
                     <TextField
                       label={t('pos.prices.price', { unit: unitOf(i) }) + ' · ' + i.product.name}
                       suffix="€"
@@ -164,27 +164,24 @@ export function PricesScreen() {
                     </Button>
                   </Inline>
                 ) : (
-                  <Stack gap={1}>
-                    <Button
-                      variant="ghost"
-                      aria-label={t('pos.prices.edit', {
-                        name: i.product.name,
-                        price: i.price ? eur(i.price.priceTtcMicros) : t('pos.prices.none'),
-                      })}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEdit(i.product.id, i.price?.priceTtcMicros);
-                      }}
-                    >
-                      {i.price ? eur(i.price.priceTtcMicros) : t('pos.prices.none')}
-                    </Button>
+                  <Inline gap={3} align="center">
+                    {i.price ? eur(i.price.priceTtcMicros) : t('pos.prices.none')}
                     {feedback(`price:${i.product.id}`)}
-                  </Stack>
+                  </Inline>
                 ),
               id: i.product.id,
             }))}
-            onRow={(r) => setProduct(String(r.id))}
-            rowLabel={(r) => t('pos.prices.row', { name: String(r.name) })}
+            onRow={(r) => {
+              const item = data.items.find((x) => x.product.id === String(r.id));
+              if (item) startEdit(item.product.id, item.price?.priceTtcMicros);
+            }}
+            rowLabel={(r) => {
+              const item = data.items.find((x) => x.product.id === String(r.id));
+              return t('pos.prices.edit', {
+                name: String(item?.product.name ?? ''),
+                price: item?.price ? eur(item.price.priceTtcMicros) : t('pos.prices.none'),
+              });
+            }}
           />
         </Stack>
       </Panel>

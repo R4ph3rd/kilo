@@ -26,7 +26,10 @@ import type {
 import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
 import {
   addToGrandTotals,
+  emptyStorefrontSource,
   LOW_STOCK_PREFIX,
+  reduceStorefrontSource,
+  type StorefrontSource,
   validateEventPayload,
   type SettingValue,
 } from '@kilo/core';
@@ -280,6 +283,8 @@ export class KiloState {
   readonly abandonedByDay = new Map<string, EventPayloads['sale.abandoned'][]>();
   /** First `sale.abandoned` event of each ticket id (a ticket has one outcome). */
   readonly abandonedByTicket = new Map<Id, KiloEvent>();
+  /** First `sale.recovered` event per abandoned ticket id (a ticket is recovered once). */
+  readonly recoveredByTicket = new Map<Id, KiloEvent>();
   /** Current settings (`settings.changed`), last write wins by event order. */
   readonly settings = new Map<string, SettingValue>();
   /**
@@ -291,6 +296,11 @@ export class KiloState {
   readonly productByItemCode = new Map<string, Id>();
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
   readonly lowStockThreshold = new Map<Id, number>();
+  /**
+   * Storefront events (`storefront.*`) folded by core's `reduceStorefrontSource`. Only the
+   * online, banners, offers and pickup parts are filled here; see `storefrontSourceOf`.
+   */
+  readonly storefront: StorefrontSource = emptyStorefrontSource();
   /** Latest dynamic grid computation by (payload.at, event id): same on every device. */
   readonly gridState: { current: GridRecord | null } = { current: null };
   readonly closures = new Map<string, ClosureRecord>();
@@ -641,6 +651,12 @@ export class KiloState {
           });
         break;
       }
+      case 'storefront.product_set':
+      case 'storefront.banner_set':
+      case 'storefront.offer_set':
+      case 'storefront.pickup_set':
+        reduceStorefrontSource(this.storefront, event);
+        break;
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
         this.validations.set(event.payload.proposalId, event.payload);
@@ -653,6 +669,12 @@ export class KiloState {
         if (!l) this.abandonedByDay.set(key, (l = []));
         l.push(p);
         if (!this.abandonedByTicket.has(p.ticketId)) this.abandonedByTicket.set(p.ticketId, event);
+        break;
+      }
+      case 'sale.recovered': {
+        const p = event.payload;
+        if (!this.recoveredByTicket.has(p.abandonedTicketId))
+          this.recoveredByTicket.set(p.abandonedTicketId, event);
         break;
       }
       case 'sale.refunded': {
@@ -951,6 +973,7 @@ export class KiloState {
       lotIndex: sorted(this.lotIndex),
       salesByProductDay: sorted(this.salesByProductDay),
       grid: this.gridState.current,
+      storefront: this.storefront,
     };
   }
 }

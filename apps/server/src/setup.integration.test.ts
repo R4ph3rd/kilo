@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -201,6 +201,277 @@ describe.skipIf(!ADMIN_URL)('guided install on PostgreSQL', () => {
     expect(r.statusCode).toBe(400);
     expect(r.json().reason).toContain('role inspection failed');
     expect((await app.inject({ url: '/setup/status' })).json().configured).toBe(false);
+  });
+
+  it('refuses to delete a database that is not a Kilo database (K-POS-036)', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    const n = { database: `other_${sfx}`, ownerRole: `kilo_no_${sfx}`, appRole: `kilo_na_${sfx}` };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const configPath = join(dir, 'kilo-server.json');
+    const repository = switchableRepository(new MemoryServerEventRepository());
+    const setup = new SetupController({
+      configPath,
+      configured: false,
+      repository,
+      version: 't',
+      port: 3000,
+      token: 'tok',
+    });
+    const app = buildApp({ repository, setup });
+    const del = () =>
+      app.inject({
+        method: 'POST',
+        url: '/setup/delete-existing',
+        headers: { authorization: 'Bearer tok' },
+        payload: { adminUrl: ADMIN_URL, ...n, confirm: 'SUPPRIMER' },
+      });
+    const url = new URL(ADMIN_URL!);
+    url.pathname = `/${n.database}`;
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const other = new pg.Client({ connectionString: url.toString() });
+    other.on('error', () => undefined);
+    try {
+      await admin.query(`CREATE DATABASE ${n.database}`);
+      await admin.query(`CREATE ROLE ${n.ownerRole}`);
+      await other.connect();
+      // Another application with tables of the same names is still not Kilo.
+      await other.query('CREATE TABLE events (id int)');
+      await other.query('CREATE TABLE schema_migrations (version text)');
+      await writeFile(configPath, '{}');
+
+      const res = await del();
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().reason).toBe('this is not a Kilo database, nothing was deleted');
+      expect((await other.query('SELECT count(*) FROM events')).rowCount).toBe(1);
+      expect(
+        (await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [n.ownerRole])).rowCount,
+      ).toBe(1);
+      await stat(configPath);
+    } finally {
+      await other.end().catch(() => undefined);
+      await admin.query(`DROP DATABASE IF EXISTS ${n.database} WITH (FORCE)`);
+      await admin.query(`DROP ROLE IF EXISTS ${n.ownerRole}`);
+      await admin.end();
+    }
+  });
+
+  it('refuses a migrated database that lacks the Kilo event migration (K-PLT-129)', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    const n = { database: `other_${sfx}`, ownerRole: `kilo_mo_${sfx}`, appRole: `kilo_ma_${sfx}` };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const repository = switchableRepository(new MemoryServerEventRepository());
+    const setup = new SetupController({
+      configPath: join(dir, 'k.json'), // no file: the name cannot match a configured one
+      configured: false,
+      repository,
+      version: 't',
+      port: 3000,
+      token: 'tok',
+    });
+    const app = buildApp({ repository, setup });
+    const url = new URL(ADMIN_URL!);
+    url.pathname = `/${n.database}`;
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const other = new pg.Client({ connectionString: url.toString() });
+    other.on('error', () => undefined);
+    try {
+      await admin.query(`CREATE DATABASE ${n.database}`);
+      await other.connect();
+      // The marker query succeeds here (both tables, a `name` column) and finds no row.
+      await other.query('CREATE TABLE events (id int)');
+      await other.query('CREATE TABLE schema_migrations (name text)');
+      await other.query("INSERT INTO schema_migrations (name) VALUES ('0001_init.sql')");
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/setup/delete-existing',
+        headers: { authorization: 'Bearer tok' },
+        payload: { adminUrl: ADMIN_URL, ...n, confirm: 'SUPPRIMER' },
+      });
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().reason).toBe('this is not a Kilo database, nothing was deleted');
+      expect((await other.query('SELECT name FROM schema_migrations')).rowCount).toBe(1);
+    } finally {
+      await other.end().catch(() => undefined);
+      await admin.query(`DROP DATABASE IF EXISTS ${n.database} WITH (FORCE)`);
+      await admin.end();
+    }
+  });
+
+  it('deletes a real Kilo database under a custom name, known by its schema (K-PLT-129)', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    // Neither the recommended name nor anything that looks like it.
+    const n = { database: `shop_${sfx}`, ownerRole: `kilo_co_${sfx}`, appRole: `kilo_ca_${sfx}` };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const mk = (configPath: string) => {
+      const repository = switchableRepository(new MemoryServerEventRepository());
+      const setup = new SetupController({
+        configPath,
+        configured: false,
+        repository,
+        version: 't',
+        port: 3000,
+        token: 'tok',
+      });
+      const app = buildApp({ repository, setup });
+      return (url: string, payload: object) =>
+        app.inject({ method: 'POST', url, headers: { authorization: 'Bearer tok' }, payload });
+    };
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const count = async (sql: string, v: unknown[]) => (await admin.query(sql, v)).rowCount;
+    try {
+      const install = mk(join(dir, 'installed.json'));
+      const plan = (
+        await install('/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...n })
+      ).json();
+      const applied = await install('/setup/apply', { plan, adminUrl: ADMIN_URL });
+      expect(applied.statusCode, applied.body).toBe(200);
+
+      // This controller has no config file, so only the Kilo marker can allow the drop.
+      const res = await mk(join(dir, 'absent.json'))('/setup/delete-existing', {
+        adminUrl: ADMIN_URL,
+        ...n,
+        confirm: 'SUPPRIMER',
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json().database).toEqual({ name: n.database, deleted: true });
+      expect(await count('SELECT 1 FROM pg_database WHERE datname = $1', [n.database])).toBe(0);
+      expect(
+        await count('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [[n.ownerRole, n.appRole]]),
+      ).toBe(0);
+    } finally {
+      await admin.query(`DROP DATABASE IF EXISTS ${n.database} WITH (FORCE)`);
+      for (const role of [n.appRole, n.ownerRole]) {
+        if ((await count('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])) === 0) continue;
+        await admin.query(`DROP OWNED BY ${role}`);
+        await admin.query(`DROP ROLE ${role}`);
+      }
+      await admin.end();
+    }
+  });
+
+  it('deletes existing data for real (K-PLT-126), is idempotent, then a fresh install works', async () => {
+    const sfx = randomBytes(4).toString('hex');
+    const n = {
+      database: `kilo_a_${sfx}`,
+      ownerRole: `kilo_ao_${sfx}`,
+      appRole: `kilo_aa_${sfx}`,
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'kilo-install-'));
+    const configPath = join(dir, 'kilo-server.json');
+    const mk = () => {
+      const repository = switchableRepository(new MemoryServerEventRepository());
+      const setup = new SetupController({
+        configPath,
+        configured: false,
+        repository,
+        version: 't',
+        port: 3000,
+        token: 'tok',
+      });
+      return { setup, app: buildApp({ repository, setup }) };
+    };
+    const post = (a: ReturnType<typeof mk>['app'], url: string, payload: object) =>
+      a.inject({ method: 'POST', url, headers: { authorization: 'Bearer tok' }, payload });
+    const first = mk();
+    const plan1 = (
+      await post(first.app, '/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...n })
+    ).json();
+    const ap1 = await post(first.app, '/setup/apply', { plan: plan1, adminUrl: ADMIN_URL });
+    expect(ap1.statusCode, ap1.body).toBe(200);
+    // Keep a connection open on the old database: it must be terminated, not block the drop.
+    const ownerUrl = new URL(ADMIN_URL!);
+    ownerUrl.username = n.ownerRole;
+    ownerUrl.password = plan1.ownerPassword;
+    ownerUrl.pathname = `/${n.database}`;
+    const open = new pg.Client({ connectionString: ownerUrl.toString() });
+    open.on('error', () => undefined);
+    await open.connect();
+    await writeFile(configPath, '{}');
+
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const has = async (sql: string, v: string) => (await admin.query(sql, [v])).rowCount! > 0;
+    const exists = async () => ({
+      db: await has('SELECT 1 FROM pg_database WHERE datname = $1', n.database),
+      owner: await has('SELECT 1 FROM pg_roles WHERE rolname = $1', n.ownerRole),
+      app: await has('SELECT 1 FROM pg_roles WHERE rolname = $1', n.appRole),
+    });
+    expect(await exists()).toEqual({ db: true, owner: true, app: true });
+
+    // Fresh controller (setup mode): refused without the token and without the typed word.
+    const second = mk();
+    const body = { adminUrl: ADMIN_URL, ...n };
+    expect(
+      (
+        await second.app.inject({
+          method: 'POST',
+          url: '/setup/delete-existing',
+          payload: { ...body, confirm: 'SUPPRIMER' },
+        })
+      ).statusCode,
+    ).toBe(401);
+    const noWord = await post(second.app, '/setup/delete-existing', body);
+    expect(noWord.statusCode).toBe(400);
+    expect(await exists()).toEqual({ db: true, owner: true, app: true });
+    await stat(configPath);
+
+    const res = await post(second.app, '/setup/delete-existing', { ...body, confirm: 'SUPPRIMER' });
+    expect(res.statusCode, res.body).toBe(200);
+    const out = res.json();
+    expect(out.database).toEqual({ name: n.database, deleted: true });
+    expect(out.roles.map((r: { name: string }) => r.name).sort()).toEqual(
+      [n.appRole, n.ownerRole].sort(),
+    );
+    expect(out.roles.every((r: { deleted: boolean }) => r.deleted)).toBe(true);
+    expect(out.config).toEqual({ path: configPath, deleted: true });
+    await expect(stat(configPath)).rejects.toThrow();
+    expect(await exists()).toEqual({ db: false, owner: false, app: false });
+    await open.end().catch(() => undefined);
+
+    // Idempotent: a second call reports everything absent.
+    const again = await post(second.app, '/setup/delete-existing', {
+      ...body,
+      confirm: 'SUPPRIMER',
+    });
+    expect(again.statusCode, again.body).toBe(200);
+    const out2 = again.json();
+    expect(out2.database.deleted).toBe(false);
+    expect(out2.roles.every((r: { deleted: boolean }) => !r.deleted)).toBe(true);
+    expect(out2.roles).toHaveLength(2);
+    expect(out2.config.deleted).toBe(false);
+
+    // Refused outside setup mode, nothing touched.
+    const configured = mk();
+    configured.setup.markConfigured();
+    const late = await post(configured.app, '/setup/delete-existing', {
+      ...body,
+      confirm: 'SUPPRIMER',
+    });
+    expect(late.statusCode).toBe(403);
+
+    // Fresh install under the usual names works.
+    const plan2 = (
+      await post(second.app, '/setup/plan', { mode: 'recommended', adminUrl: ADMIN_URL, ...n })
+    ).json();
+    const ap2 = await post(second.app, '/setup/apply', { plan: plan2, adminUrl: ADMIN_URL });
+    expect(ap2.statusCode, ap2.body).toBe(200);
+    expect(await exists()).toEqual({ db: true, owner: true, app: true });
+    await admin.end();
+    // Cleanup of this test's throwaway objects.
+    const c = new pg.Client({ connectionString: ADMIN_URL });
+    await c.connect();
+    await c.query(`DROP DATABASE IF EXISTS ${n.database} WITH (FORCE)`);
+    for (const r of [n.appRole, n.ownerRole]) {
+      if ((await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [r])).rowCount === 0)
+        continue;
+      await c.query(`DROP OWNED BY ${r}`);
+      await c.query(`DROP ROLE ${r}`);
+    }
+    await c.end();
   });
 
   it('applies nothing outside the target database', async () => {

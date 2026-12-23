@@ -14,7 +14,7 @@ export interface MockOptions {
 
 const STATUS: LauncherStatus = {
   type: 'status',
-  version: '0.0.2',
+  version: '0.0.3',
   state: 'setup',
   port: 3000,
   localUrl: 'http://localhost:3000',
@@ -41,10 +41,10 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
   const scenario = opts.scenario ?? 'setup';
   const delay = opts.delayMs ?? 300;
 
-  const play = (port: number) => {
+  const play = (port: number, reset = false) => {
     const status = { ...STATUS, port, localUrl: `http://localhost:${port}` };
     setTimeout(() => {
-      if (scenario === 'error-port' || scenario === 'error-db') {
+      if (!reset && (scenario === 'error-port' || scenario === 'error-db')) {
         const err: LauncherError =
           scenario === 'error-port'
             ? {
@@ -66,7 +66,7 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
         return;
       }
       const first =
-        scenario === 'running'
+        scenario === 'running' && !reset
           ? { ...status, state: 'running' as const, setupToken: null }
           : status;
       snapshot.lastStatus = first;
@@ -85,7 +85,7 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
           snapshot.running = true;
           snapshot.lastError = null;
           snapshot.exitCode = null;
-          play(typeof args?.port === 'number' ? args.port : 3000);
+          play(typeof args?.port === 'number' ? args.port : 3000, args?.resetConfig === true);
         } else if (cmd === 'stop_server') {
           snapshot.running = false;
           snapshot.lastStatus = null;

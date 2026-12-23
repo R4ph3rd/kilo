@@ -6,6 +6,8 @@ import {
   Panel,
   ScaleReadout,
   Stack,
+  TARE_BAG_KRAFT,
+  TARE_BAG_PLASTIC,
   TarePicker,
   TextField,
   formatGrams,
@@ -37,6 +39,7 @@ export function WeighPanel({
   onAdd,
   onClose,
   trial = false,
+  bags,
 }: {
   name: string;
   pricePerKg: number;
@@ -47,12 +50,29 @@ export function WeighPanel({
   onClose: () => void;
   /** Trial store: a weight may be typed by hand (double-click or the button). */
   trial?: boolean;
+  /** Bag tares in integer grams (Gestion). Absent: no bag option. */
+  bags?: { kraftGrams: number; plasticGrams: number };
 }) {
   const { reading, latest } = useScale(scale);
   const [container, setContainer] = useState(NONE);
   const [typed, setTyped] = useState('');
   const typedGrams = typed.trim() === '' ? null : parseMilli(typed);
-  const containerTare = containers.find((c) => c.id === container)?.tareGrams ?? 0;
+  // Bags are not containers: their grams travel as `tareGrams`, never as a container id.
+  const bagGrams =
+    container === TARE_BAG_KRAFT
+      ? (bags?.kraftGrams ?? 0)
+      : container === TARE_BAG_PLASTIC
+        ? (bags?.plasticGrams ?? 0)
+        : null;
+  const containerTare = bagGrams ?? containers.find((c) => c.id === container)?.tareGrams ?? 0;
+  const tareFields = (): { tareGrams?: number; containerId?: string } =>
+    typedGrams !== null
+      ? { tareGrams: typedGrams }
+      : bagGrams !== null
+        ? { tareGrams: bagGrams }
+        : container !== NONE
+          ? { containerId: container }
+          : {};
   const tare = typedGrams ?? containerTare;
   const disconnected = scale.status === 'disconnected';
   const state = disconnected ? 'disconnected' : reading?.stable ? 'stable' : 'settling';
@@ -83,11 +103,7 @@ export function WeighPanel({
     onAdd({
       grossGrams: manualGrams,
       manual: true,
-      ...(typedGrams !== null
-        ? { tareGrams: typedGrams }
-        : container !== NONE
-          ? { containerId: container }
-          : {}),
+      ...tareFields(),
     });
   };
   const add = () => {
@@ -95,11 +111,7 @@ export function WeighPanel({
     if (!r || !r.stable || r.grams <= 0 || disconnected || tare > r.grams) return;
     onAdd({
       grossGrams: r.grams,
-      ...(typedGrams !== null
-        ? { tareGrams: typedGrams }
-        : container !== NONE
-          ? { containerId: container }
-          : {}),
+      ...tareFields(),
     });
   };
   return (
@@ -113,16 +125,15 @@ export function WeighPanel({
           {...(total !== undefined ? { total } : {})}
           state={state}
           onAdd={add}
-          {...(trial ? { onWeightDoubleClick: openManual } : {})}
+          {...(trial
+            ? {
+                onWeightDoubleClick: openManual,
+                onManualEntry: openManual,
+                manualEntryLabel: t('pos.weigh.manual.open'),
+              }
+            : {})}
           data-testid="weight-readout"
         />
-        {trial && !manualOpen && (
-          <Inline>
-            <Button variant="secondary" icon="edit" onClick={openManual}>
-              {t('pos.weigh.manual.open')}
-            </Button>
-          </Inline>
-        )}
         {trial && manualOpen && (
           <Panel title={t('pos.weigh.manual.title')} tone="sunken" data-testid="manual-weight">
             <Stack gap={3}>
@@ -171,20 +182,25 @@ export function WeighPanel({
             })),
           ]}
           value={container}
+          {...(bags ? { bags } : {})}
+          labels={{
+            kraft: t('pos.weigh.bagKraft'),
+            plastic: t('pos.weigh.bagPlastic'),
+            tareOf: (g) => t('pos.weigh.bagTare', { grams: String(g) }),
+          }}
+          typedTare={{
+            label: t('pos.weigh.typedTare'),
+            value: typed,
+            onChange: setTyped,
+            suffix: 'kg',
+            ...(typed.trim() !== '' && typedGrams === null
+              ? { error: t('pos.weigh.typedTare.err') }
+              : {}),
+          }}
           onChange={(id) => {
             setContainer(id);
             setTyped('');
           }}
-        />
-        <TextField
-          label={t('pos.weigh.typedTare')}
-          suffix="kg"
-          inputMode="decimal"
-          value={typed}
-          error={
-            typed.trim() !== '' && typedGrams === null ? t('pos.weigh.typedTare.err') : undefined
-          }
-          onChange={(e) => setTyped(e.target.value)}
         />
         <Inline justify="end">
           <Button variant="ghost" onClick={onClose}>

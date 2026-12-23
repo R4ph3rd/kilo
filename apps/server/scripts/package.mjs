@@ -81,6 +81,11 @@ mkdirSync(target, { recursive: true });
 cpSync(join(staging, 'dist'), join(target, 'dist'), { recursive: true });
 cpSync(join(staging, 'migrations'), join(target, 'migrations'), { recursive: true });
 cpSync(join(staging, 'node_modules'), join(target, 'node_modules'), { recursive: true });
+// M8: the built online store (apps/store/dist, when it has been built) is served at /boutique/.
+const storeDist = join(repoRoot, 'apps', 'store', 'dist');
+if (existsSync(join(storeDist, 'index.html'))) {
+  cpSync(storeDist, join(target, 'store'), { recursive: true });
+}
 // .bin holds symlinks to dev tools; nothing in the package uses them.
 rmSync(join(target, 'node_modules', '.bin'), { recursive: true, force: true });
 rmSync(join(target, 'node_modules', '.pnpm'), { recursive: true, force: true });

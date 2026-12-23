@@ -67,3 +67,7 @@ The test creates suffixed roles and a database and drops them afterwards.
 
 `pnpm --filter @kilo/server test`. PostgreSQL tests need `KILO_TEST_DATABASE_URL` (see `docs/harness/CI.md`) and
 are skipped with a warning when it is unset. Each repository is created in its own fresh schema.
+
+## Boutique en ligne (M8)
+
+Public, read-only routes for the click and collect store: `GET /v1/public/storefront`, `GET /v1/public/stores/:storeId/storefront`, `GET /v1/public/images/:id`; image upload `POST /v1/storefront/images` (manager device token). The built store is served at `/boutique/`. Environment: `KILO_STOREFRONT_ORIGINS` (comma-separated origins allowed to read the public routes, `*` for all; the server's own origin is always allowed), `KILO_STOREFRONT_STORE_ID` (store served by `/v1/public/storefront` when the server holds several), `KILO_STORE_DIR` (directory of the built store, default `store/` next to `dist/`). See `docs/modules/platform.md`.

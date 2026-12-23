@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Button } from '../Button/Button';
 import { EmptyState } from '../EmptyState/EmptyState';
@@ -5,7 +6,10 @@ import { centsToMicros, eur, microsToCents } from '../eur/eur';
 import { TicketLine, type TicketLineProps } from '../TicketLine/TicketLine';
 
 /** A ticket line. The optional `id` is used as the React key (falls back to the index). */
-export type TicketPanelLine = Omit<TicketLineProps, 'onRemove' | 'selected' | 'onSelect'> & {
+export type TicketPanelLine = Omit<
+  TicketLineProps,
+  'actions' | 'open' | 'onOpenChange' | 'labels'
+> & {
   id?: string;
 };
 
@@ -20,12 +24,15 @@ export interface TicketPanelProps extends CommonProps {
   onPay?: () => void;
   onHold?: () => void;
   onDiscount?: () => void;
-  /** Called with the line index and, when the line has one, its id. */
+  /** Swipe action « Supprimer » on a line. Called with the line index and, when it has one, its id. */
   onRemove?: (index: number, id?: string) => void;
-  /** Id of the selected line. Only lines with an `id` can be selected. */
-  selectedLineId?: string;
-  /** Makes lines with an `id` selectable. Called with the id of the line that was touched. */
-  onSelectLine?: (id: string) => void;
+  /** Swipe action « Remise » on a line. Called with the line index and, when it has one, its id. */
+  onDiscountLine?: (index: number, id?: string) => void;
+  /** Key of the line whose swipe actions are open (its `id`, or its index as a string). Controlled when defined: pass `null` for none open. Omit it for uncontrolled (then `onOpenLineChange` only reports). */
+  openLineId?: string | null;
+  onOpenLineChange?: (key: string | null) => void;
+  /** Words of the swipe buttons, already translated (French defaults). */
+  lineLabels?: TicketLineProps['labels'];
 }
 
 export function TicketPanel({
@@ -37,12 +44,30 @@ export function TicketPanel({
   onHold,
   onDiscount,
   onRemove,
-  selectedLineId,
-  onSelectLine,
+  onDiscountLine,
+  openLineId,
+  onOpenLineChange,
+  lineLabels,
   className,
   id,
   'data-testid': testId,
 }: TicketPanelProps) {
+  const [innerOpen, setInnerOpen] = useState<string | null>(null);
+  const openKey = openLineId !== undefined ? openLineId : innerOpen;
+  const setOpenKey = (k: string | null) => {
+    setInnerOpen(k);
+    onOpenLineChange?.(k);
+  };
+  const listRef = useRef<HTMLDivElement>(null);
+  const count = lines.length;
+  const prevCount = useRef(count);
+  // The newest line scrolls into view, so the cashier sees what was just added. Only the list is
+  // scrolled: `scrollIntoView` would also scroll the ancestors and push the top bar off screen.
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && count > prevCount.current) list.scrollTop = list.scrollHeight;
+    prevCount.current = count;
+  }, [count]);
   const active = lines.filter((l) => !l.voided);
   // The total is summed from the cent-rounded displayed amounts, so it always equals the
   // sum of the displayed lines minus the displayed discount, in dev and in production.
@@ -64,19 +89,27 @@ export function TicketPanel({
           {active.length} {active.length < 2 ? 'ligne' : 'lignes'}
         </span>
       </header>
-      <div className="kl-ticket__lines">
+      <div className="kl-ticket__lines" ref={listRef}>
         {lines.length ? (
           lines.map((l, i) => {
             const { id: lineId, ...line } = l;
+            const key = lineId ?? String(i);
+            const swipe = !l.voided && (onRemove || onDiscountLine);
             return (
               <TicketLine
-                key={lineId ?? i}
+                key={key}
                 {...line}
-                selected={lineId !== undefined && lineId === selectedLineId}
-                onSelect={
-                  onSelectLine && lineId !== undefined ? () => onSelectLine(lineId) : undefined
+                labels={lineLabels}
+                open={openKey === key}
+                onOpenChange={(o) => setOpenKey(o ? key : openKey === key ? null : openKey)}
+                actions={
+                  swipe
+                    ? {
+                        onDiscount: onDiscountLine && (() => onDiscountLine(i, lineId)),
+                        onRemove: onRemove && (() => onRemove(i, lineId)),
+                      }
+                    : undefined
                 }
-                onRemove={() => onRemove?.(i, lineId)}
               />
             );
           })

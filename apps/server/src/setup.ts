@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, unlink } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import {
   MIN_POSTGRES_MAJOR,
   RECOMMENDED_APP_ROLE,
   RECOMMENDED_DATABASE,
   RECOMMENDED_OWNER_ROLE,
+  SETUP_DELETE_CONFIRMATION,
   type SetupApplyResult,
   type SetupCheckItem,
+  type SetupDeleteResult,
   type SetupError,
   type SetupPlan,
   type SetupPlanRequest,
@@ -17,7 +19,7 @@ import {
 } from '@kilo/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import pg from 'pg';
-import { writeConfig, type ServerConfig } from './config.js';
+import { readConfig, writeConfig, type ServerConfig } from './config.js';
 import { MIGRATIONS_DIR, runMigrations } from './migrate.js';
 import {
   FailureLimiter,
@@ -681,6 +683,114 @@ export async function applyPlan(
   return result;
 }
 
+// ---------- delete existing data (K-PLT-126) ----------
+
+/** Databases that are never a Kilo database, whatever the name asked. */
+const PROTECTED_DATABASES = new Set(['postgres', 'template0', 'template1']);
+
+/** Database name of the config file, when there is a readable one. */
+async function configuredDatabase(configPath: string): Promise<string | undefined> {
+  try {
+    const cfg = await readConfig(configPath);
+    return cfg ? parsePgUrl(cfg.databaseUrl)?.pathname.slice(1) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether `/setup/delete-existing` may drop this database: it does not exist (nothing to drop),
+ * it has the recommended or configured Kilo name, or it carries the Kilo schema (the event table
+ * and the record of its migration). Anything that cannot be inspected is refused.
+ */
+async function isDeletableDatabase(
+  adminUrl: URL,
+  database: string,
+  configPath: string,
+): Promise<boolean> {
+  if (database === RECOMMENDED_DATABASE || database === (await configuredDatabase(configPath)))
+    return true;
+  let client: pg.Client | undefined;
+  try {
+    client = await connect(adminUrl.toString());
+    const found = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [database]);
+    if (found.rowCount === 0) return true;
+    await client.end();
+    client = await connect(adminUrl.toString(), database);
+    const marker = await client.query(
+      `SELECT 1 FROM public.schema_migrations
+        WHERE name = '0001_events.sql' AND to_regclass('public.events') IS NOT NULL`,
+    );
+    return marker.rowCount! > 0;
+  } catch {
+    return false;
+  } finally {
+    await client?.end().catch(() => undefined);
+  }
+}
+
+/**
+ * « Repartir de zéro »: TRUE DELETION, a scoped exception to invariant 10 decided by the human
+ * (2026-12-23): only this installer path, only in setup mode, only after the typed confirmation
+ * (checked by the route). Closes the connections, drops the database, then the two roles, then
+ * deletes the config file. Every name was validated by `names` (IDENT) and is quoted with %I.
+ * Idempotent: what is already absent is reported as absent.
+ */
+export async function deleteExisting(
+  ctl: SetupController,
+  adminUrl: URL,
+  n: { database: string; ownerRole: string; appRole: string },
+): Promise<SetupDeleteResult> {
+  const client = await connect(adminUrl.toString());
+  let database = false;
+  const roles: string[] = [];
+  const rolesAbsent: string[] = [];
+  try {
+    const hasDb =
+      (await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [n.database])).rowCount! >
+      0;
+    if (hasDb) {
+      await client.query(
+        'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+        [n.database],
+      );
+      await client.query(await fmt(client, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', n.database));
+      database = true;
+    }
+    for (const role of [n.ownerRole, n.appRole]) {
+      const has = (await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]))
+        .rowCount!;
+      if (has === 0) {
+        rolesAbsent.push(role);
+        continue;
+      }
+      // Privileges the role holds in other databases (cluster-wide grants) must go first; objects
+      // in the target database vanished with it. DROP OWNED works in the current database only.
+      await client.query(await fmt(client, 'DROP OWNED BY %I', role));
+      await client.query(await fmt(client, 'DROP ROLE IF EXISTS %I', role));
+      roles.push(role);
+    }
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+  const path = ctl.opts.configPath;
+  let config = false;
+  try {
+    await unlink(path);
+    config = true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+  }
+  return {
+    database: { name: n.database, deleted: database },
+    roles: [
+      ...roles.map((name) => ({ name, deleted: true })),
+      ...rolesAbsent.map((name) => ({ name, deleted: false })),
+    ],
+    config: { path, deleted: config },
+  };
+}
+
 // ---------- routes ----------
 
 export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController): void {
@@ -772,6 +882,48 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
       }
     }
     return r.plan;
+  });
+
+  app.post('/setup/delete-existing', async (req, reply) => {
+    if (!guard(req, reply)) return reply;
+    const b = bodyOf(req, reply);
+    if (!b) return reply;
+    if (b.confirm !== SETUP_DELETE_CONFIRMATION) {
+      return err(reply, 400, { error: 'invalid_body', reason: 'confirmation required' });
+    }
+    const adminUrl = parsePgUrl(b.adminUrl);
+    const n = names(b);
+    if (!adminUrl || !n) return err(reply, 400, { error: 'invalid_body' });
+    if (PROTECTED_DATABASES.has(n.database)) {
+      return err(reply, 400, { error: 'invalid_body', reason: 'database name refused' });
+    }
+    const refused = await roleRefusals(adminUrl, n);
+    if (refused.length > 0) {
+      return err(reply, 400, {
+        error: 'invalid_body',
+        reason: `role refused (${refused.join(', ')})`,
+      });
+    }
+    if (!(await isDeletableDatabase(adminUrl, n.database, ctl.opts.configPath))) {
+      return err(reply, 400, {
+        error: 'invalid_body',
+        reason: 'this is not a Kilo database, nothing was deleted',
+      });
+    }
+    if (ctl.applying)
+      return err(reply, 409, { error: 'apply_in_progress', messageKey: 'setup.apply.inProgress' });
+    ctl.applying = true;
+    try {
+      return await deleteExisting(ctl, adminUrl, n);
+    } catch (e) {
+      return err(reply, 500, {
+        error: 'apply_failed',
+        messageKey: 'setup.apply.step.failed',
+        reason: (e as Error).message,
+      });
+    } finally {
+      ctl.applying = false;
+    }
   });
 
   app.post('/setup/apply', async (req, reply) => {

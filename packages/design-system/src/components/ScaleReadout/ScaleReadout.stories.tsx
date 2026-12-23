@@ -55,3 +55,13 @@ export const FromGrams: Story = {
 export const NoAction: Story = {
   args: { product: 'Lentilles vertes', weight: '0,742', pricePerKg: 6_300_000, total: 4_670_000 },
 };
+export const ManualEntryButton: Story = {
+  args: {
+    product: 'Lentilles vertes',
+    grams: 742,
+    pricePerKg: 6_300_000,
+    total: 4_675_000,
+    onAdd: () => undefined,
+    onManualEntry: () => undefined,
+  },
+};

@@ -1,8 +1,10 @@
+import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
-import { configPath, readConfig, resolveDatabaseSettings } from './config.js';
+import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import {
   buildStatus,
+  hasResetConfigFlag,
   hasStdinStopChannel,
   isLauncherMode,
   LauncherReporter,
@@ -13,6 +15,7 @@ import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import { setupModeBanner } from './setup-banner.js';
+import { findStoreDir, storeDirCandidates, storeUrlLines } from './static-store.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
 import { ensureSoftwareVersion } from './version.js';
@@ -26,6 +29,14 @@ const reporter = new LauncherReporter();
 try {
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
+  if (hasResetConfigFlag(process.argv.slice(2))) {
+    // K-PLT-124: the database or its account is gone; archive (rename, never delete) the config
+    // so the server starts in setup mode and the installer can run again.
+    const archived = await archiveConfig(cfgPath);
+    console.log(
+      archived ? `config archived: ${archived}` : 'config reset requested: no config file found',
+    );
+  }
   const fileConfig = await readConfig(cfgPath);
   const { appUrl: url, ownerUrl: migrationUrlSetting } = resolveDatabaseSettings(
     process.env,
@@ -80,6 +91,7 @@ try {
     ...(process.env.KILO_ADMIN_TOKEN ? { envAdminToken: process.env.KILO_ADMIN_TOKEN } : {}),
   });
 
+  const storeAvailable = (): boolean => findStoreDir(storeDirCandidates(undefined)) !== undefined;
   const app = buildApp({
     repository,
     setup,
@@ -119,7 +131,21 @@ try {
   } else if (!url && setup.token) {
     // One-time setup token: printed to the console only, never stored.
     const addresses = localAddresses();
-    for (const line of setupModeBanner({ port, token: setup.token, addresses })) console.log(line);
+    for (const line of setupModeBanner({
+      port,
+      token: setup.token,
+      addresses,
+      storeAvailable: storeAvailable(),
+    }))
+      console.log(line);
+  } else if (!launcher) {
+    // M8: where the store's customers open the online store, on the store network.
+    for (const line of storeUrlLines({
+      port,
+      lanAddresses: localAddresses().filter((a) => isLanHost(a)),
+      available: storeAvailable(),
+    }))
+      console.log(line);
   }
 } catch (err) {
   if (!launcher) throw err;

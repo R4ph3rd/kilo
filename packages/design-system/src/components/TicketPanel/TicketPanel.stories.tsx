@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState, type ComponentProps } from 'react';
-import { Button } from '../Button/Button';
 import { TicketPanel } from './TicketPanel';
 
 const meta = {
@@ -47,45 +46,62 @@ export const WithCancelledAndBulkLines: Story = {
     ],
   },
 };
-export const WithLineSelection: Story = {
-  args: { number: '0152' },
-  render: (args) => <SelectionDemo {...args} />,
-};
+const names = [
+  'Lentilles vertes',
+  'Tomates cœur de bœuf',
+  'Savon d’Alep',
+  'Abricots',
+  'Riz basmati',
+  'Œufs x6',
+];
+const longLines = Array.from({ length: 30 }, (_, i) => ({
+  id: `l${i}`,
+  name: `${names[i % names.length]}`,
+  compact: true,
+  quantity: i % 2 ? '×2' : '0,742 kg',
+  total: 1_000_000 + i * 150_000,
+}));
 
-function SelectionDemo(args: ComponentProps<typeof TicketPanel>) {
-  const [sel, setSel] = useState<string | undefined>('l2');
-  const actions = (
-    <>
-      <Button variant="secondary" icon="percent">
-        Remise ligne
-      </Button>
-      <Button variant="secondary" icon="trash">
-        Annuler la ligne
-      </Button>
-    </>
-  );
+function Swipe(args: ComponentProps<typeof TicketPanel>) {
+  const [lines, setLines] = useState(args.lines ?? []);
   return (
     <TicketPanel
       {...args}
-      selectedLineId={sel}
-      onSelectLine={(id) => setSel((cur) => (cur === id ? undefined : id))}
-      lines={[
-        {
-          id: 'l1',
-          name: 'Lentilles vertes',
-          detail: '0,742 kg × 6,30 €/kg',
-          total: 4_670_000,
-          actions,
-        },
-        {
-          id: 'l2',
-          name: 'Tomates cœur de bœuf',
-          detail: '1,215 kg × 3,95 €/kg',
-          total: 4_800_000,
-          actions,
-        },
-        { id: 'l3', name: 'Savon d’Alep', detail: '2 × 4,90 €', total: 9_800_000, actions },
-      ]}
+      lines={lines}
+      onRemove={(_, id) => setLines((ls) => ls.filter((l) => l.id !== id))}
+      onDiscountLine={() => {}}
     />
   );
 }
+/** Swipe a line to the left (touch or mouse): Remise and Supprimer pop out as round bubbles. */
+export const TicketSwipe: Story = {
+  name: 'POS/Ticket swipe',
+  args: { ...WithLines.args, number: '0153' },
+  render: (args) => <Swipe {...args} />,
+};
+const frame = (w: number, h: number) => ({
+  height: `${h}px`,
+  width: `${w}px`,
+  display: 'flex',
+  justifyContent: 'flex-end',
+});
+/** 30 lines at 1280 x 800: the lines scroll, the total and the actions stay visible. */
+export const LongTicket1280x800: Story = {
+  args: { number: '0154', lines: longLines },
+  parameters: { layout: 'fullscreen' },
+  render: (args) => (
+    <div style={frame(1280, 800)}>
+      <Swipe {...args} />
+    </div>
+  ),
+};
+/** Same at the tablet size 1024 x 768. */
+export const LongTicket1024x768: Story = {
+  args: { number: '0155', lines: longLines },
+  parameters: { layout: 'fullscreen' },
+  render: (args) => (
+    <div style={frame(1024, 768)}>
+      <Swipe {...args} />
+    </div>
+  ),
+};

@@ -7,9 +7,9 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-A1** Import UI only from `@kilo/design-system` (and `@kilo/design-system/styles.css` once, in the app entry). No deep imports into `packages/design-system/src`.
 - **R-A2** No hex, `rgb()`, `hsl()` or named colours in app code. Colours come from tokens (`var(--ink)`) or from component props.
 - **R-A3** No `px`, `rem` or `em` literals in app code, in TS, JSX, inline styles or CSS. Sizes, gaps and radii come from tokens.
-- **R-A4** No raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>` or `<dialog>` in app code. Use `Button`, `IconButton`, `TextField`, `SearchField`, `Select`, `Checkbox`, `Toggle`, `Numpad`, `DataTable`, `Dialog`. (The ESLint rule currently flags only raw `<button>`, `<input>` and `<select>` elements. It does not yet catch `<textarea>`, `<table>` or `<dialog>`, nor rem/em values, named colours or px built by string concatenation: those are caught in review and in the compliance audit.)
+- **R-A4** No raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>` or `<dialog>` in app code. Use `Button`, `IconButton`, `TextField`, `TextArea` (multi-line, counter), `FileField` (file picker, never `type="file"` on a `TextField`), `DateTimeField`, `SearchField`, `Select`, `Checkbox`, `Toggle`, `Numpad`, `DataTable`, `Dialog`. (The ESLint rule currently flags only raw `<button>`, `<input>` and `<select>` elements. It does not yet catch `<textarea>`, `<table>` or `<dialog>`, nor rem/em values, named colours or px built by string concatenation: those are caught in review and in the compliance audit.)
 - **R-A5** No local copy or reimplementation of an indexed component. A missing piece is a component request to design-system-agent (format in `docs/modules/design-system.md`).
-- **R-A6** The only layout helpers allowed in app code are the primitives `Stack`, `Inline`, `Grid`, `Panel`, `PageLayout`, and CSS custom properties of tokens (`var(--space-*)`, `var(--size-*)`, `var(--radius-*)`). No other CSS value.
+- **R-A6** The only layout helpers allowed in app code are the primitives `Stack`, `Inline`, `Grid`, `Panel`, `PageLayout`, `Container`, `Show`, and CSS custom properties of tokens (`var(--space-*)`, `var(--size-*)`, `var(--radius-*)`). No other CSS value.
 - **R-A7** Format every amount with `eur()`. Never `toFixed`, `toLocaleString` or string concatenation with `€` in app code.
 - **R-A8** Interface copy goes through i18n keys (fr-FR default). Components receive already translated strings; they do not translate.
 - **R-A9** Theme is switched only by `data-theme="light|dark"` on an ancestor. App code never branches on theme to choose colours.
@@ -58,10 +58,12 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 ## G. Motion, focus, states
 
 - **R-G1** Press scales to 0.97 in 80ms. Reduced motion removes every transition (`prefers-reduced-motion`).
+- **R-G1b** A tab-like control (`SegmentedControl`, `CategoryTabs`) moves its active pill to the new tab with a short spring bounce (`--kl-spring`, `--kl-slide-ms`). It does not animate on first paint, follows resizes, and is static under reduced motion.
 - **R-G2** Focus ring is 3px solid `focus`, never removed.
 - **R-G3** Disabled controls use `surface-sunken` with `ink-muted`.
 - **R-G4** State vocabulary is fixed: default, hover, pressed, focus, disabled, selected, error. Domain states: stock `ok|low|out`, sync `synced|syncing|offline`, scale `stable|settling`, expiry neutral, `J-n`, `Dépassée`, print `pending|printed|error`.
 - **R-G5** The dynamic product grid never reorders while a ticket is open. Out-of-stock tiles never take a top dynamic slot and stay tappable behind a `Dialog` confirmation.
+- **R-G6** A row action that is secondary (line discount, line removal) hides behind a sideways swipe with a keyboard path (ArrowLeft, Escape) and never as a selected state or a trash icon on every row. Tap feedback on a tile is a transient flash (about 250 ms), never a stroke that stays. Reduced motion keeps the function and drops the stretch and bounce.
 
 ## H. Iconography
 
@@ -80,6 +82,21 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 
 - **R-N1** A success (or error) confirmation of a user action uses `ActionFeedback` placed next to or under the control that triggered it, and disappears by itself (about 2,5 s). The global `Toast` is for system events only (sync, print queue, background results), never for « enregistré » after a click.
 - **R-N2** A line count is written with its French singular: « 0 ligne », « 1 ligne », « N lignes ». Apps that format counts themselves follow the same rule.
+
+## S. Storefront (customer shop, `apps/store`, K-DSY-024)
+
+The shop is read on phones (from 360 px) and desktops, by customers, not by staff under queue pressure. Rules A (app code), D (colour), E (type), F (shape), G (states), H (icons), I (numbers) and N (feedback) still apply. Details and examples: `STOREFRONT.md`.
+
+- **R-S1** Responsive layout is done with the design system only: `Container` for the page column, `Grid min="size-card-w"` or `min="size-offer-w"` for fluid grids, `Show above|below="md"` to swap blocks, and components that adapt by themselves. App code writes no media query, no container query and no px (R-A3). Breakpoints are tokens `bp-sm` 480, `bp-md` 768, `bp-lg` 1024, `bp-xl` 1280.
+- **R-S2** Nothing scrolls horizontally at 360 px except `CategoryNav` chips. Touch targets stay at least `size-touch` (48px) on every viewport.
+- **R-S3** Prices are TTC, shown with `PriceTag` or `eur()` (R-A7): « 6,30 €/kg », « 1,25 €/pièce ». A weighed (vrac) product shows the chosen weight, an estimated total with « ≈ » and the note « Prix au poids réel ». A promo shows the new price, the struck original and « −X % » (rounded down). Never a float (R-I4).
+- **R-S4** Availability uses the three words « En stock », « Bientôt épuisé », « Épuisé » with an icon, never a quantity and never colour alone (R-P3). An « Épuisé » product stays visible, dimmed, with a disabled button.
+- **R-S5** Pictures go through `ProductImage`: `alt` is the product name, lazy loading except on the first screen, no layout shift, no picture and no illustration when there is no image or it fails: a calm tinted placeholder (optional category label in small caps) that keeps the grid aligned. No text is baked into a photo, and the text of a banner never sits on a photo (it sits on a tone ground beside or below it).
+- **R-S6** Promo and offer highlight use `blush` (R-D4). `leaf` stays for « En stock » and validation (R-D3). `citrus` and `amber` keep their stock and expiry meaning (R-D5). Category tints (`ProductImage`) use the `*-soft` tokens only.
+- **R-S7** One primary action per view (R-P1) with one exception: the add button of each product card is `primary`, because a catalogue page is a list of equal choices. The cart drawer then has one primary action, the `CartSummary` button, and the header cart button is `primary` only while the cart is closed.
+- **R-S8** A carousel never starts on its own unless the app sets `autoplayMs` of at least 5000, never moves under `prefers-reduced-motion`, pauses on hover and focus, and always offers arrows and dots with accessible names. A single banner has no controls.
+- **R-S9** Cut-outs first (K-DSY-031): produce (fruit, vegetables, herbs) is shown as a simple transparent cut-out through `ProductImage fit="contain"` (inner padding, soft category tint, CSS ground shadow, never cropped). Specific products (épicerie, vrac, boissons, crèmerie) have no image: no picture, no illustration, the tinted text placeholder. The same applies to aisle tiles (`CategoryTile`, human rule 2026-12-23): without a produce cut-out they show the tint and label only. `CategoryIllustration` is not a product or aisle fallback; it stays only for `cover` hero slides.
+- **R-S10** The landing page opens with ONE `BrandHero` (full-bleed, outside `Container`) followed by a `TickerBand`. Its call to action is the single primary action of the first screen (R-S7 exception stays for product cards). Marquee and floating plates never move under `prefers-reduced-motion`, and the marquee pauses on hover. Hero text sits on the flat `hero` ground, never on a photo (R-S5).
 
 ## J. Maintaining the system (design-system-agent)
 

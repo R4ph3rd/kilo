@@ -9,14 +9,23 @@ import {
   TopBar,
   type IconName,
 } from '@kilo/design-system';
-import type { DraftStore, EventStore, ProductLookup, SyncFetch, SyncTransport } from '@kilo/db';
+import type {
+  DraftStore,
+  EventStore,
+  ProductLookup,
+  RecoverableTicket,
+  SyncFetch,
+  SyncTransport,
+} from '@kilo/db';
 import type { User } from '@kilo/core';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from './i18n';
 import type { MessageKey } from './i18n/fr';
 import type { IdentityStore } from './app/identity';
 import { navigate, ROUTES, useRoute, type Route } from './app/router';
-import { RecoveryContext } from './app/recovery';
+import { RecoveredLinesContext, RecoveryContext, type RecoveredLines } from './app/recovery';
+import { errorMessage } from './lib/errors';
+import { RecoverBanner } from './features/pos/RecoverBanner';
 import { PrintProvider, usePrint } from './app/print';
 import { ASIDE_ID } from './app/aside';
 import type { Devices } from './app/services';
@@ -112,15 +121,30 @@ function Shell() {
   // Once after sign-in: an open ticket left by a crash or a reload is recorded as abandoned.
   // The sections wait for it (a local read, never the network) so it cannot meet a new ticket.
   const [recovered, setRecovered] = useState(false);
-  const [recoveredNotice, setRecoveredNotice] = useState(false);
+  const [recoverable, setRecoverable] = useState<RecoverableTicket | null>(null);
+  const [recoverError, setRecoverError] = useState<string | null>(null);
+  const [recoverBusy, setRecoverBusy] = useState(false);
+  const [recoveredLines, setRecoveredLines] = useState<RecoveredLines | null>(null);
+  const forgetRecovered = useCallback(
+    (recoveredFrom: string | undefined) => {
+      setRecoveredLines((r) => (r && r.recoveredFrom === recoveredFrom ? null : r));
+    },
+    [setRecoveredLines],
+  );
+  const recoveredState = useMemo(
+    () => ({ recovered: recoveredLines, forget: forgetRecovered }),
+    [recoveredLines, forgetRecovered],
+  );
+  // Bumped after a recovery so the till remounts and reads the ticket now in the open slot.
+  const [reopenKey, setReopenKey] = useState(0);
   const recovering = useRef(false);
   useEffect(() => {
     if (!kilo || recovering.current) return;
     recovering.current = true;
     kilo
       .recoverOpenTicket(drafts)
-      .then((e) => {
-        if (e) setRecoveredNotice(true);
+      .then(async (e) => {
+        if (e) setRecoverable(await kilo.queries.recoverableAbandonedTicket());
       })
       .catch(() => undefined)
       .finally(() => setRecovered(true));
@@ -133,85 +157,107 @@ function Shell() {
       icon: ICONS[id],
     }),
   );
+  const recover = async () => {
+    if (!kilo || !recoverable) return;
+    setRecoverBusy(true);
+    setRecoverError(null);
+    try {
+      const r = await kilo.recoverAbandonedTicket(recoverable.ticketId, drafts);
+      setRecoveredLines({
+        recoveredFrom: r.recoveredFrom,
+        lineIds: r.draft.lines.map((_, i) => String(i)),
+      });
+      setRecoverable(null);
+      setReopenKey((n) => n + 1);
+      navigate('sale');
+    } catch (e) {
+      setRecoverError(errorMessage(e));
+    } finally {
+      setRecoverBusy(false);
+    }
+  };
   if (ticket) return <TicketPrintView />;
   const ready = recovered || !kilo;
   // A print view replaces the whole shell so the paper carries only the document.
   if (printing) return <Section route={route} />;
   return (
     <RecoveryContext.Provider value={ready}>
-      <PageLayout
-        nav={
-          <SideNav
-            items={items}
-            active={route}
-            badges={pendingPrices ? { prices: pendingPrices } : undefined}
-            onSelect={(id) => navigate(id as Route)}
-          />
-        }
-        aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
-        top={
-          <TopBar
-            title={t(`nav.${route}` as MessageKey)}
-            store={t('app.store')}
-            user={session.user?.name}
-            sync={sync.state}
-            pending={sync.pending}
-          >
-            {trialStore && (
-              <Badge tone="amber" icon="info" data-testid="trial-badge">
-                {t('trial.badge')}
-              </Badge>
-            )}
-            <Button
-              variant="ghost"
-              icon="log-out"
-              onClick={() => {
-                // A mobile device holds no PIN session: logging out also drops its device token.
-                if (mobile) unpair();
-                session.signOut();
-              }}
-            >
-              {t('auth.logout')}
-            </Button>
-          </TopBar>
-        }
-      >
-        <Stack gap={4}>
-          <StorageError />
-          {setup &&
-            setup.missing.length > 0 &&
-            route !== 'settings' &&
-            !(route === 'sale' && !setup.complete) &&
-            role !== undefined &&
-            canOpen(role, 'settings') && (
-              <Banner
-                tone="warning"
-                title={t('setup.banner.title')}
-                action={
-                  <Button variant="secondary" onClick={() => navigate('settings')}>
-                    {t('setup.banner.action')}
-                  </Button>
-                }
-              >
-                {t('setup.banner.body')}
-              </Banner>
-            )}
-          {recoveredNotice && (
-            <Banner
-              tone="info"
-              title={t('pos.open.recovered')}
-              action={
-                <Button variant="secondary" onClick={() => setRecoveredNotice(false)}>
-                  {t('common.ok')}
-                </Button>
-              }
+      <RecoveredLinesContext.Provider value={recoveredState}>
+        <PageLayout
+          nav={
+            <SideNav
+              items={items}
+              active={route}
+              badges={pendingPrices ? { prices: pendingPrices } : undefined}
+              onSelect={(id) => navigate(id as Route)}
             />
-          )}
-          <ErrorBoundary key={route} onError={(k, d) => void reportError(k, d)}>
-            <Section route={route} />
-          </ErrorBoundary>
-        </Stack>
-      </PageLayout>
+          }
+          aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
+          top={
+            <TopBar
+              title={t(`nav.${route}` as MessageKey)}
+              store={t('app.store')}
+              user={session.user?.name}
+              sync={sync.state}
+              pending={sync.pending}
+            >
+              {trialStore && (
+                <Badge tone="amber" icon="info" data-testid="trial-badge">
+                  {t('trial.badge')}
+                </Badge>
+              )}
+              <Button
+                variant="ghost"
+                icon="log-out"
+                onClick={() => {
+                  // A mobile device holds no PIN session: logging out also drops its device token.
+                  if (mobile) unpair();
+                  session.signOut();
+                }}
+              >
+                {t('auth.logout')}
+              </Button>
+            </TopBar>
+          }
+        >
+          <Stack gap={4}>
+            <StorageError />
+            {setup &&
+              setup.missing.length > 0 &&
+              route !== 'settings' &&
+              !(route === 'sale' && !setup.complete) &&
+              role !== undefined &&
+              canOpen(role, 'settings') && (
+                <Banner
+                  tone="warning"
+                  title={t('setup.banner.title')}
+                  action={
+                    <Button variant="secondary" onClick={() => navigate('settings')}>
+                      {t('setup.banner.action')}
+                    </Button>
+                  }
+                >
+                  {t('setup.banner.body')}
+                </Banner>
+              )}
+            {recoverable && (
+              <RecoverBanner
+                ticket={recoverable}
+                error={recoverError}
+                busy={recoverBusy}
+                onRecover={() => void recover()}
+                onDismiss={() => {
+                  setRecoverable(null);
+                  setRecoverError(null);
+                }}
+              />
+            )}
+            <ErrorBoundary key={`${route}-${reopenKey}`} onError={(k, d) => void reportError(k, d)}>
+              <Section route={route} />
+            </ErrorBoundary>
+          </Stack>
+        </PageLayout>
+      </RecoveredLinesContext.Provider>
     </RecoveryContext.Provider>
   );
 }

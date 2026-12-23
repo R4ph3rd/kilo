@@ -12,6 +12,7 @@ export interface BinCardLabels {
   refill: string;
   unitKg: string;
   unitPiece: string;
+  empty: string;
 }
 
 const DEFAULT_LABELS: BinCardLabels = {
@@ -23,18 +24,22 @@ const DEFAULT_LABELS: BinCardLabels = {
   refill: 'Remplir',
   unitKg: 'kg',
   unitPiece: 'pièce',
+  empty: 'Bac vide',
 };
 
 export interface BinCardProps extends CommonProps {
   code: string;
-  product: string;
-  lot: string;
-  dlc: string;
-  filledAt: string;
-  /** Remaining quantity in kg. */
-  remaining: number;
-  /** Bin capacity in kg. */
-  capacity: number;
+  product?: string;
+  /** Required unless `empty`. */
+  lot?: string;
+  dlc?: string;
+  filledAt?: string;
+  /** Remaining quantity in kg. Default 0. */
+  remaining?: number;
+  /** Bin capacity in kg. Default 1 (an empty bin has no fill to show). */
+  capacity?: number;
+  /** Bin with no current lot: same card structure as a filled bin (so a grid row stays aligned), no lot line, empty meter, « Bac vide ». `product` is then optional. */
+  empty?: boolean;
   /** Unit of `remaining` and `capacity`. Default kg. */
   unit?: 'kg' | 'pièce';
   /** Partial override of the card copy (already translated). */
@@ -48,8 +53,9 @@ export function BinCard({
   lot,
   dlc,
   filledAt,
-  remaining,
-  capacity,
+  remaining = 0,
+  capacity = 1,
+  empty,
   unit = 'kg',
   labels,
   onRefill,
@@ -58,7 +64,7 @@ export function BinCard({
   'data-testid': testId,
 }: BinCardProps) {
   const l = { ...DEFAULT_LABELS, ...labels };
-  const pct = Math.max(0, Math.min(100, (remaining / capacity) * 100));
+  const pct = empty ? 0 : Math.max(0, Math.min(100, (remaining / capacity) * 100));
   return (
     <article className={cx('kl-card kl-bin', className)} id={id} data-testid={testId}>
       <header>
@@ -66,16 +72,19 @@ export function BinCard({
           <Icon name="qr" />
           {code}
         </span>
-        {pct < 20 && (
+        {!empty && pct < 20 && (
           <Badge tone="amber" icon="alert">
             {l.lowStock}
           </Badge>
         )}
       </header>
-      <b className="heading">{product}</b>
-      <small className="caption">
-        {l.lot} {lot} · {l.dlc} {dlc} · {l.filledAt} {filledAt}
-      </small>
+      <b className="heading kl-bin__name" title={empty ? l.empty : product}>
+        {empty ? l.empty : product}
+      </b>
+      <div className="kl-bin__meta caption">
+        <small>{empty ? '' : `${l.lot} ${lot ?? ''} · ${l.dlc} ${dlc ?? ''}`}</small>
+        <small>{empty ? '' : `${l.filledAt} ${filledAt ?? ''}`}</small>
+      </div>
       <div
         className="kl-meter"
         role="meter"
@@ -88,7 +97,7 @@ export function BinCard({
       </div>
       <div className="kl-bin__foot">
         <span className="body-lg">
-          {String(remaining).replace('.', ',')} / {capacity}{' '}
+          {empty ? '—' : `${String(remaining).replace('.', ',')} / ${capacity}`}{' '}
           {unit === 'kg' ? l.unitKg : l.unitPiece}
         </span>
         <Button variant="secondary" icon="scan" onClick={onRefill}>

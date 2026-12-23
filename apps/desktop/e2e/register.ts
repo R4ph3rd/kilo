@@ -76,6 +76,19 @@ export async function ownEvents(page: Page): Promise<StoredEvent[]> {
 export const ticketLines = (page: Page): Locator =>
   page.getByTestId('ticket-panel').locator('.kl-line');
 
+/**
+ * Keyboard path of the swipe on the ticket line `index`: focus the line group, ArrowLeft, then
+ * press the round « Remise » or « Supprimer » button.
+ */
+export async function swipeAction(page: Page, index: number, action: 'Remise' | 'Supprimer') {
+  const swipe = ticketLines(page)
+    .nth(index)
+    .locator('xpath=ancestor::*[contains(@class,"kl-swipe")]');
+  await swipe.locator('.kl-swipe__fg').focus();
+  await page.keyboard.press('ArrowLeft');
+  await swipe.getByRole('button', { name: new RegExp(`^${action} : `) }).click();
+}
+
 export async function typeKeys(scope: Locator, keys: string) {
   for (const k of keys) await scope.getByRole('button', { name: k, exact: true }).click();
 }
@@ -251,17 +264,10 @@ export async function replayTicket(
       .click();
     await expect(ticketLines(page)).toHaveCount(t.lines.length);
   }
-  for (const i of t.cancelledLineIndexes)
-    await ticketLines(page)
-      .nth(i)
-      .getByRole('button', { name: /^Annuler la ligne/ })
-      .first()
-      .click();
+  for (const i of t.cancelledLineIndexes) await swipeAction(page, i, 'Supprimer');
   for (const [i, line] of t.lines.entries()) {
     if (!line.discount) continue;
-    const row = ticketLines(page).nth(i);
-    await row.locator('.kl-line__select').click();
-    await row.getByRole('button', { name: 'Remise ligne' }).click();
+    await swipeAction(page, i, 'Remise');
     await applyDiscount(page, line.discount);
   }
   if (t.discount) {

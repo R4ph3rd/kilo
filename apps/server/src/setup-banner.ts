@@ -1,4 +1,5 @@
 import { isLanHost } from '@kilo/core';
+import { storeUrlLines } from './static-store.js';
 
 /** Private-range rank: 192.168 and 10 first, then 172.16/12, others, link-local last. */
 function rank(a: string): number {
@@ -14,6 +15,8 @@ export function setupModeBanner(opts: {
   port: number;
   token: string;
   addresses: string[];
+  /** True when the built store is installed: its LAN URL is listed (M8). */
+  storeAvailable?: boolean;
 }): string[] {
   const sorted = opts.addresses
     .map((a, i) => ({ a, i }))
@@ -37,6 +40,13 @@ export function setupModeBanner(opts: {
     lines.push('Other addresses of this computer (https required, plain http is refused):');
     for (const a of other) lines.push(`  ${a} (https requis)`);
   }
+  lines.push(
+    ...storeUrlLines({
+      port: opts.port,
+      lanAddresses: sorted.filter((x) => isLanHost(x.a)).map((x) => x.a),
+      available: opts.storeAvailable === true,
+    }),
+  );
   lines.push(`Setup token (one time, keep it private): ${opts.token}`);
   return lines;
 }

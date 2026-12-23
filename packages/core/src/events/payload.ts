@@ -1,4 +1,10 @@
 import { validateDynamicParams } from '../pos/score.js';
+import {
+  validateBanner,
+  validateOffer,
+  validatePickup,
+  validateProductSettings,
+} from '../storefront/validate.js';
 import { isKiloEventType, TECH_EVENT_KINDS, type KiloEventType } from './types.js';
 
 /**
@@ -169,6 +175,12 @@ const discount = obj({
   label: optional(anyStr),
   bps: optional(nonNegInt),
   amountMicros: int,
+});
+const discountSpec = obj({
+  type: oneOf('percent', 'amount'),
+  label: optional(anyStr),
+  bps: optional(nonNegInt),
+  amountMicros: optional(nonNegInt),
 });
 const sale = obj({
   id: str,
@@ -387,6 +399,16 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     totalMicros: int,
     reason: nullable(anyStr),
     openedAt: optional(str),
+    cancelledLineIndexes: optional(arrayOf(nonNegInt)),
+    lineDiscounts: optional(arrayOf(obj({ lineIndex: nonNegInt, discount: discountSpec }))),
+    ticketDiscount: optional(discountSpec),
+  }),
+  'sale.recovered': obj({
+    abandonedTicketId: str,
+    ticketId: str,
+    deviceId: str,
+    businessDay: str,
+    priceChangedProductIds: arrayOf(str),
   }),
   'cash.drawer_opened': obj({ reason: oneOf('sale', 'manual') }),
   'day.closed': obj({
@@ -496,6 +518,10 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     ),
   }),
   'correction.recorded': obj({ correctsEventId: str, reason: str, note: nullable(anyStr) }),
+  'storefront.product_set': obj({ settings: validateProductSettings }),
+  'storefront.banner_set': obj({ banner: validateBanner }),
+  'storefront.offer_set': obj({ offer: validateOffer }),
+  'storefront.pickup_set': obj({ pickup: validatePickup }),
 };
 
 /** Validate the payload of an event of the given type. Returns the problem, or undefined. */

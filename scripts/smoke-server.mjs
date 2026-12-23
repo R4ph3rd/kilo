@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Starts an unpacked kilo-server-<version>/ folder and checks /health and /setup/status.
+// Starts an unpacked kilo-server-<version>/ folder and checks /health and /setup/status, plus the
+// storefront (K-PLT-120): GET /boutique/ must serve the packaged store (200, html) and, on a fresh
+// server with no store data, GET /v1/public/storefront must answer 404 {"error":"store_not_found"}.
 // Usage: node scripts/smoke-server.mjs <server folder> <expected version>
 // Runs on Linux and Windows. Needs no database: the server answers these routes unconfigured.
 import { spawn } from 'node:child_process';
@@ -71,6 +73,19 @@ async function get(path) {
   throw new Error(`no answer on ${path}`);
 }
 
+function fetchRaw(path) {
+  return new Promise((res, rej) => {
+    httpGet({ host: '127.0.0.1', port, path }, (r) => {
+      let body = '';
+      r.setEncoding('utf8');
+      r.on('data', (c) => (body += c));
+      r.on('end', () =>
+        res({ status: r.statusCode, type: String(r.headers['content-type']), body }),
+      );
+    }).on('error', rej);
+  });
+}
+
 let code = 0;
 try {
   const health = await get('/health');
@@ -78,6 +93,22 @@ try {
   const status = await get('/setup/status');
   if (status.version !== version) {
     throw new Error(`/setup/status version ${status.version}, expected ${version}`);
+  }
+  const shop = await fetchRaw('/boutique/');
+  if (shop.status !== 200 || !shop.type.startsWith('text/html') || !/<html/i.test(shop.body)) {
+    throw new Error(`/boutique/ returned ${shop.status} ${shop.type}, expected 200 text/html`);
+  }
+  const sf = await fetchRaw('/v1/public/storefront');
+  let sfError;
+  try {
+    sfError = JSON.parse(sf.body).error;
+  } catch {
+    sfError = undefined;
+  }
+  if (sf.status !== 404 || sfError !== 'store_not_found') {
+    throw new Error(
+      `/v1/public/storefront returned ${sf.status} ${sf.body}, expected 404 store_not_found`,
+    );
   }
   process.stdout.write(`smoke ok: version ${status.version} on ${process.platform}\n`);
 } catch (e) {

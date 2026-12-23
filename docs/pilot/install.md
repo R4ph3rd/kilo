@@ -17,13 +17,13 @@ reste une installation séparée (étape 1).
    [postgresql.org/download](https://www.postgresql.org/download/). Noter le mot de passe du compte `postgres` choisi
    pendant l'installation : il sert une seule fois, à l'installateur de Kilo.
 2. **Télécharger Kilo Serveur** sur la page des versions, **https://github.com/R4ph3rd/kilo/releases** (ouvrir la version
-   « Kilo 0.0.2 (pilote) ») :
+   « Kilo 0.0.3 (pilote) ») :
 
    | Système | Fichier à télécharger |
    | --- | --- |
-   | Windows | `kilo-serveur-0.0.2-windows-setup.exe` (ou `kilo-serveur-0.0.2-windows.msi`) |
-   | macOS, Apple Silicon (M1 et plus récent) | `kilo-serveur-0.0.2-macos-arm64.dmg` |
-   | macOS, Intel | `kilo-serveur-0.0.2-macos-x64.dmg` |
+   | Windows | `kilo-serveur-0.0.3-windows-setup.exe` (ou `kilo-serveur-0.0.3-windows.msi`) |
+   | macOS, Apple Silicon (M1 et plus récent) | `kilo-serveur-0.0.3-macos-arm64.dmg` |
+   | macOS, Intel | `kilo-serveur-0.0.3-macos-x64.dmg` |
 
    Vérifier l'empreinte du fichier avec `SHA256SUMS`, comme indiqué dans la section « Installation manuelle (avancé) ».
 
@@ -81,23 +81,23 @@ si le magasin le souhaite, pour joindre le serveur depuis l'extérieur.
 ## 2 bis. Télécharger Kilo
 
 Les programmes de chaque version sont publiés sur la page des versions :
-**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.0.2 (pilote) »). Chaque version comprend :
+**https://github.com/R4ph3rd/kilo/releases** (ouvrir la version « Kilo 0.0.3 (pilote) »). Chaque version comprend :
 
 | Fichier | Contenu |
 | --- | --- |
-| `kilo-0.0.2-windows-setup.exe` | Installateur Windows (caisses) |
-| `kilo-0.0.2-windows.msi` | Installateur Windows au format MSI |
-| `kilo-0.0.2-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
-| `kilo-0.0.2-android-debug.apk` | Application Android (APK de débogage) |
-| `kilo-0.0.2-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
-| `kilo-server-0.0.2.tar.gz` ou `kilo-server-0.0.2.zip` | Serveur du magasin, autonome (paragraphe 3) |
+| `kilo-0.0.3-windows-setup.exe` | Installateur Windows (caisses) |
+| `kilo-0.0.3-windows.msi` | Installateur Windows au format MSI |
+| `kilo-0.0.3-web.zip` | Application web, à servir depuis la racine d'un serveur HTTP (voir ci-dessous) |
+| `kilo-0.0.3-android-debug.apk` | Application Android (APK de débogage) |
+| `kilo-0.0.3-ios-simulator.zip` | Application iOS, pour le simulateur Xcode uniquement |
+| `kilo-server-0.0.3.tar.gz` ou `kilo-server-0.0.3.zip` | Serveur du magasin, autonome (paragraphe 3) |
 | `SHA256SUMS` | Empreintes SHA-256 de tous les fichiers ci-dessus |
 
 **Vérifier l'empreinte** de chaque fichier téléchargé avant de l'installer. Sous Windows (invite de commandes), comparer
 le résultat de :
 
 ```text
-certutil -hashfile kilo-0.0.2-windows-setup.exe SHA256
+certutil -hashfile kilo-0.0.3-windows-setup.exe SHA256
 ```
 
 à la ligne du même fichier dans `SHA256SUMS`. Sous Linux ou macOS, placer les fichiers et `SHA256SUMS` dans le même dossier, puis :
@@ -106,8 +106,8 @@ certutil -hashfile kilo-0.0.2-windows-setup.exe SHA256
 # Linux : vérifie les fichiers présents et ignore les absents
 sha256sum -c SHA256SUMS --ignore-missing
 # macOS : vérifie un seul fichier téléchargé (répéter pour chaque fichier téléchargé)
-grep ' kilo-0.0.2-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
-# kilo-0.0.2-windows-setup.exe: OK
+grep ' kilo-0.0.3-windows-setup.exe$' SHA256SUMS | shasum -a 256 -c -
+# kilo-0.0.3-windows-setup.exe: OK
 ```
 
 Sous macOS, ne pas utiliser `shasum -a 256 -c SHA256SUMS` tant que tous les fichiers ne sont pas téléchargés : il
@@ -117,7 +117,7 @@ les versions de macOS ; remplacer le nom de fichier par celui que vous avez tél
 Une ligne « FAILED open or read » signifie que le fichier est absent du dossier. Une ligne « FAILED » sans cette
 mention signifie que le fichier est incomplet ou modifié : le télécharger à nouveau.
 
-Application web : décompresser `kilo-0.0.2-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
+Application web : décompresser `kilo-0.0.3-web.zip`, puis servir le dossier obtenu à la racine d'un serveur HTTP (n'importe
 quel serveur de fichiers statiques, par exemple `npx serve .` ou `python3 -m http.server`). Ne pas ouvrir `index.html` par
 double-clic : l'application ne fonctionne pas depuis `file://`.
 
@@ -130,7 +130,7 @@ Deux solutions :
 - ou la servir derrière HTTPS (reverse proxy, voir le paragraphe 11 « Reverse proxy »), puis ajouter son origine à
   `KILO_ALLOWED_ORIGINS` (paragraphe 10).
 
-Pour les caisses, préférer le programme Windows (`kilo-0.0.2-windows-setup.exe`), qui n'a pas cette contrainte.
+Pour les caisses, préférer le programme Windows (`kilo-0.0.3-windows-setup.exe`), qui n'a pas cette contrainte.
 
 **Décision provisoire (M6-3).** Le paquet web ne contient pas de serveur HTTPS : le HTTPS est assuré par un reverse proxy
 fourni par le magasin ou son prestataire.
@@ -148,9 +148,9 @@ signale :
 serveur. Pour passer à une nouvelle version, télécharger ses fichiers sur la page des versions et les installer
 à la main.
 
-**Serveur.** Le paquet `kilo-server-0.0.2` est autonome :
+**Serveur.** Le paquet `kilo-server-0.0.3` est autonome :
 
-1. Décompresser l'archive. Le dossier `kilo-server-0.0.2` contient tout le nécessaire, dont un `README.txt`.
+1. Décompresser l'archive. Le dossier `kilo-server-0.0.3` contient tout le nécessaire, dont un `README.txt`.
 2. Vérifier que Node.js 22 ou plus récent est installé : `node -v` doit afficher `v22` ou plus.
 3. Lancer le serveur depuis ce dossier : `./start.sh` sous Linux ou macOS, double-clic sur `start.cmd` (ou
    `start.cmd` dans un terminal) sous Windows.
@@ -253,7 +253,7 @@ Vérification rapide, depuis n'importe quelle machine du réseau :
 
 ```bash
 curl http://<adresse du serveur>:3000/setup/status
-# {"configured":false,"version":"0.0.2","setupTokenRequired":true}
+# {"configured":false,"version":"0.0.3","setupTokenRequired":true}
 ```
 
 **Pare-feu Windows.** Si le serveur tourne sous Windows, le premier démarrage affiche une demande du pare-feu pour
@@ -282,6 +282,10 @@ perdre.
 Si le serveur affiche « Redémarrez le serveur pour qu'il utilise PostgreSQL », c'est que la mémoire provisoire
 contenait déjà des données (par exemple une caisse associée avant la fin) : arrêtez le serveur (Ctrl+C) et relancez-le
 avec la même commande. Il lira `kilo-server.json` et se connectera à PostgreSQL.
+
+### Réinstaller : « Repartir de zéro »
+
+Si l'étape « Vérifications » trouve déjà une base ou des comptes Kilo, l'installateur les réutilise par défaut. Le bouton « Repartir de zéro » les **supprime définitivement** : la base de données Kilo, les deux comptes Kilo (propriétaire et application) et le fichier de configuration du serveur. Une fenêtre de confirmation liste ces éléments et le bouton « Supprimer définitivement » ne s'active qu'après avoir tapé `SUPPRIMER`. Les tickets, le stock et l'archive fiscale de cette base sont **perdus définitivement et ne peuvent pas être récupérés** : exportez les archives fiscales (et faites une sauvegarde) avant. Décision provisoire : la durée légale de conservation reste à confirmer. Une installation neuve est ensuite créée. Cette suppression n'existe que dans l'installateur, en mode installation.
 
 ## 7. Pourquoi deux comptes (installation recommandée)
 
@@ -435,7 +439,7 @@ curl http://<serveur>:3000/health
 
 # 2. Il est installé
 curl http://<serveur>:3000/setup/status
-# {"configured":true,"version":"0.0.2","setupTokenRequired":false}
+# {"configured":true,"version":"0.0.3","setupTokenRequired":false}
 
 # 3. La clé du serveur (signature des archives) est publiée
 curl http://<serveur>:3000/v1/server-key
@@ -493,6 +497,41 @@ par un autre magasin est refusé.
 **Décision provisoire (M7-1).** Le QR de configuration n'a pas encore fait l'objet d'une revue de sécurité : la durée
 de validité du code et la portée de la session mobile sont provisoires (`docs/plans/post-mvp-checklist.md`).
 
+## Boutique en ligne
+
+La boutique en ligne montre aux clients les produits publiés par le magasin : prix, promotions, niveau de stock et
+photos. Elle se trouve sur le serveur du magasin, à l'adresse suivante.
+
+**Ouvrir la boutique depuis un autre appareil du magasin (Wi-Fi du magasin).** Sur un téléphone ou un ordinateur
+connecté au même Wi-Fi que le serveur, ouvrir le navigateur et saisir l'adresse indiquée dans « Réglages », avec
+`/boutique/` ajouté à la fin :
+
+```text
+http://<adresse du serveur>:<port>/boutique/
+```
+
+Par exemple `http://192.168.1.20:3000/boutique/`. L'adresse du serveur et le port sont les mêmes que dans Réglages.
+
+**Publier les produits.** Sur la caisse, ouvrir Gestion › « Boutique en ligne ». Choisir les produits à publier, puis
+compléter leur description et leur photo, si besoin. Ajouter aussi les bandeaux promotionnels, les paniers et les
+offres en pourcentage, et les informations de retrait. Les produits non publiés n'apparaissent pas dans la boutique.
+Les offres en pourcentage ne s'affichent que dans la boutique : elles ne sont pas appliquées à la caisse
+(**Décision provisoire**).
+
+**Photos.** Seuls les postes manager peuvent envoyer des photos. Les photos sont redimensionnées automatiquement lors
+de l'envoi ; il n'est pas nécessaire de les retoucher.
+
+**Réseau du magasin uniquement, pour l'instant.** La boutique n'est accessible que depuis le réseau du magasin. La
+publication sur Internet viendra dans une prochaine version.
+
+**Héberger le site ailleurs (facultatif).** Le paquet `kilo-0.0.3-web.zip` peut aussi être mis en ligne sur un autre
+site que le serveur du magasin. Dans ce cas :
+
+1. Dans le dossier du site, ouvrir le fichier `config.json` et régler `apiBaseUrl` sur l'adresse du serveur du magasin
+   (par exemple `https://serveur.exemple.fr`).
+2. Sur le serveur, ajouter l'adresse du site (son origine, par exemple `https://boutique.exemple.fr`) à la variable
+   `KILO_STOREFRONT_ORIGINS`, puis redémarrer le serveur. Voir le paragraphe 10 pour la façon de régler les variables.
+
 ## 15. Problèmes courants à l'installation
 
 | Symptôme | Cause probable | Action |
@@ -504,3 +543,6 @@ de validité du code et la portée de la session mobile sont provisoires (`docs/
 | Échec « ne peut pas créer de comptes » | Compte administrateur non superutilisateur | Utiliser `postgres` |
 | Échec « port déjà utilisé » | Autre programme sur le port | Arrêter ce programme ou changer `PORT` |
 | Installation arrêtée sur une étape | Voir la ligne en échec | « Réessayer » : les étapes faites ne sont pas refaites, rien n'est supprimé |
+| Kilo Serveur affiche « PostgreSQL est introuvable » | PostgreSQL est arrêté ou pas installé | Démarrer le service PostgreSQL (ou l'installer), puis redémarrer le serveur |
+| Kilo Serveur affiche « La base de données Kilo est introuvable » | PostgreSQL fonctionne, mais la base Kilo a été supprimée | Cliquer sur « Réinstaller » puis confirmer : vos réglages actuels sont archivés (fichier `kilo-server.json.archive-AAAAMMJJ_HHMM`, rien n'est supprimé), le serveur redémarre en mode installation. Relancer ensuite « Installer le serveur » depuis l'app Kilo. Pour repartir de zéro et supprimer la base et les comptes existants : « Repartir de zéro » à l'étape « Vérifications » (taper `SUPPRIMER`; tickets, stock et archive fiscale perdus définitivement) |
+| Kilo Serveur affiche « PostgreSQL refuse le compte Kilo » | Le compte Kilo a été supprimé dans PostgreSQL ou son mot de passe a changé | Même action : « Réinstaller », puis refaire l'installation guidée (elle recrée les comptes) |

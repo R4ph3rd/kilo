@@ -201,3 +201,40 @@ Format: `docs/plans/m2-checkout/briefs/VECTORS.md`. Reference engine: `src/kilo_
 ### Sales day assumptions (synthetic)
 
 2026-11-17 (Tuesday, UTC+1), one device, opening float 150 EUR, 276 tickets between 08:30 and 19:30 local with morning and evening peaks, 24 products (7 bulk, 6 produce by weight, 2 weighed labels, 9 by piece or price label), 1 bulk bin (lentils, fill A at 07:45, fill B at 14:10, backroom lot C earlier DDM and never drawn), one price change (tomatoes at 14:00, two frozen snapshots), 7 held-then-resumed tickets, about 8 percent with a cancelled line, 7 percent with a ticket discount, 3 zero-total tickets, payment mix about 48 percent card, 30 percent cash, 10 percent split, a few cheques, 11 refunds (cash and card, partial quantities, a discounted ticket). Lot quantities are derived from the day's consumption (about 1.35x, first lot smaller so FEFO crosses lots). Sizes: 276 tickets, 558 lines, one day: it tests rules, not volume.
+
+## Storefront (K-ANA-010)
+
+Both pilot datasets carry an additive top-level `storefront` object (last key; `schema_version` stays 1, every other key is byte-identical to before). It uses its own RNG (`storefront-<kind>-<seed>`), so the same seed gives the same bytes. Code: `src/kilo_analytics/storefront.py`, called by `pilot.build`. Schema: `storefront` entry of `fixtures/pilot_schema.json` (optional property). Test: `test_storefront_content` in `tests/test_pilot.py`. The loader maps these plain fields to the K-PLT-116 events; the dataset does not name events.
+
+| Field | Content |
+| --- | --- |
+| `products[]` | One entry per product: `product` (ref), `online` (bool), `description` (French, 1 or 2 sentences, `null` when offline), `featured` (bool, only online products). |
+| `category_illustrations` | Category name to illustration key. Keys: `fruits`, `legumes`, `vrac-sucre`, `vrac-sale`, `epicerie`, `boissons`, `cremerie`, `hygiene-maison`, `autre`. Every category of the dataset is mapped. No image anywhere in the dataset. |
+| `banners[]` | 3 per store: `ref`, `title`, `subtitle`, `cta_label`, `target` (`{type: "category", category}` or `{type: "offer", ref}`), `illustration_key`, `start_offset_days`, `end_offset_days`. |
+| `offers[]` | `ref`, `type`, `title`, `description`, `illustration_key`, `start_offset_days`, `end_offset_days`. `basket`: `items` (`{product, quantity}`, grams for kg products, milli-units for piece products), `price_ttc_micros` (10 % under the sum at current prices, rounded up to the store step), `reference_total_ttc_micros`. `percent`: `discount_bps`, `scope` (`{type: "category", categories}`). |
+| `pickup` | `store_name`, `address`, `phone` (fictional), `opening_hours` (same format as `store.opening_hours`), `slot_minutes` 30, `min_prep_minutes` 120, `max_days_ahead` 3, `instructions`. |
+
+Offsets are days relative to the load day (offset 0 = day the dataset is loaded), like the rest of the dataset: `start_offset_days: 0, end_offset_days: 6` means valid for the 7 days starting on the load day. A banner or offer is active on load day D when `start <= D_offset <= end`.
+
+Sizes: bulk 300 products, 210 online (70 %), 8 featured, 2 baskets plus 2 percent offers (-20 % on dried fruit and sweets, -10 % on household bulk), banners "Nouveau : épices en vrac", "-20 % sur le vrac du petit-déjeuner", "Panier anti-gaspi du jour". Greengrocer 120 products, 84 online, 8 featured, 2 baskets plus 1 percent offer (-15 % on citrus), banners "Arrivage de clémentines de Corse", "Le panier de la semaine", "Panier anti-gaspi du jour".
+
+Assumptions and limits (synthetic, not evidence about real shops):
+- Descriptions come from 3 original templates per illustration key (name-agnostic wording, so grammar holds for any product name). They read repetitive across a catalogue; fine for a trial.
+- The online subset is random (exact 70 %), not tied to popularity or stock. Basket items are drawn from online products only.
+- Basket prices use the initial price list (offset -28). A later price rise (about 6 % of products) is not reflected in `price_ttc_micros`; the loader may recompute from `items` if it prefers.
+- "Panier anti-gaspi du jour" is a banner only (no dedicated offer): it points to an existing basket, since the brief asks for 3 to 4 offers. Open point for the product owner.
+- Percent offers are not checked against the floor margin (20 %): at -20 % on a 30 % target margin the real margin drops to roughly 12 % (HT), below the floor. Whether offers may go under the floor is a rule to decide (flag for the post-MVP checklist).
+- The pickup phone number, address and hours are fictional (hours copy the store opening hours).
+- Online ordering does not exist in this version (D2, D11): no storefront string says an order is sent, prepared or held for pickup. `pickup.instructions` is store-visit wording with the store address; the field names and the slot values are unchanged. `tests/test_pilot.py` rejects « commande », « retir », « préparé » and « mise de côté » in every storefront string.
+
+## Images fruits et légumes (K-ANA-012)
+
+`fixtures/product-photos/` holds 53 simple illustrations of fresh fruit, vegetables and herbs (one per produce type), each a 600x600 WebP with a real alpha channel on a fully transparent background (no board, no scene, no shadow box, no text), plus a 200x200 thumb in `thumbs/` and `manifest.json` (key, file, thumb, French alt text such as "Pomme rouge, illustration", sha256, size, kind `produce`, generator version `k-ana-012/1.0`). Each file is 60 KB or less (largest about 31 KB, 0.9 MB in total). They are synthetic vector illustrations drawn in SVG (one builder per shape family, light from the top left, subject scaled to 80 % of the square) and rendered by the pre-installed Chromium. They are not photographs and show no real product or brand. Only fresh produce has an image: bulk, grocery, dried fruit, pulses, cereals, dairy, drinks, household and conserves have none.
+
+Regenerate (images, manifest, contact sheet, `photo` field of both pilot datasets):
+
+    cd analytics && uv run python -m kilo_analytics.photos.build
+
+Options: `--keys a,b` re-renders some keys, `--no-datasets` skips rewriting the pilot files. The contact sheet goes to `out/k-ana-012/contact-sheet.png` (git-ignored, checkerboard and light green tint). Code: `src/kilo_analytics/photos/` (`catalog.py` keys, labels, keyword table, produce categories; `shapes.js` drawings; `render.mjs` Chromium driver that centres and exports). Rendering is deterministic on the same Chromium build; the sha256 may differ on another build.
+
+A `storefront.products[].photo` exists only when the product is in a fresh produce category (fruits, agrumes, fruits_exotiques, legumes, salades_herbes, champignons) and its name matches the keyword table; every other product has no `photo` field. Coverage: bulk 0 products with an image (0 produce products), greengrocer 96 of 96 produce products with a key (53 distinct keys), 0 produce products without key, 0 non-produce products with a photo. Mandarines use the clementine image, Nectarines the peach, Coriandre has its own image, Laitue and Salade batavia the salad. Tests: `tests/test_photos.py`.

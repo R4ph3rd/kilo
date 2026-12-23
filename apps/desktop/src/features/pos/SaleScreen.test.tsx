@@ -16,6 +16,28 @@ beforeEach(async () => {
 const tile = (id: string) => screen.findByTestId(`tile-${id}`);
 const pay = () => screen.getByRole('button', { name: /^Encaisser/ });
 
+/** Keyboard path of the swipe: focus the line group, ArrowLeft, then press the round button. */
+async function swipeAction(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+  action: 'swipeDiscount' | 'swipeRemove',
+) {
+  const line = within(screen.getByTestId('ticket-panel')).getByRole('group', { name });
+  act(() => line.focus());
+  await user.keyboard('{ArrowLeft}');
+  await user.click(screen.getByRole('button', { name: `${t(`pos.line.${action}`)} : ${name}` }));
+}
+
+/**
+ * Clicks « Récupérer le ticket » and returns the panel of the remounted till. The till is keyed to
+ * remount when the banner goes, so a panel grabbed earlier would be detached.
+ */
+async function recoverFromBanner(user: ReturnType<typeof userEvent.setup>, banner: HTMLElement) {
+  await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+  await waitFor(() => expect(banner).not.toBeInTheDocument());
+  return within(await screen.findByTestId('ticket-panel'));
+}
+
 async function sales() {
   return rig.kilo.queries.salesOfDay('2026-01-05');
 }
@@ -97,8 +119,32 @@ describe('Vente', () => {
     weigh(rig, 1250);
     await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
     const sale = within(screen.getByTestId('ticket-panel'));
-    expect(sale.getAllByText(/Tare 0,250/).length).toBeGreaterThan(0);
-    expect(sale.getAllByText(/Net 1,000/).length).toBeGreaterThan(0);
+    expect(sale.getAllByText(/1,000/).length).toBeGreaterThan(0);
+    expect(sale.queryByText(/Tare/)).toBeNull();
+  });
+
+  it('offers kraft and plastic bags next to « Sans contenant » and sends their grams as the tare', async () => {
+    await rig.kilo.saveBagTares({ kraftGrams: 8, plasticGrams: 3 });
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.tomates));
+    const panel = await screen.findByTestId('weigh-panel');
+    const radios = await within(panel).findAllByRole('radio');
+    expect(radios.slice(0, 3).map((r) => r.textContent)).toEqual([
+      expect.stringContaining(t('pos.weigh.noContainer')),
+      expect.stringContaining(t('pos.weigh.bagKraft')),
+      expect.stringContaining(t('pos.weigh.bagPlastic')),
+    ]);
+    await user.click(within(panel).getByRole('radio', { name: /Sac kraft/ }));
+    weigh(rig, 1008);
+    await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const [v] = await sales();
+    expect(v!.sale.lines[0]!.grossGrams).toBe(1008);
+    expect(v!.sale.lines[0]!.tareGrams).toBe(8);
   });
 
   it('bulk mode takes a typed tare', async () => {
@@ -109,9 +155,9 @@ describe('Vente', () => {
     await user.type(within(panel).getByLabelText(t('pos.weigh.typedTare')), '0,412');
     weigh(rig, 1154);
     await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
-    expect(
-      within(screen.getByTestId('ticket-panel')).getAllByText(/Net 0,742/).length,
-    ).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('ticket-panel')).getAllByText(/0,742/).length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('free amount on a category', async () => {
@@ -239,44 +285,41 @@ describe('Vente', () => {
     expect(screen.queryByTestId('weigh-panel')).toBeNull();
   });
 
-  it('cancels a line and keeps it visible', async () => {
+  it('cancels a line from the swipe action and keeps it visible', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    await user.click(
-      within(screen.getByTestId('ticket-panel')).getByRole('button', {
-        name: /Retirer|Supprimer|Annuler/i,
-      }),
-    );
+    await swipeAction(user, 'Lentilles vertes 500 g', 'swipeRemove');
     expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
   });
 
-  it('selecting a line shows its actions; a second touch hides them', async () => {
+  it('has no line selection, no trash icon and no per-line button bar', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    const line = within(screen.getByTestId('ticket-panel')).getByRole('button', {
-      name: /^Lentilles vertes 500 g/,
-    });
-    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
+    const panel = within(screen.getByTestId('ticket-panel'));
+    const line = panel.getByRole('group', { name: 'Lentilles vertes 500 g' });
     await user.click(line);
-    expect(screen.getByRole('button', { name: t('pos.line.discount') })).toBeInTheDocument();
-    await user.click(line);
-    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
-  });
-
-  it('cancels the selected line from its actions and keeps it visible', async () => {
-    const user = userEvent.setup();
-    renderPos(rig, 'sale');
-    await user.click(await tile(rig.seed.lentilles));
-    await user.click(
-      within(screen.getByTestId('ticket-panel')).getByRole('button', {
-        name: /^Lentilles vertes 500 g/,
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: t('pos.line.cancel') }));
-    expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('pos.line.cancel') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
+    expect(line).toHaveAttribute('data-open', 'false');
+    // Closed: the two round buttons are out of the tab order.
+    expect(panel.getByRole('button', { name: /Supprimer : / })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('shows only the product name on the ticket line', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.tomates));
+    const panel = await screen.findByTestId('weigh-panel');
+    weigh(rig, 1250);
+    await user.click(within(panel).getByRole('button', { name: /Ajouter|Valider/ }));
+    const ticket = within(screen.getByTestId('ticket-panel'));
+    expect(ticket.getByText(/^Tomates/)).toBeInTheDocument();
+    expect(ticket.queryByText(/Tare/)).toBeNull();
+    expect(ticket.queryByText(/Origine/)).toBeNull();
+    expect(ticket.queryByText(/×/)).toBeNull();
+    expect(ticket.getAllByText(/1,250/).length).toBeGreaterThan(0);
   });
 
   it('applies a percent discount to the ticket', async () => {
@@ -292,17 +335,11 @@ describe('Vente', () => {
     expect(pay()).toHaveTextContent('2,25');
   });
 
-  it('applies a line discount', async () => {
+  it('applies a line discount from the swipe action', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    // Touch the line, then use its action bar: no scope dialog.
-    await user.click(
-      within(screen.getByTestId('ticket-panel')).getByRole('button', {
-        name: /^Lentilles vertes 500 g/,
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: t('pos.line.discount') }));
+    await swipeAction(user, 'Lentilles vertes 500 g', 'swipeDiscount');
     const dlg = within(screen.getByRole('dialog'));
     await user.click(dlg.getByRole('button', { name: 'Montant' }));
     await user.click(dlg.getByRole('button', { name: '1' }));
@@ -405,6 +442,23 @@ describe('Vente', () => {
       await within(await screen.findByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('pos.pin.edit') })).toBeNull();
+  });
+
+  it('pin edit on then off: tapping a tile adds a line again and leaves no stroke', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const edit = await screen.findByRole('button', { name: t('pos.pin.edit') });
+    await user.click(edit);
+    expect(edit).toHaveAttribute('aria-pressed', 'true');
+    await user.click(edit);
+    expect(edit).toHaveAttribute('aria-pressed', 'false');
+    const lentilles = await tile(rig.seed.lentilles);
+    await user.click(lentilles);
+    expect(
+      await within(screen.getByTestId('ticket-panel')).findByText('Lentilles vertes 500 g'),
+    ).toBeInTheDocument();
+    expect(await screen.findByTestId('pinned-zone')).not.toHaveTextContent('Lentilles');
+    expect(lentilles).not.toHaveClass('is-selected');
   });
 
   it('cash received above the total: records received and change, prints both, Z stays net', async () => {
@@ -572,6 +626,145 @@ describe('Vente', () => {
     await waitFor(async () => expect(await rig.drafts.list()).toHaveLength(0));
     expect(abandonedWhenRemoved).toEqual([1]);
     expect(await rig.store.byType('sale.abandoned')).toHaveLength(1);
+  });
+
+  it('recovers the interrupted ticket from the banner, flagging a changed price', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    expect(within(banner).queryByRole('button', { name: t('common.ok') })).toBeNull();
+    expect(within(banner).getByTestId('provisional-m815')).toBeInTheDocument();
+    const ticket = await recoverFromBanner(user, banner);
+    expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(ticket.getByText(t('pos.line.priceChanged'))).toBeInTheDocument();
+    expect(screen.queryByTestId('recover-banner')).toBeNull();
+    expect(await rig.store.byType('sale.recovered')).toHaveLength(1);
+    expect((await rig.drafts.loadOpen())?.draft.lines).toHaveLength(1);
+  });
+
+  it('flags only the outdated lines of the recovered ticket, and no later ticket', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    const ticket = await recoverFromBanner(user, banner);
+    await ticket.findByText(t('pos.line.priceChanged'));
+    // Same product added again: a new line at the current price, not flagged.
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(() => expect(ticket.getAllByText('Lentilles vertes 500 g')).toHaveLength(2));
+    expect(ticket.getAllByText(t('pos.line.priceChanged'))).toHaveLength(1);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    await user.click(await tile(rig.seed.lentilles));
+    expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(ticket.queryByText(t('pos.line.priceChanged'))).toBeNull();
+  });
+
+  it('drops the marker when the recovered ticket is abandoned', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    const ticket = await recoverFromBanner(user, banner);
+    await ticket.findByText(t('pos.line.priceChanged'));
+    await user.click(screen.getByRole('button', { name: t('pos.abandon') }));
+    await user.click(screen.getByRole('button', { name: t('pos.abandon.confirm') }));
+    await waitFor(() => expect(ticket.queryByText('Lentilles vertes 500 g')).toBeNull());
+    await user.click(await tile(rig.seed.lentilles));
+    expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
+    expect(ticket.queryByText(t('pos.line.priceChanged'))).toBeNull();
+  });
+
+  it('keeps the marker while the recovered ticket is held, then resumed', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    const ticket = await recoverFromBanner(user, banner);
+    await ticket.findByText(t('pos.line.priceChanged'));
+    await user.click(ticket.getByRole('button', { name: 'En attente' }));
+    await waitFor(() => expect(ticket.queryByText('Lentilles vertes 500 g')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: /En attente \(1\)/ }));
+    await user.click(await screen.findByRole('button', { name: /^Reprendre le ticket/ }));
+    expect(await ticket.findByText(t('pos.line.priceChanged'))).toBeInTheDocument();
+  });
+
+  it('brings a ticket abandoned at 3,75 € back at 3,75 €, cancelled line and discounts kept', async () => {
+    const user = userEvent.setup();
+    const line = { kind: 'unit' as const, productId: rig.seed.lentilles };
+    await rig.drafts.saveOpen({
+      lines: [
+        { ...line, quantityMilli: 1000 },
+        { ...line, quantityMilli: 4000, discount: { type: 'percent', bps: 5000 } },
+      ],
+      cancelledLineIndexes: [0],
+      discount: { type: 'percent', bps: 2500 },
+    });
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    expect(banner).toHaveTextContent(/3,75/);
+    const ticket = await recoverFromBanner(user, banner);
+    expect(await ticket.findByText('Annulée')).toBeInTheDocument();
+    expect(ticket.getAllByText('Lentilles vertes 500 g')).toHaveLength(2);
+    expect(pay()).toHaveTextContent(/3,75/);
+    await user.click(pay());
+    await user.click(screen.getByRole('button', { name: /Compte juste/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider le ticket' }));
+    await screen.findByText(/validé/);
+    const all = await sales();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.sale.totalMicros).toBe(3_750_000);
+  });
+
+  it('ignores the interrupted ticket: the banner goes, the till stays empty', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.dismiss') }));
+    expect(screen.queryByTestId('recover-banner')).toBeNull();
+    expect(
+      within(screen.getByTestId('ticket-panel')).queryByText('Lentilles vertes 500 g'),
+    ).toBeNull();
+    expect(await rig.store.byType('sale.recovered')).toHaveLength(0);
+  });
+
+  it('shows a French banner when another ticket is already open', async () => {
+    const user = userEvent.setup();
+    const first = renderPos(rig, 'sale');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    first.unmount();
+    renderPos(rig, 'sale');
+    const banner = await screen.findByTestId('recover-banner');
+    await user.click(await tile(rig.seed.lentilles));
+    await waitFor(async () => expect(await rig.drafts.loadOpen()).not.toBeNull());
+    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    expect(await within(banner).findByRole('alert')).toHaveTextContent(
+      t('error.open_ticket_conflict'),
+    );
   });
 
   it('a completed ticket leaves nothing to recover', async () => {

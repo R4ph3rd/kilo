@@ -69,6 +69,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kilo/store build
       - run: pnpm --filter @kilo/server package
       - name: Archive
         env:
@@ -76,8 +77,11 @@ jobs:
         run: |
           mkdir -p out
           test -d "apps/server/release/kilo-server-$VERSION"
+          test -f "apps/server/release/kilo-server-$VERSION/store/index.html"
           tar -czf "out/kilo-server-$VERSION.tar.gz" -C apps/server/release "kilo-server-$VERSION"
           (cd apps/server/release && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION.zip" "kilo-server-$VERSION")
+          tar -tzf "out/kilo-server-$VERSION.tar.gz" | grep -qx "kilo-server-$VERSION/store/index.html"
+          unzip -l "out/kilo-server-$VERSION.zip" | grep -q "kilo-server-$VERSION/store/index.html"
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
@@ -228,6 +232,7 @@ jobs:
           pick dl/kilo-launcher-macos-arm64 '*.dmg' "kilo-serveur-$VERSION-macos-arm64.dmg"
           pick dl/kilo-launcher-macos-x64 '*.dmg' "kilo-serveur-$VERSION-macos-x64.dmg"
           test -f dl/kilo-web/index.html
+          test -f dl/kilo-web/config.json
           (cd dl/kilo-web && zip -qr "$GITHUB_WORKSPACE/assets/kilo-$VERSION-web.zip" .)
           (cd assets && sha256sum kilo-* > ../SHA256SUMS && mv ../SHA256SUMS .)
           cat assets/SHA256SUMS
@@ -240,6 +245,8 @@ jobs:
           {
             echo
             echo '---'
+            echo
+            echo '- `kilo-'"$VERSION"'-web.zip` : Boutique en ligne (click & collect, à héberger ou servie par le serveur Kilo à /boutique/)'
             echo
             echo 'Versions pilote non signées : avertissement Windows SmartScreen, APK Android de débogage, application iOS pour simulateur uniquement. Vérifiez les empreintes avec `SHA256SUMS`.'
             echo

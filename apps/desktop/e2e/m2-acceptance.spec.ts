@@ -264,9 +264,7 @@ test('M2 (c): add-line p95 under 300 ms, validation under 3 s after the last sca
       true,
     );
     new MutationObserver(() => {
-      const n = document.querySelectorAll(
-        '[data-testid="ticket-panel"] [aria-label^="Annuler la ligne"]',
-      ).length;
+      const n = document.querySelectorAll('[data-testid="ticket-panel"] .kl-line').length;
       if (n > perf.lines) perf.added.push(performance.now() - perf.enter);
       perf.lines = n;
       if (perf.validated === 0 && /Ticket n° \d+ validé/.test(document.body.textContent ?? ''))

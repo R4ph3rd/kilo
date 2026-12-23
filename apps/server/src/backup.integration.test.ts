@@ -148,12 +148,29 @@ async function scenario(opts: {
     createdAt: 1,
   });
 
+  // a storefront image (K-PLT-117): bytes survive the backup as base64
+  const imageBytes = Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 255, 254,
+  ]);
+  const saved = await opts.source.saveImage({
+    id: '11111111-2222-4333-8444-555555555555',
+    sha256: 'ab'.repeat(32),
+    contentType: 'image/png',
+    bytes: imageBytes,
+    width: 3,
+    height: 2,
+    createdAt: 5,
+    createdBy: 'A',
+  });
+  expect(saved.created).toBe(true);
+
   // backup through the text format
   const text = serializeBackup(await opts.snapshot());
   const { manifest, snapshot } = parseBackup(text);
   expect(manifest.counts.events).toBeGreaterThan(30);
   expect(manifest.counts.device_tokens).toBe(2);
   expect(manifest.counts.device_month_archives).toBe(1);
+  expect(manifest.counts.storefront_images).toBe(1);
 
   const target = await opts.makeTarget();
   await target.restore(snapshot);
@@ -169,6 +186,10 @@ async function scenario(opts: {
   expect(await target.repo.findArchive(STORE, '2026-03', 'A')).toEqual(
     await opts.source.findArchive(STORE, '2026-03', 'A'),
   );
+  const image = await target.repo.findImage(saved.id);
+  expect(image?.sha256).toBe('ab'.repeat(32));
+  expect([...image!.bytes]).toEqual([...imageBytes]);
+  expect([image?.contentType, image?.width, image?.height]).toEqual(['image/png', 3, 2]);
   // a second restore is refused, nothing is overwritten
   await expect(target.restore(snapshot)).rejects.toThrow();
 

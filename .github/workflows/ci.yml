@@ -58,6 +58,13 @@ jobs:
       - run: pnpm typecheck
       - name: Server build
         run: pnpm --filter @kilo/server build
+      # The packaged server embeds the built storefront (apps/store/dist -> store/, served at /boutique/).
+      - name: Server package contains the storefront
+        run: |
+          set -euo pipefail
+          pnpm --filter @kilo/store build
+          pnpm --filter @kilo/server package
+          test -f apps/server/release/kilo-server-*/store/index.html
       # Runs the built output under plain Node: a runtime import break (module resolution) fails
       # here. No argument is the usage error, exit code 2.
       - name: Server smoke (built output runs under Node)
@@ -111,10 +118,12 @@ jobs:
         run: |
           command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
           psql --version
+      # Installed once: both suites use the same @playwright/test version and browser cache.
       - name: Install Playwright browser
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
-      # The Playwright webServer builds the full web bundle (incl. storybook) itself.
+      # Desktop e2e then store e2e (`pnpm e2e`). Each Playwright webServer builds its own app
+      # (the desktop one with Storybook, for its shell.spec.ts storybook test).
       - run: pnpm e2e --trace off
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -123,6 +132,14 @@ jobs:
           path: |
             apps/desktop/playwright-report
             apps/desktop/test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-store
+          path: |
+            apps/store/playwright-report
+            apps/store/test-results
           if-no-files-found: ignore
 
   build-web:
@@ -137,11 +154,20 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @kilo/desktop build:web:full
+      # The web artifact is the storefront (click & collect): index.html, config.json and
+      # storybook/ (design-system Storybook, base /storybook/). The desktop build is the Capacitor
+      # and Tauri payload, not this artifact.
+      - run: pnpm --filter @kilo/store build:web:full
+      - name: Check the storefront bundle
+        run: |
+          set -euo pipefail
+          test -f apps/store/dist/index.html
+          test -f apps/store/dist/config.json
+          test -f apps/store/dist/storybook/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: kilo-web
-          path: apps/desktop/dist
+          path: apps/store/dist
           if-no-files-found: error
 
   build-windows:
@@ -187,7 +213,11 @@ jobs:
         with:
           workspaces: apps/server-launcher/src-tauri
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kilo/store build
       - run: pnpm --filter @kilo/server package
+      - name: Check the storefront is in the packaged server
+        shell: bash
+        run: test -f apps/server/release/kilo-server-*/store/index.html
       - name: Prepare resources (bundled Node + server)
         shell: bash
         run: |

@@ -6,11 +6,19 @@ import type {
   SetupStepResult,
 } from '@kilo/core';
 import {
+  RECOMMENDED_APP_ROLE,
+  RECOMMENDED_DATABASE,
+  RECOMMENDED_OWNER_ROLE,
+  SETUP_DELETE_CONFIRMATION,
+} from '@kilo/core';
+import {
+  ActionFeedback,
   AuditCheckRow,
   AuditList,
   Banner,
   Button,
   Checkbox,
+  Dialog,
   Inline,
   Panel,
   ProvisionalNotice,
@@ -117,6 +125,10 @@ export function InstallerScreen({
 
   const [precheck, setPrecheck] = useState<SetupPrecheckResult | null>(null);
   const [warnConfirmed, setWarnConfirmed] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typedWord, setTypedWord] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteFeedback, setDeleteFeedback] = useState('');
 
   const [mode, setMode] = useState<'recommended' | 'custom'>('recommended');
   const [appUrl, setAppUrl] = useState('');
@@ -134,6 +146,9 @@ export function InstallerScreen({
     (): SetupApi => createSetupApi(url, token, fetchFn),
     [url, token, fetchFn],
   );
+  const dbName = RECOMMENDED_DATABASE;
+  const ownerName = RECOMMENDED_OWNER_ROLE;
+  const appName = RECOMMENDED_APP_ROLE;
   const adminUrl = () => buildAdminUrl(host, port, adminUser, adminPassword);
   const index = STEPS.indexOf(step);
 
@@ -177,6 +192,36 @@ export function InstallerScreen({
       setBusy(false);
     }
   }, [api, host, port, adminUser, adminPassword]);
+
+  /** « Repartir de zéro »: deletes what exists (typed confirmation), then checks again. */
+  const runDelete = async () => {
+    if (typedWord !== SETUP_DELETE_CONFIRMATION) return;
+    setConfirmDelete(false);
+    setTypedWord('');
+    setBusy(true);
+    setError(null);
+    setDeleteError(null);
+    try {
+      const r = await api().deleteExisting({
+        adminUrl: adminUrl(),
+        confirm: SETUP_DELETE_CONFIRMATION,
+      });
+      const roles = r.roles.filter((x) => x.deleted).length;
+      const parts = [
+        r.database.deleted ? t('installer.delete.done.database') : '',
+        roles > 0 ? t('installer.delete.done.roles', { n: roles }) : '',
+        r.config.deleted ? t('installer.delete.done.config') : '',
+      ].filter((x) => x !== '');
+      const list = parts.length > 0 ? parts.join(', ') : t('installer.delete.done.nothing');
+      setDeleteFeedback(t('installer.delete.done', { list }));
+      setBusy(false);
+      await runPrecheck();
+    } catch (e) {
+      setDeleteError(errorText(asError(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const loadRecommendedPlan = useCallback(async () => {
     setBusy(true);
@@ -274,6 +319,13 @@ export function InstallerScreen({
     /^\d{1,5}$/.test(port.trim()) &&
     Number(port) >= 1 &&
     Number(port) <= 65535;
+  const existingFound =
+    precheck?.items.some(
+      (i) =>
+        (i.id === 'databaseExists' || i.id === 'ownerRoleExists' || i.id === 'appRoleExists') &&
+        i.details.exists === true &&
+        i.level !== 'fail',
+    ) ?? false;
   const hasWarn = precheck?.items.some((i) => i.level === 'warn') ?? false;
   const checksPass = precheck !== null && precheck.ok && (!hasWarn || warnConfirmed);
 
@@ -430,6 +482,65 @@ export function InstallerScreen({
                 {t('installer.checks.rerun')}
               </Button>
             </Inline>
+            {existingFound && (
+              <Stack gap={2}>
+                <small className="caption">{t('installer.delete.found')}</small>
+                <Inline justify="start">
+                  <Button
+                    variant="secondary"
+                    icon="trash"
+                    disabled={busy}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    {t('installer.delete.button')}
+                  </Button>
+                </Inline>
+              </Stack>
+            )}
+            <ActionFeedback message={deleteFeedback} onDismiss={() => setDeleteFeedback('')} />
+            {deleteError && <Banner tone="danger" title={deleteError} />}
+            {confirmDelete && (
+              <Dialog
+                title={t('installer.delete.confirmTitle')}
+                confirmLabel={t('installer.delete.confirm')}
+                cancelLabel={t('installer.delete.cancel')}
+                danger
+                dismissOnScrim={false}
+                confirmDisabled={typedWord !== SETUP_DELETE_CONFIRMATION}
+                onConfirm={() => void runDelete()}
+                onCancel={() => {
+                  setConfirmDelete(false);
+                  setTypedWord('');
+                }}
+              >
+                <Stack gap={2}>
+                  <small className="caption">{t('installer.delete.explain')}</small>
+                  <Stack gap={1}>
+                    <small className="caption">
+                      {t('installer.delete.target.database', { name: dbName })}
+                    </small>
+                    <small className="caption">
+                      {t('installer.delete.target.roles', { owner: ownerName, app: appName })}
+                    </small>
+                    <small className="caption">{t('installer.delete.target.config')}</small>
+                  </Stack>
+                  <Banner tone="danger" title={t('installer.delete.warning')} />
+                  <small className="caption">{t('installer.delete.recommend')}</small>
+                  <ProvisionalNotice
+                    title={t('installer.provisional.title')}
+                    tag={t('installer.provisional.tag')}
+                  >
+                    {t('installer.delete.provisional')}
+                  </ProvisionalNotice>
+                  <TextField
+                    label={t('installer.delete.typeLabel', { word: SETUP_DELETE_CONFIRMATION })}
+                    autoComplete="off"
+                    value={typedWord}
+                    onChange={(e) => setTypedWord(e.target.value)}
+                  />
+                </Stack>
+              </Dialog>
+            )}
             {nav('database', {
               label: t('installer.next'),
               disabled: !checksPass,

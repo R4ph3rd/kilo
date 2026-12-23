@@ -6,6 +6,8 @@ export interface DataTableColumn {
   label: string;
   /** Right-aligned numeric column. */
   num?: boolean;
+  /** Shrink the column to its content (no wide gap before the next column). Pair a left-aligned `fit` column with the one before it; free space goes to the last column. */
+  fit?: boolean;
 }
 
 export type DataTableRow = Record<string, ReactNode>;
@@ -39,7 +41,11 @@ export function DataTable({
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={c.num ? 'is-num' : ''}>
+              <th
+                key={c.key}
+                scope="col"
+                className={cx(c.num && 'is-num', c.fit && 'is-fit') || undefined}
+              >
                 {c.label}
               </th>
             ))}
@@ -75,7 +81,7 @@ export function DataTable({
               }
             >
               {columns.map((c) => (
-                <td key={c.key} className={c.num ? 'is-num' : ''}>
+                <td key={c.key} className={cx(c.num && 'is-num', c.fit && 'is-fit') || undefined}>
                   {r[c.key]}
                 </td>
               ))}

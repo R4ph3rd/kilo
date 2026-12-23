@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import gs1
 from .pricing import compute_price
+from .storefront import build_storefront
 from .ticket import draw_order, price_ticket, refund_ticket
 
 SCHEMA_VERSION = 1  # unchanged: K-ANA-009 only adds data on day 0 and the top-level key pending_price_reviews
@@ -568,6 +569,7 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
         "refunds": refunds,
         "closes": closes,
         "pending_price_reviews": pending_reviews,
+        "storefront": build_storefront(kind, seed, products, cur_price, store),
     }
 
 

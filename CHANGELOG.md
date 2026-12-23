@@ -5,6 +5,36 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## 0.0.3 - Boutique en ligne (click & collect), phase 1
+
+- Nouveau site web « Boutique » (le paquet web `kilo-0.0.3-web.zip`, aussi servi par le serveur Kilo à l'adresse
+  `http://<adresse du serveur>:<port>/boutique/` sur le réseau du magasin). Il comprend une page d'accueil avec des
+  bandeaux promotionnels, les paniers et offres du moment, les favoris et les rayons, puis les pages de catégorie, la
+  recherche, les pages produit et offres, un panier conservé dans le navigateur, et le choix du poids pour les produits
+  en vrac, avec un prix estimé. Il fonctionne sur téléphone comme sur ordinateur.
+- La boutique n'affiche que les produits publiés par le magasin, avec le prix TTC, le prix promotionnel, un niveau de
+  stock « en stock / bientôt épuisé / épuisé » (jamais la quantité). Les fruits et légumes affichent une illustration
+  simple sur fond transparent ; les autres produits affichent le nom du rayon sur fond coloré, sans image.
+- Les boutons « Commander » et « Se connecter » affichent « Bientôt disponible ». **Décision provisoire** : la commande
+  en ligne et les comptes clients arrivent dans la prochaine version.
+- Caisse : nouvel écran Gestion › « Boutique en ligne ». Il permet de publier les produits, leurs descriptions et
+  leurs photos (redimensionnées automatiquement), les bandeaux, les paniers et les offres en pourcentage (affichées en
+  ligne seulement, non appliquées à la caisse : **Décision provisoire**), les informations de retrait, et le lien vers
+  la boutique.
+- Serveur : catalogue public en lecture seule (API), photos des produits, et `/boutique/` servi par le serveur et par
+  Kilo Serveur. Nouveaux réglages facultatifs : `KILO_STOREFRONT_ORIGINS`, `KILO_STOREFRONT_STORE_ID` et
+  `KILO_STORE_DIR`.
+- Données d'essai : les magasins d'essai sont livrés avec une boutique en ligne prête à l'emploi.
+- Note : le logiciel de caisse n'est plus publié en version web. Les versions Windows, Android et iOS ne changent pas.
+- Boutique : page d'accueil plus vivante (grand titre, bandeau défilant, assiettes de fruits et légumes, chiffres du magasin). Aucun texte ne laisse croire qu'une commande est envoyée ou préparée : **Décision provisoire**, la commande en ligne arrive dans la prochaine version.
+- Caisse : une ligne de ticket n'affiche que le nom du produit ; glisser la ligne vers la gauche fait apparaître « Remise » et « Supprimer ». Le ticket ne dépasse jamais l'écran : le total et « Encaisser » restent visibles, les lignes défilent. L'écran tient aussi en 1024×768.
+- Caisse : un ticket interrompu peut être récupéré (« Récupérer le ticket ») ou ignoré ; les prix d'origine sont conservés et les lignes dont le prix a changé sont signalées. **Décision provisoire** (M8-15) : traitement fiscal à confirmer.
+- Pesée : choix « Sans contenant », « Sac kraft », « Sac plastique » ; les poids des sacs se règlent dans Gestion (8 g et 3 g par défaut, **Décision provisoire**). La saisie manuelle du poids est une icône à côté de la valeur.
+- Caisse : les fenêtres de détail défilent et se ferment avec Échap, un clic à côté ou la croix ; les onglets glissent ; « Nouveau produit » est le bouton principal ; l'icône d'épinglage est un crayon ; les prix manuels sont alignés.
+- Gestion › Boutique en ligne : les images transparentes gardent leur transparence. Les magasins d'essai envoient leurs images de fruits et légumes au serveur après le chargement.
+- Installation : « Repartir de zéro » supprime définitivement la base Kilo, ses comptes et le fichier de configuration, après avoir tapé SUPPRIMER. Les tickets et l'archive fiscale sont alors perdus : exportez-les avant. **Décision provisoire** (M8-18).
+- Kilo Serveur : messages d'erreur précis quand PostgreSQL refuse le compte Kilo ou que la base est introuvable, avec un bouton « Réinstaller ».
+
 ## [0.0.2] - 2026-12-17
 
 Corrections et ajustements issus de la revue du pilote sur la version 0.0.1 (20 remarques).

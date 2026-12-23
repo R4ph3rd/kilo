@@ -241,9 +241,8 @@ describe('Prix', () => {
     const user = userEvent.setup();
     renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
-    await user.click(await screen.findByRole('cell', { name: 'Lentilles vertes 500 g' }));
     await user.click(
-      screen.getByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
+      await screen.findByRole('row', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
     );
     await user.clear(screen.getByLabelText(/Prix TTC/));
     await user.type(screen.getByLabelText(/Prix TTC/), '3,10');
@@ -304,7 +303,7 @@ describe('Prix: edition dans le tableau', () => {
   it('has no product dropdown nor standalone price field', async () => {
     const user = userEvent.setup();
     await open(user);
-    await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ });
+    await screen.findByRole('row', { name: /Modifier le prix de « Lentilles vertes 500 g »/ });
     expect(screen.queryByLabelText(t('pos.prices.product'))).toBeNull();
     expect(screen.queryByLabelText(/Prix TTC/)).toBeNull();
   });
@@ -325,17 +324,17 @@ describe('Prix: edition dans le tableau', () => {
     const user = userEvent.setup();
     await open(user);
     await user.click(
-      await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
+      await screen.findByRole('row', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
     );
     await user.clear(screen.getByLabelText(/Prix TTC/));
     await user.clear(screen.getByLabelText(/Prix TTC/));
     await user.type(screen.getByLabelText(/Prix TTC/), '3,10{Enter}');
     const msg = await screen.findByText(/Prix de « Lentilles vertes 500 g » enregistré/);
-    expect(
-      within(msg.closest('td')!).getByRole('button', {
-        name: /Modifier le prix de « Lentilles vertes 500 g »/,
-      }),
-    ).toBeInTheDocument();
+    // The feedback sits beside the value, in the same cell as the price.
+    expect(msg.closest('tr')).toHaveAccessibleName(
+      /Modifier le prix de « Lentilles vertes 500 g »/,
+    );
+    expect(within(msg.closest('td')!).getByText(/3,10/)).toBeInTheDocument();
     expect(msg.closest('[role="status"]')).not.toBeNull();
     expect((await rig.kilo.queries.priceOf(rig.seed.lentilles))!.priceTtcMicros).toBe(3_100_000);
   });
@@ -345,7 +344,7 @@ describe('Prix: edition dans le tableau', () => {
     await open(user);
     const before = (await rig.kilo.queries.priceOf(rig.seed.lentilles))?.priceTtcMicros;
     await user.click(
-      await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
+      await screen.findByRole('row', { name: /Modifier le prix de « Lentilles vertes 500 g »/ }),
     );
     await user.clear(screen.getByLabelText(/Prix TTC/));
     await user.clear(screen.getByLabelText(/Prix TTC/));

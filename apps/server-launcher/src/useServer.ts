@@ -13,7 +13,7 @@ export interface ServerApi {
   model: ServerModel;
   /** Last used port, known once the launcher settings are loaded (null before). */
   savedPort: number | null;
-  start(port: number): Promise<void>;
+  start(port: number, opts?: { resetConfig?: boolean }): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -81,7 +81,7 @@ export function useServer(): ServerApi {
     };
   }, [refresh]);
 
-  const start = useCallback(async (port: number) => {
+  const start = useCallback(async (port: number, opts?: { resetConfig?: boolean }) => {
     const b = bridge();
     if (!b) return;
     setModel((m) => ({
@@ -93,7 +93,10 @@ export function useServer(): ServerApi {
       stderrTail: [],
     }));
     try {
-      const snap = (await b.core.invoke('start_server', { port })) as ServerSnapshot | undefined;
+      const snap = (await b.core.invoke(
+        'start_server',
+        opts?.resetConfig ? { port, resetConfig: true } : { port },
+      )) as ServerSnapshot | undefined;
       setModel((m) => ({
         ...(snap ? fromSnapshot(m, snap) : m),
         // Events may already have delivered a status; keep it.

@@ -7,7 +7,7 @@ import type { LauncherStatus } from './tauri';
 
 const status = (over: Partial<LauncherStatus> = {}): LauncherStatus => ({
   type: 'status',
-  version: '0.0.2',
+  version: '0.0.3',
   state: 'setup',
   port: 3000,
   localUrl: 'http://localhost:3000',
@@ -154,6 +154,59 @@ describe('Kilo Serveur window', () => {
       expect(screen.getByTestId('details')).toHaveTextContent('listen EADDRINUSE :::3000'),
     );
     expect(screen.getByLabelText(/Port/)).toBeEnabled();
+  });
+
+  const emitError = async (code: string | null, message: string) => {
+    const ctx = install();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('start-button'));
+    act(() => ctx.bridge.emit('kilo://status', { type: 'error', message, code }));
+    return { ...ctx, user };
+  };
+
+  it('a missing database is not PostgreSQL introuvable and offers Réinstaller', async () => {
+    await emitError('3D000', 'database "kilo" does not exist');
+    const banner = screen.getByTestId('error-banner');
+    expect(within(banner).getByText('La base de données Kilo est introuvable')).toBeInTheDocument();
+    expect(banner).toHaveTextContent('Elle a peut-être été supprimée.');
+    expect(screen.queryByText('PostgreSQL est introuvable')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reinstall-button')).toBeInTheDocument();
+  });
+
+  it.each(['28P01', '28000'])('login refused %s offers Réinstaller', async (code) => {
+    await emitError(code, 'password authentication failed for user "kilo_app"');
+    expect(screen.getByText('PostgreSQL refuse le compte Kilo')).toBeInTheDocument();
+    expect(screen.getByTestId('reinstall-button')).toBeInTheDocument();
+  });
+
+  it('an unreachable PostgreSQL keeps the hint and has no Réinstaller', async () => {
+    await emitError('57P03', 'the database system is starting up');
+    expect(screen.getByText('PostgreSQL est introuvable')).toBeInTheDocument();
+    expect(screen.queryByTestId('reinstall-button')).not.toBeInTheDocument();
+  });
+
+  it('an other error shows the generic message with its code', async () => {
+    await emitError('XX000', 'boom');
+    expect(screen.getByText('Le serveur a rencontré une erreur')).toBeInTheDocument();
+    expect(screen.getByTestId('error-banner')).toHaveTextContent('Code pour l’assistance : XX000.');
+    expect(screen.queryByTestId('reinstall-button')).not.toBeInTheDocument();
+  });
+
+  it('Réinstaller asks for confirmation, then restarts with resetConfig', async () => {
+    const { invoke, user } = await emitError('3D000', 'database "kilo" does not exist');
+    await user.click(screen.getByTestId('reinstall-button'));
+    expect(screen.getByText('Réinstaller le serveur ?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(invoke).not.toHaveBeenCalledWith(
+      'start_server',
+      expect.objectContaining({ resetConfig: true }),
+    );
+    await user.click(screen.getByTestId('reinstall-button'));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Réinstaller' }));
+    expect(invoke).toHaveBeenCalledWith('start_server', { port: 3000, resetConfig: true });
+    expect(screen.queryByTestId('reinstall-button')).not.toBeInTheDocument();
   });
 
   it('maps database errors to PostgreSQL introuvable', async () => {

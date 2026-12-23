@@ -238,3 +238,43 @@ describe('role safety (recommended mode)', () => {
     expect(roleRefusal('kilo_app', 'a', ordinary)).toBeUndefined();
   });
 });
+
+describe('POST /setup/delete-existing guards (K-PLT-126)', () => {
+  const url = '/setup/delete-existing';
+  it('is 401 without the token, 400 without the typed confirmation, 403 once configured', async () => {
+    const { app, setup } = await make();
+    const h = { authorization: `Bearer ${setup.token}` };
+    const post = (payload: object, headers: Record<string, string> = h) =>
+      app.inject({ method: 'POST', url, headers, payload });
+    expect((await app.inject({ method: 'POST', url, payload: {} })).statusCode).toBe(401);
+    const body = { adminUrl: 'postgres://a:b@h/postgres' };
+    for (const confirm of [undefined, '', 'supprimer', 'OUI', true]) {
+      const r = await post({ ...body, confirm });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().reason).toBe('confirmation required');
+    }
+    expect((await post({ adminUrl: 'nope', confirm: 'SUPPRIMER' })).statusCode).toBe(400);
+    expect((await post({ ...body, confirm: 'SUPPRIMER', database: 'a; DROP' })).statusCode).toBe(
+      400,
+    );
+    expect((await post({ ...body, confirm: 'SUPPRIMER', database: 'postgres' })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await post({ ...body, confirm: 'SUPPRIMER', ownerRole: 'same', appRole: 'same' }))
+        .statusCode,
+    ).toBe(400);
+    setup.markConfigured();
+    expect((await post({ ...body, confirm: 'SUPPRIMER' })).statusCode).toBe(403);
+  });
+  it('no longer serves the archive route', async () => {
+    const { app, setup } = await make();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/setup/archive-existing',
+      headers: { authorization: `Bearer ${setup.token}` },
+      payload: {},
+    });
+    expect(r.statusCode).toBe(404);
+  });
+});

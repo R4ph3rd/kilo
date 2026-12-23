@@ -78,7 +78,31 @@ export interface ArchiveStore {
   listArchives(storeId: string): Promise<Omit<ArchiveRecord, 'file'>[]>;
 }
 
-export interface ServerEventRepository extends DeviceRegistry, ArchiveStore {
+export type ImageContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+
+export interface ImageRecord {
+  /** UUID, the reference stored in `storefront.*` events as `imageId`. */
+  id: string;
+  /** SHA-256 hex of the bytes: identical bytes are stored once. */
+  sha256: string;
+  contentType: ImageContentType;
+  bytes: Uint8Array;
+  width: number | null;
+  height: number | null;
+  /** Epoch milliseconds. */
+  createdAt: number;
+  /** Device that uploaded it first. */
+  createdBy: string;
+}
+
+/** Storefront images (D6). Insert-only (invariant 10): a replaced image is just unreferenced. */
+export interface ImageStore {
+  /** Stores the image unless the same bytes exist. Returns the id to use and whether it is new. */
+  saveImage(record: ImageRecord): Promise<{ id: string; created: boolean }>;
+  findImage(id: string): Promise<ImageRecord | undefined>;
+}
+
+export interface ServerEventRepository extends DeviceRegistry, ArchiveStore, ImageStore {
   byId(storeId: string, id: string): Promise<KiloEvent | undefined>;
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
@@ -91,6 +115,8 @@ export interface ServerEventRepository extends DeviceRegistry, ArchiveStore {
   ): Promise<{ items: StoredEvent[]; more: boolean }>;
   /** Highest serverSeq of the store (0 when empty). */
   head(storeId: string): Promise<number>;
+  /** Ids of the stores that hold at least one event, sorted. */
+  storeIds(): Promise<string[]>;
   /**
    * Runs `task` while holding an exclusive lock on the device's chain, so the chain checks of
    * `ingestEvents` and the following `addAll` are atomic across concurrent pushes (and, for
@@ -273,6 +299,26 @@ export class MemoryServerEventRepository implements ServerEventRepository {
     return this.heads.get(storeId) ?? 0;
   }
 
+  async storeIds(): Promise<string[]> {
+    return [...this.heads.keys()].sort();
+  }
+
+  private readonly images = new Map<string, ImageRecord>();
+  private readonly imageBySha = new Map<string, string>();
+
+  async saveImage(record: ImageRecord): Promise<{ id: string; created: boolean }> {
+    const known = this.imageBySha.get(record.sha256);
+    if (known) return { id: known, created: false };
+    this.images.set(record.id, { ...record, bytes: Uint8Array.from(record.bytes) });
+    this.imageBySha.set(record.sha256, record.id);
+    return { id: record.id, created: true };
+  }
+
+  async findImage(id: string): Promise<ImageRecord | undefined> {
+    const r = this.images.get(id);
+    return r && { ...r, bytes: Uint8Array.from(r.bytes) };
+  }
+
   async monthClosures(storeId: string): Promise<KiloEvent[]> {
     return this.log
       .filter((r) => r.storeId === storeId && r.event.type === 'month.closed')
@@ -328,6 +374,16 @@ export class MemoryServerEventRepository implements ServerEventRepository {
           ]
         : [],
       month_archives: [],
+      storefront_images: [...this.images.values()].map((i) => ({
+        id: i.id,
+        sha256: i.sha256,
+        content_type: i.contentType,
+        bytes: Buffer.from(i.bytes).toString('base64'),
+        width: i.width,
+        height: i.height,
+        created_at: i.createdAt,
+        created_by: i.createdBy,
+      })),
       device_month_archives: [...this.archives.values()].map((a) => ({
         store_id: a.storeId,
         device_id: a.deviceId,
@@ -346,7 +402,8 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       this.codes.size === 0 &&
       this.tokenRecords.size === 0 &&
       this.serverKey === undefined &&
-      this.archives.size === 0
+      this.archives.size === 0 &&
+      this.images.size === 0
     );
   }
 
@@ -393,6 +450,20 @@ export class MemoryServerEventRepository implements ServerEventRepository {
         privateKeyJwk: structuredClone(k.private_jwk) as JsonWebKey,
         createdAt: k.created_at as number,
       };
+    }
+    for (const r of t.storefront_images ?? []) {
+      const rec: ImageRecord = {
+        id: r.id as string,
+        sha256: r.sha256 as string,
+        contentType: r.content_type as ImageContentType,
+        bytes: Uint8Array.from(Buffer.from(r.bytes as string, 'base64')),
+        width: r.width as number | null,
+        height: r.height as number | null,
+        createdAt: r.created_at as number,
+        createdBy: r.created_by as string,
+      };
+      this.images.set(rec.id, rec);
+      this.imageBySha.set(rec.sha256, rec.id);
     }
     for (const r of t.device_month_archives ?? []) {
       const rec: ArchiveRecord = {

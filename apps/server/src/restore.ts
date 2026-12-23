@@ -12,6 +12,7 @@ import { configPath, readConfig, resolveDatabaseSettings, type ServerConfig } fr
 import { ensureSoftwareVersion } from './version.js';
 import {
   BACKUP_TABLES,
+  BYTEA_COLUMNS,
   InvalidBackupError,
   JSON_COLUMNS,
   TABLE_NAMES,
@@ -71,7 +72,13 @@ export async function restorePostgres(
     }
     for (const t of TABLE_NAMES) {
       const cols = BACKUP_TABLES[t];
-      const marks = cols.map((c, i) => (JSON_COLUMNS.has(c) ? `$${i + 1}::jsonb` : `$${i + 1}`));
+      const marks = cols.map((c, i) =>
+        JSON_COLUMNS.has(c)
+          ? `$${i + 1}::jsonb`
+          : BYTEA_COLUMNS.has(c)
+            ? `decode($${i + 1}, 'base64')`
+            : `$${i + 1}`,
+      );
       const sql = `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${marks.join(', ')})`;
       for (const row of snapshot.tables[t]) {
         await client.query(

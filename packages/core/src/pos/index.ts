@@ -11,3 +11,4 @@ export * from './discount-presets.js';
 export * from './label.js';
 export * from './store-setup.js';
 export * from './score.js';
+export * from './bag-tares.js';

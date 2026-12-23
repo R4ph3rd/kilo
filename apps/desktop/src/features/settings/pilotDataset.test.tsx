@@ -39,12 +39,41 @@ vi.mock('./pilotFixtures', async (orig) => {
   };
 });
 
+const photos = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock('./trialPhotos', async (orig) => {
+  const actual = await orig<typeof import('./trialPhotos')>();
+  return { ...actual, runPhotoUpload: photos.run };
+});
+
 const waitUi = { timeout: 100000 };
 
 beforeEach(() => {
   fixtures.fail = false;
   fixtures.corrupt = false;
+  photos.run.mockReset();
+  localStorage.clear();
 });
+
+const GRANT = {
+  url: 'https://sync.example.test',
+  storeId: 'store-1',
+  deviceId: 'register-1',
+  token: 'secret-token',
+};
+
+async function loadTrial(kind: 'bulk' | 'greengrocer') {
+  const user = userEvent.setup();
+  renderApp(makeStore(), 'settings');
+  const panel = within(await screen.findByTestId('trial-panel'));
+  await user.click(panel.getByRole('button', { name: t(`trial.kind.${kind}`) }));
+  await user.click(panel.getByRole('button', { name: t('trial.load') }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: t('trial.confirm.action'),
+    }),
+  );
+  await screen.findByText(/Jeu d’essai chargé/, undefined, waitUi);
+}
 
 describe('Réglages: pilot dataset', () => {
   it('is offered to a manager on an empty store, with the choice and the explanation', async () => {
@@ -307,4 +336,35 @@ describe('store clock override', () => {
     expect(await probe.run!('2025-03-03T08:00:00.000Z')).toBe('2025-03-03T08:00:00.000Z');
     expect(await probe.run!(null)).toBe(CLOCK());
   });
+
+  it('unpaired: the greengrocer load still works and the photos wait for the button', async () => {
+    await loadTrial('greengrocer');
+    const box = within(await screen.findByTestId('trial-photos'));
+    expect(
+      await box.findByRole('button', { name: t('trial.photos.send') }, waitUi),
+    ).toBeInTheDocument();
+    expect(photos.run).not.toHaveBeenCalled();
+  }, 120000);
+
+  it('paired: sends the photos on its own after the load and confirms next to the bar', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify(GRANT));
+    photos.run.mockImplementation(async (o: { jobs: unknown[] }) => ({
+      sent: o.jobs.length,
+      failed: 0,
+      total: o.jobs.length,
+      cancelled: false,
+    }));
+    await loadTrial('greengrocer');
+    await waitFor(() => expect(photos.run).toHaveBeenCalledTimes(1), waitUi);
+    const arg = photos.run.mock.calls[0]![0] as { jobs: { key: string }[]; base: string };
+    expect(arg.base).toBe(GRANT.url);
+    expect(arg.jobs.length).toBeGreaterThan(0);
+    expect(arg.jobs.every((j) => j.key !== '')).toBe(true);
+  }, 120000);
+
+  it('bulk store: says there are no photos to send', async () => {
+    await loadTrial('bulk');
+    expect(await screen.findByText(t('trial.photos.none'), undefined, waitUi)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('trial.photos.send') })).toBeNull();
+  }, 120000);
 });

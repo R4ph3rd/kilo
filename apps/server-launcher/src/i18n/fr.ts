@@ -38,6 +38,19 @@ export const fr = {
   'launcher.error.postgres': 'PostgreSQL est introuvable',
   'launcher.error.postgresBody':
     'Installez PostgreSQL et vérifiez qu’il est démarré, puis redémarrez le serveur.',
+  'launcher.error.dbMissing': 'La base de données Kilo est introuvable',
+  'launcher.error.dbMissingBody':
+    'Elle a peut-être été supprimée. Vous pouvez réinstaller le serveur : vos réglages actuels seront archivés.',
+  'launcher.error.pgLogin': 'PostgreSQL refuse le compte Kilo',
+  'launcher.error.pgLoginBody':
+    'Le compte Kilo a peut-être été supprimé ou son mot de passe a changé. Vous pouvez réinstaller le serveur : vos réglages actuels seront archivés.',
+  'launcher.error.code': 'Code pour l’assistance : {code}.',
+  'launcher.reinstall': 'Réinstaller',
+  'launcher.reinstall.title': 'Réinstaller le serveur ?',
+  'launcher.reinstall.body':
+    'Vos réglages actuels seront archivés (rien n’est supprimé), puis le serveur redémarre en mode installation. Il faudra relancer « Installer le serveur » depuis l’app Kilo.',
+  'launcher.reinstall.confirm': 'Réinstaller',
+  'launcher.reinstall.cancel': 'Annuler',
   'launcher.error.exited': 'Le serveur s’est arrêté de façon inattendue',
   'launcher.error.exitedBody': 'Redémarrez le serveur. Si cela se répète, ouvrez les détails.',
   'launcher.error.start': 'Le serveur n’a pas pu démarrer',

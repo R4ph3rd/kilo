@@ -16,6 +16,7 @@ import { holdAppBusy } from '../../app/busy';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
+import { TrialPhotosSender } from './TrialPhotosSender';
 import { loadTrialFixture, TRIAL_KINDS, type TrialKind } from './pilotFixtures';
 
 /** The same emptiness rule as the loader: no business data at all. */
@@ -158,6 +159,7 @@ export function TrialDatasetPanel() {
             })}
           />
         )}
+        {phase.name === 'done' && <TrialPhotosSender autoStart />}
         {phase.name === 'done' && (
           <>
             <ProvisionalNotice

@@ -9,6 +9,7 @@ import { configPath, readConfig, resolveDatabaseSettings, type ServerConfig } fr
 import { ensureSoftwareVersion } from './version.js';
 import {
   BACKUP_TABLES,
+  BYTEA_COLUMNS,
   TABLE_NAMES,
   emptyTables,
   serializeBackup,
@@ -25,6 +26,7 @@ const ORDER: Record<BackupTable, string> = {
   server_keys: 'slot',
   month_archives: 'store_id, month',
   device_month_archives: 'store_id, device_id, month',
+  storefront_images: 'id',
 };
 
 /** One REPEATABLE READ read-only transaction: a consistent snapshot of every Kilo table. */
@@ -39,7 +41,12 @@ export async function snapshotPostgres(pool: pg.Pool): Promise<BackupSnapshot> {
     ).rows;
     const tables = emptyTables();
     for (const t of TABLE_NAMES) {
-      const cols = BACKUP_TABLES[t].join(', ');
+      // bytea travels as base64 text, without the line breaks PostgreSQL inserts.
+      const cols = BACKUP_TABLES[t]
+        .map((c) =>
+          BYTEA_COLUMNS.has(c) ? `replace(encode(${c}, 'base64'), chr(10), '') AS ${c}` : c,
+        )
+        .join(', ');
       tables[t] = (await client.query(`SELECT ${cols} FROM ${t} ORDER BY ${ORDER[t]}`))
         .rows as Record<string, unknown>[];
     }

@@ -1,3 +1,4 @@
+import type { DiscountSpec } from '../pos/line.js';
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
@@ -5,6 +6,12 @@ import type { ClosureTotals, GrandTotals } from '../fiscal/totals.js';
 import type { ZTotals } from '../pos/closing.js';
 import type { DynamicParams, TileReason } from '../pos/score.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
+import type {
+  StorefrontBanner,
+  StorefrontOffer,
+  StorefrontPickup,
+  StorefrontProductSettings,
+} from '../storefront/types.js';
 import type {
   CodeAlias,
   Container,
@@ -147,6 +154,25 @@ export interface EventPayloads {
     reason: string | null;
     /** When the lost ticket was opened (recovered tickets only); absent on older events. */
     openedAt?: string;
+    /**
+     * What the cashier had done to the ticket, so that recovery restores it (K-POS-036). Indexes
+     * are positions in `lines`, which holds every line, cancelled ones included. All three are
+     * absent on older events and when there is nothing to record.
+     */
+    cancelledLineIndexes?: number[];
+    lineDiscounts?: { lineIndex: number; discount: NonNullable<DiscountSpec> }[];
+    ticketDiscount?: NonNullable<DiscountSpec>;
+  };
+  // FISCAL (placeholder): an abandoned ticket taken back into a new open ticket. Not a sale.
+  'sale.recovered': {
+    /** The abandoned ticket (`sale.abandoned.ticketId`). */
+    abandonedTicketId: Id;
+    /** The new open ticket (its draft id). */
+    ticketId: Id;
+    deviceId: string;
+    businessDay: string;
+    /** Products whose current price differs from the snapshot kept on the line. */
+    priceChangedProductIds: Id[];
   };
   'cash.drawer_opened': { reason: 'sale' | 'manual' };
   // FISCAL: Z closing. `z` carries the Z totals (absent on events written before M2).
@@ -249,6 +275,14 @@ export interface EventPayloads {
     tiles: { productId: Id; reason: TileReason; score: string }[];
   };
   'correction.recorded': { correctsEventId: Id; reason: string; note: string | null };
+  /** Online settings of a product (« Boutique en ligne »). Latest write per product wins. */
+  'storefront.product_set': { settings: StorefrontProductSettings };
+  /** A promo banner, created or edited; `removed: true` retires it (never deleted). */
+  'storefront.banner_set': { banner: StorefrontBanner };
+  /** An offer (panier or percentage), created or edited; `removed: true` retires it. */
+  'storefront.offer_set': { offer: StorefrontOffer };
+  /** Public business info of the store for click and collect. Latest write wins. */
+  'storefront.pickup_set': { pickup: StorefrontPickup };
 }
 
 export type KiloEventType = keyof EventPayloads;
@@ -274,6 +308,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'sale.completed': true,
   'sale.refunded': true,
   'sale.abandoned': true,
+  'sale.recovered': true,
   'cash.drawer_opened': true,
   'day.closed': true,
   'month.closed': true,
@@ -291,6 +326,10 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'settings.changed': true,
   'grid.computed': true,
   'correction.recorded': true,
+  'storefront.product_set': true,
+  'storefront.banner_set': true,
+  'storefront.offer_set': true,
+  'storefront.pickup_set': true,
 };
 
 /** Runtime list of every known event type (compile-time exhaustive). */

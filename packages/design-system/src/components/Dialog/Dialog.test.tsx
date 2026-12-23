@@ -79,9 +79,11 @@ describe('Dialog', () => {
     await userEvent.tab();
     expect(ok).toHaveFocus();
     await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Fermer la fenêtre' })).toHaveFocus();
+    await userEvent.tab();
     expect(cancel).toHaveFocus();
     await userEvent.tab({ shift: true });
-    expect(ok).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Fermer la fenêtre' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
@@ -151,7 +153,8 @@ describe('Dialog', () => {
           Lot 123
         </Dialog>,
       );
-      expect(screen.getAllByRole('button')).toHaveLength(1);
+      // The info button plus the close cross (named « Fermer la fenêtre »).
+      expect(screen.getAllByRole('button')).toHaveLength(2);
       const close = screen.getByRole('button', { name: 'Fermer' });
       expect(close).toHaveFocus();
       await userEvent.keyboard('{Escape}');
@@ -167,6 +170,121 @@ describe('Dialog', () => {
         </Dialog>,
       );
       expect(screen.getByRole('button', { name: 'Compris' })).toBeInTheDocument();
+    });
+  });
+
+  describe('scroll, scrim and close cross', () => {
+    it('locks the page scroll while open and restores it on close', () => {
+      document.body.style.overflow = 'auto';
+      const { unmount } = render(
+        <Dialog title="T" confirmLabel="Ok">
+          x
+        </Dialog>,
+      );
+      expect(document.body.style.overflow).toBe('hidden');
+      unmount();
+      expect(document.body.style.overflow).toBe('auto');
+      document.body.style.overflow = '';
+    });
+    it('keeps the lock until the last of two dialogs closes', () => {
+      const a = render(<Dialog title="A">x</Dialog>);
+      const b = render(<Dialog title="B">x</Dialog>);
+      a.unmount();
+      expect(document.body.style.overflow).toBe('hidden');
+      b.unmount();
+      expect(document.body.style.overflow).toBe('');
+    });
+    it('does not lock the page for an inline dialog', () => {
+      render(
+        <Dialog inline title="T">
+          x
+        </Dialog>,
+      );
+      expect(document.body.style.overflow).toBe('');
+    });
+    it('has a scrolling body between a fixed head and fixed actions', () => {
+      const { container } = render(
+        <Dialog title="T" confirmLabel="Ok">
+          x
+        </Dialog>,
+      );
+      const box = container.querySelector('.kl-dialog')!;
+      expect(Array.from(box.children).map((c) => c.className)).toEqual([
+        'kl-dialog__head',
+        'kl-dialog__body',
+        'kl-dialog__actions',
+      ]);
+    });
+    it('a click on the scrim cancels, a click inside does not', async () => {
+      const onCancel = vi.fn();
+      const { container } = render(
+        <Dialog title="T" confirmLabel="Ok" onCancel={onCancel}>
+          <p>Texte</p>
+        </Dialog>,
+      );
+      await userEvent.click(screen.getByText('Texte'));
+      expect(onCancel).not.toHaveBeenCalled();
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+    it('a danger dialog ignores the scrim unless dismissOnScrim is set', async () => {
+      const onCancel = vi.fn();
+      const { container, rerender } = render(
+        <Dialog danger title="T" confirmLabel="Ok" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).not.toHaveBeenCalled();
+      rerender(
+        <Dialog danger dismissOnScrim title="T" confirmLabel="Ok" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+    it('dismissOnScrim false keeps a normal dialog open on scrim click', async () => {
+      const onCancel = vi.fn();
+      const { container } = render(
+        <Dialog dismissOnScrim={false} title="T" confirmLabel="Ok" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+    it('the close cross cancels, can be hidden and is absent when blocking', async () => {
+      const onCancel = vi.fn();
+      const { rerender } = render(
+        <Dialog title="T" confirmLabel="Ok" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Fermer la fenêtre' }));
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      rerender(
+        <Dialog closeButton={false} title="T" confirmLabel="Ok">
+          x
+        </Dialog>,
+      );
+      expect(screen.queryByRole('button', { name: 'Fermer la fenêtre' })).toBeNull();
+      rerender(
+        <Dialog blocking title="T">
+          x
+        </Dialog>,
+      );
+      expect(screen.queryByRole('button', { name: 'Fermer la fenêtre' })).toBeNull();
+    });
+    it('a blocking dialog ignores the scrim', async () => {
+      const onCancel = vi.fn();
+      const { container } = render(
+        <Dialog blocking title="T" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).not.toHaveBeenCalled();
     });
   });
 });

@@ -20,6 +20,15 @@ async function filled() {
 }
 
 describe('backup format', () => {
+  it('accepts a backup made before the image table existed (no count: none stored)', async () => {
+    const text = serializeBackup(await snapshotMemory(await filled()));
+    const nl = text.indexOf('\n');
+    const manifest = JSON.parse(text.slice(0, nl)) as { counts: Record<string, number> };
+    delete manifest.counts.storefront_images;
+    const { snapshot } = parseBackup(`${JSON.stringify(manifest)}${text.slice(nl)}`);
+    expect(snapshot.tables.storefront_images).toEqual([]);
+  });
+
   it('round-trips, and is deterministic for the same content', async () => {
     const repo = await filled();
     const meta = { createdAt: '2026-01-01T00:00:00.000Z', softwareVersion: 't' };

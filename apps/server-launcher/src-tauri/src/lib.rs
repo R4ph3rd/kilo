@@ -154,10 +154,15 @@ fn server_command(
     server_dir: &std::path::Path,
     data_dir: &std::path::Path,
     port: u16,
+    reset_config: bool,
 ) -> Command {
     let mut cmd = Command::new(node);
-    cmd.args(["dist/main.js", "--launcher"])
-        .current_dir(server_dir)
+    cmd.args(["dist/main.js", "--launcher"]);
+    if reset_config {
+        // K-PLT-124: the server archives its config file (rename, never delete) and starts in setup mode.
+        cmd.arg("--reset-config");
+    }
+    cmd.current_dir(server_dir)
         .env("KILO_CONFIG", data_dir.join("kilo-server.json"))
         .env("PORT", port.to_string())
         .env("KILO_LAUNCHER_STDIN", "1")
@@ -167,11 +172,16 @@ fn server_command(
     cmd
 }
 
-fn spawn(app: &AppHandle, state: &ServerState, port: u16) -> Result<(), String> {
+fn spawn(
+    app: &AppHandle,
+    state: &ServerState,
+    port: u16,
+    reset_config: bool,
+) -> Result<(), String> {
     let (server_dir, node) = locate(app)?;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
-    let mut cmd = server_command(&node, &server_dir, &data_dir, port);
+    let mut cmd = server_command(&node, &server_dir, &data_dir, port, reset_config);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -268,9 +278,10 @@ fn start_server(
     app: AppHandle,
     state: State<'_, ServerState>,
     port: Option<u16>,
+    reset_config: Option<bool>,
 ) -> Result<Value, String> {
     let port = port.unwrap_or(DEFAULT_PORT);
-    spawn(&app, &state, port)?;
+    spawn(&app, &state, port, reset_config.unwrap_or(false))?;
     save_port(&app, port);
     server_state(state)
 }
@@ -370,6 +381,7 @@ mod tests {
             std::path::Path::new("srv"),
             std::path::Path::new("data"),
             3100,
+            false,
         );
         let env: std::collections::HashMap<_, _> = cmd
             .get_envs()
@@ -382,6 +394,24 @@ mod tests {
             .collect();
         assert_eq!(env.get("KILO_LAUNCHER_STDIN"), Some(&Some("1".to_string())));
         assert_eq!(env.get("PORT"), Some(&Some("3100".to_string())));
+    }
+
+    #[test]
+    fn server_command_passes_reset_config_only_when_asked() {
+        let args = |reset| {
+            server_command(
+                std::path::Path::new("node"),
+                std::path::Path::new("srv"),
+                std::path::Path::new("data"),
+                3000,
+                reset,
+            )
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(args(false), ["dist/main.js", "--launcher"]);
+        assert_eq!(args(true), ["dist/main.js", "--launcher", "--reset-config"]);
     }
 
     #[test]

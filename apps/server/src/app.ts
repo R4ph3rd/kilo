@@ -18,6 +18,8 @@ import {
   sha256Hex,
 } from './pairing.js';
 import { registerSetupRoutes, type SetupController } from './setup.js';
+import { registerStaticStore, storeDirCandidates } from './static-store.js';
+import { registerStorefront } from './storefront.js';
 import { verifyDeviceChain } from './verify.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
@@ -49,6 +51,18 @@ export interface AppOptions {
    * (comma-separated); `kilo-server.json` `allowedOrigins` is merged in by `main.ts`.
    */
   allowedOrigins?: string[];
+  /**
+   * Origins allowed to read the public storefront routes (`/v1/public/*`), `*` for all. Defaults
+   * to `KILO_STOREFRONT_ORIGINS` (comma-separated). The server's own origin is always allowed.
+   */
+  storefrontOrigins?: string[];
+  /** Store served by `/v1/public/storefront`. Defaults to `KILO_STOREFRONT_STORE_ID`, else the only store. */
+  storefrontStoreId?: string;
+  /**
+   * Directory of the built store, served at `/boutique/`. Defaults to `KILO_STORE_DIR`, else
+   * `store/` next to the packaged `dist/`, else `apps/store/dist`. `null` turns the store off.
+   */
+  storeDir?: string | null;
 }
 
 /**
@@ -151,11 +165,18 @@ export function buildApp(options: AppOptions = {}) {
 
   app.get('/health', async () => ({ status: 'ok' }));
 
-  /** Returns the device identity, or replies 401/403 and returns undefined. */
-  async function authenticate(
-    req: FastifyRequest<{ Params: { storeId: string } }>,
-    reply: FastifyReply,
-  ): Promise<DeviceIdentity | undefined> {
+  // M8 (K-PLT-117): public storefront API, product images, and the static store at /boutique/.
+  const storefront = registerStorefront(app, {
+    repo,
+    now,
+    identify,
+    ...(options.storefrontOrigins ? { origins: options.storefrontOrigins } : {}),
+    ...(options.storefrontStoreId ? { storeId: options.storefrontStoreId } : {}),
+  });
+  registerStaticStore(app, storeDirCandidates(options.storeDir));
+
+  /** The device identity of the bearer token, or undefined (no reply is sent). */
+  async function identify(req: FastifyRequest): Promise<DeviceIdentity | undefined> {
     const header = req.headers.authorization;
     const match = typeof header === 'string' ? /^Bearer (.+)$/.exec(header) : null;
     let identity: DeviceIdentity | undefined;
@@ -172,6 +193,15 @@ export function buildApp(options: AppOptions = {}) {
         }
       }
     }
+    return identity;
+  }
+
+  /** Returns the device identity, or replies 401/403 and returns undefined. */
+  async function authenticate(
+    req: FastifyRequest<{ Params: { storeId: string } }>,
+    reply: FastifyReply,
+  ): Promise<DeviceIdentity | undefined> {
+    const identity = await identify(req);
     if (!identity) {
       void reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'unauthorized' });
       return undefined;
@@ -455,6 +485,8 @@ export function buildApp(options: AppOptions = {}) {
         const { status, ...rest } = result;
         return reply.code(status).send(rest);
       }
+      // M8: the public storefront sees the new events on its next request.
+      if (result.accepted > 0) storefront.projections.markDirty(identity.storeId);
       // FISCAL: every month closure the server holds gets its signed archive (per register and
       // month). Checked on each accepted push, duplicates included, so an archive whose build
       // failed is rebuilt at the next push. The events are already stored: a failure here must

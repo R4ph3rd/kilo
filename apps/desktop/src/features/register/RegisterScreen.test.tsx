@@ -132,6 +132,7 @@ describe('Register screen', () => {
     await user.click(await screen.findByRole('cell', { name: 'LOT1' }));
     const panel = within(await screen.findByTestId('lot-trace'));
     expect(panel.getByText('Lot LOT1')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(panel.getByText(t('register.trace.reception'))).toBeInTheDocument();
     expect(
       panel.getByText(t('register.trace.lossReason', { reason: 'Casse' })),
@@ -141,8 +142,24 @@ describe('Register screen', () => {
     );
     expect(panel.getByText(t('register.trace.noBins'))).toBeInTheDocument();
     expect(cat.packaged.name).toBe('Lentilles vertes 500 g');
-    await user.click(panel.getByRole('button', { name: t('register.trace.close') }));
+    await user.click(screen.getByRole('button', { name: t('register.trace.close') }));
     await waitFor(() => expect(screen.queryByTestId('lot-trace')).toBeNull());
+  });
+
+  it('closes the lot detail with Escape and with the top-right cross', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'register');
+    await user.click(await screen.findByRole('cell', { name: 'LOT1' }));
+    await screen.findByTestId('lot-trace');
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('cell', { name: 'LOT1' }));
+    await user.click(await screen.findByRole('button', { name: 'Fermer la fenêtre' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.style.overflow).not.toBe('hidden');
   });
 
   it('names the bins that hold the lot', async () => {

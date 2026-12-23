@@ -17,6 +17,12 @@ export { TextField } from './components/TextField/TextField';
 export type { TextFieldProps } from './components/TextField/TextField';
 export { SearchField } from './components/SearchField/SearchField';
 export type { SearchFieldProps } from './components/SearchField/SearchField';
+export { TextArea } from './components/TextArea/TextArea';
+export type { TextAreaProps } from './components/TextArea/TextArea';
+export { FileField } from './components/FileField/FileField';
+export type { FileFieldProps } from './components/FileField/FileField';
+export { DateTimeField } from './components/DateTimeField/DateTimeField';
+export type { DateTimeFieldProps } from './components/DateTimeField/DateTimeField';
 export { Select } from './components/Select/Select';
 export type { SelectProps, SelectOption } from './components/Select/Select';
 export { QuantityStepper } from './components/QuantityStepper/QuantityStepper';
@@ -76,14 +82,29 @@ export type {
   ProductTileProps,
 } from './components/ProductTile/ProductTile';
 export { TicketLine } from './components/TicketLine/TicketLine';
-export type { TicketLineProps } from './components/TicketLine/TicketLine';
+export type {
+  TicketLineActions,
+  TicketLineLabels,
+  TicketLineProps,
+} from './components/TicketLine/TicketLine';
 export { TicketPanel } from './components/TicketPanel/TicketPanel';
 export type { TicketPanelLine, TicketPanelProps } from './components/TicketPanel/TicketPanel';
 export { ScaleReadout } from './components/ScaleReadout/ScaleReadout';
 export { formatGrams } from './components/ScaleReadout/ScaleReadout';
 export type { ScaleReadoutProps, ScaleState } from './components/ScaleReadout/ScaleReadout';
-export { TarePicker } from './components/TarePicker/TarePicker';
-export type { TareContainer, TarePickerProps } from './components/TarePicker/TarePicker';
+export {
+  TarePicker,
+  TARE_NONE,
+  TARE_BAG_KRAFT,
+  TARE_BAG_PLASTIC,
+} from './components/TarePicker/TarePicker';
+export type {
+  TareBags,
+  TareContainer,
+  TarePickerLabels,
+  TarePickerProps,
+  TypedTare,
+} from './components/TarePicker/TarePicker';
 export { PaymentPanel } from './components/PaymentPanel/PaymentPanel';
 export type { PaymentMethod, PaymentPanelProps } from './components/PaymentPanel/PaymentPanel';
 export { DayClose } from './components/DayClose/DayClose';
@@ -152,6 +173,74 @@ export { Panel } from './components/Panel/Panel';
 export type { PanelProps } from './components/Panel/Panel';
 export { PageLayout } from './components/PageLayout/PageLayout';
 export type { PageLayoutProps } from './components/PageLayout/PageLayout';
+
+// Storefront (K-DSY-024)
+export { Show } from './components/Show/Show';
+export type { Breakpoint, ShowProps } from './components/Show/Show';
+export { Container } from './components/Container/Container';
+export type { ContainerProps } from './components/Container/Container';
+export { ProductDetail } from './components/ProductDetail/ProductDetail';
+export type { ProductDetailProps } from './components/ProductDetail/ProductDetail';
+export { Text } from './components/Text/Text';
+export type { TextProps } from './components/Text/Text';
+export { CategoryTile } from './components/CategoryTile/CategoryTile';
+export type { CategoryTileProps } from './components/CategoryTile/CategoryTile';
+export { SidebarLayout } from './components/SidebarLayout/SidebarLayout';
+export type { SidebarLayoutProps } from './components/SidebarLayout/SidebarLayout';
+export {
+  CategoryIllustration,
+  storeCategories,
+} from './components/CategoryIllustration/CategoryIllustration';
+export type {
+  StoreCategory,
+  CategoryIllustrationProps,
+} from './components/CategoryIllustration/CategoryIllustration';
+export { ProductImage } from './components/ProductImage/ProductImage';
+export type { ProductImageProps } from './components/ProductImage/ProductImage';
+export { PriceTag } from './components/PriceTag/PriceTag';
+export type { PriceTagProps } from './components/PriceTag/PriceTag';
+export { ProductCard } from './components/ProductCard/ProductCard';
+export type {
+  Availability,
+  WeightOption,
+  ProductCardLabels,
+  ProductCardProps,
+} from './components/ProductCard/ProductCard';
+export { OfferCard } from './components/OfferCard/OfferCard';
+export type { OfferCardProps } from './components/OfferCard/OfferCard';
+// Storefront landing (K-DSY-030)
+export { BrandHero } from './components/BrandHero/BrandHero';
+export type { BrandHeroProps } from './components/BrandHero/BrandHero';
+export { PlateCluster } from './components/PlateCluster/PlateCluster';
+export type { Plate, PlateClusterProps } from './components/PlateCluster/PlateCluster';
+export { TickerBand } from './components/TickerBand/TickerBand';
+export type { TickerBandProps } from './components/TickerBand/TickerBand';
+export { StoryBlock } from './components/StoryBlock/StoryBlock';
+export type { StoryBlockProps, StoryStat } from './components/StoryBlock/StoryBlock';
+export { SectionIntro } from './components/SectionIntro/SectionIntro';
+export type { SectionIntroProps } from './components/SectionIntro/SectionIntro';
+export { HeroBanner } from './components/HeroBanner/HeroBanner';
+export type {
+  HeroSlide,
+  HeroBannerLabels,
+  HeroBannerProps,
+} from './components/HeroBanner/HeroBanner';
+export { CategoryNav } from './components/CategoryNav/CategoryNav';
+export type { CategoryNavItem, CategoryNavProps } from './components/CategoryNav/CategoryNav';
+export { StoreHeader } from './components/StoreHeader/StoreHeader';
+export type { StoreHeaderLabels, StoreHeaderProps } from './components/StoreHeader/StoreHeader';
+export { CartDrawer } from './components/CartDrawer/CartDrawer';
+export type { CartDrawerProps } from './components/CartDrawer/CartDrawer';
+export { CartLine } from './components/CartLine/CartLine';
+export type { CartLineLabels, CartLineProps } from './components/CartLine/CartLine';
+export { CartSummary } from './components/CartSummary/CartSummary';
+export type { CartSummaryLabels, CartSummaryProps } from './components/CartSummary/CartSummary';
+export { StoreFooter } from './components/StoreFooter/StoreFooter';
+export type {
+  OpeningHours,
+  StoreFooterLabels,
+  StoreFooterProps,
+} from './components/StoreFooter/StoreFooter';
 
 export {
   eur,

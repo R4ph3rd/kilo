@@ -20,3 +20,14 @@ export const Default: Story = {
   },
 };
 export const Controlled: Story = { args: { ...Default.args, value: 'c' } };
+export const WithBags: Story = {
+  args: {
+    containers: [
+      { id: 'none', label: 'Sans contenant', tare: '0 g' },
+      { id: 'jar', label: 'Bocal 1 L', tare: '412 g' },
+    ],
+    bags: { kraftGrams: 20, plasticGrams: 8 },
+    value: 'bag-kraft',
+    typedTare: { label: 'Tare saisie', value: '', onChange: () => undefined },
+  },
+};

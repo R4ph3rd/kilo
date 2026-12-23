@@ -37,7 +37,6 @@ describe('TicketPanel', () => {
     const onPay = vi.fn();
     const onHold = vi.fn();
     const onDiscount = vi.fn();
-    const onRemove = vi.fn();
     render(
       <TicketPanel
         number="1"
@@ -45,17 +44,14 @@ describe('TicketPanel', () => {
         onPay={onPay}
         onHold={onHold}
         onDiscount={onDiscount}
-        onRemove={onRemove}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: /Encaisser/ }));
     await userEvent.click(screen.getByRole('button', { name: 'En attente' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remise' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Annuler la ligne Savon d’Alep' }));
     expect(onPay).toHaveBeenCalledTimes(1);
     expect(onHold).toHaveBeenCalledTimes(1);
     expect(onDiscount).toHaveBeenCalledTimes(1);
-    expect(onRemove).toHaveBeenCalledWith(1, 'b');
   });
   it('does not leak the line id to the DOM', () => {
     const { container } = render(<TicketPanel number="1" lines={lines} />);
@@ -145,38 +141,107 @@ describe('TicketPanel', () => {
     expect(screen.getByText('Remise −0,50 €')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Encaisser 4,17\s€$/ })).toBeInTheDocument();
   });
-  it('selects a line by id and shows its actions', async () => {
-    const onSelectLine = vi.fn();
+  it('swipe actions call onRemove and onDiscountLine with index and id', async () => {
+    const onRemove = vi.fn();
+    const onDiscountLine = vi.fn();
     render(
       <TicketPanel
         number="1"
-        selectedLineId="b"
-        onSelectLine={onSelectLine}
+        onRemove={onRemove}
+        onDiscountLine={onDiscountLine}
         lines={[
-          { id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 },
-          {
-            id: 'b',
-            name: 'Lentilles',
-            detail: 'd',
-            total: 2_000_000,
-            actions: <span>Remise ligne</span>,
-          },
-          { name: 'Orpheline', detail: 'd', total: 3_000_000 },
+          { id: 'a', name: 'Riz', total: 1_000_000 },
+          { id: 'b', name: 'Lentilles', total: 2_000_000 },
         ]}
       />,
     );
-    expect(screen.getByRole('button', { name: /Lentilles/, pressed: true })).toBeInTheDocument();
-    expect(screen.getByText('Remise ligne')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Riz/, pressed: false }));
-    expect(onSelectLine).toHaveBeenCalledWith('a');
-    expect(
-      screen.queryByRole('button', { name: /Orpheline/, pressed: false }),
-    ).not.toBeInTheDocument();
+    const fg = screen.getByRole('group', { name: 'Lentilles' });
+    await userEvent.click(fg);
+    fg.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.click(screen.getByRole('button', { name: 'Remise : Lentilles' }));
+    expect(onDiscountLine).toHaveBeenCalledWith(1, 'b');
+    fg.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer : Lentilles' }));
+    expect(onRemove).toHaveBeenCalledWith(1, 'b');
   });
-  it('without onSelectLine lines are not selectable', () => {
-    render(
-      <TicketPanel number="1" lines={[{ id: 'a', name: 'Riz', detail: 'd', total: 1_000_000 }]} />,
+  it('only one line is open at a time', async () => {
+    const { container } = render(
+      <TicketPanel
+        number="1"
+        onRemove={() => {}}
+        lines={[
+          { id: 'a', name: 'Riz', total: 1_000_000 },
+          { id: 'b', name: 'Lentilles', total: 2_000_000 },
+        ]}
+      />,
     );
-    expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument();
+    screen.getByRole('group', { name: 'Riz' }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(container.querySelectorAll('.kl-swipe.is-open')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('group', { name: 'Lentilles' }));
+    screen.getByRole('group', { name: 'Lentilles' }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    // the second press happens outside the first line only for a pointer; the panel keeps one key
+    expect(container.querySelectorAll('.kl-swipe.is-open')).toHaveLength(1);
+    expect(screen.getByRole('group', { name: 'Lentilles' }).closest('.kl-swipe')).toHaveClass(
+      'is-open',
+    );
+  });
+  it('controlled openLineId', () => {
+    const { container } = render(
+      <TicketPanel
+        number="1"
+        onRemove={() => {}}
+        openLineId="a"
+        onOpenLineChange={() => {}}
+        lines={[
+          { id: 'a', name: 'Riz', total: 1_000_000 },
+          { id: 'b', name: 'Lentilles', total: 2_000_000 },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll('.kl-swipe.is-open')).toHaveLength(1);
+  });
+  it('without swipe handlers lines are plain', () => {
+    const { container } = render(
+      <TicketPanel number="1" lines={[{ id: 'a', name: 'Riz', total: 1_000_000 }]} />,
+    );
+    expect(container.querySelector('.kl-swipe')).toBeNull();
+  });
+  it('keeps header, total and actions outside the scrolling list (fixed footer)', () => {
+    const { container } = render(
+      <TicketPanel
+        number="1"
+        lines={Array.from({ length: 30 }, (_, i) => ({
+          id: `l${i}`,
+          name: `P${i}`,
+          total: 1_000_000,
+        }))}
+      />,
+    );
+    const list = container.querySelector('.kl-ticket__lines') as HTMLElement;
+    const footer = container.querySelector('.kl-ticket footer') as HTMLElement;
+    expect(list.children).toHaveLength(30);
+    expect(list.contains(footer)).toBe(false);
+    expect(screen.getByRole('button', { name: /Encaisser/ })).toBeInTheDocument();
+  });
+  it('scrolls only its list to the newest line, never with scrollIntoView', () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    const l = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: `P${i}`, total: 1_000_000 }));
+    const { container, rerender } = render(<TicketPanel number="1" lines={l(2)} />);
+    const list = container.querySelector('.kl-ticket__lines') as HTMLElement;
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 500 });
+    expect(list.scrollTop).toBe(0);
+    rerender(<TicketPanel number="1" lines={l(3)} />);
+    expect(list.scrollTop).toBe(500);
+    list.scrollTop = 40;
+    rerender(<TicketPanel number="1" lines={l(2)} />);
+    expect(list.scrollTop).toBe(40);
+    expect(spy).not.toHaveBeenCalled();
   });
 });

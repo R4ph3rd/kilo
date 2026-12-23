@@ -46,7 +46,8 @@ describe('Delivery detail (item 10)', () => {
     expect(row).toHaveFocus();
     await user.keyboard('{Enter}');
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getAllByRole('button')).toHaveLength(1);
+    // The info button plus the top-right close cross.
+    expect(dialog.getAllByRole('button')).toHaveLength(2);
     expect(dialog.getByRole('button', { name: t('receiving.detail.close') })).toBeVisible();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
