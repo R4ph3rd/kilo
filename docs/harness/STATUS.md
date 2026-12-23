@@ -169,6 +169,6 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-PLT-126 | frontend-builder | sonnet | 2 | DONE (c3d9dd2) |
 | K-PLT-127 | frontend-builder | sonnet | 2 | DONE (a965f70) |
 | K-PLT-129 | backend-builder | sonnet | 2 | DONE (a610672) |
-| K-PLT-128 | frontend-builder | sonnet | 3 | IN_PROGRESS |
+| K-PLT-128 | frontend-builder | sonnet | 3 | DONE (a2c0173; App/Workspace/fr hunks landed early in e7a1f17) |
 | K-DSY-034 | design-system-agent | sonnet | 3 | IN_PROGRESS |
 | K-PLT-130 | frontend-builder | sonnet | 3 | TODO (adopt K-DSY-034) |
