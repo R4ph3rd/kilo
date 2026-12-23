@@ -36,6 +36,17 @@ describe('interaction styles (R-G7)', () => {
     expect(css).toMatch(/html\s*\{\s*scrollbar-gutter:\s*stable/);
     expect(css).toMatch(/\.kl-page__main[^{]*\{\s*scrollbar-gutter:\s*stable/);
   });
+  it('scrolls the side nav inside its own column on a one-screen page', () => {
+    expect(css).toMatch(/\.kl-page--aside\s*\{\s*grid-template-rows:\s*auto minmax\(0, 1fr\)/);
+    expect(css).toMatch(
+      /\.kl-page--aside \.kl-nav\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/,
+    );
+    expect(css).toMatch(/\.kl-page--aside \.kl-page__nav\s*\{[^}]*min-height:\s*0/);
+  });
+  it('nav padding is wider than the focus ring so the ring is not clipped', () => {
+    const kilo = readFileSync(resolve(import.meta.dirname, 'kilo.css'), 'utf8');
+    expect(kilo).toMatch(/\.kl-nav\{[^}]*padding:var\(--space-2\)/);
+  });
   it('uses tokens only: no hex colour and no px literal', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/\d+px/);
