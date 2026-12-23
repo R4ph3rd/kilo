@@ -149,31 +149,27 @@ export interface SetupApplyResult {
   configPath: string;
 }
 
+/** The word the user must type (and the body must carry) to delete existing data. */
+export const SETUP_DELETE_CONFIRMATION = 'SUPPRIMER';
+
 /**
- * `POST /setup/archive-existing` body (K-PLT-123, « Repartir de zéro »): the administrator
- * connection and the names the install would use. Nothing is dropped: see `SetupArchiveResult`.
+ * `POST /setup/delete-existing` body (K-PLT-126, « Repartir de zéro »): the administrator
+ * connection, the names the install would use, and `confirm: "SUPPRIMER"` (400 otherwise).
+ * TRUE deletion: scoped exception to invariant 10 (human decision 2026-12-23), installer only.
  */
-export interface SetupArchiveRequest {
+export interface SetupDeleteRequest {
   adminUrl: string;
   database?: string;
   ownerRole?: string;
   appRole?: string;
+  confirm: typeof SETUP_DELETE_CONFIRMATION;
 }
 
-/** One renamed object. */
-export interface SetupArchivedItem {
-  from: string;
-  to: string;
-}
-
-/** 200 of `/setup/archive-existing`: what was renamed (empty arrays and nulls when nothing existed). */
-export interface SetupArchiveResult {
-  /** `YYYYMMDD_HHMM` (UTC) appended to every archived name. */
-  stamp: string;
-  database: SetupArchivedItem | null;
-  /** Renamed with NOLOGIN, password cleared by PostgreSQL. */
-  roles: SetupArchivedItem[];
-  config: SetupArchivedItem | null;
+/** 200 of `/setup/delete-existing`: what was deleted and what was already absent (`deleted: false`). */
+export interface SetupDeleteResult {
+  database: { name: string; deleted: boolean };
+  roles: { name: string; deleted: boolean }[];
+  config: { path: string; deleted: boolean };
 }
 
 /** Non-2xx of `/setup/*`. */

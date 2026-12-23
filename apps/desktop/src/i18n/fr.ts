@@ -65,18 +65,25 @@ export const fr = {
   'installer.archive.found':
     'Des données existent déjà (base ou comptes). Par défaut elles seront réutilisées.',
   'installer.archive.button': 'Repartir de zéro',
-  'installer.archive.confirmTitle': 'Repartir de zéro ?',
-  'installer.archive.confirm': 'Archiver et repartir de zéro',
+  'installer.archive.confirmTitle': 'Supprimer définitivement les données Kilo ?',
+  'installer.archive.confirm': 'Supprimer définitivement',
   'installer.archive.cancel': 'Garder les données existantes',
-  'installer.archive.explain':
-    'La base de données et les comptes Kilo existants sont mis de côté (renommés avec la date du jour), puis une installation neuve est créée.',
-  'installer.archive.where':
-    'Ils restent sur ce serveur PostgreSQL sous un nom se terminant par « _archive_ » et la date. Aucune donnée n’est supprimée.',
-  'installer.archive.restore':
-    'Le support peut les restaurer. Ils occupent de la place disque tant qu’ils sont conservés.',
-  'installer.archive.done': '{n} élément(s) archivé(s), vérifications relancées',
+  'installer.archive.explain': 'Seront supprimés de ce serveur PostgreSQL :',
+  'installer.archive.target.database': 'la base de données Kilo « {name} »',
+  'installer.archive.target.roles': 'les deux comptes Kilo « {owner} » et « {app} »',
+  'installer.archive.target.config': 'le fichier de configuration du serveur Kilo',
+  'installer.archive.warning':
+    'Les tickets, le stock et l’archive fiscale seront perdus définitivement. Il sera impossible de les récupérer.',
+  'installer.archive.recommend':
+    'Avant de continuer, exportez les archives fiscales (et faites une sauvegarde si vous voulez pouvoir revenir en arrière).',
+  'installer.archive.typeLabel': 'Tapez {word} pour confirmer',
+  'installer.archive.done': 'Supprimé : {list}. Vérifications relancées.',
+  'installer.archive.done.database': 'base de données',
+  'installer.archive.done.roles': '{n} compte(s)',
+  'installer.archive.done.config': 'fichier de configuration',
+  'installer.archive.done.nothing': 'rien n’existait',
   'installer.archive.provisional':
-    'Kilo ne supprime jamais de données : une suppression définitive demanderait une décision de l’équipe.',
+    'Décision provisoire : la suppression définitive est autorisée ici par décision de l’équipe, mais la durée légale de conservation des données de caisse reste à confirmer. En cas de doute, ne supprimez pas.',
   'installer.checks.rerun': 'Relancer les vérifications',
   'installer.checks.failBlocks':
     'Une vérification a échoué : corrigez-la puis relancez les vérifications.',
