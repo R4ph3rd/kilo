@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog';
 
 describe('Dialog', () => {
@@ -286,5 +286,72 @@ describe('Dialog', () => {
       await userEvent.click(container.querySelector('.kl-scrim')!);
       expect(onCancel).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('Dialog origin', () => {
+  const rect = { left: 10, top: 10, width: 200, height: 40, right: 210, bottom: 50 } as DOMRect;
+  const stubAnimate = () => {
+    const animate = vi.fn(() => ({ finished: Promise.resolve() }));
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+    return animate;
+  };
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>).animate;
+  });
+  it('renders and animates from the origin rectangle with transform and opacity only', () => {
+    const animate = stubAnimate();
+    render(
+      <Dialog title="Ticket" confirmLabel="Ok" origin={rect}>
+        x
+      </Dialog>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Ticket' })).toBeInTheDocument();
+    const frames = (animate.mock.calls as unknown as [Record<string, unknown>[]][]).map(
+      (c) => c[0],
+    );
+    const flip = frames.find((f) => f[0] && 'transform' in f[0]);
+    expect(flip?.[0]).toHaveProperty('opacity', 0);
+    expect(Object.keys(flip![0]!).sort()).toEqual(['opacity', 'transform']);
+  });
+  it('without origin nothing is animated', () => {
+    const animate = stubAnimate();
+    render(
+      <Dialog title="Ticket" confirmLabel="Ok">
+        x
+      </Dialog>,
+    );
+    expect(animate).not.toHaveBeenCalled();
+  });
+  it('keeps the focus trap and Escape closes back to the origin then calls onCancel', async () => {
+    const animate = stubAnimate();
+    const onCancel = vi.fn();
+    render(
+      <Dialog title="Ticket" confirmLabel="Ok" origin={rect} onCancel={onCancel}>
+        <button>Dedans</button>
+      </Dialog>,
+    );
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+    const before = animate.mock.calls.length;
+    await userEvent.keyboard('{Escape}');
+    await Promise.resolve();
+    expect(animate.mock.calls.length).toBeGreaterThan(before);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+  it('a disconnected origin element closes at once', async () => {
+    stubAnimate();
+    const onCancel = vi.fn();
+    const gone = document.createElement('tr');
+    render(
+      <Dialog title="Ticket" confirmLabel="Ok" origin={gone} onCancel={onCancel}>
+        x
+      </Dialog>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

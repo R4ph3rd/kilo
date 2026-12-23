@@ -1,0 +1,241 @@
+/* Interaction layer (K-DSY-032): hover states (R-G7), tabs, expanding dialog, full-height ticket, stable layout, equal-height cards, refund grid. Values come from tokens. */
+
+:root {
+  --kl-hover-ms: 120ms;
+  --kl-press-ms: 80ms;
+  --kl-dialog-ms: 240ms;
+}
+
+/* Colour and border changes ease in; reduced motion removes every transition (kilo.css). */
+.kl-btn,
+.kl-chip,
+.kl-seg button,
+.kl-tabs button,
+.kl-nav button > span,
+.kl-input,
+.kl-search,
+.kl-check__box,
+.kl-toggle__track,
+.kl-pad__keys button,
+.kl-held__row,
+.kl-refund__row,
+.kl-swipe__fg {
+  transition:
+    background-color var(--kl-hover-ms),
+    border-color var(--kl-hover-ms),
+    filter var(--kl-hover-ms),
+    transform var(--kl-press-ms);
+}
+.kl-tile {
+  transition:
+    transform var(--kl-press-ms),
+    background-color var(--kl-hover-ms),
+    border-color var(--kl-hover-ms);
+}
+
+/* Pointer cursor on everything you can press. Disabled stays not-allowed (kilo.css). */
+.kl-chip,
+.kl-tile,
+.kl-seg button,
+.kl-tabs button,
+.kl-nav button,
+.kl-toggle,
+.kl-check,
+.kl-pad__keys button,
+.kl-input select {
+  cursor: pointer;
+}
+.kl-check:has(input:disabled),
+.kl-toggle:disabled,
+.kl-tabs button:disabled,
+.kl-seg button:disabled {
+  cursor: not-allowed;
+}
+
+/* Touch screens: no hover is ever shown, so a tap never leaves a stuck hover (R-G7). */
+@media (hover: none) {
+  .kl-btn:hover:not(:disabled) {
+    filter: none;
+  }
+  .kl-btn--ghost:hover:not(:disabled) {
+    background: transparent;
+  }
+}
+
+@media (hover: hover) {
+  /* Buttons: primary, pay and danger lighten (kilo.css), secondary takes the hover surface and a darker border, ghost takes a sunken fill. */
+  .kl-btn--secondary:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--ink);
+  }
+  .kl-btn--ghost:hover:not(:disabled) {
+    background: var(--surface-sunken-hover);
+  }
+  /* Chip and tab-like controls: unselected items only, the selected one already carries the strongest cue. */
+  .kl-chip:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--surface-hover);
+    border-color: var(--ink);
+  }
+  .kl-chip[aria-pressed='true']:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+  .kl-seg button:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--surface-sunken-hover);
+  }
+  .kl-tabs button:hover:not(:disabled):not([aria-selected='true']) {
+    background: var(--surface-sunken-hover);
+  }
+  .kl-nav button:hover:not(:disabled):not([aria-current='page']) {
+    color: var(--ink);
+  }
+  .kl-nav button:hover:not(:disabled):not([aria-current='page']) > span {
+    background: var(--surface-sunken-hover);
+  }
+  /* Tiles: darker border and hover surface, never movement (R-P1). The selected stroke is kept. */
+  .kl-tile:hover:not(:disabled):not(.is-selected) {
+    border-color: var(--ink-muted);
+    background: var(--surface-hover);
+  }
+  .kl-tile.is-out:hover:not(:disabled):not(.is-selected) {
+    background: var(--surface-sunken-hover);
+  }
+  /* Fields: the border darkens, the focus ring still wins. */
+  .kl-input:hover:not(:focus-within):not(:has(:disabled)),
+  .kl-search:hover:not(:focus-within):not(:has(:disabled)) {
+    border-color: var(--ink);
+  }
+  .kl-field.is-error .kl-input:hover:not(:focus-within) {
+    border-color: var(--danger);
+  }
+  /* Switches and boxes. */
+  .kl-toggle:hover:not(:disabled)[aria-checked='false'] .kl-toggle__track {
+    background: var(--ink-muted);
+  }
+  .kl-toggle:hover:not(:disabled)[aria-checked='true'] .kl-toggle__track {
+    filter: brightness(1.12);
+  }
+  .kl-check:hover input:not(:disabled):not(:checked) + .kl-check__box {
+    border-color: var(--ink);
+    background: var(--surface-hover);
+  }
+  .kl-check:hover input:not(:disabled):checked + .kl-check__box {
+    filter: brightness(1.2);
+  }
+  /* Keypad keys. */
+  .kl-pad__keys button:hover:not(:disabled) {
+    background: var(--surface-sunken-hover);
+  }
+  /* Rows you can act on: held tickets, refund lines, ticket lines. */
+  .kl-held__row:hover,
+  .kl-refund__row:hover,
+  .kl-swipe:not(.is-open) .kl-swipe__fg:hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Tabs component. */
+.kl-tabset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.kl-tabset__panel {
+  min-width: 0;
+}
+.kl-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.kl-tabs button:disabled {
+  color: var(--ink-muted);
+}
+.kl-tabs__n {
+  font-weight: 500;
+  font-size: var(--text-size-caption);
+  opacity: 0.8;
+}
+
+/* Expanding dialog: the animation runs on transform and opacity only (Dialog `origin`). */
+.kl-dialog {
+  transform-origin: center;
+}
+
+/* Layout never shifts: the scrollbar space is always reserved, so a screen that becomes taller or shorter (tab, mode switch) does not move the page, the top bar or its badges. */
+html {
+  scrollbar-gutter: stable;
+}
+.kl-page__main,
+.kl-page--aside .kl-page__content {
+  scrollbar-gutter: stable;
+}
+.kl-topbar {
+  flex: none;
+}
+
+/* Full-height ticket: the panel fills the aside, the lines scroll, total and payment stay pinned at the bottom. */
+.kl-page--aside .kl-ticket {
+  flex: 1 1 auto;
+}
+
+/* Price review card: one line for the name, the cost badge never wraps under it, equal height in a grid. */
+.kl-review {
+  height: 100%;
+}
+.kl-review > header {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.kl-review__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kl-review__cost {
+  flex: none;
+}
+.kl-review__cause {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 2lh;
+}
+.kl-review > footer {
+  margin-top: auto;
+}
+
+/* Refund selector: every row is one grid, so name, control and amount line up from row to row. */
+.kl-refund {
+  --kl-refund-ctl: calc(var(--space-16) * 2 + var(--space-6));
+  --kl-refund-amt: calc(var(--space-16) + var(--space-12));
+}
+.kl-refund__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--kl-refund-ctl) var(--kl-refund-amt);
+  column-gap: var(--space-3);
+}
+.kl-refund__row > .kl-refund__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kl-refund__row > .kl-refund__ctl {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+.kl-refund__row > output {
+  min-width: 0;
+  text-align: right;
+}
+.kl-refund__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

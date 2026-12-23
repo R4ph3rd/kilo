@@ -3,6 +3,8 @@
   --bg: #faf8f3; /* App background. Warm cream behind every screen. */
   --surface: #ffffff; /* Cards, tiles, ticket panel, inputs. */
   --surface-sunken: #f1ede4; /* Segmented tracks, table headers, keypad keys, disabled fills. */
+  --surface-hover: #f7f4ec; /* Hover fill of a clickable surface (cards, rows, secondary buttons). Only under hover:hover (R-G7). */
+  --surface-sunken-hover: #e8e2d4; /* Hover fill of a control sitting on surface-sunken (tabs, keypad keys, ghost buttons). Only under hover:hover (R-G7). */
   --surface-inverse: #0b051d; /* Toasts, scale readout, inverse bars. Text on it uses ink-inverse. */
   --ink: #0b051d; /* Primary text and primary button fill. Reads on bg, surface, surface-sunken. */
   --ink-muted: #55515f; /* Secondary text. Reads on bg, surface, surface-sunken. */
@@ -48,6 +50,8 @@
   --bg: #100c1a;
   --surface: #1b1628;
   --surface-sunken: #241e34;
+  --surface-hover: #2a2340;
+  --surface-sunken-hover: #2f2848;
   --surface-inverse: #f7f5f0;
   --ink: #f7f5f0;
   --ink-muted: #bfbacb;

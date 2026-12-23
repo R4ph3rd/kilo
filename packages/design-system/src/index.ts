@@ -62,7 +62,9 @@ export type { ToastProps } from './components/Toast/Toast';
 export { ProgressBar } from './components/ProgressBar/ProgressBar';
 export type { ProgressBarProps } from './components/ProgressBar/ProgressBar';
 export { Dialog } from './components/Dialog/Dialog';
-export type { DialogProps } from './components/Dialog/Dialog';
+export type { DialogProps, DialogOrigin } from './components/Dialog/Dialog';
+export { Tabs } from './components/Tabs/Tabs';
+export type { TabsProps, TabItem } from './components/Tabs/Tabs';
 export { EmptyState } from './components/EmptyState/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState/EmptyState';
 export { SyncStatus } from './components/SyncStatus/SyncStatus';
@@ -122,6 +124,7 @@ export type {
   RefundLine,
   RefundQuantities,
   RefundSelectorProps,
+  RefundMethod,
 } from './components/RefundSelector/RefundSelector';
 export { ScanField } from './components/ScanField/ScanField';
 export type { ScanState, ScanFieldProps, ScanFieldLabels } from './components/ScanField/ScanField';

@@ -55,3 +55,16 @@ export const WithMarker: Story = {
     lines: lines.map((l, i) => (i === 1 ? { ...l, marker: 'Contrôle de stock' } : l)),
   },
 };
+
+const methods = [
+  { method: 'cash', label: 'Rembourser en espèces {amount}' },
+  { method: 'card', label: 'Rembourser par carte {amount}' },
+];
+/** One button per refund method, « Remettre en stock » checked by default. */
+export const ByMethod: Story = {
+  args: { ticket: '0148', lines, methods, defaultValue: { l1: 1, l2: 2 } },
+};
+export const ByMethodNothing: Story = { args: { ticket: '0148', lines, methods } };
+export const ByMethodNoRestock: Story = {
+  args: { ticket: '0148', lines, methods, defaultValue: { l2: 1 }, defaultRestock: false },
+};

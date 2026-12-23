@@ -5,6 +5,8 @@ export const colorTokens = [
   'bg',
   'surface',
   'surface-sunken',
+  'surface-hover',
+  'surface-sunken-hover',
   'surface-inverse',
   'ink',
   'ink-muted',

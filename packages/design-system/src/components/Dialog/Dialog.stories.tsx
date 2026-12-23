@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
+import { DataTable } from '../DataTable/DataTable';
 import { ProgressBar } from '../ProgressBar/ProgressBar';
 import { Dialog } from './Dialog';
 
@@ -60,5 +62,49 @@ export const LongContentScrolls: Story = {
         ))}
       </ul>
     ),
+  },
+};
+
+const TICKETS = [
+  { no: '0148', hour: '10:42', total: '24,60 €' },
+  { no: '0149', hour: '10:51', total: '8,20 €' },
+  { no: '0150', hour: '11:03', total: '31,90 €' },
+];
+/** Click a row: the dialog grows out of it and shrinks back to it on close (Fermer, Escape, scrim). */
+export const GrowsFromTableRow: Story = {
+  args: { title: 'Ticket', info: true, children: null },
+  render: function Render() {
+    const [open, setOpen] = useState<{ no: string; origin: HTMLElement | null } | null>(null);
+    return (
+      <>
+        <DataTable
+          caption="Tickets du jour"
+          columns={[
+            { key: 'no', label: 'Ticket', fit: true },
+            { key: 'hour', label: 'Heure', fit: true },
+            { key: 'total', label: 'Total', num: true },
+          ]}
+          rows={TICKETS}
+          rowLabel={(r) => `Ouvrir le ticket ${String(r.no)}`}
+          onRow={(r) =>
+            setOpen({
+              no: String(r.no),
+              // The clicked row holds the focus: it is the origin of the animation.
+              origin: (document.activeElement as HTMLElement | null)?.closest('tr') ?? null,
+            })
+          }
+        />
+        {open && (
+          <Dialog
+            info
+            title={`Ticket ${open.no}`}
+            origin={open.origin ?? undefined}
+            onCancel={() => setOpen(null)}
+          >
+            Détail du ticket.
+          </Dialog>
+        )}
+      </>
+    );
   },
 };
