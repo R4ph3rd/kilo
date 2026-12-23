@@ -68,6 +68,21 @@ describe('effectiveImageId', () => {
     expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBe('new');
   });
 
+  it('removal wins: settings saved without image after a photo removes it (U6)', () => {
+    const evs = [photo('a', T1, 'img-p'), settings('b', T2)];
+    expect(effectiveImageId(storefrontSourceFrom(evs), 'p1')).toBeUndefined();
+    expect(effectiveImageId(storefrontSourceFrom([...evs].reverse()), 'p1')).toBeUndefined();
+    const withImg = [settings('a', T1, 'img-s'), photo('b', T2, 'img-p'), settings('c', T3)];
+    expect(effectiveImageId(storefrontSourceFrom(withImg), 'p1')).toBeUndefined();
+  });
+
+  it('a later photo replaces the image after a removal; an older removal does not hide a newer photo', () => {
+    const evs = [settings('a', T1), photo('b', T2, 'img-p')];
+    expect(effectiveImageId(storefrontSourceFrom(evs), 'p1')).toBe('img-p');
+    const again = [...evs, settings('c', T3), photo('d', '2026-03-04T08:00:00.000Z', 'img-q')];
+    expect(effectiveImageId(storefrontSourceFrom(again), 'p1')).toBe('img-q');
+  });
+
   it('ignores the photo of another product', () => {
     const src = storefrontSourceFrom([settings('a', T1, 'img-s'), photo('b', T2, 'other', 'p2')]);
     expect(effectiveImageId(src, 'p1')).toBe('img-s');
@@ -99,6 +114,14 @@ describe('buildStorefront uses the effective image', () => {
     expect(imageOf([photo('z1', '2026-02-01T00:00:00.000Z', 'img-old', 'tom')], 'tom')).toBe(
       'img-tom',
     );
+  });
+
+  it('a later settings save without image removes the photo from the built storefront', () => {
+    const evs = [
+      photo('z1', '2026-03-05T00:00:00.000Z', 'img-new', 'tom'),
+      settings('z2', '2026-03-06T00:00:00.000Z', undefined, 'tom', true),
+    ];
+    expect(imageOf(evs, 'tom')).toBeUndefined();
   });
 
   it('a photo does not publish an unpublished product', () => {

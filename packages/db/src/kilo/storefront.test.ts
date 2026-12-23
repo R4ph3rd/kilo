@@ -328,6 +328,22 @@ describe('product photo (product.photo_set)', () => {
     });
     expect(await kilo.queries.productPhoto('tom')).toBe(IMG1);
   });
+
+  it('a later save without image removes the phone photo, even when the settings are otherwise equal (U6)', async () => {
+    const { kilo, store } = await setup('manager');
+    await kilo.saveProductOnline({ productId: 'tom', published: true });
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG1 });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG1);
+    const n = (await store.all()).length;
+    await kilo.saveProductOnline({ productId: 'tom', published: true });
+    expect((await store.all()).length).toBe(n + 1);
+    expect(await kilo.queries.productPhoto('tom')).toBeUndefined();
+    expect(
+      (await kilo.queries.storefront()).products.find((p) => p.id === 'tom')?.imageId,
+    ).toBeUndefined();
+    await kilo.setProductPhoto({ productId: 'tom', imageId: IMG2 });
+    expect(await kilo.queries.productPhoto('tom')).toBe(IMG2);
+  });
 });
 
 describe('storefront projection equivalence and replay', () => {
