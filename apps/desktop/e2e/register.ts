@@ -288,12 +288,8 @@ export async function refundTicket(
     .locator('tbody tr')
     .filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^${uiNumber}$`) }) })
     .click();
-  const selector = page.getByRole('region', { name: /^Retour du ticket/ });
+  const selector = page.getByRole('dialog').getByRole('region', { name: /^Retour du ticket/ });
   await expect(selector).toBeVisible();
-  await page
-    .getByRole('group', { name: 'Mode de remboursement' })
-    .getByRole('button', { name: METHOD[refund.method], exact: true })
-    .click();
   for (const l of refund.lines) {
     const row = selector.locator('li').nth(l.lineIndex);
     const pieces = ticket.lines[l.lineIndex]!.kind === 'unit' ? l.quantity / 1000 : 1;
@@ -303,7 +299,9 @@ export async function refundTicket(
         await stepper.getByRole('button', { name: 'Augmenter' }).click();
     } else await row.getByRole('checkbox').check();
   }
-  await selector.getByRole('button', { name: /^Rembourser/ }).click();
+  // Two refund buttons (espèces, carte); cheque refunds are no longer offered (decision U1).
+  const label = refund.method === 'cash' ? /^Rembourser en espèces/ : /^Rembourser par carte/;
+  await selector.getByRole('button', { name: label }).click();
   await expect(page.getByText(/Retour enregistré/)).toBeVisible();
   await nav(page, 'Vente');
 }
