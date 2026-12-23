@@ -64,6 +64,27 @@
 
 @media (hover: hover) {
   /* Buttons: primary, pay and danger lighten (kilo.css), secondary takes the hover surface and a darker border, ghost takes a sunken fill. */
+  .kl-btn:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+  .kl-btn--danger-outline:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+  .kl-scale__reading .kl-iconbtn:hover:not(:disabled) {
+    background: var(--ink-inverse);
+    color: var(--surface-inverse);
+  }
+  /* Tables: clickable rows take the hover surface, sort headers (on the sunken header) and drag handles tint. */
+  .kl-table tr.is-clickable:hover > td {
+    background: var(--surface-hover);
+  }
+  .kl-table__sort:hover {
+    background: var(--surface-sunken-hover);
+  }
+  .kl-table__handle:hover {
+    color: var(--ink);
+    background: var(--surface-sunken-hover);
+  }
   .kl-btn--secondary:hover:not(:disabled) {
     background: var(--surface-hover);
     border-color: var(--ink);

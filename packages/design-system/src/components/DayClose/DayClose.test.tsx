@@ -140,4 +140,81 @@ describe('DayClose', () => {
     render(<DayClose {...base} counted={562_300_000} />);
     expect(screen.queryByRole('button', { name: '7' })).not.toBeInTheDocument();
   });
+  describe('split layout and labels (K-DSY-036)', () => {
+    it('stack is the default: no two-column grid', () => {
+      const { container } = render(<DayClose {...base} counted={0} onCountedChange={() => {}} />);
+      expect(container.querySelector('.kl-card')).toHaveAttribute('data-layout', 'stack');
+      expect(container.querySelector('.kl-grid')).toBeNull();
+    });
+    it('split: figures on the left, keypad on the right, banner and button below', () => {
+      const { container } = render(
+        <DayClose
+          {...base}
+          layout="split"
+          counted={0}
+          onCountedChange={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      const grid = container.querySelector('.kl-grid') as HTMLElement;
+      expect(grid).not.toBeNull();
+      const [left, right] = Array.from(grid.children) as HTMLElement[];
+      expect(left).toContainElement(screen.getByRole('region', { name: 'Paiements par mode' }));
+      expect(left).toContainElement(screen.getByRole('region', { name: 'Espèces en caisse' }));
+      expect(right).toContainElement(screen.getByRole('button', { name: '7' }));
+      expect(grid).not.toContainElement(
+        screen.getByText(/Écart de caisse/, { selector: 'strong' }),
+      );
+      expect(grid).not.toContainElement(
+        screen.getByRole('button', { name: 'Clôturer la journée' }),
+      );
+    });
+    it('split keeps the same gap rule, banner and keypad behaviour', async () => {
+      function Harness() {
+        const [c, setC] = useState(0);
+        return (
+          <DayClose
+            {...base}
+            layout="split"
+            expected={20_000_000}
+            counted={c}
+            onCountedChange={setC}
+          />
+        );
+      }
+      render(<Harness />);
+      expect(screen.getByRole('alert')).toHaveTextContent(/Écart de caisse important : \S20,00 €/);
+      await userEvent.click(screen.getByRole('button', { name: '2' }));
+      await userEvent.click(screen.getByRole('button', { name: '0' }));
+      expect(
+        screen.getByText(/Écart de caisse|Aucun écart/, { selector: 'strong' }),
+      ).toHaveTextContent('Aucun écart de caisse');
+    });
+    it('split without keypad (closed or not due) shows no keypad and no button', () => {
+      render(<DayClose {...base} layout="split" counted={562_300_000} />);
+      expect(screen.queryByRole('button', { name: '7' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Clôturer la journée' })).not.toBeInTheDocument();
+    });
+    it('labels override the copy with placeholders', () => {
+      render(
+        <DayClose
+          {...base}
+          counted={560_300_000}
+          onClose={() => {}}
+          labels={{
+            title: 'Z du {date}',
+            tickets: '{count} ventes',
+            gapSome: 'Gap {gap}',
+            close: 'Fermer',
+            payments: 'Règlements',
+          }}
+        />,
+      );
+      expect(screen.getByRole('heading', { name: 'Z du 15/12/2026' })).toBeInTheDocument();
+      expect(screen.getByText('86 ventes')).toBeInTheDocument();
+      expect(screen.getByText(/Gap/, { selector: 'strong' })).toHaveTextContent(/Gap \S2,00 €/);
+      expect(screen.getByRole('button', { name: 'Fermer' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Règlements' })).toBeInTheDocument();
+    });
+  });
 });

@@ -19,6 +19,8 @@ export interface DataTableColumn {
   fit?: boolean;
   /** The header becomes a button that cycles asc, desc, none (see `sort`, `onSortChange`). The caller sorts `rows`. */
   sortable?: boolean;
+  /** Lets a long text column wrap at word boundaries when the table would overflow its container (never inside a word). Ignored on `num` columns: a number or an amount is never split. Other columns stay on one line. */
+  wrap?: boolean;
 }
 
 export type DataTableRow = Record<string, ReactNode>;
@@ -166,7 +168,9 @@ export function DataTable({
             {reorderable && <th scope="col" className="is-handle" />}
             {columns.map((c) => {
               const dir = sort?.key === c.key ? sort.dir : null;
-              const cls = cx(c.num && 'is-num', c.fit && 'is-fit') || undefined;
+              const cls =
+                cx(c.num && 'is-num', c.fit && 'is-fit', c.wrap && !c.num && 'is-wrap') ||
+                undefined;
               if (!c.sortable) {
                 return (
                   <th key={c.key} scope="col" className={cls}>
@@ -288,7 +292,10 @@ export function DataTable({
                   {columns.map((c) => (
                     <td
                       key={c.key}
-                      className={cx(c.num && 'is-num', c.fit && 'is-fit') || undefined}
+                      className={
+                        cx(c.num && 'is-num', c.fit && 'is-fit', c.wrap && !c.num && 'is-wrap') ||
+                        undefined
+                      }
                     >
                       {r[c.key]}
                     </td>

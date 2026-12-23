@@ -276,4 +276,34 @@ describe('DataTable', () => {
     render(<DataTable columns={columns} rows={rows} rowEditing={(_, i) => i === 1} />);
     expect(screen.getAllByRole('row')[2]).toHaveClass('is-editing');
   });
+  describe('wrap columns (R-F5)', () => {
+    it('marks a wrap text column on header and cells', () => {
+      const { container } = render(
+        <DataTable
+          columns={[
+            { key: 'a', label: 'Produit', wrap: true },
+            { key: 'b', label: 'Quantité', num: true },
+          ]}
+          rows={[{ a: 'Barquette de fruits (etiquette prix)', b: '12,5 kg' }]}
+        />,
+      );
+      expect(container.querySelectorAll('.is-wrap')).toHaveLength(2);
+      expect(screen.getByText('Barquette de fruits (etiquette prix)')).toHaveClass('is-wrap');
+    });
+    it('ignores wrap on a numeric column: a value is never split', () => {
+      const { container } = render(
+        <DataTable
+          columns={[{ key: 'b', label: 'Quantité', num: true, wrap: true }]}
+          rows={[{ b: '1 234,50 €' }]}
+        />,
+      );
+      expect(container.querySelector('.is-wrap')).toBeNull();
+    });
+    it('columns without wrap stay on one line', () => {
+      const { container } = render(
+        <DataTable columns={[{ key: 'a', label: 'Produit' }]} rows={[{ a: 'x' }]} />,
+      );
+      expect(container.querySelector('.is-wrap')).toBeNull();
+    });
+  });
 });

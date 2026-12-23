@@ -24,4 +24,11 @@ describe('styles', () => {
     expect(layout).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(layout).not.toMatch(/(?<![\d.])(?!1px)\d+px/); // 1px hairline borders only
   });
+  it('a wrap column wraps at word boundaries only, never inside a word (R-F5)', () => {
+    const css = readFileSync(resolve(import.meta.dirname, 'kilo.css'), 'utf8');
+    const rule = css.match(/\.kl-table td\.is-wrap[^{]*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('white-space:normal');
+    expect(rule).toContain('overflow-wrap:normal');
+    expect(rule).toContain('word-break:normal');
+  });
 });
