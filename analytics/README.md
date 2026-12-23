@@ -225,6 +225,7 @@ Assumptions and limits (synthetic, not evidence about real shops):
 - "Panier anti-gaspi du jour" is a banner only (no dedicated offer): it points to an existing basket, since the brief asks for 3 to 4 offers. Open point for the product owner.
 - Percent offers are not checked against the floor margin (20 %): at -20 % on a 30 % target margin the real margin drops to roughly 12 % (HT), below the floor. Whether offers may go under the floor is a rule to decide (flag for the post-MVP checklist).
 - The pickup phone number, address and hours are fictional (hours copy the store opening hours).
+- Online ordering does not exist in this version (D2, D11): no storefront string says an order is sent, prepared or held for pickup. `pickup.instructions` is store-visit wording with the store address; the field names and the slot values are unchanged. `tests/test_pilot.py` rejects « commande », « retir », « préparé » and « mise de côté » in every storefront string.
 
 ## Images fruits et légumes (K-ANA-012)
 

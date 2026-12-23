@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { Grid } from '../Grid/Grid';
 import { Inline } from '../Inline/Inline';
 import { Panel } from '../Panel/Panel';
 import { ProductTile } from '../ProductTile/ProductTile';
-import { SideNav } from '../SideNav/SideNav';
+import { SideNav, type SideNavItem } from '../SideNav/SideNav';
+import { Stack } from '../Stack/Stack';
 import { TicketPanel } from '../TicketPanel/TicketPanel';
 import { TopBar } from '../TopBar/TopBar';
 import { PageLayout } from './PageLayout';
@@ -45,3 +47,64 @@ export const Till: Story = {
     </PageLayout>
   ),
 };
+
+/** The longest till nav (manager), with already translated labels as the app passes them. */
+const managerNav: SideNavItem[] = [
+  { id: 'sale', label: 'Vente', icon: 'grid' },
+  { id: 'reception', label: 'Réception', icon: 'truck' },
+  { id: 'stock', label: 'Stock', icon: 'box' },
+  { id: 'prices', label: 'Prix', icon: 'tag' },
+  { id: 'labels', label: 'Étiquettes', icon: 'printer' },
+  { id: 'register', label: 'Registre', icon: 'list' },
+  { id: 'returns', label: 'Retours', icon: 'return' },
+  { id: 'closing', label: 'Clôture Z', icon: 'lock' },
+  { id: 'compliance', label: 'Conformité', icon: 'file-text' },
+  { id: 'management', label: 'Gestion', icon: 'chart' },
+  { id: 'settings', label: 'Réglages', icon: 'settings' },
+];
+const thirtyLines = Array.from({ length: 30 }, (_, i) => ({
+  id: `l${i}`,
+  name: `Lentilles vertes ${i + 1}`,
+  compact: true,
+  quantity: '0,742 kg',
+  total: 4_670_000,
+}));
+
+function FullTill() {
+  return (
+    <PageLayout
+      nav={<SideNav items={managerNav} badges={{ prices: 3 }} />}
+      top={<TopBar title="Vente" store="Épicerie du Marché" user="Camille" sync="offline" />}
+      aside={
+        <Stack>
+          <TicketPanel number="0148" lines={thirtyLines} onRemove={() => {}} />
+        </Stack>
+      }
+    >
+      <Panel title="Zone épinglée" tone="sunken">
+        <Grid min="size-tile-w" gap={3}>
+          {Array.from({ length: 18 }, (_, i) => (
+            <ProductTile key={i} name={`Produit ${i + 1}`} price={3_100_000} category="bulk" />
+          ))}
+        </Grid>
+      </Panel>
+    </PageLayout>
+  );
+}
+const at = (width: number, height: number): Story => ({
+  parameters: {
+    viewport: {
+      viewports: {
+        till: {
+          name: `Till ${width}x${height}`,
+          styles: { width: `${width}px`, height: `${height}px` },
+        },
+      },
+      defaultViewport: 'till',
+    },
+  },
+  render: () => <FullTill />,
+});
+/** Full till at 1024 x 768: nav, top bar and ticket footer all visible; only the centre and the lines scroll. */
+export const Till1024x768: Story = at(1024, 768);
+export const Till1280x800: Story = at(1280, 800);

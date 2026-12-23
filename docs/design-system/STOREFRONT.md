@@ -33,7 +33,7 @@ New sizes (additive tokens): `size-card-w` 220, `size-offer-w` 300, `size-thumb`
 
 ## Home sections and narrow phones (K-DSY-025)
 
-- « Nos rayons »: `<Grid min="size-card-w" gap={4}>` of `CategoryTile` (label, category illustration, `href`, optional `count`).
+- « Nos rayons »: `<Grid min="size-card-w" gap={4}>` of `CategoryTile` (label, `href`, optional `count`, produce cut-out `imageSrc` or the plain category tint).
 - Account: pass `accountLabel` to `StoreHeader`; it is icon-only below md so the store name is never truncated.
 - `ProductCard` below 480px is horizontal (picture left, text right, button underneath) so a single-column list stays short. From 480px it is the vertical card with a 4:3 picture.
 - Running text: `Text` (`variant` body or caption, `muted`, `as` p or span), never `<small className="body">`.
@@ -55,7 +55,7 @@ Add to cart: set `feedback="Ajouté au panier"` and bump `feedbackKey` on the ca
 
 ## Illustrations
 
-`CategoryIllustration` (and the `ProductImage` fallback) draws nine original flat illustrations: `fruits`, `legumes`, `vrac-sucre`, `vrac-sale`, `epicerie`, `boissons`, `cremerie`, `hygiene`, `autre`. The app maps its catalogue categories onto these ids (unknown: `autre`). Palette from tokens, so both themes work.
+`CategoryIllustration` draws nine original flat illustrations: `fruits`, `legumes`, `vrac-sucre`, `vrac-sale`, `epicerie`, `boissons`, `cremerie`, `hygiene`, `autre`. The app maps its catalogue categories onto these ids (unknown: `autre`). Palette from tokens, so both themes work.
 
 ## Out of scope here (decision for the orchestrator)
 
@@ -85,7 +85,7 @@ Reference composition: `Storefront/Home` (stories `Mobile` 375 and `Desktop` 128
 <StoreFooter ... />
 ```
 
-- Photos first (R-S9): pass real product photos everywhere; the illustration is only the fallback. The stories use small neutral placeholder pictures generated locally (`src/storefront/photos/`, procedural renders, no third-party image). The app supplies the real photos.
+- Photos first (R-S9): pass cut-outs for produce; anything else shows the tinted placeholder. The stories use small neutral placeholder pictures generated locally (`src/storefront/photos/`, procedural renders, no third-party image). The app supplies the real photos.
 - New tokens (additive): colours `hero`, `on-hero`, `hero-accent`, `hero-plate`; shadow `shadow-plate`; type `display-hero` (60px) and `display-hero-lg` (112px); sizes `size-plate-lg|md|sm`, `size-hero-media-h`, `size-story-media-h`, `size-ticker-h`. The headline steps use the existing breakpoints in CSS: `display-hero` below lg, `display-hero-lg` from lg.
 - Phone budget: the hero is about 78% of an 812px viewport and the CTA is visible without scrolling.
 - Motion: the ticker (CSS animation, `speed` slow, normal, fast) pauses on hover; plate float, stamp pop, photo shimmer and fade all stop under `prefers-reduced-motion`.

@@ -124,6 +124,7 @@
   --size-hero-media-h: 440px; /* Height of the media side of `BrandHero` on desktop. */
   --size-story-media-h: 400px; /* Height of the media of a `StoryBlock` on desktop. */
   --size-ticker-h: 56px; /* Height of the `TickerBand`. */
+  --size-nav-compact-h: 880px; /* Viewport height up to which the till SideNav uses compact items. */
   /* Breakpoints: informational (media queries cannot use var()), mirrored by literals in storefront.css. */
   --bp-sm: 480px; /* Large phones. */
   --bp-md: 768px; /* Tablets: header expands, category list, side drawer. */

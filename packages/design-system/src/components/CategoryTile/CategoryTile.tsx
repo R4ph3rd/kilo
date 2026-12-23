@@ -9,7 +9,7 @@ export interface CategoryTileProps extends CommonProps {
   href: string;
   /** Number of products. Shown as « 12 produits » (singular for 0 and 1). */
   count?: number;
-  /** Photo of the aisle. Without it (or if it fails) the category illustration is shown. */
+  /** Transparent produce cut-out of the aisle, shown contain. Without it (or if it fails) the tile shows the category tint and the label only (R-S9). */
   imageSrc?: string;
   /** Called on click (the app can prevent the navigation and route itself). */
   onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
@@ -19,7 +19,7 @@ export interface CategoryTileProps extends CommonProps {
 
 const defaultCount = (n: number) => `${n} ${n > 1 ? 'produits' : 'produit'}`;
 
-/** Card-framed link to an aisle: illustration, name, optional count. */
+/** Card-framed link to an aisle: cut-out or plain category tint, name, optional count. */
 export function CategoryTile({
   label,
   category,
@@ -41,7 +41,7 @@ export function CategoryTile({
       onClick={onClick}
     >
       <span className="kl-ctile__art">
-        <ProductImage src={imageSrc} alt="" category={category} fallback="illustration" fill />
+        <ProductImage src={imageSrc} alt="" category={category} fit="contain" fill />
       </span>
       <span className="kl-ctile__text">
         <span className="kl-ctile__label">{label}</span>
