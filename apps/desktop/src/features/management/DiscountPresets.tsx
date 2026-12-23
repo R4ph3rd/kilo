@@ -3,15 +3,16 @@ import {
   Banner,
   Button,
   DataTable,
+  type DataTableRow,
   eur,
   Inline,
   Panel,
-  SegmentedControl,
+  Select,
   Stack,
   TextField,
 } from '@kilo/design-system';
 import { MAX_DISCOUNT_PRESETS, type DiscountPreset } from '@kilo/core';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
@@ -58,12 +59,6 @@ export function DiscountPresets() {
     setFault(null);
     setList(next);
   };
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...list];
-    const [item] = next.splice(i, 1);
-    next.splice(i + by, 0, item!);
-    change(next);
-  };
   const submit = () => {
     if (!editing) return;
     const id = editing.id ?? newId(editing.draft.label, new Set(list.map((p) => p.id)));
@@ -93,64 +88,140 @@ export function DiscountPresets() {
     editing && setEditing({ ...editing, draft: { ...editing.draft, ...patch }, error: undefined });
   const err = (e: Editing['error']) =>
     editing?.error === e ? t(`management.presets.err.${e}`) : undefined;
+  const onEditKey = (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key === 'Escape') setEditing(null);
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      submit();
+    }
+  };
+
+  const isNew = editing?.id === null;
+  const drafting = (p: DiscountPreset | null) =>
+    editing !== null && (p === null ? isNew : editing.id === p.id);
+
+  const editCells = (name: string): DataTableRow => ({
+    label: (
+      <TextField
+        onKeyDown={onEditKey}
+        label={t('management.presets.label')}
+        value={editing!.draft.label}
+        onChange={(e) => setDraft({ label: e.target.value })}
+        error={err('label')}
+        autoFocus
+      />
+    ),
+    value: (
+      <Inline gap={2} align="start">
+        <Select
+          onKeyDown={onEditKey}
+          label={t('management.presets.mode')}
+          value={editing!.draft.mode}
+          options={[
+            { value: 'percent', label: t('management.presets.mode.percent') },
+            { value: 'amount', label: t('management.presets.mode.amount') },
+          ]}
+          onChange={(e) => setDraft({ mode: e.target.value as PresetDraft['mode'], value: '' })}
+        />
+        <TextField
+          onKeyDown={onEditKey}
+          label={t(`management.presets.value.${editing!.draft.mode}`)}
+          inputMode="decimal"
+          suffix={editing!.draft.mode === 'percent' ? '%' : '€'}
+          value={editing!.draft.value}
+          onChange={(e) => setDraft({ value: e.target.value })}
+          error={err(editing!.draft.mode)}
+        />
+      </Inline>
+    ),
+    actions: (
+      <Inline gap={2}>
+        <Button
+          size="sm"
+          variant="pay"
+          icon="check"
+          aria-label={t('management.presets.validate', { name })}
+          onClick={submit}
+        >
+          {t('management.presets.validateShort')}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+          {t('common.cancel')}
+        </Button>
+      </Inline>
+    ),
+  });
+
+  const rows: DataTableRow[] = list.map((p) =>
+    drafting(p)
+      ? editCells(p.label)
+      : {
+          label: p.label,
+          value: valueText(p),
+          actions: (
+            <Inline gap={2}>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon="edit"
+                aria-label={t('management.presets.edit', { name: p.label })}
+                onClick={() => setEditing({ id: p.id, draft: presetToDraft(p) })}
+              >
+                {t('management.presets.editShort')}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger-outline"
+                icon="trash"
+                aria-label={t('management.presets.remove', { name: p.label })}
+                onClick={() => {
+                  if (editing?.id === p.id) setEditing(null);
+                  change(list.filter((q) => q.id !== p.id));
+                }}
+              >
+                {t('management.presets.removeShort')}
+              </Button>
+            </Inline>
+          ),
+        },
+  );
+  if (isNew) rows.push(editCells(t('management.presets.new')));
 
   return (
     <Panel raised title={t('management.presets.title')} data-testid="discount-presets">
       <Stack gap={4}>
         <small className="caption">{t('management.presets.intro')}</small>
         {fault && <Banner tone="danger" title={fault} />}
-        {list.length === 0 ? (
+        {rows.length === 0 ? (
           <small className="caption">{t('management.presets.empty')}</small>
         ) : (
           <DataTable
-            caption={t('management.presets.title')}
             columns={[
               { key: 'label', label: t('management.presets.label') },
-              { key: 'value', label: t('management.presets.value'), num: true },
+              { key: 'value', label: t('management.presets.value') },
               { key: 'actions', label: '' },
             ]}
-            rows={list.map((p, i) => ({
-              label: p.label,
-              value: valueText(p),
-              actions: (
-                <Inline gap={2}>
-                  <Button
-                    variant="secondary"
-                    icon="chevron-up"
-                    disabled={i === 0}
-                    aria-label={t('management.presets.up', { name: p.label })}
-                    onClick={() => move(i, -1)}
-                  >
-                    {t('management.presets.upShort')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    icon="chevron-down"
-                    disabled={i === list.length - 1}
-                    aria-label={t('management.presets.down', { name: p.label })}
-                    onClick={() => move(i, 1)}
-                  >
-                    {t('management.presets.downShort')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    icon="edit"
-                    aria-label={t('management.presets.edit', { name: p.label })}
-                    onClick={() => setEditing({ id: p.id, draft: presetToDraft(p) })}
-                  >
-                    {t('management.presets.editShort')}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    icon="trash"
-                    aria-label={t('management.presets.remove', { name: p.label })}
-                    onClick={() => change(list.filter((q) => q.id !== p.id))}
-                  >
-                    {t('management.presets.removeShort')}
-                  </Button>
-                </Inline>
-              ),
-            }))}
+            rows={rows}
+            reorderable
+            onReorder={(from, to) => {
+              // The unsaved new row is not part of the list: it cannot move or be moved.
+              if (from >= list.length || to >= list.length) return;
+              const next = [...list];
+              const [item] = next.splice(from, 1);
+              next.splice(to, 0, item!);
+              change(next);
+            }}
+            handleLabel={(r) => t('management.presets.handle', { name: String(r.label) })}
+            reorderAnnounce={(e) =>
+              t(`management.presets.reorder.${e.type}`, {
+                name: String(e.row.label),
+                pos: e.to + 1,
+                total: list.length,
+              })
+            }
+            rowEditing={(_, i) =>
+              editing !== null && (isNew ? i === list.length : list[i]?.id === editing.id)
+            }
           />
         )}
         {editing === null && list.length < MAX_DISCOUNT_PRESETS && (
@@ -163,43 +234,6 @@ export function DiscountPresets() {
               {t('management.presets.add')}
             </Button>
           </Inline>
-        )}
-        {editing && (
-          <Panel tone="sunken" data-testid="preset-form">
-            <Stack gap={4}>
-              <TextField
-                label={t('management.presets.label')}
-                value={editing.draft.label}
-                onChange={(e) => setDraft({ label: e.target.value })}
-                error={err('label')}
-              />
-              <SegmentedControl
-                label={t('management.presets.mode')}
-                options={[
-                  { value: 'percent', label: t('management.presets.mode.percent') },
-                  { value: 'amount', label: t('management.presets.mode.amount') },
-                ]}
-                value={editing.draft.mode}
-                onChange={(v) => setDraft({ mode: v as PresetDraft['mode'], value: '' })}
-              />
-              <TextField
-                label={t(`management.presets.value.${editing.draft.mode}`)}
-                inputMode="decimal"
-                suffix={editing.draft.mode === 'percent' ? '%' : '€'}
-                value={editing.draft.value}
-                onChange={(e) => setDraft({ value: e.target.value })}
-                error={err(editing.draft.mode)}
-              />
-              <Inline justify="end">
-                <Button variant="ghost" onClick={() => setEditing(null)}>
-                  {t('common.cancel')}
-                </Button>
-                <Button variant="secondary" icon="check" onClick={submit}>
-                  {t('management.presets.apply')}
-                </Button>
-              </Inline>
-            </Stack>
-          </Panel>
         )}
         <Inline justify="end">
           <ActionFeedback message={done} triggerKey={shown} onDismiss={() => setDone(undefined)} />

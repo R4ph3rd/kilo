@@ -1,4 +1,14 @@
-import { Banner, Button, EmptyState, Panel, Select, Stack, TextField } from '@kilo/design-system';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  Grid,
+  Inline,
+  Panel,
+  Select,
+  Stack,
+  TextField,
+} from '@kilo/design-system';
 import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -51,33 +61,37 @@ export function RepackForm({ canPrint, onQueued }: { canPrint: boolean; onQueued
     <Panel title={t('labels.repack.title')} raised>
       <Stack gap={4}>
         {error && <Banner tone="danger" title={error} />}
-        <Select
-          label={t('labels.repack.lot')}
-          options={options}
-          value={options[Math.max(0, options.indexOf(choice))]}
-          onChange={(e) => setChoice(e.target.value)}
-        />
-        <TextField
-          label={t('labels.repack.count')}
-          inputMode="numeric"
-          value={count}
-          onChange={(e) => setCount(e.target.value)}
-        />
-        <TextField
-          label={t('labels.repack.weight')}
-          inputMode="decimal"
-          suffix={t('unit.kg')}
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-        />
-        <TextField
-          label={t('labels.repack.ingredients')}
-          value={ingredients}
-          onChange={(e) => setIngredients(e.target.value)}
-        />
-        <Button variant="primary" size="lg" disabled={!canPrint} onClick={() => void submit()}>
-          {t('labels.repack.queue')}
-        </Button>
+        <Grid min="size-offer-w" gap={4}>
+          <Select
+            label={t('labels.repack.lot')}
+            options={options}
+            value={options[Math.max(0, options.indexOf(choice))]}
+            onChange={(e) => setChoice(e.target.value)}
+          />
+          <TextField
+            label={t('labels.repack.count')}
+            inputMode="numeric"
+            value={count}
+            onChange={(e) => setCount(e.target.value)}
+          />
+          <TextField
+            label={t('labels.repack.weight')}
+            inputMode="decimal"
+            suffix={t('unit.kg')}
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
+          />
+          <TextField
+            label={t('labels.repack.ingredients')}
+            value={ingredients}
+            onChange={(e) => setIngredients(e.target.value)}
+          />
+        </Grid>
+        <Inline>
+          <Button variant="primary" size="lg" disabled={!canPrint} onClick={() => void submit()}>
+            {t('labels.repack.queue')}
+          </Button>
+        </Inline>
       </Stack>
     </Panel>
   );

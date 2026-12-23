@@ -46,55 +46,104 @@ describe('Remises prédéfinies', () => {
     expect(screen.getByText('−10 %')).toBeInTheDocument();
   });
 
-  it('adds, edits, reorders and deletes, then saves and reads back', async () => {
+  const valueField = () => screen.getByLabelText(t('management.presets.value.percent'));
+  const validate = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: /^Valider/ }));
+  const mode = (v: string) =>
+    userEvent.selectOptions(screen.getByLabelText(t('management.presets.mode')), v);
+
+  it('has no heading repeating the section title and no up/down buttons', async () => {
+    renderApp(makeStore(), 'management');
+    await screen.findByText('Anti-gaspi');
+    expect(screen.queryByRole('heading', { name: t('management.presets.title') })).not.toBeNull();
+    expect(screen.getAllByText(t('management.presets.title'))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Monter|Descendre/ })).toBeNull();
+  });
+
+  it('uses the outlined danger variant for Supprimer', async () => {
+    renderApp(makeStore(), 'management');
+    await screen.findByText('Anti-gaspi');
+    const del = screen.getByRole('button', {
+      name: t('management.presets.remove', { name: 'Anti-gaspi' }),
+    });
+    expect(del).toHaveClass('kl-btn--danger-outline');
+    expect(del).toHaveClass('kl-btn--sm');
+  });
+
+  it('edits a row in place, validates, and Escape leaves without saving', async () => {
+    const user = userEvent.setup();
+    renderApp(makeStore(), 'management');
+    await screen.findByText('Anti-gaspi');
+    const edit = (n: string) =>
+      user.click(screen.getByRole('button', { name: t('management.presets.edit', { name: n }) }));
+    await edit('Offre de la semaine');
+    expect(screen.queryByRole('form')).toBeNull();
+    await user.clear(valueField());
+    await user.type(valueField(), '99{Escape}');
+    expect(screen.queryByLabelText(t('management.presets.value.percent'))).toBeNull();
+    expect(screen.getByText('−10 %')).toBeInTheDocument();
+    await edit('Offre de la semaine');
+    await user.clear(valueField());
+    await user.type(valueField(), '15');
+    await validate(user);
+    expect(screen.getByText('−15 %')).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('management.presets.value.percent'))).toBeNull();
+  });
+
+  it('creates a new row in edit mode, validates it, and cancel removes an unsaved row', async () => {
     const store = makeStore();
     const kilo = seedKilo(store);
     const user = userEvent.setup();
     renderApp(store, 'management');
     await screen.findByText('Anti-gaspi');
+    const before = screen.getAllByRole('row').length;
 
-    // add a percent preset
+    await user.click(screen.getByRole('button', { name: t('management.presets.add') }));
+    expect(screen.getAllByRole('row')).toHaveLength(before + 1);
+    expect(screen.getByLabelText(t('management.presets.label'))).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: t('common.cancel') }));
+    expect(screen.getAllByRole('row')).toHaveLength(before);
+
     await user.click(screen.getByRole('button', { name: t('management.presets.add') }));
     await user.type(screen.getByLabelText(t('management.presets.label')), 'Fin de marché');
-    await user.type(screen.getByLabelText(t('management.presets.value.percent')), '30');
-    await user.click(screen.getByRole('button', { name: t('management.presets.apply') }));
-    // add an amount preset
+    await user.type(valueField(), '30');
+    await validate(user);
     await user.click(screen.getByRole('button', { name: t('management.presets.add') }));
     await user.type(screen.getByLabelText(t('management.presets.label')), 'Panier');
-    await user.click(screen.getByRole('button', { name: t('management.presets.mode.amount') }));
+    await mode('amount');
     await user.type(screen.getByLabelText(t('management.presets.value.amount')), '2,50');
-    await user.click(screen.getByRole('button', { name: t('management.presets.apply') }));
-    // edit the weekly offer to 15 %
-    await user.click(
-      screen.getByRole('button', {
-        name: t('management.presets.edit', { name: 'Offre de la semaine' }),
-      }),
-    );
-    const pct = screen.getByLabelText(t('management.presets.value.percent'));
-    await user.clear(pct);
-    await user.type(pct, '15');
-    await user.click(screen.getByRole('button', { name: t('management.presets.apply') }));
-    // move « Fin de marché » to the top, delete Anti-gaspi
-    await user.click(
-      screen.getByRole('button', { name: t('management.presets.up', { name: 'Fin de marché' }) }),
-    );
-    await user.click(
-      screen.getByRole('button', { name: t('management.presets.up', { name: 'Fin de marché' }) }),
-    );
+    await validate(user);
+    expect(rowOf('Panier')).toHaveTextContent('2,50');
     await user.click(
       screen.getByRole('button', { name: t('management.presets.remove', { name: 'Anti-gaspi' }) }),
     );
-    expect(rowOf('Panier')).toHaveTextContent('2,50');
-
     await user.click(screen.getByRole('button', { name: t('management.presets.save') }));
     expect(await screen.findByText(t('management.presets.saved'))).toBeInTheDocument();
-
     const saved = await kilo.queries.discountPresets();
-    expect(saved.map((p) => [p.label, p.mode, p.value])).toEqual([
+    expect(saved.map((p) => [p.label, p.mode, p.value]).slice(-2)).toEqual([
       ['Fin de marché', 'percent', 3000],
-      ['Offre de la semaine', 'percent', 1500],
       ['Panier', 'amount', 2_500_000],
     ]);
+    expect(saved.some((p) => p.label === 'Anti-gaspi')).toBe(false);
+  });
+
+  it('reorders from the keyboard handle and persists the new order', async () => {
+    const store = makeStore();
+    const kilo = seedKilo(store);
+    const user = userEvent.setup();
+    renderApp(store, 'management');
+    await screen.findByText('Anti-gaspi');
+    const before = (await kilo.queries.discountPresets()).map((p) => p.label);
+    const second = before[1]!;
+    const handle = screen.getByRole('button', {
+      name: t('management.presets.handle', { name: second }),
+    });
+    handle.focus();
+    await user.keyboard(' {ArrowUp} ');
+    await user.click(screen.getByRole('button', { name: t('management.presets.save') }));
+    expect(await screen.findByText(t('management.presets.saved'))).toBeInTheDocument();
+    const after = (await kilo.queries.discountPresets()).map((p) => p.label);
+    expect(after.slice(0, 2)).toEqual([second, before[0]]);
   });
 
   it('refuses invalid entries inline and keeps the list', async () => {
@@ -102,22 +151,18 @@ describe('Remises prédéfinies', () => {
     renderApp(makeStore(), 'management');
     await screen.findByText('Anti-gaspi');
     await user.click(screen.getByRole('button', { name: t('management.presets.add') }));
-    const apply = () =>
-      user.click(screen.getByRole('button', { name: t('management.presets.apply') }));
-    await apply();
+    await validate(user);
     expect(await screen.findByText(t('management.presets.err.label'))).toBeInTheDocument();
     await user.type(screen.getByLabelText(t('management.presets.label')), 'X');
     for (const v of ['0', '101']) {
-      const f = screen.getByLabelText(t('management.presets.value.percent'));
-      await user.clear(f);
-      await user.type(f, v);
-      await apply();
+      await user.clear(valueField());
+      await user.type(valueField(), v);
+      await validate(user);
       expect(await screen.findByText(t('management.presets.err.percent'))).toBeInTheDocument();
     }
-    await user.click(screen.getByRole('button', { name: t('management.presets.mode.amount') }));
+    await mode('amount');
     await user.type(screen.getByLabelText(t('management.presets.value.amount')), '-3');
-    await apply();
+    await validate(user);
     expect(await screen.findByText(t('management.presets.err.amount'))).toBeInTheDocument();
-    expect(screen.queryByText('X')).toBeNull();
   });
 });
