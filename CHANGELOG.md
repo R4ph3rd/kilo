@@ -5,7 +5,7 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
-## 0.0.3 - Boutique en ligne (click & collect), phase 1
+## [0.0.3] - 2026-12-23 - Boutique en ligne (click & collect), phase 1
 
 - Nouveau site web « Boutique » (le paquet web `kilo-0.0.3-web.zip`, aussi servi par le serveur Kilo à l'adresse
   `http://<adresse du serveur>:<port>/boutique/` sur le réseau du magasin). Il comprend une page d'accueil avec des
