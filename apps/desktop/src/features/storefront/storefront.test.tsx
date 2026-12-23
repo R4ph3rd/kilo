@@ -261,6 +261,45 @@ describe('Photos', () => {
     );
   });
 
+  it('does not resend an old image removal on a later save of the same editor session', async () => {
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-1' });
+    const editor = await openPaired();
+    const save = () =>
+      userEvent.click(within(editor).getByRole('button', { name: t('storefront.products.save') }));
+    await userEvent.click(
+      within(editor).getByRole('button', { name: t('storefront.image.remove') }),
+    );
+    await save();
+    await waitFor(async () =>
+      expect((await online(rig.seed.tomates)).settings.imageId).toBeUndefined(),
+    );
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-5' });
+    await userEvent.type(within(editor).getByLabelText(t('storefront.products.description')), 'x');
+    await save();
+    await waitFor(async () =>
+      expect((await online(rig.seed.tomates)).settings.description).toContain('x'),
+    );
+    expect((await online(rig.seed.tomates)).settings.imageId).toBe('phone-5');
+  });
+
+  it('does not resend an old image pick on a later save with nothing changed', async () => {
+    stubResize();
+    answer(201, { imageId: 'desk-1' });
+    const editor = await openPaired();
+    const save = () =>
+      userEvent.click(within(editor).getByRole('button', { name: t('storefront.products.save') }));
+    await pickFile(editor);
+    await within(editor).findByText(t('storefront.image.uploaded'));
+    await save();
+    await waitFor(async () =>
+      expect((await online(rig.seed.tomates)).settings.imageId).toBe('desk-1'),
+    );
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-9' });
+    await save();
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await online(rig.seed.tomates)).settings.imageId).toBe('phone-9');
+  });
+
   it('keeps a phone photo that arrives after the editor opened when saving without touching the image', async () => {
     const editor = await openPaired();
     await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-2' });

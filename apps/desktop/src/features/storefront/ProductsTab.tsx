@@ -162,6 +162,13 @@ export function ProductsTab() {
         ...(d.imageEdit === 'removed' ? { imageRemoved: true } : {}),
         ...(rank !== '' ? { sortRank: Number(rank) } : {}),
       });
+      // The image is saved: the editor stays open with it untouched, so a later save
+      // does not resend this edit over a newer phone photo.
+      setEditing((cur) =>
+        cur && cur.id === editing.id
+          ? { ...cur, draft: { ...cur.draft, imageEdit: undefined } }
+          : cur,
+      );
       setSaved(t('storefront.products.saved', { name: row.name }));
       setSavedKey((n) => n + 1);
     } catch (e) {
