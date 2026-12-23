@@ -29,7 +29,7 @@ const blob = async () => new Blob(['x'], { type: 'image/webp' });
 
 function rig(replies: ReturnType<typeof res>[]) {
   const fetch = vi.fn(async () => replies.shift() ?? res(201, { imageId: 'img-default' }));
-  const save = vi.fn(async (_i: Record<string, unknown>) => ({}));
+  const save = vi.fn<(input: Record<string, unknown>) => Promise<object>>(async () => ({}));
   const sleep = vi.fn(async () => undefined);
   return { fetch, save, sleep };
 }
