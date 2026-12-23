@@ -159,6 +159,16 @@ Server side of the storefront. Code: `apps/server/src/storefront.ts` (routes, pr
 - Event `product.photo_set` `{ productId, imageId }` (append-only, validated like any event, accepted from any paired device on `POST /v1/stores/:id/events`). Command `kilo.setProductPhoto({ productId, imageId })` (`SetProductPhotoInput`), action `product.photo` granted to `manager` and `receiver`. It changes no storefront setting: the online flag is untouched and nothing is published.
 - Projection: `StorefrontSource.photos` (latest per product). `effectiveImageId(source, productId)` returns the latest of the settings image and the photo (by event time then id). `buildStorefront`, `queries.storefrontProducts()` (`settings.imageId`) and `queries.productPhoto(id)` use it.
 
+## Application mobile : scanner et photos (K-PLT-128)
+
+The phone app is not a copy of Kilo. Code: `apps/desktop/src/features/mobile/`.
+
+- Shown when `isMobileApp()` (Capacitor shell) or the paired identity is a mobile device (`MobileGate`, rendered by `App` before `AuthGate`). Never the desktop shell, SideNav, installer wizard, till or Gestion.
+- Not paired: one pairing screen (`MobileScan`: scan the setup QR of Réglages › Appareil mobile, or type the text). Paired: the mobile session starts by itself (device token) and two DS `Tabs`: « Réception » and « Photos produits », plus « Se déconnecter » (drops the device token, keeps the device id).
+- Réception: the existing receiving flow (`ReceivingScreen`, invariant 9 unchanged) fed by `CameraScanner` (BarcodeDetector formats QR, EAN, Code 128, DataMatrix; manual entry fallback). Camera codes reach the open delivery through `features/receiving/cameraScanBus.ts`, handled exactly like a HID scanner burst; with no open delivery the app says so.
+- Photos produits: search or scan (camera or HID) a product by GTIN or supplier alias, choose a photo (`FileField`, image accept; the phone offers its camera), `resizeImage` (1200 px, JPEG), preview, `uploadImage` with the mobile token, then `kilo.setProductPhoto`. The resized photo and its image id stay in memory until saved: offline or a refusal show a message and « Réessayer », nothing is lost, an upload is never repeated after a failed save.
+- Provisional: the order QR code has no defined payload yet; any scanned code goes through the same `kilo.scan` as at the till. DS gap: `FileField` has no `capture` attribute (component request to design-system-agent).
+
 ## Boutique en ligne, site (K-PLT-119, M8)
 
 - App `apps/store` (`@kilo/store`): Vite React TS, `base: './'`, hash routes (`#/`, `#/categorie/<id|all>`, `#/recherche?q=`, `#/produit/<id>`, `#/offre/<id>`, `#/panier`). Scripts `dev`, `build`, `preview` (port 4310), `test`, `typecheck`, `e2e`.

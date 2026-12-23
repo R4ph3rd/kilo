@@ -110,7 +110,7 @@ describe('storybook link', () => {
   });
 
   it('native builds open the configured hosted URL', () => {
-    (window as unknown as Record<string, unknown>)['Capacitor'] = {};
+    (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {};
     vi.stubEnv('VITE_STORYBOOK_URL', 'https://ds.example.test/');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderApp();

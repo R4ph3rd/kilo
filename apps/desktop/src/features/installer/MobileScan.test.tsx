@@ -81,7 +81,7 @@ describe('mobile detection', () => {
     render(
       <App store={makeStore()} fetch={fakeFetch(() => new Error('down'))} requireIdentityChoice />,
     );
-    await waitFor(() => expect(window.location.hash).toBe('#/reception'));
+    expect(await screen.findByTestId('mobile-shell')).toBeInTheDocument();
   });
 
   it('treats a role-mobile device with any id as mobile', async () => {
@@ -99,7 +99,7 @@ describe('mobile detection', () => {
     render(
       <App store={makeStore()} fetch={fakeFetch(() => new Error('down'))} requireIdentityChoice />,
     );
-    await waitFor(() => expect(window.location.hash).toBe('#/reception'));
+    expect(await screen.findByTestId('mobile-shell')).toBeInTheDocument();
   });
 });
 
@@ -141,22 +141,14 @@ describe('mobile first run', () => {
     expect(fetch.calls[0]?.url).toBe(`${URL_OK}/pair`);
     expect(JSON.parse(fetch.calls[0]?.body ?? '{}')).toEqual({ code: 'ABCD2345' });
     expect(JSON.parse(localStorage.getItem('kilo.sync')!).token).toBe('mobile-token');
-    expect(window.location.hash).toBe('#/reception');
-    const nav = screen.getByRole('navigation');
-    expect(nav).toHaveTextContent(t('nav.reception'));
-    for (const k of [
-      'nav.sale',
-      'nav.closing',
-      'nav.prices',
-      'nav.register',
-      'nav.settings',
-    ] as const) {
-      expect(nav).not.toHaveTextContent(t(k));
+    // The phone shell: two tabs, no side navigation, no till or Gestion.
+    expect(screen.getByTestId('mobile-shell')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: t('mobile.tab.reception') })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: t('mobile.tab.photos') })).toBeInTheDocument();
+    for (const k of ['nav.sale', 'nav.closing', 'nav.prices', 'nav.settings'] as const) {
+      expect(screen.queryByText(t(k))).not.toBeInTheDocument();
     }
-    // Forbidden section by URL
-    window.location.hash = '#/prices';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(await screen.findByText(t('auth.denied.title'))).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: t('auth.logout') }));
     expect(await screen.findByTestId('mobile-scan')).toBeInTheDocument();
@@ -170,7 +162,7 @@ describe('mobile first run', () => {
       <App store={makeStore()} fetch={fakeFetch(() => new Error('down'))} requireIdentityChoice />,
     );
     expect(await screen.findByRole('button', { name: t('auth.logout') })).toBeInTheDocument();
-    await waitFor(() => expect(window.location.hash).toBe('#/reception'));
+    expect(await screen.findByTestId('mobile-shell')).toBeInTheDocument();
   });
 
   it('pairs from the pasted text on a device without BarcodeDetector (iOS), as mobile', async () => {
