@@ -222,3 +222,8 @@ export async function setStoreName(page: Page, name = 'Épicerie du Marché') {
   await expect(guide.getByText('Magasin enregistré.')).toBeVisible();
   await page.getByRole('navigation').getByRole('button', { name: 'Vente' }).click();
 }
+
+/** The till shows one zone at a time (tabs): switch to the Catalogue tab before touching catalogue tiles. */
+export async function openCatalogue(page: Page) {
+  await page.getByRole('tab', { name: 'Catalogue' }).click();
+}

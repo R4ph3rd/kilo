@@ -11,8 +11,10 @@ The sales screen reorganizes part of its grid from stock, arrivals and past sale
 ## Three zones
 
 - Pinned: tiles placed by the manager, never moved automatically
-- Dynamic: 12 to 18 computed tiles at the top, each with a reason chip (best seller, new arrival, to clear)
+- Dynamic: 12 to 18 computed tiles, no reason pin on the tile (K-POS-035; the score still carries the reason). Order and out-of-stock rules unchanged
 - Catalogue: category navigation and search, always available
+
+Layout (K-POS-035): the three zones are the DS `Tabs` « Zone dynamique » (default), « Épinglés », « Catalogue » (`keepMounted`). The chosen tab is kept while a ticket is open and after adding a line. The pin-edit button is in the Catalogue tab. Scan and keyboard entry work from any tab. The ticket (TicketPanel, shell aside) fills the full height with total and payment pinned at the bottom; line discount and removal are swipe actions on the line (ArrowLeft on the focused line).
 
 ## Score of a dynamic tile
 

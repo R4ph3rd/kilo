@@ -26,6 +26,8 @@ test('each nav item shows its section', async ({ page }) => {
   await setStoreName(page);
   for (const [nav, heading] of sections) {
     await page.getByRole('navigation').getByRole('button', { name: nav }).click();
+    // The till shows one zone at a time: the empty catalogue is in the Catalogue tab.
+    if (nav === 'Vente') await page.getByRole('tab', { name: 'Catalogue' }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
   }
   await page.getByRole('navigation').getByRole('button', { name: 'Réglages' }).click();

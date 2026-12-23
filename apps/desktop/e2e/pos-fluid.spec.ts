@@ -6,6 +6,7 @@ import {
   receive,
   setStoreName,
   signInAsManager,
+  openCatalogue,
 } from './helpers';
 
 // K-POS-032: the catalogue grid fills its width at 1280 and 1920 px (no empty band on the right).
@@ -40,6 +41,7 @@ for (const [w, h] of [
     await page.getByLabel(/Prix TTC/).fill('3,10');
     await page.getByRole('button', { name: /Enregistrer 3,10/ }).click();
     await nav(page, 'Vente');
+    await openCatalogue(page);
     const grid = page.getByTestId('catalogue-grid');
     await expect(grid).toBeVisible();
     await grid.scrollIntoViewIfNeeded();

@@ -6,6 +6,7 @@ import {
   receive,
   setStoreName,
   signInAsManager,
+  openCatalogue,
 } from './helpers';
 
 const nav = (page: Page, name: string) =>
@@ -40,6 +41,7 @@ test('POS: manual price, sale paid in cash, drawer, then Z with zero gap', async
   await expect(page.getByText(/enregistré/)).toBeVisible();
 
   await nav(page, 'Vente');
+  await openCatalogue(page);
   await page
     .getByTestId(/^tile-/)
     .first()
@@ -82,6 +84,7 @@ test('POS: cash received above the total shows the change and the Z stays net of
   await expect(page.getByText(/enregistré/)).toBeVisible();
 
   await nav(page, 'Vente');
+  await openCatalogue(page);
   await page
     .getByTestId(/^tile-/)
     .first()
