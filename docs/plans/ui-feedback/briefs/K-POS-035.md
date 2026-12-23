@@ -33,6 +33,8 @@ Other wave-2 tasks edit ReturnsScreen, ClosingScreen, PricesScreen (K-POS-036), 
 5. Hover (item 5) comes from the DS; do not add CSS. No hardcoded visual values (R-A2, R-A3, R-A6).
 6. `pnpm --filter @kilo/desktop test`, `typecheck`, `pnpm lint`, prettier, desktop e2e green. Performance budget: add a sale line under 300 ms unchanged.
 
+7. Known base break: on the M8 base, `pnpm --filter @kilo/desktop typecheck` fails in SaleScreen.tsx (~605) because K-DSY-028 (M8) replaced TicketPanel's `selectedLineId`/`onSelectLine`/`onRemove` with swipe actions on TicketLine. Adopt the current TicketPanel/TicketLine API (read its README and stories: line discount and line removal behind a swipe, R-G6) so typecheck is green, keeping line discount and line cancel reachable.
+
 ## Escalate if
 
 - A DS piece is missing or does not behave as documented (component request to the orchestrator), any need outside the owned paths.
