@@ -11,6 +11,7 @@ import {
   priceLine,
   refundUnits,
   type EventDraft,
+  type DiscountSpec,
   type DraftLine,
   type Id,
   type KiloEvent,
@@ -358,6 +359,35 @@ export function priceDraft(
   return { lines, priced, cancelled, totals: t.value, discounts };
 }
 
+/** The known fields of a discount only, for the event payload. */
+function discountRecord(d: NonNullable<DiscountSpec>): NonNullable<DiscountSpec> {
+  const label = d.label ? { label: d.label } : {};
+  return d.type === 'percent'
+    ? { type: 'percent', bps: d.bps, ...label }
+    : { type: 'amount', amountMicros: d.amountMicros, ...label };
+}
+
+/** FISCAL: cancelled lines and discounts of an abandoned ticket (additive payload fields). */
+function abandonedMarks(
+  draft: TicketDraft,
+  cancelled: Set<number>,
+): Pick<
+  EventPayloads['sale.abandoned'],
+  'cancelledLineIndexes' | 'lineDiscounts' | 'ticketDiscount'
+> {
+  const indexes = [...cancelled]
+    .filter((i) => Number.isInteger(i) && i >= 0 && i < draft.lines.length)
+    .sort((a, b) => a - b);
+  const lineDiscounts = draft.lines.flatMap((l, lineIndex) =>
+    l.discount ? [{ lineIndex, discount: discountRecord(l.discount) }] : [],
+  );
+  return {
+    ...(indexes.length ? { cancelledLineIndexes: indexes } : {}),
+    ...(lineDiscounts.length ? { lineDiscounts } : {}),
+    ...(draft.discount ? { ticketDiscount: discountRecord(draft.discount) } : {}),
+  };
+}
+
 /** Lots of a product with their theoretical stock, minus what the ticket already drew. */
 function lotStocks(state: KiloState, productId: Id, consumed: Map<Id, number>): LotStock[] {
   const out: LotStock[] = [];
@@ -453,6 +483,7 @@ export function createPosCommands(deps: PosDeps) {
           totalMicros: pd.totals.totalMicros,
           reason,
           ...(usableOpenedAt ? { openedAt } : {}),
+          ...abandonedMarks(draft, pd.cancelled),
         },
       },
     ]);
@@ -597,8 +628,9 @@ export function createPosCommands(deps: PosDeps) {
      * Only the latest abandoned ticket of this register on the current business day can be
      * recovered, once (`not_recoverable`, `already_recovered`). Lines keep the price snapshots
      * they had (invariant 3, `snapshotId` pinned); products whose price changed since are listed
-     * in `priceChangedProductIds` so the UI can flag them. Line discounts and cancelled-line marks
-     * are not kept (the abandonment record does not carry them). When `drafts` is given the new
+     * in `priceChangedProductIds` so the UI can flag them. Cancelled lines stay cancelled and line
+     * and ticket discounts are reapplied (abandonments written before K-POS-036 carry neither, so
+     * their lines all come back active and undiscounted). When `drafts` is given the new
      * ticket is saved as the open ticket first (a non-empty slot refuses with
      * `open_ticket_conflict`, and then nothing is written).
      */
@@ -669,18 +701,27 @@ export function createPosCommands(deps: PosDeps) {
               };
           }
         });
+        for (const { lineIndex, discount } of p.lineDiscounts ?? []) {
+          const line = lines[lineIndex];
+          if (line) line.discount = discount;
+        }
+        const cancelled = new Set(p.cancelledLineIndexes ?? []);
         const changed = new Set<Id>();
-        for (const l of p.lines) {
+        for (const [i, l] of p.lines.entries()) {
+          if (cancelled.has(i)) continue;
           if (l.kind === 'free' || l.priceSnapshotId === 'label' || l.priceSnapshotId === 'free')
             continue;
           const cur = s.currentSnapshot(l.productId, now);
-          if (cur && cur.id !== l.priceSnapshotId) changed.add(l.productId);
+          const kept = s.snapshots.get(l.priceSnapshotId);
+          if (cur && cur.unitPriceMicros !== kept?.unitPriceMicros) changed.add(l.productId);
         }
         const ticketId = makeId();
         const draft: TicketDraft = {
           id: ticketId,
           lines,
           recoveredFrom: abandonedTicketId,
+          ...(cancelled.size ? { cancelledLineIndexes: [...cancelled] } : {}),
+          ...(p.ticketDiscount ? { discount: p.ticketDiscount } : {}),
           ...(p.cashierId ? { cashierId: p.cashierId } : {}),
         };
         if (drafts) await drafts.saveOpen(draft);

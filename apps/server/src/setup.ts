@@ -19,7 +19,7 @@ import {
 } from '@kilo/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import pg from 'pg';
-import { writeConfig, type ServerConfig } from './config.js';
+import { readConfig, writeConfig, type ServerConfig } from './config.js';
 import { MIGRATIONS_DIR, runMigrations } from './migrate.js';
 import {
   FailureLimiter,
@@ -688,6 +688,47 @@ export async function applyPlan(
 /** Databases that are never a Kilo database, whatever the name asked. */
 const PROTECTED_DATABASES = new Set(['postgres', 'template0', 'template1']);
 
+/** Database name of the config file, when there is a readable one. */
+async function configuredDatabase(configPath: string): Promise<string | undefined> {
+  try {
+    const cfg = await readConfig(configPath);
+    return cfg ? parsePgUrl(cfg.databaseUrl)?.pathname.slice(1) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether `/setup/delete-existing` may drop this database: it does not exist (nothing to drop),
+ * it has the recommended or configured Kilo name, or it carries the Kilo schema (the event table
+ * and the record of its migration). Anything that cannot be inspected is refused.
+ */
+async function isDeletableDatabase(
+  adminUrl: URL,
+  database: string,
+  configPath: string,
+): Promise<boolean> {
+  if (database === RECOMMENDED_DATABASE || database === (await configuredDatabase(configPath)))
+    return true;
+  let client: pg.Client | undefined;
+  try {
+    client = await connect(adminUrl.toString());
+    const found = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [database]);
+    if (found.rowCount === 0) return true;
+    await client.end();
+    client = await connect(adminUrl.toString(), database);
+    const marker = await client.query(
+      `SELECT 1 FROM public.schema_migrations
+        WHERE name = '0001_events.sql' AND to_regclass('public.events') IS NOT NULL`,
+    );
+    return marker.rowCount! > 0;
+  } catch {
+    return false;
+  } finally {
+    await client?.end().catch(() => undefined);
+  }
+}
+
 /**
  * « Repartir de zéro »: TRUE DELETION, a scoped exception to invariant 10 decided by the human
  * (2026-12-23): only this installer path, only in setup mode, only after the typed confirmation
@@ -861,6 +902,12 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
       return err(reply, 400, {
         error: 'invalid_body',
         reason: `role refused (${refused.join(', ')})`,
+      });
+    }
+    if (!(await isDeletableDatabase(adminUrl, n.database, ctl.opts.configPath))) {
+      return err(reply, 400, {
+        error: 'invalid_body',
+        reason: 'this is not a Kilo database, nothing was deleted',
       });
     }
     if (ctl.applying)
