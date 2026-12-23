@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { readdir, readFile, rename, stat } from 'node:fs/promises';
+import { readdir, readFile, unlink } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import {
   MIN_POSTGRES_MAJOR,
   RECOMMENDED_APP_ROLE,
   RECOMMENDED_DATABASE,
   RECOMMENDED_OWNER_ROLE,
+  SETUP_DELETE_CONFIRMATION,
   type SetupApplyResult,
-  type SetupArchiveResult,
-  type SetupArchivedItem,
   type SetupCheckItem,
+  type SetupDeleteResult,
   type SetupError,
   type SetupPlan,
   type SetupPlanRequest,
@@ -683,84 +683,71 @@ export async function applyPlan(
   return result;
 }
 
-// ---------- archive existing data (K-PLT-123) ----------
+// ---------- delete existing data (K-PLT-126) ----------
 
-/** `YYYYMMDD_HHMM` in UTC. */
-export function archiveStamp(ms: number): string {
-  const d = new Date(ms).toISOString();
-  return `${d.slice(0, 4)}${d.slice(5, 7)}${d.slice(8, 10)}_${d.slice(11, 13)}${d.slice(14, 16)}`;
-}
-
-/** `<name>_archive_<stamp>` within the 63-byte PostgreSQL identifier limit (the name is cut, never the stamp). */
-export function archivedName(name: string, stamp: string, attempt = 0): string {
-  const tail = `_archive_${stamp}${attempt > 0 ? `_${attempt}` : ''}`;
-  return `${name.slice(0, 63 - tail.length)}${tail}`;
-}
+/** Databases that are never a Kilo database, whatever the name asked. */
+const PROTECTED_DATABASES = new Set(['postgres', 'template0', 'template1']);
 
 /**
- * « Repartir de zéro »: nothing is dropped (invariant 10). The database and the two roles are
- * renamed (roles also get NOLOGIN), an existing config file is renamed, so the normal install can
- * then create fresh ones under the usual names. Support can rename them back.
+ * « Repartir de zéro »: TRUE DELETION, a scoped exception to invariant 10 decided by the human
+ * (2026-12-23): only this installer path, only in setup mode, only after the typed confirmation
+ * (checked by the route). Closes the connections, drops the database, then the two roles, then
+ * deletes the config file. Every name was validated by `names` (IDENT) and is quoted with %I.
+ * Idempotent: what is already absent is reported as absent.
  */
-export async function archiveExisting(
+export async function deleteExisting(
   ctl: SetupController,
   adminUrl: URL,
   n: { database: string; ownerRole: string; appRole: string },
-): Promise<SetupArchiveResult> {
-  const stamp = archiveStamp((ctl.opts.now ?? Date.now)());
+): Promise<SetupDeleteResult> {
   const client = await connect(adminUrl.toString());
-  let database: SetupArchivedItem | null = null;
-  const roles: SetupArchivedItem[] = [];
+  let database = false;
+  const roles: string[] = [];
+  const rolesAbsent: string[] = [];
   try {
-    const free = async (kind: 'database' | 'role', name: string): Promise<string> => {
-      for (let i = 0; i < 100; i++) {
-        const candidate = archivedName(name, stamp, i);
-        const sql =
-          kind === 'database'
-            ? 'SELECT 1 FROM pg_database WHERE datname = $1'
-            : 'SELECT 1 FROM pg_roles WHERE rolname = $1';
-        if ((await client.query(sql, [candidate])).rowCount === 0) return candidate;
-      }
-      throw new Error('no free archive name');
-    };
     const hasDb =
       (await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [n.database])).rowCount! >
       0;
     if (hasDb) {
-      const to = await free('database', n.database);
-      // Only closes the connections (a rename needs none); no data is touched.
       await client.query(
         'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
         [n.database],
       );
-      await client.query(await fmt(client, 'ALTER DATABASE %I RENAME TO %I', n.database, to));
-      database = { from: n.database, to };
+      await client.query(await fmt(client, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', n.database));
+      database = true;
     }
     for (const role of [n.ownerRole, n.appRole]) {
       const has = (await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]))
         .rowCount!;
-      if (has === 0) continue;
-      const to = await free('role', role);
-      await client.query(await fmt(client, 'ALTER ROLE %I NOLOGIN', role));
-      await client.query(await fmt(client, 'ALTER ROLE %I RENAME TO %I', role, to));
-      roles.push({ from: role, to });
+      if (has === 0) {
+        rolesAbsent.push(role);
+        continue;
+      }
+      // Privileges the role holds in other databases (cluster-wide grants) must go first; objects
+      // in the target database vanished with it. DROP OWNED works in the current database only.
+      await client.query(await fmt(client, 'DROP OWNED BY %I', role));
+      await client.query(await fmt(client, 'DROP ROLE IF EXISTS %I', role));
+      roles.push(role);
     }
   } finally {
     await client.end().catch(() => undefined);
   }
-  let config: SetupArchivedItem | null = null;
   const path = ctl.opts.configPath;
-  if (
-    await stat(path).then(
-      () => true,
-      () => false,
-    )
-  ) {
-    const to = `${path}.archive-${stamp}`;
-    await rename(path, to);
-    config = { from: path, to };
+  let config = false;
+  try {
+    await unlink(path);
+    config = true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
   }
-  return { stamp, database, roles, config };
+  return {
+    database: { name: n.database, deleted: database },
+    roles: [
+      ...roles.map((name) => ({ name, deleted: true })),
+      ...rolesAbsent.map((name) => ({ name, deleted: false })),
+    ],
+    config: { path, deleted: config },
+  };
 }
 
 // ---------- routes ----------
@@ -856,13 +843,19 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
     return r.plan;
   });
 
-  app.post('/setup/archive-existing', async (req, reply) => {
+  app.post('/setup/delete-existing', async (req, reply) => {
     if (!guard(req, reply)) return reply;
     const b = bodyOf(req, reply);
     if (!b) return reply;
+    if (b.confirm !== SETUP_DELETE_CONFIRMATION) {
+      return err(reply, 400, { error: 'invalid_body', reason: 'confirmation required' });
+    }
     const adminUrl = parsePgUrl(b.adminUrl);
     const n = names(b);
     if (!adminUrl || !n) return err(reply, 400, { error: 'invalid_body' });
+    if (PROTECTED_DATABASES.has(n.database)) {
+      return err(reply, 400, { error: 'invalid_body', reason: 'database name refused' });
+    }
     const refused = await roleRefusals(adminUrl, n);
     if (refused.length > 0) {
       return err(reply, 400, {
@@ -874,7 +867,7 @@ export function registerSetupRoutes(app: FastifyInstance, ctl: SetupController):
       return err(reply, 409, { error: 'apply_in_progress', messageKey: 'setup.apply.inProgress' });
     ctl.applying = true;
     try {
-      return await archiveExisting(ctl, adminUrl, n);
+      return await deleteExisting(ctl, adminUrl, n);
     } catch (e) {
       return err(reply, 500, {
         error: 'apply_failed',

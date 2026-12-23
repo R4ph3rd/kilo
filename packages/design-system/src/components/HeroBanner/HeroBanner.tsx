@@ -127,6 +127,7 @@ export function HeroBanner({
               src={s.imageSrc}
               alt={s.imageAlt ?? ''}
               category={s.category}
+              fallback="illustration"
               eager={i === 0}
               fill
             />

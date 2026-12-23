@@ -65,18 +65,25 @@ export const fr = {
   'installer.archive.found':
     'Des données existent déjà (base ou comptes). Par défaut elles seront réutilisées.',
   'installer.archive.button': 'Repartir de zéro',
-  'installer.archive.confirmTitle': 'Repartir de zéro ?',
-  'installer.archive.confirm': 'Archiver et repartir de zéro',
+  'installer.archive.confirmTitle': 'Supprimer définitivement les données Kilo ?',
+  'installer.archive.confirm': 'Supprimer définitivement',
   'installer.archive.cancel': 'Garder les données existantes',
-  'installer.archive.explain':
-    'La base de données et les comptes Kilo existants sont mis de côté (renommés avec la date du jour), puis une installation neuve est créée.',
-  'installer.archive.where':
-    'Ils restent sur ce serveur PostgreSQL sous un nom se terminant par « _archive_ » et la date. Aucune donnée n’est supprimée.',
-  'installer.archive.restore':
-    'Le support peut les restaurer. Ils occupent de la place disque tant qu’ils sont conservés.',
-  'installer.archive.done': '{n} élément(s) archivé(s), vérifications relancées',
+  'installer.archive.explain': 'Seront supprimés de ce serveur PostgreSQL :',
+  'installer.archive.target.database': 'la base de données Kilo « {name} »',
+  'installer.archive.target.roles': 'les deux comptes Kilo « {owner} » et « {app} »',
+  'installer.archive.target.config': 'le fichier de configuration du serveur Kilo',
+  'installer.archive.warning':
+    'Les tickets, le stock et l’archive fiscale seront perdus définitivement. Il sera impossible de les récupérer.',
+  'installer.archive.recommend':
+    'Avant de continuer, exportez les archives fiscales (et faites une sauvegarde si vous voulez pouvoir revenir en arrière).',
+  'installer.archive.typeLabel': 'Tapez {word} pour confirmer',
+  'installer.archive.done': 'Supprimé : {list}. Vérifications relancées.',
+  'installer.archive.done.database': 'base de données',
+  'installer.archive.done.roles': '{n} compte(s)',
+  'installer.archive.done.config': 'fichier de configuration',
+  'installer.archive.done.nothing': 'rien n’existait',
   'installer.archive.provisional':
-    'Kilo ne supprime jamais de données : une suppression définitive demanderait une décision de l’équipe.',
+    'Décision provisoire : la suppression définitive est autorisée ici par décision de l’équipe, mais la durée légale de conservation des données de caisse reste à confirmer. En cas de doute, ne supprimez pas.',
   'installer.checks.rerun': 'Relancer les vérifications',
   'installer.checks.failBlocks':
     'Une vérification a échoué : corrigez-la puis relancez les vérifications.',
@@ -1695,6 +1702,34 @@ export const fr = {
   'storefront.preview.copyFailed':
     'Le lien n’a pas pu être copié. Sélectionnez-le et copiez-le à la main.',
   'storefront.preview.open': 'Ouvrir',
+  // K-POS-033: till feedback (swipe actions, recovery, bag tares)
+  'pos.line.swipeDiscount': 'Remise',
+  'pos.line.swipeRemove': 'Supprimer',
+  'pos.line.swipeHint': 'Flèche gauche : remise ou suppression de la ligne.',
+  'pos.line.priceChanged': 'Prix modifié depuis',
+  'pos.recover.action': 'Récupérer le ticket',
+  'pos.recover.dismiss': 'Ignorer',
+  'pos.recover.summaryOne': '{count} ligne, {total}.',
+  'pos.recover.summary': '{count} lignes, {total}.',
+  'error.already_recovered': 'Ce ticket a déjà été récupéré.',
+  'error.not_recoverable':
+    'Ce ticket ne peut plus être récupéré : seul le dernier ticket abandonné de cette caisse, le jour en cours, peut l’être.',
+  'provisional.m815':
+    'Un ticket récupéré garde les prix d’origine de ses lignes. Son traitement dans la chaîne NF525 reste à confirmer (décision provisoire M8-15).',
+  'pos.weigh.bagKraft': 'Sac kraft',
+  'pos.weigh.bagPlastic': 'Sac plastique',
+  'pos.weigh.bagTare': '{grams} g',
+  'management.bags.title': 'Sacs de pesée',
+  'management.bags.intro':
+    'Poids à vide d’un sac kraft et d’un sac plastique, déduits automatiquement à la pesée.',
+  'management.bags.kraft': 'Sac kraft',
+  'management.bags.plastic': 'Sac plastique',
+  'management.bags.err': 'Saisissez un nombre entier de grammes, de 0 à 200.',
+  'management.bags.save': 'Enregistrer les sacs',
+  'management.bags.saved': 'Poids des sacs enregistrés.',
+  'provisional.m816':
+    'Valeurs par défaut : sac kraft 8 g, sac plastique 3 g. Pesez vos sacs et ajustez (décision provisoire M8-16).',
+  'register.trace.title': 'Lot {lot} : {product}',
 } as const;
 
 export type MessageKey = keyof typeof fr;

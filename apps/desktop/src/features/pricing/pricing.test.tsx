@@ -109,7 +109,7 @@ describe('Prix: default tab', () => {
   it('opens on the editable price table; the calculator is the second tab', async () => {
     renderPrices(rig);
     expect(
-      (await screen.findAllByRole('button', { name: /Modifier le prix de/ })).length,
+      (await screen.findAllByRole('row', { name: /Modifier le prix de/ })).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByLabelText(t('pricing.calc.parcel'))).toBeNull();
     const tabs = screen.getAllByRole('button', {

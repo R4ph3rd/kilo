@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import carotte from '../../storefront/photos/carotte.webp';
 import { Panel } from '../Panel/Panel';
 import { CartLine } from './CartLine';
 
@@ -12,8 +13,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Counted: Story = {
   args: {
-    name: 'Pommes Gala',
-    category: 'fruits',
+    name: 'Carottes',
+    imageSrc: carotte,
+    category: 'legumes',
     unit: 'pièce',
     unitPrice: 1_250_000,
     quantity: 2,

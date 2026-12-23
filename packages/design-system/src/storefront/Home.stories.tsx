@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import pommes from './photos/pommes.jpg';
-import poires from './photos/poires.jpg';
-import citrons from './photos/citrons.jpg';
-import tomates from './photos/tomates.jpg';
-import lentilles from './photos/lentilles.jpg';
-import amandes from './photos/amandes.jpg';
-import noix from './photos/noix.jpg';
+import pommeRouge from './photos/pomme-rouge.webp';
+import poire from './photos/poire.webp';
+import citron from './photos/citron.webp';
+import carotte from './photos/carotte.webp';
+import tomate from './photos/tomate-grappe.webp';
+import salade from './photos/salade.webp';
+import fraise from './photos/fraise.webp';
+import poireau from './photos/poireau.webp';
 import { BrandHero } from '../components/BrandHero/BrandHero';
 import { PlateCluster } from '../components/PlateCluster/PlateCluster';
 import { ProductImage } from '../components/ProductImage/ProductImage';
@@ -51,7 +52,7 @@ interface Product {
 const PRODUCTS: Product[] = [
   {
     id: 'pommes',
-    image: pommes,
+    image: pommeRouge,
     name: 'Pommes Gala',
     description: 'Croquantes et sucrées, de saison.',
     category: 'fruits',
@@ -61,7 +62,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'poires',
-    image: poires,
+    image: poire,
     name: 'Poires Conférence',
     description: 'Fondantes, cueillies près de chez vous.',
     category: 'fruits',
@@ -72,6 +73,7 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'carottes',
+    image: carotte,
     name: 'Carottes',
     description: 'Bottes de carottes fraîches.',
     category: 'legumes',
@@ -81,7 +83,6 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'lentilles',
-    image: lentilles,
     name: 'Lentilles vertes du Puy',
     description: 'En vrac, à la pesée.',
     category: 'vrac-sale',
@@ -92,7 +93,6 @@ const PRODUCTS: Product[] = [
   },
   {
     id: 'amandes',
-    image: amandes,
     name: 'Amandes entières',
     description: 'En vrac, à la pesée.',
     category: 'vrac-sale',
@@ -100,6 +100,16 @@ const PRODUCTS: Product[] = [
     unit: 'kg',
     stock: 'ok',
     weighed: true,
+  },
+  {
+    id: 'tomates',
+    image: tomate,
+    name: 'Tomates grappe',
+    description: 'Mûries au soleil.',
+    category: 'legumes',
+    price: 4_500_000,
+    unit: 'kg',
+    stock: 'ok',
   },
   {
     id: 'bonbons',
@@ -134,7 +144,7 @@ const PRODUCTS: Product[] = [
 const CATEGORIES = [
   { id: 'all', label: 'Tout', count: PRODUCTS.length },
   { id: 'fruits', label: 'Fruits', count: 2 },
-  { id: 'legumes', label: 'Légumes', count: 1 },
+  { id: 'legumes', label: 'Légumes', count: 2 },
   { id: 'vrac-sucre', label: 'Vrac sucré', count: 1 },
   { id: 'vrac-sale', label: 'Vrac salé et céréales', count: 2 },
   { id: 'boissons', label: 'Boissons', count: 1 },
@@ -142,10 +152,15 @@ const CATEGORIES = [
 ];
 
 const RAYON_PHOTOS: Record<string, string> = {
-  fruits: poires,
-  legumes: tomates,
-  'vrac-sale': amandes,
-  'vrac-sucre': noix,
+  fruits: poire,
+  legumes: carotte,
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  'vrac-sucre': 'Vrac sucré',
+  'vrac-sale': 'Vrac salé',
+  boissons: 'Boissons',
+  cremerie: 'Crèmerie',
 };
 
 export const SLIDES: HeroSlide[] = [
@@ -215,9 +230,10 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         media={
           <PlateCluster
             plates={[
-              { src: pommes, alt: 'Pommes', category: 'fruits' },
-              { src: citrons, alt: 'Citrons', category: 'fruits' },
-              { src: lentilles, alt: 'Lentilles', category: 'vrac-sale' },
+              { src: pommeRouge, alt: 'Pommes', category: 'fruits' },
+              { src: citron, alt: 'Citrons', category: 'fruits' },
+              { src: salade, alt: 'Salades', category: 'legumes' },
+              { src: fraise, alt: 'Fraises', category: 'fruits' },
             ]}
           />
         }
@@ -232,6 +248,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
             <OfferCard
               title="Panier de saison"
               category="legumes"
+              categoryLabel="Panier"
               validity="Jusqu'au 31/12/2026"
               items={['2 kg de pommes Gala', '1 kg de carottes', '500 g de lentilles']}
               price={12_000_000}
@@ -241,6 +258,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
             <OfferCard
               title="Fruits secs en vrac"
               category="vrac-sale"
+              categoryLabel="Vrac salé"
               badge="−20 %"
               validity="Jusqu'au 15/01/2027"
               description="Amandes, noix et abricots secs, à la pesée."
@@ -261,6 +279,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
                   name={p.name}
                   description={p.description}
                   category={p.category}
+                  categoryLabel={CATEGORY_LABELS[p.category]}
                   imageSrc={p.image}
                   price={p.price}
                   promoPrice={p.promoPrice}
@@ -303,12 +322,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         />
         <StoryBlock
           media={
-            <ProductImage
-              src={lentilles}
-              alt="Lentilles vertes en vrac"
-              category="vrac-sale"
-              fill
-            />
+            <ProductImage src={salade} alt="Salade fraîche" category="legumes" fit="contain" fill />
           }
           headline="Le vrac, c'est moins d'emballages et plus de goût"
           stat={{ value: '70 %', label: 'de nos produits en vrac' }}
@@ -320,7 +334,15 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
         </StoryBlock>
         <StoryBlock
           side="right"
-          media={<ProductImage src={pommes} alt="Pommes de saison" category="fruits" fill />}
+          media={
+            <ProductImage
+              src={poireau}
+              alt="Poireaux de saison"
+              category="legumes"
+              fit="contain"
+              fill
+            />
+          }
           headline="Du primeur, cueilli près de chez vous"
           stat={{ value: '48 h', label: 'entre le champ et le rayon' }}
         >
@@ -347,6 +369,8 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
                 name={p.name}
                 description={p.description}
                 category={p.category}
+                categoryLabel={CATEGORY_LABELS[p.category]}
+                imageSrc={p.image}
                 price={p.price}
                 promoPrice={p.promoPrice}
                 unit={p.unit}
@@ -394,6 +418,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
           <CartLine
             key={p.id}
             name={p.name}
+            imageSrc={p.image}
             category={p.category}
             unit={p.unit}
             unitPrice={unitOf(p)}
@@ -407,6 +432,7 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
           <CartLine
             key={p.id}
             name={p.name}
+            imageSrc={p.image}
             category={p.category}
             unit={p.unit}
             unitPrice={unitOf(p)}

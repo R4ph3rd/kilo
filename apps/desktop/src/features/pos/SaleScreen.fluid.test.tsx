@@ -54,12 +54,12 @@ describe('row keyboard access (item 3 of the brief)', () => {
     renderPos(rig, 'prices');
     await user.click(await screen.findByRole('button', { name: t('pricing.tab.manual') }));
     const row = await screen.findByRole('row', {
-      name: t('pos.prices.row', { name: 'Lentilles vertes 500 g' }),
+      name: /Modifier le prix de « Lentilles vertes 500 g »/,
     });
     expect(row).toHaveAttribute('tabindex', '0');
     row.focus();
     await user.keyboard('{Enter}');
-    await screen.findByRole('button', { name: /Modifier le prix de « Lentilles vertes 500 g »/ });
+    expect(await screen.findByLabelText(/Prix TTC/)).toBeInTheDocument();
   });
 
   it('returns rows are labelled', async () => {

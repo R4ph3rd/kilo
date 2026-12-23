@@ -6,6 +6,12 @@ import type {
   SetupStepResult,
 } from '@kilo/core';
 import {
+  RECOMMENDED_APP_ROLE,
+  RECOMMENDED_DATABASE,
+  RECOMMENDED_OWNER_ROLE,
+  SETUP_DELETE_CONFIRMATION,
+} from '@kilo/core';
+import {
   ActionFeedback,
   AuditCheckRow,
   AuditList,
@@ -120,6 +126,7 @@ export function InstallerScreen({
   const [precheck, setPrecheck] = useState<SetupPrecheckResult | null>(null);
   const [warnConfirmed, setWarnConfirmed] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [typedWord, setTypedWord] = useState('');
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [archiveFeedback, setArchiveFeedback] = useState('');
 
@@ -139,6 +146,9 @@ export function InstallerScreen({
     (): SetupApi => createSetupApi(url, token, fetchFn),
     [url, token, fetchFn],
   );
+  const dbName = RECOMMENDED_DATABASE;
+  const ownerName = RECOMMENDED_OWNER_ROLE;
+  const appName = RECOMMENDED_APP_ROLE;
   const adminUrl = () => buildAdminUrl(host, port, adminUser, adminPassword);
   const index = STEPS.indexOf(step);
 
@@ -183,16 +193,27 @@ export function InstallerScreen({
     }
   }, [api, host, port, adminUser, adminPassword]);
 
-  /** « Repartir de zéro »: archives (renames) what exists, then checks again. */
+  /** « Repartir de zéro »: deletes what exists (typed confirmation), then checks again. */
   const runArchive = async () => {
+    if (typedWord !== SETUP_DELETE_CONFIRMATION) return;
     setConfirmArchive(false);
+    setTypedWord('');
     setBusy(true);
     setError(null);
     setArchiveError(null);
     try {
-      const r = await api().archiveExisting({ adminUrl: adminUrl() });
-      const n = (r.database ? 1 : 0) + r.roles.length + (r.config ? 1 : 0);
-      setArchiveFeedback(t('installer.archive.done', { n }));
+      const r = await api().deleteExisting({
+        adminUrl: adminUrl(),
+        confirm: SETUP_DELETE_CONFIRMATION,
+      });
+      const roles = r.roles.filter((x) => x.deleted).length;
+      const parts = [
+        r.database.deleted ? t('installer.archive.done.database') : '',
+        roles > 0 ? t('installer.archive.done.roles', { n: roles }) : '',
+        r.config.deleted ? t('installer.archive.done.config') : '',
+      ].filter((x) => x !== '');
+      const list = parts.length > 0 ? parts.join(', ') : t('installer.archive.done.nothing');
+      setArchiveFeedback(t('installer.archive.done', { list }));
       setBusy(false);
       await runPrecheck();
     } catch (e) {
@@ -474,12 +495,6 @@ export function InstallerScreen({
                     {t('installer.archive.button')}
                   </Button>
                 </Inline>
-                <ProvisionalNotice
-                  title={t('installer.provisional.title')}
-                  tag={t('installer.provisional.tag')}
-                >
-                  {t('installer.archive.provisional')}
-                </ProvisionalNotice>
               </Stack>
             )}
             <ActionFeedback message={archiveFeedback} onDismiss={() => setArchiveFeedback('')} />
@@ -490,13 +505,39 @@ export function InstallerScreen({
                 confirmLabel={t('installer.archive.confirm')}
                 cancelLabel={t('installer.archive.cancel')}
                 danger
+                dismissOnScrim={false}
+                confirmDisabled={typedWord !== SETUP_DELETE_CONFIRMATION}
                 onConfirm={() => void runArchive()}
-                onCancel={() => setConfirmArchive(false)}
+                onCancel={() => {
+                  setConfirmArchive(false);
+                  setTypedWord('');
+                }}
               >
                 <Stack gap={2}>
                   <small className="caption">{t('installer.archive.explain')}</small>
-                  <small className="caption">{t('installer.archive.where')}</small>
-                  <small className="caption">{t('installer.archive.restore')}</small>
+                  <Stack gap={1}>
+                    <small className="caption">
+                      {t('installer.archive.target.database', { name: dbName })}
+                    </small>
+                    <small className="caption">
+                      {t('installer.archive.target.roles', { owner: ownerName, app: appName })}
+                    </small>
+                    <small className="caption">{t('installer.archive.target.config')}</small>
+                  </Stack>
+                  <Banner tone="danger" title={t('installer.archive.warning')} />
+                  <small className="caption">{t('installer.archive.recommend')}</small>
+                  <ProvisionalNotice
+                    title={t('installer.provisional.title')}
+                    tag={t('installer.provisional.tag')}
+                  >
+                    {t('installer.archive.provisional')}
+                  </ProvisionalNotice>
+                  <TextField
+                    label={t('installer.archive.typeLabel', { word: SETUP_DELETE_CONFIRMATION })}
+                    autoComplete="off"
+                    value={typedWord}
+                    onChange={(e) => setTypedWord(e.target.value)}
+                  />
                 </Stack>
               </Dialog>
             )}

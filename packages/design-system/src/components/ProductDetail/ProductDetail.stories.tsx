@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import pomme from '../../storefront/photos/pomme-rouge.webp';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
 import { Container } from '../Container/Container';
@@ -19,12 +20,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Page() {
+function Page({ withImage }: { withImage: boolean }) {
   return (
     <Container>
       <ProductDetail
         media={
-          <ProductImage alt="Lentilles vertes du Puy" category="vrac-sale" ratio="square" eager />
+          withImage ? (
+            <ProductImage
+              src={pomme}
+              alt="Pommes Gala"
+              category="fruits"
+              fit="contain"
+              ratio="square"
+              eager
+            />
+          ) : (
+            <ProductImage
+              alt="Lentilles vertes du Puy"
+              category="vrac-sale"
+              categoryLabel="Vrac salé"
+              ratio="square"
+              eager
+            />
+          )
         }
         aside={
           <Text variant="caption" muted>
@@ -36,19 +54,30 @@ function Page() {
             <ProductCard
               name="Amandes entières"
               category="vrac-sale"
+              categoryLabel="Vrac salé"
               price={14_900_000}
               unit="kg"
             />
-            <ProductCard name="Pommes Gala" category="fruits" price={3_200_000} unit="kg" />
+            <ProductCard
+              name="Pommes Gala"
+              category="fruits"
+              imageSrc={pomme}
+              price={3_200_000}
+              unit="kg"
+            />
           </Grid>
         }
       >
-        <h1 className="title">Lentilles vertes du Puy</h1>
+        <h1 className="title">{withImage ? 'Pommes Gala' : 'Lentilles vertes du Puy'}</h1>
         <Badge tone="leaf" icon="check">
           En stock
         </Badge>
-        <PriceTag price={6_300_000} unit="kg" size="lg" />
-        <Text>En vrac, à la pesée. Petites lentilles vertes, fermes à la cuisson.</Text>
+        <PriceTag price={withImage ? 3_200_000 : 6_300_000} unit="kg" size="lg" />
+        <Text>
+          {withImage
+            ? 'Croquantes et sucrées, de saison.'
+            : 'En vrac, à la pesée. Petites lentilles vertes, fermes à la cuisson.'}
+        </Text>
         <SegmentedControl
           label="Poids"
           block
@@ -70,10 +99,18 @@ function Page() {
   );
 }
 export const Mobile: Story = {
-  render: () => <Page />,
+  render: () => <Page withImage />,
   parameters: { viewport: { defaultViewport: 'kiloMobile' } },
 };
 export const Desktop: Story = {
-  render: () => <Page />,
+  render: () => <Page withImage />,
+  parameters: { viewport: { defaultViewport: 'kiloDesktop' } },
+};
+export const NoImageMobile: Story = {
+  render: () => <Page withImage={false} />,
+  parameters: { viewport: { defaultViewport: 'kiloMobile' } },
+};
+export const NoImageDesktop: Story = {
+  render: () => <Page withImage={false} />,
   parameters: { viewport: { defaultViewport: 'kiloDesktop' } },
 };

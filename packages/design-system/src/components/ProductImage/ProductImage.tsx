@@ -6,12 +6,18 @@ import {
 } from '../CategoryIllustration/CategoryIllustration';
 
 export interface ProductImageProps extends CommonProps {
-  /** Photo URL. Without it, or when it fails to load, the category illustration is shown. */
+  /** Picture URL. Without it, or when it fails to load, a calm text-first placeholder is shown (tint and category label, no picture, no illustration). */
   src?: string;
   /** Alternative text of the photo (the product name). Empty string marks it decorative. */
   alt: string;
-  /** Illustration used as the fallback. Default `autre`. */
+  /** Category: gives the tint of the surface (and the illustration when `fallback="illustration"`). Default `autre`. */
   category?: StoreCategory;
+  /** Small caps label of the placeholder (« Vrac salé »). Without it the placeholder is the tint alone. */
+  categoryLabel?: string;
+  /** `contain`: transparent cut-out, whole subject visible with inner padding, on the soft category tint and a ground shadow. `cover`: photo cropped to the box (default). */
+  fit?: 'cover' | 'contain';
+  /** When there is no picture: `text` placeholder (default) or the category `illustration` (aisle tiles, hero banners only). */
+  fallback?: 'text' | 'illustration';
   /** Box shape: `square` 1/1, `landscape` 4/3, `wide` 16/9. Default `square`. */
   ratio?: 'square' | 'landscape' | 'wide';
   /** Load immediately (first screen, hero). Default: lazy. */
@@ -22,11 +28,14 @@ export interface ProductImageProps extends CommonProps {
   fill?: boolean;
 }
 
-/** Aspect-ratio box around a lazy `<img>` (photo first, cover crop, subtle skeleton while loading). No layout shift, the category illustration is only the fallback when there is no photo or it fails. */
+/** Aspect-ratio box around a lazy `<img>`: cut-out (`fit="contain"`) on a soft tint or cropped photo, subtle skeleton while loading. No layout shift. Without a picture (or if it fails) it shows a text-first tinted placeholder, never an illustration (unless `fallback="illustration"`). */
 export function ProductImage({
   src,
   alt,
   category = 'autre',
+  categoryLabel,
+  fit = 'cover',
+  fallback = 'text',
   ratio = 'square',
   eager,
   dimmed,
@@ -51,6 +60,9 @@ export function ProductImage({
       className={cx(
         'kl-pimg',
         'kl-pimg--' + ratio,
+        'kl-pimg--cat-' + category,
+        showPhoto && fit === 'contain' && 'kl-pimg--contain',
+        !showPhoto && 'kl-pimg--empty',
         fill && 'kl-pimg--fill',
         dimmed && 'kl-pimg--dim',
         loading && 'kl-pimg--loading',
@@ -69,8 +81,14 @@ export function ProductImage({
           onLoad={() => setLoaded(src ?? null)}
           onError={() => setFailed(src ?? null)}
         />
-      ) : (
+      ) : fallback === 'illustration' ? (
         <CategoryIllustration category={category} label={alt || undefined} />
+      ) : (
+        categoryLabel && (
+          <span className="kl-pimg__ph" aria-hidden="true">
+            {categoryLabel}
+          </span>
+        )
       )}
     </div>
   );
