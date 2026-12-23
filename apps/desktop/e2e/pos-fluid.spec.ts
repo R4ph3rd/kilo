@@ -34,7 +34,7 @@ for (const [w, h] of [
     await nav(page, 'Prix');
     await page.getByRole('button', { name: 'Saisie manuelle et étiquettes' }).click();
     await page
-      .getByRole('button', { name: /^Modifier le prix de/ })
+      .getByRole('row', { name: /^Modifier le prix de/ })
       .first()
       .click();
     await page.getByLabel(/Prix TTC/).fill('3,10');

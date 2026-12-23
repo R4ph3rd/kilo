@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { parseSubRoute } from '../../app/router';
 import { DynamicSettings } from '../settings/DynamicSettings';
 import { StorefrontScreen } from '../storefront/StorefrontScreen';
+import { BagTares } from './BagTares';
 import { DiscountPresets } from './DiscountPresets';
 
 type Section = 'rules' | 'storefront';
@@ -28,6 +29,7 @@ export function ManagementScreen() {
         <>
           <DynamicSettings />
           <DiscountPresets />
+          <BagTares />
         </>
       ) : (
         <StorefrontScreen />

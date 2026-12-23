@@ -30,7 +30,7 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
-import { useRecovered } from '../../app/recovery';
+import { usePriceChanged, useRecovered } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
@@ -80,6 +80,7 @@ type DiscountStep = null | { scope: 'ticket' | number; mode: DiscountMode; value
 export function SaleScreen() {
   const { kilo, devices, drafts, session, reportError, tillLocked } = useServices();
   const recovered = useRecovered();
+  const priceChanged = usePriceChanged();
   const print = usePrint();
   const aside = useAsideTarget();
   const data = useKiloQuery(readPos);
@@ -101,11 +102,11 @@ export function SaleScreen() {
   const confirmed = (message: string) => setFeedback((f) => ({ message, key: (f?.key ?? 0) + 1 }));
   const trialStore = useKiloQuery(async (k) => k.queries.isTrialStore()) ?? false;
   const presets = useKiloQuery(async (k) => k.queries.discountPresets());
+  const bags = useKiloQuery(async (k) => k.queries.bagTares());
   const [pinEdit, setPinEdit] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [abandonOpen, setAbandonOpen] = useState(false);
   const [cancelHeld, setCancelHeld] = useState<string | null>(null);
-  const [selectedLine, setSelectedLine] = useState<string | null>(null);
   const [discount, setDiscount] = useState<DiscountStep>(null);
   const [tick, setTick] = useState(0);
   const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, feedback?.key, tick]);
@@ -346,7 +347,6 @@ export function SaleScreen() {
     setDraft(emptyDraft());
     setPaying(false);
     setWeighId(null);
-    setSelectedLine(null);
   };
 
   // `received` is what the customer handed over: for cash it may exceed the amount due (the
@@ -525,7 +525,7 @@ export function SaleScreen() {
       fluid
       {...(reason ? { reason } : {})}
       pinned={isPinned}
-      selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
+      selected={pinEdit && pinnedIds.includes(i.product.id)}
       data-testid={reason ? `dyn-${i.product.id}` : `tile-${i.product.id}`}
       onAdd={() => {
         if (pinEdit) void pinTile(i.product.id);
@@ -537,27 +537,14 @@ export function SaleScreen() {
   const panelLines = draft.lines.map((l, i) => {
     const p = preview.lines[i];
     const pl = p?.priced;
-    let detail = '';
-    const extra: { tare?: string; net?: string; origin?: string } = {};
-    if (pl && (l.kind === 'weight' || l.kind === 'label_weight')) {
-      detail = t('pos.line.weightDetail', {
-        net: formatGrams(pl.netGrams ?? 0),
-        price: eur(pl.unitPriceMicros ?? 0),
-      });
-      if (l.kind === 'weight') {
-        extra.tare = formatGrams(pl.tareGrams ?? 0);
-        extra.net = formatGrams(pl.netGrams ?? 0);
-      }
-      if (p?.origin) extra.origin = p.origin;
-    } else if (pl && l.kind === 'unit') {
-      detail = `${fmtQty(l.quantityMilli, 'piece')} × ${eur(pl.unitPriceMicros ?? 0)}`;
-    } else if (l.kind === 'free') detail = t('pos.line.free');
-    else if (l.kind === 'label_price') detail = t('pos.line.labelPrice');
     const manual = l.kind === 'weight' && l.weightSource === 'manual';
     const markers = [
       ...(manual ? [t('pos.line.manualWeight')] : []),
       ...(p?.stockCheck ? [t('pos.line.stockCheck')] : []),
       ...(p?.labelOutdated ? [t('pos.line.labelOutdated')] : []),
+      ...(l.kind !== 'free' && priceChanged.includes(l.productId)
+        ? [t('pos.line.priceChanged')]
+        : []),
     ];
     let quantity: string | undefined;
     if (pl && (l.kind === 'weight' || l.kind === 'label_weight'))
@@ -565,35 +552,13 @@ export function SaleScreen() {
     else if (l.kind === 'unit') quantity = `×${fmtQty(l.quantityMilli, 'piece').split(' ')[0]}`;
     return {
       id: String(i),
+      compact: true,
       name: p?.name ?? '',
-      detail,
       ...(quantity ? { quantity } : {}),
       total: pl?.totalMicros ?? 0,
       voided: p?.cancelled ?? false,
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
       ...(markers.length > 0 ? { marker: markers.join(' · ') } : {}),
-      ...extra,
-      actions: (
-        <>
-          <Button
-            variant="secondary"
-            icon="tag"
-            onClick={() => setDiscount({ scope: i, mode: 'percent', value: '' })}
-          >
-            {t('pos.line.discount')}
-          </Button>
-          <Button
-            variant="secondary"
-            icon="x"
-            onClick={() => {
-              setDraft((d) => cancelLine(d, i));
-              setSelectedLine(null);
-            }}
-          >
-            {t('pos.line.cancel')}
-          </Button>
-        </>
-      ),
     };
   });
 
@@ -602,11 +567,12 @@ export function SaleScreen() {
       number={String(nextNumber ?? 1)}
       lines={panelLines}
       discount={preview.totals?.discountMicros ?? 0}
-      selectedLineId={selectedLine ?? undefined}
-      onSelectLine={(id) => setSelectedLine((cur) => (cur === id ? null : id))}
-      onRemove={(index) => {
-        setDraft((d) => cancelLine(d, index));
-        setSelectedLine(null);
+      onRemove={(index) => setDraft((d) => cancelLine(d, index))}
+      onDiscountLine={(index) => setDiscount({ scope: index, mode: 'percent', value: '' })}
+      lineLabels={{
+        discount: t('pos.line.swipeDiscount'),
+        remove: t('pos.line.swipeRemove'),
+        hint: t('pos.line.swipeHint'),
       }}
       onHold={() => void hold()}
       onDiscount={() => setDiscount({ scope: 'ticket', mode: 'percent', value: '' })}
@@ -710,6 +676,7 @@ export function SaleScreen() {
                   onAdd={addWeight}
                   onClose={() => setWeighId(null)}
                   trial={trialStore}
+                  {...(bags ? { bags } : {})}
                 />
               )}
               <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
@@ -740,7 +707,7 @@ export function SaleScreen() {
                     <h3 className="heading">{t('pos.zone.catalogue')}</h3>
                     {isManager && (
                       <IconButton
-                        icon="settings"
+                        icon="pin-edit"
                         label={t('pos.pin.edit')}
                         variant={pinEdit ? 'primary' : 'ghost'}
                         aria-pressed={pinEdit}

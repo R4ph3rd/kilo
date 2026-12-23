@@ -101,6 +101,31 @@ describe('Stock screen', () => {
     expect(screen.getByText('BAC-7')).toBeInTheDocument();
   });
 
+  it('shows an unfilled bin as an empty BinCard aligned with the others', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store));
+    const user = userEvent.setup();
+    renderApp(store, 'stock');
+    await user.type(await screen.findByLabelText(t('stock.bins.code')), 'BAC-8');
+    await user.click(screen.getByRole('button', { name: t('stock.bins.create') }));
+    const card = (await screen.findByText(t('stock.bins.emptyBin'))).closest('article')!;
+    expect(card).toHaveClass('kl-bin');
+    expect(within(card).getByText('BAC-8')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: t('stock.bins.fill') })).toBeInTheDocument();
+  });
+
+  it('puts the primary « Nouveau produit » button at the right end of the filter row', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store));
+    renderApp(store, 'stock');
+    const button = await screen.findByRole('button', { name: t('stock.new.open') });
+    expect(button).toHaveClass('kl-btn--primary');
+    const toolbar = screen.getByTestId('stock-toolbar');
+    expect(toolbar).toHaveClass('kl-inline--between');
+    expect(toolbar.lastElementChild).toBe(button);
+    expect(within(toolbar).getByRole('searchbox')).toBeInTheDocument();
+  });
+
   it('rejects a duplicate bin code', async () => {
     const store = makeStore();
     const kilo = seedKilo(store);

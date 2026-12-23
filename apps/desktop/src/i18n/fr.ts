@@ -1695,6 +1695,34 @@ export const fr = {
   'storefront.preview.copyFailed':
     'Le lien n’a pas pu être copié. Sélectionnez-le et copiez-le à la main.',
   'storefront.preview.open': 'Ouvrir',
+  // K-POS-033: till feedback (swipe actions, recovery, bag tares)
+  'pos.line.swipeDiscount': 'Remise',
+  'pos.line.swipeRemove': 'Supprimer',
+  'pos.line.swipeHint': 'Flèche gauche : remise ou suppression de la ligne.',
+  'pos.line.priceChanged': 'Prix modifié depuis',
+  'pos.recover.action': 'Récupérer le ticket',
+  'pos.recover.dismiss': 'Ignorer',
+  'pos.recover.summaryOne': '{count} ligne, {total}.',
+  'pos.recover.summary': '{count} lignes, {total}.',
+  'error.already_recovered': 'Ce ticket a déjà été récupéré.',
+  'error.not_recoverable':
+    'Ce ticket ne peut plus être récupéré : seul le dernier ticket abandonné de cette caisse, le jour en cours, peut l’être.',
+  'provisional.m815':
+    'Un ticket récupéré garde les prix d’origine de ses lignes. Son traitement dans la chaîne NF525 reste à confirmer (décision provisoire M8-15).',
+  'pos.weigh.bagKraft': 'Sac kraft',
+  'pos.weigh.bagPlastic': 'Sac plastique',
+  'pos.weigh.bagTare': '{grams} g',
+  'management.bags.title': 'Sacs de pesée',
+  'management.bags.intro':
+    'Poids à vide d’un sac kraft et d’un sac plastique, déduits automatiquement à la pesée.',
+  'management.bags.kraft': 'Sac kraft',
+  'management.bags.plastic': 'Sac plastique',
+  'management.bags.err': 'Saisissez un nombre entier de grammes, de 0 à 200.',
+  'management.bags.save': 'Enregistrer les sacs',
+  'management.bags.saved': 'Poids des sacs enregistrés.',
+  'provisional.m816':
+    'Valeurs par défaut : sac kraft 8 g, sac plastique 3 g. Pesez vos sacs et ajustez (décision provisoire M8-16).',
+  'register.trace.title': 'Lot {lot} : {product}',
 } as const;
 
 export type MessageKey = keyof typeof fr;
