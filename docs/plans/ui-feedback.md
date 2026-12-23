@@ -74,3 +74,16 @@ Briefs: `docs/plans/ui-feedback/briefs/`.
 ## Definition of done
 
 All tasks merged on `kilo/ui-feedback`, `/test` green, reviewer APPROVE, merged into the working branch and pushed, human review requested.
+
+## Review round 1 fixes (docs/reviews/ui-feedback-round-1.md)
+
+Decision U6 (orchestrator, from the K-PLT-129 brief "latest event wins"): for a product image, the latest write wins, and an explicit manager removal (« Retirer l'image ») counts as a write. Moderation of phone photos before publication stays open as U-2 in docs/plans/post-mvp-checklist.md.
+
+| Task | Owner | Model | Wave | Closes |
+| --- | --- | --- | --- | --- |
+| K-PLT-132 | backend-builder | sonnet | R1-a | F1 |
+| K-DSY-036 | design-system-agent | sonnet | R1-a | F2 (DS), F4 (DS), F7 |
+| K-POS-038 | frontend-builder | sonnet | R1-b | F2 (app), F3, F5 |
+| K-PLT-133 | frontend-builder | sonnet | R1-b | F4 (app), F6, F8 |
+
+Acceptance commands are in the round-1 review's fix-task table and in each brief.
