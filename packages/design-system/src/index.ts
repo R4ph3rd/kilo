@@ -143,6 +143,8 @@ export type {
   DataTableColumn,
   DataTableRow,
   DataTableProps,
+  DataTableSort,
+  DataTableReorderEvent,
 } from './components/DataTable/DataTable';
 export { DlcBadge } from './components/DlcBadge/DlcBadge';
 export type { DlcBadgeProps } from './components/DlcBadge/DlcBadge';

@@ -103,3 +103,24 @@ export const GrowsFromTableRow: Story = {
     );
   },
 };
+
+/** `size="lg"`: a wide detail window that hosts a compact table without a sideways scroll. */
+export const LargeWithCompactTable: Story = {
+  args: {
+    inline: true,
+    size: 'lg',
+    info: true,
+    title: 'Détail de la livraison',
+    children: (
+      <DataTable
+        caption="Lignes reçues"
+        columns={[
+          { key: 'no', label: 'Ticket' },
+          { key: 'hour', label: 'Heure' },
+          { key: 'total', label: 'Total', num: true },
+        ]}
+        rows={TICKETS}
+      />
+    ),
+  },
+};

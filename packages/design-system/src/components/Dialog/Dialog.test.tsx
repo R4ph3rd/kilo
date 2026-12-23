@@ -354,4 +354,18 @@ describe('Dialog origin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+  it('size lg adds the wide modifier, md is the default', () => {
+    const { rerender } = render(
+      <Dialog inline title="T" confirmLabel="Ok">
+        x
+      </Dialog>,
+    );
+    expect(screen.getByRole('dialog')).not.toHaveClass('kl-dialog--lg');
+    rerender(
+      <Dialog inline size="lg" title="T" confirmLabel="Ok">
+        x
+      </Dialog>,
+    );
+    expect(screen.getByRole('dialog')).toHaveClass('kl-dialog--lg');
+  });
 });

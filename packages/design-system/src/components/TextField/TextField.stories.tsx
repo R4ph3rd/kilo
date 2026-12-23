@@ -23,3 +23,13 @@ export const Error: Story = {
 export const Suffix: Story = {
   args: { label: 'Prix du colis HT', suffix: '€', inputMode: 'decimal', defaultValue: '38,00' },
 };
+
+/** Inline edit in a table cell: the label stays the accessible name, the description is read after it. */
+export const HiddenLabel: Story = {
+  args: {
+    label: 'Quantité reçue',
+    hideLabel: true,
+    description: 'En grammes',
+    defaultValue: '500',
+  },
+};

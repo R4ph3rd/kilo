@@ -24,4 +24,23 @@ describe('TextField', () => {
     expect(screen.getByText('€')).toBeInTheDocument();
     expect(screen.getByLabelText('Prix')).toHaveAttribute('inputmode', 'decimal');
   });
+  it('hideLabel hides the label visually but keeps the accessible name', () => {
+    render(<TextField label="Quantité" hideLabel />);
+    expect(screen.getByLabelText('Quantité')).toBeInTheDocument();
+    expect(screen.getByText('Quantité')).toHaveClass('kl-sr');
+  });
+  it('merges description, hint and error ids into aria-describedby', () => {
+    const { rerender } = render(<TextField label="Lot" description="Lu sur l'étiquette" />);
+    const input = screen.getByLabelText('Lot');
+    expect(input).toHaveAccessibleDescription("Lu sur l'étiquette");
+    expect(screen.getByText("Lu sur l'étiquette")).toHaveClass('kl-sr');
+    rerender(<TextField label="Lot" description="Aide" hint="Indice" />);
+    expect(screen.getByLabelText('Lot')).toHaveAccessibleDescription('Aide Indice');
+    rerender(<TextField label="Lot" description="Aide" error="Obligatoire" />);
+    expect(screen.getByLabelText('Lot')).toHaveAccessibleDescription('Aide Obligatoire');
+  });
+  it('has no aria-describedby without hint, error or description', () => {
+    render(<TextField label="Lot" />);
+    expect(screen.getByLabelText('Lot')).not.toHaveAttribute('aria-describedby');
+  });
 });

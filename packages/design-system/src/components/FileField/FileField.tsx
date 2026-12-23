@@ -14,6 +14,8 @@ export interface FileFieldProps extends CommonProps {
   busy?: boolean;
   disabled?: boolean;
   multiple?: boolean;
+  /** Native `capture`: a phone opens the rear (`environment`) or front (`user`) camera directly. Pair with `accept="image/*"`. */
+  capture?: 'environment' | 'user';
   /** Default « Choisir un fichier ». */
   buttonLabel?: string;
   /** Default « Envoi en cours… ». */
@@ -48,6 +50,7 @@ export function FileField({
   busy,
   disabled,
   multiple,
+  capture,
   buttonLabel = 'Choisir un fichier',
   busyLabel = 'Envoi en cours…',
   dropLabel = 'ou déposez-le ici',
@@ -86,6 +89,7 @@ export function FileField({
           className="kl-sr kl-file__input"
           accept={accept}
           multiple={multiple}
+          capture={capture}
           disabled={locked}
           aria-labelledby={i + 'l'}
           aria-describedby={error || hint ? i + 'h' : undefined}

@@ -25,4 +25,12 @@ describe('Stack', () => {
     render(<Stack data-testid="s">x</Stack>);
     expect(screen.getByTestId('s')).not.toHaveAttribute('style');
   });
+  it('maps maxWidth to a size token custom property', () => {
+    render(
+      <Stack maxWidth="size-form-w" data-testid="s">
+        x
+      </Stack>,
+    );
+    expect(screen.getByTestId('s').style.getPropertyValue('--kl-max')).toBe('var(--size-form-w)');
+  });
 });

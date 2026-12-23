@@ -21,3 +21,12 @@ export const Default: Story = {
   ),
   args: { gap: 3 },
 };
+
+/** Capped form width (`size-form-w`). */
+export const CappedWidth: Story = {
+  render: () => (
+    <Stack gap={4} maxWidth="size-form-w">
+      <Box>Un formulaire ne s'étire pas sur toute la page</Box>
+    </Stack>
+  ),
+};
