@@ -201,7 +201,7 @@ test.describe('K-PLT-118: Gestion > Boutique en ligne against a real server', ()
     });
     await editor.getByRole('button', { name: 'Enregistrer la fiche' }).click();
     await expect(editor.getByText('Fiche de « Lentilles vertes 500 g » enregistrée')).toBeVisible();
-    await editor.getByRole('button', { name: 'Fermer' }).click();
+    await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
     await page.screenshot({ path: `${SHOTS}/produits.png` });
 
     // Bannières
