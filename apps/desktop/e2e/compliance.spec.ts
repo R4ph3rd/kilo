@@ -13,6 +13,7 @@ test('Conformité: guided setup opens the till, the real signing key registers, 
   await expect(guide.getByLabel('Message de pied de ticket')).toHaveValue('Merci de votre visite');
   await setStoreName(page);
   await expect(guide).toBeHidden();
+  await page.getByRole('tab', { name: 'Catalogue' }).click();
   await expect(page.getByRole('heading', { name: 'Aucun produit à vendre' })).toBeVisible();
 
   // Real WebCrypto key in IndexedDB: registered by the first command, then the chain audits clean.

@@ -16,10 +16,10 @@ import {
   HeldTicketList,
   IconButton,
   Inline,
-  Panel,
   Grid,
   ProductTile,
   SearchField,
+  Tabs,
   SegmentedControl,
   Stack,
   TicketPanel,
@@ -105,7 +105,7 @@ export function SaleScreen() {
   const [heldOpen, setHeldOpen] = useState(false);
   const [abandonOpen, setAbandonOpen] = useState(false);
   const [cancelHeld, setCancelHeld] = useState<string | null>(null);
-  const [selectedLine, setSelectedLine] = useState<string | null>(null);
+  const [zoneTab, setZoneTab] = useState('dynamic');
   const [discount, setDiscount] = useState<DiscountStep>(null);
   const [tick, setTick] = useState(0);
   const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, feedback?.key, tick]);
@@ -346,7 +346,6 @@ export function SaleScreen() {
     setDraft(emptyDraft());
     setPaying(false);
     setWeighId(null);
-    setSelectedLine(null);
   };
 
   // `received` is what the customer handed over: for cash it may exceed the amount due (the
@@ -512,9 +511,9 @@ export function SaleScreen() {
     .map((g) => ({ g, item: byId.get(g.productId) }))
     .filter((x): x is { g: GridTile; item: NonNullable<typeof x.item> } => !!x.item?.price);
 
-  const tile = (i: (typeof shown)[number], isPinned: boolean, reason?: GridTile['reason']) => (
+  const tile = (i: (typeof shown)[number], isPinned: boolean, dyn = false) => (
     <ProductTile
-      key={reason ? `dyn-${i.product.id}` : i.product.id}
+      key={dyn ? `dyn-${i.product.id}` : i.product.id}
       name={i.product.name}
       price={i.price!.unitPriceMicros}
       unit={i.product.saleUnit === 'kg' ? 'kg' : t('pos.tile.piece')}
@@ -523,10 +522,9 @@ export function SaleScreen() {
       }
       stock={i.stockState}
       fluid
-      {...(reason ? { reason } : {})}
       pinned={isPinned}
       selected={pinEdit ? pinnedIds.includes(i.product.id) : weighId === i.product.id}
-      data-testid={reason ? `dyn-${i.product.id}` : `tile-${i.product.id}`}
+      data-testid={dyn ? `dyn-${i.product.id}` : `tile-${i.product.id}`}
       onAdd={() => {
         if (pinEdit) void pinTile(i.product.id);
         else pick(i.product.id);
@@ -573,27 +571,6 @@ export function SaleScreen() {
       ...(pl && pl.discountMicros > 0 ? { discount: pl.discountMicros } : {}),
       ...(markers.length > 0 ? { marker: markers.join(' · ') } : {}),
       ...extra,
-      actions: (
-        <>
-          <Button
-            variant="secondary"
-            icon="tag"
-            onClick={() => setDiscount({ scope: i, mode: 'percent', value: '' })}
-          >
-            {t('pos.line.discount')}
-          </Button>
-          <Button
-            variant="secondary"
-            icon="x"
-            onClick={() => {
-              setDraft((d) => cancelLine(d, i));
-              setSelectedLine(null);
-            }}
-          >
-            {t('pos.line.cancel')}
-          </Button>
-        </>
-      ),
     };
   });
 
@@ -602,12 +579,9 @@ export function SaleScreen() {
       number={String(nextNumber ?? 1)}
       lines={panelLines}
       discount={preview.totals?.discountMicros ?? 0}
-      selectedLineId={selectedLine ?? undefined}
-      onSelectLine={(id) => setSelectedLine((cur) => (cur === id ? null : id))}
-      onRemove={(index) => {
-        setDraft((d) => cancelLine(d, index));
-        setSelectedLine(null);
-      }}
+      onDiscountLine={(index) => setDiscount({ scope: index, mode: 'percent', value: '' })}
+      onRemove={(index) => setDraft((d) => cancelLine(d, index))}
+      lineLabels={{ discount: t('pos.line.discount'), remove: t('pos.line.cancel') }}
       onHold={() => void hold()}
       onDiscount={() => setDiscount({ scope: 'ticket', mode: 'percent', value: '' })}
       onPay={() => {
@@ -712,69 +686,90 @@ export function SaleScreen() {
                   trial={trialStore}
                 />
               )}
-              <Panel title={t('pos.zone.dynamic')} tone="sunken" data-testid="dynamic-slot">
-                {dynamic.length === 0 ? (
-                  <small className="caption">{t('pos.zone.dynamic.empty')}</small>
-                ) : (
-                  <Grid min="size-tile-w" gap={3}>
-                    {dynamic.map(({ g, item }) =>
-                      tile(item, pinnedIds.includes(g.productId), g.reason),
-                    )}
-                  </Grid>
-                )}
-              </Panel>
-              <Panel title={t('pos.zone.pinned')} tone="sunken" data-testid="pinned-zone">
-                <Stack gap={3}>
-                  {pinned.length === 0 ? (
-                    <small className="caption">{t('pos.pin.empty')}</small>
-                  ) : (
-                    <Grid min="size-tile-w" gap={3}>
-                      {pinned.map((i) => tile(i, true))}
-                    </Grid>
-                  )}
-                </Stack>
-              </Panel>
-              <Panel data-testid={`catalogue-${layoutKind(data)}-labels`}>
-                <Stack gap={3}>
-                  <Inline justify="between" align="center" wrap={false}>
-                    <h3 className="heading">{t('pos.zone.catalogue')}</h3>
-                    {isManager && (
-                      <IconButton
-                        icon="settings"
-                        label={t('pos.pin.edit')}
-                        variant={pinEdit ? 'primary' : 'ghost'}
-                        aria-pressed={pinEdit}
-                        data-testid="pin-edit"
-                        onClick={() => setPinEdit((v) => !v)}
-                      />
-                    )}
-                  </Inline>
-                  <CategoryTabs
-                    categories={[t('pos.category.all'), ...data.categories]}
-                    active={category === ALL ? t('pos.category.all') : category}
-                    onSelect={(c) => setCategory(c === t('pos.category.all') ? ALL : c)}
-                  />
-                  <SearchField
-                    fullWidth
-                    placeholder={t('pos.search')}
-                    aria-label={t('pos.search')}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                  {unpriced > 0 && (
-                    <Banner tone="info" title={t('pos.unpriced', { count: unpriced })} />
-                  )}
-                  {catalogue.length === 0 ? (
-                    <EmptyState icon="search" title={t('pos.catalogue.empty.title')}>
-                      {t('pos.catalogue.empty.body')}
-                    </EmptyState>
-                  ) : (
-                    <Grid min="size-tile-w" gap={3} data-testid="catalogue-grid">
-                      {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
-                    </Grid>
-                  )}
-                </Stack>
-              </Panel>
+              <Tabs
+                label={t('pos.zone.tabs')}
+                value={zoneTab}
+                onChange={setZoneTab}
+                keepMounted
+                tabs={[
+                  {
+                    value: 'dynamic',
+                    label: t('pos.zone.dynamic'),
+                    content: (
+                      <Stack gap={3} data-testid="dynamic-slot">
+                        {dynamic.length === 0 ? (
+                          <small className="caption">{t('pos.zone.dynamic.empty')}</small>
+                        ) : (
+                          <Grid min="size-tile-w" gap={3}>
+                            {dynamic.map(({ g, item }) =>
+                              tile(item, pinnedIds.includes(g.productId), true),
+                            )}
+                          </Grid>
+                        )}
+                      </Stack>
+                    ),
+                  },
+                  {
+                    value: 'pinned',
+                    label: t('pos.zone.pinned'),
+                    content: (
+                      <Stack gap={3} data-testid="pinned-zone">
+                        {pinned.length === 0 ? (
+                          <small className="caption">{t('pos.pin.empty')}</small>
+                        ) : (
+                          <Grid min="size-tile-w" gap={3}>
+                            {pinned.map((i) => tile(i, true))}
+                          </Grid>
+                        )}
+                      </Stack>
+                    ),
+                  },
+                  {
+                    value: 'catalogue',
+                    label: t('pos.zone.catalogue'),
+                    content: (
+                      <Stack gap={3} data-testid={`catalogue-${layoutKind(data)}-labels`}>
+                        {isManager && (
+                          <Inline justify="end" align="center" wrap={false}>
+                            <IconButton
+                              icon="settings"
+                              label={t('pos.pin.edit')}
+                              variant={pinEdit ? 'primary' : 'ghost'}
+                              aria-pressed={pinEdit}
+                              data-testid="pin-edit"
+                              onClick={() => setPinEdit((v) => !v)}
+                            />
+                          </Inline>
+                        )}
+                        <CategoryTabs
+                          categories={[t('pos.category.all'), ...data.categories]}
+                          active={category === ALL ? t('pos.category.all') : category}
+                          onSelect={(c) => setCategory(c === t('pos.category.all') ? ALL : c)}
+                        />
+                        <SearchField
+                          fullWidth
+                          placeholder={t('pos.search')}
+                          aria-label={t('pos.search')}
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                        />
+                        {unpriced > 0 && (
+                          <Banner tone="info" title={t('pos.unpriced', { count: unpriced })} />
+                        )}
+                        {catalogue.length === 0 ? (
+                          <EmptyState icon="search" title={t('pos.catalogue.empty.title')}>
+                            {t('pos.catalogue.empty.body')}
+                          </EmptyState>
+                        ) : (
+                          <Grid min="size-tile-w" gap={3} data-testid="catalogue-grid">
+                            {catalogue.map((i) => tile(i, pinnedIds.includes(i.product.id)))}
+                          </Grid>
+                        )}
+                      </Stack>
+                    ),
+                  },
+                ]}
+              />
             </>
           )}
           <ScaleSimulator scale={devices.scale} onChange={() => setTick((n) => n + 1)} />

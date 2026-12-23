@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SYNC_ORIGIN, setStoreName, signInAsManager } from './helpers';
+import { SYNC_ORIGIN, setStoreName, signInAsManager, openCatalogue } from './helpers';
 import { nav, scanLine, ticketLines, events, pay } from './register';
 
 // M4 acceptance (docs/plans/m4-dynamic-compliance.md, K-POS-024): dynamic zone, frozen grid during a
@@ -257,7 +257,7 @@ async function seedHistory(page: Page): Promise<Record<string, string>> {
 }
 
 test.describe('M4 acceptance', () => {
-  test('(a) the dynamic zone fills from history with reason chips, never with an out-of-stock product', async ({
+  test('(a) the dynamic zone fills from history without reason pins, never with an out-of-stock product', async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -275,14 +275,10 @@ test.describe('M4 acceptance', () => {
     expect(shown).toContain(`dyn-${ids['the']}`);
     // Invariant 8: the best seller of the history is out of stock, so it takes no slot.
     expect(shown).not.toContain(`dyn-${ids['rupture']}`);
-    // Each tile of the zone carries a reason chip.
-    for (const id of shown) {
-      await expect(page.getByTestId(id)).toContainText(/Top ventes|Nouvel arrivage|À écouler/);
-    }
-    await expect(page.getByTestId(`dyn-${ids['lentilles']}`)).toContainText('Top ventes');
-    await expect(page.getByTestId(`dyn-${ids['the']}`)).toContainText('Nouvel arrivage');
-    await expect(page.getByTestId(`dyn-${ids['fromage']}`)).toContainText('À écouler');
+    // The tiles carry no reason pin any more (K-POS-035).
+    await expect(zone).not.toContainText(/Top ventes|Nouvel arrivage|À écouler/);
     // The out-of-stock product is still sold from the catalogue, behind the confirmation.
+    await openCatalogue(page);
     await expect(page.getByTestId(`tile-${ids['rupture']}`)).toHaveAttribute('data-stock', 'out');
 
     // With no ticket open, a top product that runs out leaves the zone at once (invariant 8).
@@ -333,6 +329,7 @@ test.describe('M4 acceptance', () => {
     );
     const newTile = `dyn-${arrival['miel']}`;
     // It is in the catalogue at once, but the zone keeps the grid of the moment the ticket opened.
+    await openCatalogue(page);
     await expect(page.getByTestId(`tile-${arrival['miel']}`)).toBeVisible();
     await expect(page.getByTestId(newTile)).toHaveCount(0);
     expect(await dynIds(page)).toEqual(before);
@@ -345,6 +342,7 @@ test.describe('M4 acceptance', () => {
       totalMicros: PRICES[ids['lentilles']!]!,
     });
     await expect(page.getByText(/Ticket n° \d+ validé/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Zone dynamique' }).click();
     await expect(page.getByTestId(newTile)).toBeVisible();
     expect(await dynIds(page)).not.toEqual(before);
     expect(await dynIds(page)).toContain(newTile);
@@ -459,6 +457,7 @@ test.describe('M4 acceptance', () => {
 
     // A receipt carries its signature fingerprint; a reprint is « DUPLICATA n° 1 ».
     await nav(page, 'Vente');
+    await openCatalogue(page);
     await page.getByTestId(`tile-${ids['lentilles']}`).click();
     await expect(ticketLines(page)).toHaveCount(1);
     await page.getByRole('button', { name: /^Encaisser/ }).click();
@@ -546,6 +545,7 @@ test.describe('M4 acceptance', () => {
 
     await setStoreName(page);
     await expect(guide).toBeHidden();
+    await openCatalogue(page);
     await expect(page.getByTestId('catalogue-grid')).toBeVisible();
     const sold = await page.evaluate(async () => {
       const k = (window as HookWindow).__kiloTest!.kilo!;
@@ -615,6 +615,7 @@ test.describe('M4 acceptance', () => {
 
     // The old label still scans at the till: current price (3,71 EUR) and the warning.
     await nav(page, 'Vente');
+    await openCatalogue(page);
     await expect(page.getByTestId('catalogue-grid')).toBeVisible();
     await scanLine(page, ean, 1);
     const panel = page.getByTestId('ticket-panel');

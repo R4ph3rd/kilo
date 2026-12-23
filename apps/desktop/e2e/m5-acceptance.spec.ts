@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { MANAGER_NAME, MANAGER_PIN, pressPin, setStoreName } from './helpers';
+import { MANAGER_NAME, MANAGER_PIN, pressPin, setStoreName, openCatalogue } from './helpers';
 import { nav, pay, scanLine, ticketLines } from './register';
 import {
   ADMIN_URL,
@@ -167,6 +167,7 @@ async function sellScanned(page: Page, code: string, n: number): Promise<number>
 
 /** One ticket of a weighed product, read on the simulated scale (never rounded by the app). */
 async function sellWeighed(page: Page, productId: string, grams: number, n: number) {
+  await openCatalogue(page);
   await page.getByTestId(`tile-${productId}`).click();
   const weigh = page.getByTestId('weigh-panel');
   await expect(weigh).toBeVisible();
@@ -232,6 +233,7 @@ test.describe('M5 acceptance: network cut and restore', () => {
     const ids = await seedCatalogue(page);
     await nav(page, 'Réglages');
     await nav(page, 'Vente');
+    await openCatalogue(page);
     await expect(page.getByTestId(`tile-${ids['pommes']}`)).toBeVisible();
 
     // Online: one unit ticket, one weighed ticket.
@@ -478,6 +480,7 @@ test.describe('M5 pilot flow', () => {
 
       // One sale.
       await nav(page, 'Vente');
+      await openCatalogue(page);
       const tile = page.locator('[data-testid^="tile-"]:not([data-stock="out"])').first();
       await expect(tile).toBeVisible();
       await tile.click();

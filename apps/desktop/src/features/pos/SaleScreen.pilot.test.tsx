@@ -14,10 +14,11 @@ const tile = (id: string) => screen.findByTestId(`tile-${id}`);
 const pay = () => screen.getByRole('button', { name: /^Encaisser/ });
 
 describe('pinned edit icon button (item 1)', () => {
-  it('is an icon button at the catalogue title row that toggles pinned edit mode', async () => {
+  it('is an icon button in the Catalogue tab that toggles pinned edit mode', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.catalogue') }));
     expect(screen.queryByRole('switch', { name: t('pos.pin.edit') })).toBeNull();
     const button = screen.getByRole('button', { name: t('pos.pin.edit') });
     expect(button).toHaveAttribute('aria-pressed', 'false');

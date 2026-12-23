@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { scan } from './helpers';
+import { scan, openCatalogue } from './helpers';
 import {
   discountKeys,
   keypad,
@@ -139,6 +139,7 @@ async function addLine(
       const n = (line.quantityMilli as number) / 1000;
       // No quantity selector any more: consecutive taps on the tile merge into one line.
       for (let i = 0; i < n; i++) {
+        await openCatalogue(page);
         await page.getByTestId(`tile-${line.productId}`).click();
         // A product out of stock is counted once per line, not once per tap.
         await acceptOutOfStock(page, i === 0 ? tally : { ...tally });
@@ -146,6 +147,7 @@ async function addLine(
       break;
     }
     case 'weight': {
+      await openCatalogue(page);
       await page.getByTestId(`tile-${line.productId}`).click();
       await acceptOutOfStock(page, tally);
       const weigh = page.getByTestId('weigh-panel');

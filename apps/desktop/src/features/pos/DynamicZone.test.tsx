@@ -32,7 +32,7 @@ const dynIds = (zone: HTMLElement) =>
     .map((e) => e.dataset.testid);
 
 describe('Zone dynamique', () => {
-  it('shows the recorded grid tiles with their reason and price, above the pinned zone', async () => {
+  it('shows the recorded grid tiles with their price and no reason pin, before the pinned zone', async () => {
     const grid = (await rig.kilo.queries.currentGrid())!;
     expect(grid.tiles.length).toBeGreaterThan(0);
     renderPos(rig, 'sale');
@@ -42,7 +42,8 @@ describe('Zone dynamique', () => {
     const pinned = screen.getByTestId('pinned-zone');
     expect(zone.compareDocumentPosition(pinned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const first = await dyn(grid.tiles[0]!.productId);
-    expect(first.textContent).toMatch(/Top ventes|Nouvel arrivage|À écouler/);
+    expect(first.textContent).not.toMatch(/Top vente|Nouvel arrivage|À écouler/);
+    expect(zone.querySelector('.kl-tile__tags')?.textContent ?? '').not.toMatch(/[A-Za-zÀ-ÿ]/);
     expect(first.textContent).toMatch(/\d,\d\d/);
   });
 
@@ -345,5 +346,39 @@ describe('Zone dynamique, split depletion (R3-F1, R3-F2)', () => {
       within(screen.getByTestId('ticket-panel')).getByRole('button', { name: /En attente/ }),
     );
     await waitFor(() => expect(dynIds(zone)).not.toContain(`dyn-${rig.seed.tomates}`));
+  });
+});
+
+describe('Onglets de la zone de vente', () => {
+  it('defaults to Zone dynamique and keeps the tab after adding a line', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('dynamic-slot');
+    expect(screen.getByRole('tab', { name: t('pos.zone.dynamic') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(await dyn(rig.seed.lentilles));
+    expect(screen.getByRole('tab', { name: t('pos.zone.dynamic') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('switches tabs, shows one zone at a time, and the dynamic order is unchanged while a ticket is open', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    const zone = await screen.findByTestId('dynamic-slot');
+    await waitFor(() => expect(dynIds(zone).length).toBeGreaterThan(0));
+    const before = dynIds(zone);
+    await user.click(await dyn(rig.seed.lentilles));
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.catalogue') }));
+    expect(screen.getByTestId('catalogue-grid')).toBeVisible();
+    expect(zone).not.toBeVisible();
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.pinned') }));
+    expect(screen.getByTestId('pinned-zone')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.dynamic') }));
+    expect(zone).toBeVisible();
+    expect(dynIds(zone)).toEqual(before);
   });
 });

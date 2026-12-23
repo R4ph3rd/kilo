@@ -251,32 +251,34 @@ describe('Vente', () => {
     expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
   });
 
-  it('selecting a line shows its actions; a second touch hides them', async () => {
+  it('a swipe (ArrowLeft) on a line reveals Remise and Supprimer; Escape closes them', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    const line = within(screen.getByTestId('ticket-panel')).getByRole('button', {
-      name: /^Lentilles vertes 500 g/,
+    const line = within(screen.getByTestId('ticket-panel')).getByRole('group', {
+      name: /Lentilles vertes 500 g/,
     });
-    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
-    await user.click(line);
-    expect(screen.getByRole('button', { name: t('pos.line.discount') })).toBeInTheDocument();
-    await user.click(line);
-    expect(screen.queryByRole('button', { name: t('pos.line.discount') })).toBeNull();
+    line.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${t('pos.line.discount')}`) }),
+    ).toBeVisible();
+    expect(line).toHaveAttribute('data-open', 'true');
+    await user.keyboard('{Escape}');
+    expect(line).toHaveAttribute('data-open', 'false');
   });
 
-  it('cancels the selected line from its actions and keeps it visible', async () => {
+  it('cancels a line from its swipe action and keeps it visible', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    await user.click(
-      within(screen.getByTestId('ticket-panel')).getByRole('button', {
-        name: /^Lentilles vertes 500 g/,
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: t('pos.line.cancel') }));
+    const line = within(screen.getByTestId('ticket-panel')).getByRole('group', {
+      name: /Lentilles vertes 500 g/,
+    });
+    line.focus();
+    await user.keyboard('{ArrowLeft}');
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${t('pos.line.cancel')}`) }));
     expect(within(screen.getByTestId('ticket-panel')).getByText('Annulée')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: t('pos.line.cancel') })).toBeNull();
   });
 
   it('applies a percent discount to the ticket', async () => {
@@ -296,13 +298,14 @@ describe('Vente', () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
     await user.click(await tile(rig.seed.lentilles));
-    // Touch the line, then use its action bar: no scope dialog.
+    // Swipe the line (keyboard path), then use its Remise action: no scope dialog.
+    within(screen.getByTestId('ticket-panel'))
+      .getByRole('group', { name: /Lentilles vertes 500 g/ })
+      .focus();
+    await user.keyboard('{ArrowLeft}');
     await user.click(
-      within(screen.getByTestId('ticket-panel')).getByRole('button', {
-        name: /^Lentilles vertes 500 g/,
-      }),
+      screen.getByRole('button', { name: new RegExp(`^${t('pos.line.discount')}`) }),
     );
-    await user.click(screen.getByRole('button', { name: t('pos.line.discount') }));
     const dlg = within(screen.getByRole('dialog'));
     await user.click(dlg.getByRole('button', { name: 'Montant' }));
     await user.click(dlg.getByRole('button', { name: '1' }));
@@ -388,8 +391,10 @@ describe('Vente', () => {
     const user = userEvent.setup();
     const { unmount } = renderPos(rig, 'sale');
     await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.catalogue') }));
     await user.click(screen.getByRole('button', { name: t('pos.pin.edit') }));
     await user.click(await tile(rig.seed.lentilles));
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.pinned') }));
     expect(
       await within(screen.getByTestId('pinned-zone')).findByText('Lentilles vertes 500 g'),
     ).toBeInTheDocument();
