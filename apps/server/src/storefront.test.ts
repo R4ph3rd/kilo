@@ -477,7 +477,7 @@ describeRepos('product images', () => {
     expect(sf.products.find((p) => p.id === pid)?.imageId).toBe(img);
   });
 
-  it('a pushed settings event without image after a photo removes it from the storefront', async () => {
+  it('a pushed settings event with the removal marker after a photo removes it; without it the photo stays', async () => {
     const { push, get } = await seeded(await newRepo());
     const pid = (vector.expected as unknown as { products: { id: string }[] }).products[0]!.id;
     const img = '44444444-4444-4444-8444-444444444444';
@@ -495,14 +495,25 @@ describeRepos('product images', () => {
         (p) => p.id === pid,
       );
     expect((await find())?.imageId).toBe(img);
-    // The manager's later settings event (no image) continues the device A chain.
-    const removal = {
-      id: 'settings-rm',
+    // The manager's later settings event without image and marker leaves the photo alone.
+    const plain = {
+      id: 'settings-plain',
       type: 'storefront.product_set',
       at: '2030-01-02T00:00:00.000Z',
       payload: { settings: { productId: pid, published: true } },
     };
-    const all = await chainOf('A', [...vector.events, removal]);
+    expect(
+      (await push('tokManager', 'A', await chainOf('A', [...vector.events, plain]))).statusCode,
+    ).toBe(200);
+    expect((await find())?.imageId).toBe(img);
+    // A later settings event with the explicit marker removes it.
+    const removal = {
+      id: 'settings-rm',
+      type: 'storefront.product_set',
+      at: '2030-01-03T00:00:00.000Z',
+      payload: { settings: { productId: pid, published: true, imageRemoved: true } },
+    };
+    const all = await chainOf('A', [...vector.events, plain, removal]);
     expect((await push('tokManager', 'A', all)).statusCode).toBe(200);
     const after = await find();
     expect(after).toBeDefined();

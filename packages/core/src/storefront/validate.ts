@@ -27,6 +27,9 @@ export function validateProductSettings(v: unknown): string | undefined {
   if (v.description != null && !within(v.description, STOREFRONT_DESCRIPTION_MAX))
     return `description: at most ${STOREFRONT_DESCRIPTION_MAX} characters`;
   if (!optId(v.imageId)) return 'imageId: non-empty string';
+  if (v.imageRemoved != null && typeof v.imageRemoved !== 'boolean') return 'imageRemoved: boolean';
+  if (v.imageRemoved === true && v.imageId != null)
+    return 'imageRemoved: not together with imageId';
   if (v.featured != null && typeof v.featured !== 'boolean') return 'featured: boolean';
   if (v.sortRank != null && !Number.isSafeInteger(v.sortRank)) return 'sortRank: integer';
   return undefined;
