@@ -11,3 +11,10 @@ Rules:
 - PostgreSQL is running locally. Set both `KILO_TEST_DATABASE_URL` and `KILO_TEST_ADMIN_DATABASE_URL` as in scripts/dev-postgres.sh.
 
 Working rules, commit format and report: docs/plans/ui-feedback.md. Commit `K-PLT-135: <summary>`. Work only inside your own worktree.
+
+API from K-PLT-134 (merged):
+- To remove an image, call `kilo.saveProductOnline({ productId, published, description?, featured?, sortRank?, imageRemoved: true })` without `imageId`.
+- To pick an image, send `imageId` only.
+- To keep the image, send neither.
+- `queries.storefrontProducts()` returns the effective `imageId` and never `imageRemoved`.
+- The editor must track whether the user touched the image: picked, removed or untouched.
