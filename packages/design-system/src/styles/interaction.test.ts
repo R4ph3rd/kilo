@@ -34,6 +34,23 @@ describe('interaction styles (R-G7)', () => {
       /\.kl-table tr\.is-clickable:hover > td\s*\{\s*background:\s*var\(--surface-hover\)/,
     );
   });
+  it('press and pressed states win over hover under the pointer (F13)', () => {
+    const block = css.slice(css.indexOf('@media (hover: hover) {'));
+    const at = (needle: string) => block.indexOf(needle);
+    // Same specificity as the hover rule, so the press rule must come after it.
+    expect(at('.kl-table tr.is-clickable:active > td')).toBeGreaterThan(
+      at('.kl-table tr.is-clickable:hover > td'),
+    );
+    expect(block).toMatch(
+      /\.kl-table tr\.is-clickable:active > td\s*\{\s*background:\s*var\(--line\)/,
+    );
+    expect(at(".kl-table__handle[aria-pressed='true']:hover")).toBeGreaterThan(
+      at('.kl-table__handle:hover'),
+    );
+    expect(block).toMatch(
+      /\.kl-table__handle\[aria-pressed='true'\]:hover\s*\{\s*background:\s*var\(--ink\);\s*color:\s*var\(--ink-inverse\)/,
+    );
+  });
   it('hover of a disabled control is excluded', () => {
     const start = css.indexOf('@media (hover: hover) {');
     const block = css.slice(start, css.indexOf('\n}\n', start));
