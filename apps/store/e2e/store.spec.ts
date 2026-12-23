@@ -38,7 +38,7 @@ test('home shows banners, offers and featured products', async ({ page }, testIn
   await expect(page.getByTestId('offer-card-o-panier-legumes')).toBeVisible();
   await expect(page.getByText('Nos coups de cœur')).toBeVisible();
   await expect(page.getByTestId('product-card-p-miel')).toBeVisible();
-  await expect(page.getByText('Retrait en magasin').first()).toBeVisible();
+  await expect(page.getByText('Retrouvez tout en rayon').first()).toBeVisible();
   // D10: banner photos are cut-outs shown whole, never cropped.
   await expect(page.getByRole('group', { name: '1 sur 3' }).locator('img')).toHaveCSS(
     'object-fit',
@@ -140,12 +140,17 @@ test('landing: hero with CTA above the fold, ticker, sections', async ({ page })
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   await expect(page.getByText('Vrac, Local, De saison')).toBeAttached();
-  await expect(page.getByText('Nouveau : préparez votre panier en ligne')).toBeVisible();
+  await expect(page.getByText('Nouveau : composez votre liste ici')).toBeVisible();
   await expect(page.getByText(/commandez en ligne/i)).toHaveCount(0);
   await expect(page.getByText('Nos rayons')).toBeVisible();
-  await expect(page.getByText('Préparez ici, retirez en magasin')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Composez votre liste ici, retrouvez tout en rayon' }),
+  ).toBeVisible();
+  // D2: nothing is sent to the store, so no copy promises a prepared order or a pickup.
+  await expect(page.locator('body')).not.toContainText(/retir|retrait|nous vous attendons/i);
   await noHorizontalOverflow(page);
   await page.screenshot({ path: `${SHOTS}/landing-fold-390.png` });
+  await expect(page.locator('.kl-plate img')).toHaveCount(3);
   await loadAll(page);
   await page.screenshot({ path: `${SHOTS}/landing-full-390.png`, fullPage: true });
   await cta.click();
@@ -160,8 +165,18 @@ test('landing screenshots at 1280 and product page at both sizes', async ({ page
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(DEMO);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Local');
     if (w === 1280) {
+      // First paint: the hero cut-outs are already there, no polling on purpose.
+      const plates = await page
+        .locator('.kl-plate img')
+        .evaluateAll((imgs) =>
+          (imgs as HTMLImageElement[]).map((i) => i.complete && i.naturalWidth > 0),
+        );
+      expect(plates).toEqual([true, true, true]);
+      // The bulk story never borrows a picture of fresh produce.
+      await expect(page.locator('.kl-story').first().locator('img')).toHaveCount(0);
+      await expect(page.locator('.kl-story__value').first()).toHaveText('9');
       await page.screenshot({ path: `${SHOTS}/landing-fold-1280.png` });
       await loadAll(page);
       await page.screenshot({ path: `${SHOTS}/landing-full-1280.png`, fullPage: true });
