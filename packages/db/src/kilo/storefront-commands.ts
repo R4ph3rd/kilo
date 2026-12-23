@@ -110,7 +110,13 @@ export function createStorefrontCommands(deps: PosDeps) {
         if (problem) bad(problem);
         needProduct(s, settings.productId);
         const cur = s.storefront.online[settings.productId]?.value;
-        if (cur && same(cur, settings)) return cur;
+        // A removal after a photo must still be written: skip only if the image shown is the same.
+        if (
+          cur &&
+          same(cur, settings) &&
+          effectiveImageId(s.storefront, settings.productId) === settings.imageId
+        )
+          return cur;
         await emit([{ type: 'storefront.product_set', actor, payload: { settings } }]);
         return settings;
       });

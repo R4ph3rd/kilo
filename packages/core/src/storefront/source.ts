@@ -29,17 +29,17 @@ function newer(cur: { at: string; eventId: string } | null | undefined, e: KiloE
 const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({ value, at: e.at, eventId: e.id });
 
 /**
- * Image of a product: the latest of the storefront settings image and the photo event (a photo
- * taken later replaces the settings image, a settings image saved later replaces the photo).
+ * Image of a product (decision U6): the latest write wins between the storefront settings and the
+ * photo event, ordered by (event time, event id). The settings event is the full record, so a
+ * settings event saved after a photo without `imageId` is an explicit removal of the image.
  */
 export function effectiveImageId(s: StorefrontSource, productId: string): string | undefined {
   const online = s.online[productId];
   const photo = s.photos?.[productId];
-  const onlineImage = online?.value.imageId;
-  if (!photo) return onlineImage;
-  if (!onlineImage || !online) return photo.value;
+  if (!photo) return online?.value.imageId;
+  if (!online) return photo.value;
   return online.at > photo.at || (online.at === photo.at && online.eventId > photo.eventId)
-    ? onlineImage
+    ? online.value.imageId
     : photo.value;
 }
 

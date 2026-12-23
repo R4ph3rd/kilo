@@ -477,6 +477,38 @@ describeRepos('product images', () => {
     expect(sf.products.find((p) => p.id === pid)?.imageId).toBe(img);
   });
 
+  it('a pushed settings event without image after a photo removes it from the storefront', async () => {
+    const { push, get } = await seeded(await newRepo());
+    const pid = (vector.expected as unknown as { products: { id: string }[] }).products[0]!.id;
+    const img = '44444444-4444-4444-8444-444444444444';
+    const photo = {
+      id: 'photo-rm',
+      type: 'product.photo_set',
+      at: '2030-01-01T00:00:00.000Z',
+      payload: { productId: pid, imageId: img },
+    };
+    expect((await push('tokMobile', 'M', await chainOf('M', [photo]))).statusCode).toBe(200);
+    const base = await chainOf('A', vector.events);
+    expect((await push('tokManager', 'A', base)).statusCode).toBe(200);
+    const find = async () =>
+      ((await get()).json() as { products: { id: string; imageId?: string }[] }).products.find(
+        (p) => p.id === pid,
+      );
+    expect((await find())?.imageId).toBe(img);
+    // The manager's later settings event (no image) continues the device A chain.
+    const removal = {
+      id: 'settings-rm',
+      type: 'storefront.product_set',
+      at: '2030-01-02T00:00:00.000Z',
+      payload: { settings: { productId: pid, published: true } },
+    };
+    const all = await chainOf('A', [...vector.events, removal]);
+    expect((await push('tokManager', 'A', all)).statusCode).toBe(200);
+    const after = await find();
+    expect(after).toBeDefined();
+    expect(after?.imageId).toBeUndefined();
+  });
+
   it('refuses a malformed product.photo_set event', async () => {
     const { push } = await seeded(await newRepo());
     const bad = {
