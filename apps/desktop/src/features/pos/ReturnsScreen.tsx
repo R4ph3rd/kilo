@@ -85,8 +85,10 @@ export function ReturnsScreen() {
 
   const onScan = useCallback((raw: string) => {
     const m = /^KILO-TICKET:(.+)$/.exec(raw);
-    if (m) setSaleId(m[1] as string);
-    else setError(t('pos.returns.err.scan'));
+    if (m) {
+      setError(null);
+      setSaleId(m[1] as string);
+    } else setError(t('pos.returns.err.scan'));
   }, []);
   useScanner(onScan);
 
@@ -204,6 +206,7 @@ export function ReturnsScreen() {
               }
               onRow={(r, el) => {
                 setOrigin(el);
+                setError(null);
                 setSaleId(String(r.id));
                 setSelected({});
               }}
@@ -220,6 +223,7 @@ export function ReturnsScreen() {
           })}
           origin={origin}
           onCancel={() => {
+            setError(null);
             setSaleId(null);
             setSelected({});
           }}

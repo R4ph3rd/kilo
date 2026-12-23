@@ -78,6 +78,24 @@ describe('Retours', () => {
     ).toBeInTheDocument();
   });
 
+  it('a Réimprimer error is cleared when the dialog closes and does not reach the next ticket', async () => {
+    await twoLentilles();
+    await twoLentilles();
+    rig.printer.print = async () => 'unavailable';
+    const user = userEvent.setup();
+    renderPos(rig, 'returns', CASHIER);
+    await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: t('pos.returns.duplicate') }));
+    await within(screen.getByRole('dialog')).findByText(t('pos.print.unavailable'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText(t('pos.print.unavailable'))).toBeNull();
+    await user.click((await screen.findAllByRole('cell', { name: '2' }))[0]!);
+    await screen.findByRole('dialog');
+    expect(screen.queryByText(t('pos.print.unavailable'))).toBeNull();
+  });
+
   it('a scanned ticket code opens the ticket', async () => {
     const { sale } = await twoLentilles();
     renderPos(rig, 'returns', CASHIER);
@@ -157,6 +175,10 @@ describe('Clôture Z', () => {
     await waitFor(() =>
       expect(screen.queryByText(t('pos.z.unclosed', { day: '10/03/2026' }))).toBeNull(),
     );
+    // F14: the 11th starts with nothing counted, so the gap shows instead of « Aucun écart ».
+    expect(await screen.findByText(/Écart de caisse/)).toBeInTheDocument();
+    expect(screen.queryByText(/100,00/)).toBeNull();
+    expect(screen.queryByText('Aucun écart de caisse')).toBeNull();
   });
 
   it('after the Z of today, says when the next Z is due and offers no close', async () => {
