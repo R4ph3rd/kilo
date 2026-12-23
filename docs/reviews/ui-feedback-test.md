@@ -46,3 +46,15 @@ Branch `kilo/ui-feedback`. Verify at 9d578ee; server/db with PostgreSQL and K-PL
 - ENV: `cargo check` needs GTK3 dev libraries; not run here. No Rust changed in this iteration.
 - `packages/db/src/kilo/synthetic.test.ts:67` is an unconditional `it.skip` (generated analytics output absent). Pre-existing, not from this iteration.
 - e2e M2 (a) takes ~43 s under a 900 s timeout; a regression would look like a 15 min hang. Follow-up for the test owner.
+
+## Re-test after review round 1 fixes (3f47fee)
+
+| Stage | Result |
+| --- | --- |
+| install, lint, typecheck, build | pass |
+| unit tests (PostgreSQL env set) | 2,585 passed, 1 skip: core 729, design-system 653, server-launcher 22, db 513 + 1 skip (`synthetic.test.ts:67`, pre-existing), server 461/461, store 32, desktop 549 |
+| analytics pytest | 180 passed |
+| desktop e2e (full) | 39 passed, 0 skipped (M5 C ran with the admin DB URL) |
+| cargo check | not run (ENV: GTK3) |
+
+Fixed: F1 (K-PLT-132 + desktop test in K-PLT-133), F2/F3/F5 (K-DSY-036, K-POS-038), F4/F6/F8 (K-DSY-036, K-PLT-133), F7 (K-DSY-036).
