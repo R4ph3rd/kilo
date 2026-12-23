@@ -32,17 +32,37 @@ describe('Retours', () => {
     renderPos(rig, 'returns', CASHIER);
     await user.type(await screen.findByLabelText(t('pos.returns.number')), '1');
     await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
-    await user.click(screen.getByRole('switch', { name: t('pos.returns.restock') }));
-    await user.click(screen.getByRole('button', { name: /Carte/ }));
-    const plus = screen.getAllByRole('button', { name: /plus|\+|Augmenter/i })[0]!;
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: t('pos.returns.restock') })).toBeChecked();
+    expect(within(dialog).queryByRole('radio', { name: /Chèque/ })).toBeNull();
+    const plus = within(dialog).getAllByRole('button', { name: /plus|\+|Augmenter/i })[0]!;
     await user.click(plus);
-    await user.click(screen.getByRole('button', { name: /Rembourser/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Rembourser par carte 2,50/ }));
     expect(await screen.findByText(/Retour enregistré : 2,50/)).toBeInTheDocument();
     const [v] = await rig.kilo.queries.salesOfDay('2026-01-05');
     expect(v!.refunds).toHaveLength(1);
     expect(v!.refunds[0]!.method).toBe('card');
     const lines = await rig.kilo.queries.refundableLines(v!.sale.id);
     expect(lines![0]!.remainingQuantity).toBe(1000);
+  });
+
+  it('refunds in cash from the dialog, and closing it returns to the list', async () => {
+    await twoLentilles();
+    const user = userEvent.setup();
+    renderPos(rig, 'returns', CASHIER);
+    await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
+    let dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getAllByRole('button', { name: /plus|\+|Augmenter/i })[0]!);
+    await user.click(within(dialog).getByRole('button', { name: /Rembourser en espèces 2,50/ }));
+    expect(await screen.findByText(/Retour enregistré : 2,50/)).toBeInTheDocument();
+    const [v] = await rig.kilo.queries.salesOfDay('2026-01-05');
+    expect(v!.refunds[0]!.method).toBe('cash');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click((await screen.findAllByRole('cell', { name: '1' }))[0]!);
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByLabelText(t('pos.returns.number'))).toBeInTheDocument();
   });
 
   it('a scanned ticket code opens the ticket', async () => {
@@ -165,8 +185,8 @@ describe('Retours, montant au prorata', () => {
     const plus = screen.getAllByRole('button', { name: /plus|\+|Augmenter/i })[0]!;
     await user.click(plus);
     await user.click(plus);
-    expect(await screen.findByRole('button', { name: /Rembourser 6,67/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Rembourser 6,67/ }));
+    const refund = await screen.findByRole('button', { name: /Rembourser en espèces 6,67/ });
+    await user.click(refund);
     expect(await screen.findByText(/Retour enregistré : 6,67/)).toBeInTheDocument();
     const [v] = await rig.kilo.queries.salesOfDay('2026-01-05');
     expect(v!.refunds[0]!.totalMicros).toBe(6_670_000);

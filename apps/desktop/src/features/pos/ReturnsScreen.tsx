@@ -4,15 +4,14 @@ import {
   Banner,
   Button,
   DataTable,
+  Dialog,
   EmptyState,
   Inline,
   Panel,
   RefundSelector,
   SearchField,
-  SegmentedControl,
   Stack,
   TextField,
-  Toggle,
   eur,
   type RefundQuantities,
 } from '@kilo/design-system';
@@ -68,8 +67,7 @@ export function ReturnsScreen() {
   const day = picked ?? businessDay ?? '';
   const [search, setSearch] = useState('');
   const [saleId, setSaleId] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>('cash');
-  const [restock, setRestock] = useState(false);
+  const [origin, setOrigin] = useState<HTMLElement | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<RefundQuantities>({});
@@ -127,7 +125,7 @@ export function ReturnsScreen() {
     }
   };
 
-  const confirm = async (value: RefundQuantities) => {
+  const confirm = async (method: PaymentMethod, value: RefundQuantities, restock: boolean) => {
     if (!ticket || !refundable) return;
     const lines = refundable
       .filter((l) => (value[l.saleLineId] ?? 0) > 0)
@@ -166,116 +164,117 @@ export function ReturnsScreen() {
         data-testid="returns-feedback"
       />
       {error && <Banner tone="danger" title={error} />}
-      {!ticket || !refundable ? (
-        <Panel title={t('pos.returns.find')}>
-          <Stack gap={3}>
-            <Inline align="end" gap={4}>
-              <TextField
-                label={t('pos.returns.day')}
-                type="date"
-                value={day}
-                onChange={(e) => setPicked(e.target.value)}
-              />
-              <SearchField
-                placeholder={t('pos.returns.number')}
-                aria-label={t('pos.returns.number')}
-                inputMode="numeric"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </Inline>
-            {rows.length === 0 ? (
-              <EmptyState icon="return" title={t('pos.returns.none.title')}>
-                {t('pos.returns.none.body')}
-              </EmptyState>
-            ) : (
-              <DataTable
-                caption={t('pos.returns.list', { day: frDate(day) })}
-                columns={[
-                  { key: 'n', label: t('pos.returns.col.number'), num: true },
-                  { key: 'total', label: t('pos.returns.col.total'), num: true },
-                  { key: 'lines', label: t('pos.returns.col.lines'), num: true },
-                ]}
-                rows={rows.map((v: TicketView) => ({
-                  n: v.sale.ticketNumber ?? '',
-                  total: eur(v.sale.totalMicros),
-                  lines: v.sale.lines.length,
-                  id: v.sale.id,
-                }))}
-                rowLabel={(r) =>
-                  t('pos.returns.row', { number: String(r.n), total: String(r.total) })
-                }
-                onRow={(r) => {
-                  setSaleId(String(r.id));
-                  setSelected({});
-                }}
-              />
-            )}
-          </Stack>
-        </Panel>
-      ) : (
-        <Stack gap={4}>
-          <Panel tone="sunken">
-            <Stack gap={3}>
-              <SegmentedControl
-                label={t('pos.returns.method')}
-                value={method}
-                onChange={(v) => setMethod(v as PaymentMethod)}
-                options={(['cash', 'card', 'cheque'] as const).map((m) => ({
-                  value: m,
-                  label: t(`pos.method.${m}`),
-                }))}
-              />
-              <Toggle label={t('pos.returns.restock')} checked={restock} onChange={setRestock} />
-              <Inline>
-                <Button variant="ghost" icon="arrow-left" onClick={() => setSaleId(null)}>
-                  {t('pos.returns.back')}
-                </Button>
-                <Button variant="secondary" icon="printer" onClick={() => void duplicate()}>
-                  {t('pos.returns.duplicate')}
-                </Button>
-              </Inline>
-            </Stack>
-          </Panel>
-          <RefundSelector
-            ticket={String(ticket.sale.ticketNumber ?? '')}
-            value={selected}
-            onChange={setSelected}
-            lines={refundable.map((l, i) => {
-              const sl = ticket.sale.lines[i]!;
-              const u = unitsOf(l);
-              const unitAmount = refundAmountOf(l, 1);
-              return {
-                id: l.saleLineId,
-                name: names?.[l.productId] ?? l.productId.replace(/^category:/, ''),
-                detail: eur(sl.totalMicros),
-                unitAmount,
-                sold: u.sold,
-                refunded: u.whole
-                  ? l.refundedQuantity > 0
-                    ? 1
-                    : 0
-                  : Math.floor(l.refundedQuantity / 1000),
-                weighed: u.whole,
-                ...(l.stockFlag ? { marker: t('pos.line.stockCheck') } : {}),
-              };
-            })}
-            amountOf={(id, q) => {
-              const l = refundable.find((r) => r.saleLineId === id);
-              return l ? refundAmountOf(l, q) : 0;
-            }}
-            labels={{
-              title: t('pos.refund.title'),
-              total: t('pos.refund.total'),
-              refundLine: t('pos.refund.line'),
-              quantityOf: t('pos.refund.quantity'),
-              alreadyRefunded: t('pos.refund.already'),
-              selectLines: t('pos.refund.select'),
-              confirm: t('pos.refund.confirm'),
-            }}
-            onConfirm={(v) => void confirm(v)}
-          />
+      <Panel title={t('pos.returns.find')}>
+        <Stack gap={3}>
+          <Inline align="end" gap={4}>
+            <TextField
+              label={t('pos.returns.day')}
+              type="date"
+              value={day}
+              onChange={(e) => setPicked(e.target.value)}
+            />
+            <SearchField
+              placeholder={t('pos.returns.number')}
+              aria-label={t('pos.returns.number')}
+              inputMode="numeric"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </Inline>
+          {rows.length === 0 ? (
+            <EmptyState icon="return" title={t('pos.returns.none.title')}>
+              {t('pos.returns.none.body')}
+            </EmptyState>
+          ) : (
+            <DataTable
+              caption={t('pos.returns.list', { day: frDate(day) })}
+              columns={[
+                { key: 'n', label: t('pos.returns.col.number'), num: true },
+                { key: 'total', label: t('pos.returns.col.total'), num: true },
+                { key: 'lines', label: t('pos.returns.col.lines'), num: true },
+              ]}
+              rows={rows.map((v: TicketView) => ({
+                n: v.sale.ticketNumber ?? '',
+                total: eur(v.sale.totalMicros),
+                lines: v.sale.lines.length,
+                id: v.sale.id,
+              }))}
+              rowLabel={(r) =>
+                t('pos.returns.row', { number: String(r.n), total: String(r.total) })
+              }
+              onRow={(r, el) => {
+                setOrigin(el);
+                setSaleId(String(r.id));
+                setSelected({});
+              }}
+            />
+          )}
         </Stack>
+      </Panel>
+      {ticket && refundable && (
+        <Dialog
+          info
+          title={t('pos.returns.ticket', {
+            number: String(ticket.sale.ticketNumber ?? ''),
+            day: frDate(day),
+          })}
+          origin={origin}
+          onCancel={() => {
+            setSaleId(null);
+            setSelected({});
+          }}
+        >
+          <Stack gap={4}>
+            <Inline>
+              <Button variant="secondary" icon="printer" onClick={() => void duplicate()}>
+                {t('pos.returns.duplicate')}
+              </Button>
+            </Inline>
+            <RefundSelector
+              ticket={String(ticket.sale.ticketNumber ?? '')}
+              value={selected}
+              onChange={setSelected}
+              lines={refundable.map((l, i) => {
+                const sl = ticket.sale.lines[i]!;
+                const u = unitsOf(l);
+                const unitAmount = refundAmountOf(l, 1);
+                return {
+                  id: l.saleLineId,
+                  name: names?.[l.productId] ?? l.productId.replace(/^category:/, ''),
+                  detail: eur(sl.totalMicros),
+                  unitAmount,
+                  sold: u.sold,
+                  refunded: u.whole
+                    ? l.refundedQuantity > 0
+                      ? 1
+                      : 0
+                    : Math.floor(l.refundedQuantity / 1000),
+                  weighed: u.whole,
+                  ...(l.stockFlag ? { marker: t('pos.line.stockCheck') } : {}),
+                };
+              })}
+              amountOf={(id, q) => {
+                const l = refundable.find((r) => r.saleLineId === id);
+                return l ? refundAmountOf(l, q) : 0;
+              }}
+              labels={{
+                title: t('pos.refund.title'),
+                total: t('pos.refund.total'),
+                refundLine: t('pos.refund.line'),
+                quantityOf: t('pos.refund.quantity'),
+                alreadyRefunded: t('pos.refund.already'),
+                selectLines: t('pos.refund.select'),
+                restock: t('pos.returns.restock'),
+              }}
+              defaultRestock
+              methods={[
+                { method: 'cash', label: t('pos.returns.refund.cash'), primary: true },
+                { method: 'card', label: t('pos.returns.refund.card') },
+              ]}
+              onRefund={(m, v, o) => void confirm(m as PaymentMethod, v, o.restock)}
+            />
+          </Stack>
+        </Dialog>
       )}
     </Stack>
   );

@@ -69,3 +69,9 @@ Every ticket is an append-only event with frozen prices and the allocated lot pe
 ## Escalation triggers
 
 Fiscal closure logic. Scale protocol or model choice. A missing design-system component (ProductTile, ZoneGrid, NumPad, WeightReadout, TicketLine).
+
+## K-POS-036: Retours, Clôture Z (UI feedback items 6 to 9)
+
+- Retours: the ticket opens in a DS `Dialog` (`info`) that grows from the clicked table row (`DataTable` `onRow(row, element)` gives the `tr` as `origin`). The ticket list stays on screen behind it, no navigation. The `RefundSelector` shows two actions, « Rembourser en espèces » and « Rembourser par carte », and « Remettre en stock » is checked by default. Cheque refunds are no longer offered (decision U1). Refund events and `computeRefund` are unchanged.
+- Clôture Z: two columns (`Grid min="size-ticket-w"`, stacks when narrow): compact `DataTable`s (payments, VAT, cash) on the left, `Numpad` on the right, then the gap banner and the close button. Gap rule unchanged (cent-rounded amounts, danger from 5,00 €).
+- Prix: no screen change; product cards (`PriceReviewCard`, Prix à valider) get the truncated name and equal height from the DS.
