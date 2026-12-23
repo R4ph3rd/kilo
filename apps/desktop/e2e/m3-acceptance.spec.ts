@@ -125,7 +125,7 @@ test('M3 (b): a cost rise proposes a price, the manager accepts, the label print
   await expect(snapshot).toBeVisible();
   const frozen = await snapshot.getByText(/Prix figé à l’impression/).innerText();
   const frozenPrice = /: ([\d\s  ]+,\d\d)/.exec(frozen)![1]!;
-  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // A later price change (calculator) does not rewrite what was printed.
   await nav(page, 'Prix');
