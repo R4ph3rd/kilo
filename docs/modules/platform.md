@@ -183,3 +183,7 @@ Desktop editor of what the store site shows. Code: `apps/desktop/src/features/st
 ### Landing de la boutique (K-PLT-122, M8)
 
 `apps/store/src/screens/Home.tsx`: `BrandHero` (h1 of the page, CTA scrolls to the offers), `TickerBand`, banners, offers, favourites, rayons (`CategoryTile` with the photo of a product of the aisle), `SectionIntro` and two `StoryBlock`s. Stats are computed from the storefront (count of products sold by the kilo, count of products), nothing invented. No kicker promises online ordering (D2). Demo photos: `apps/store/src/lib/demoPhotos.ts` (the 7 DS placeholders, imageIds `demo:<key>`), the one file to change when the K-ANA-011 manifest lands.
+
+### Registre: tri, groupes, onglets stables (K-PLT-126)
+
+`features/register/RegisterScreen.tsx`: every column is sortable (DS DataTable `sortable`, `sort`, `onSortChange`; click 1 ascending, 2 descending, 3 back to the arrival order). `sortRegisterRows` sorts on underlying values (ISO dates, grams or milli-units, raw text with the fr collator, empty values last); `registerGroupKey` separates groups by day for date and DLC columns (default included), by value for product, supplier and origin, none otherwise. Switching the Registre tabs moves nothing (scrollbar-gutter in the DS shell); `e2e/register-tabs.spec.ts` compares the bounding boxes of the TopBar, the « Magasin d'essai » badge and the tab control across tabs. No DataTable call site in the screens listed by the brief uses `fit` any more (compact is the default).

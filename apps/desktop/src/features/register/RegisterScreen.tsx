@@ -29,6 +29,14 @@ import { usePrint } from '../../app/print';
 import { downloadText } from '../../lib/download';
 import { fmtQty, frDate, todayParis } from '../../lib/format';
 
+/** Same shape as the DS DataTable sort state (the type is not exported from the DS index yet). */
+export interface RegisterSort {
+  key: string;
+  dir: 'asc' | 'desc';
+}
+
+const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+
 type Unit = 'kg' | 'piece';
 const ALL = () => t('register.filter.all');
 
@@ -77,16 +85,80 @@ function tableRows(rows: RegisterRow[]): DataTableRow[] {
   }));
 }
 
-const columns = () => [
-  { key: 'date', label: t('register.col.date') },
-  { key: 'supplier', label: t('register.col.supplier') },
-  { key: 'note', label: t('register.col.note') },
-  { key: 'product', label: t('register.col.product') },
-  { key: 'lot', label: t('register.col.lot') },
-  { key: 'dlc', label: t('register.col.dlc') },
-  { key: 'origin', label: t('register.col.origin') },
-  { key: 'qty', label: t('register.col.qty'), num: true },
+const columns = (sortable = false) => [
+  { key: 'date', label: t('register.col.date'), sortable },
+  { key: 'supplier', label: t('register.col.supplier'), sortable },
+  { key: 'note', label: t('register.col.note'), sortable },
+  { key: 'product', label: t('register.col.product'), sortable },
+  { key: 'lot', label: t('register.col.lot'), sortable },
+  { key: 'dlc', label: t('register.col.dlc'), sortable },
+  { key: 'origin', label: t('register.col.origin'), sortable },
+  { key: 'qty', label: t('register.col.qty'), num: true, sortable },
 ];
+
+type SortValue = string | number;
+
+/** Underlying value of a column (ISO dates, grams or milli-units, raw text), never the formatted cell. */
+function sortValue(r: RegisterRow, key: string): SortValue {
+  switch (key) {
+    case 'date':
+      return r.receivedAt;
+    case 'supplier':
+      return r.supplierName;
+    case 'note':
+      return r.deliveryNoteNumber ?? '';
+    case 'product':
+      return r.productName;
+    case 'lot':
+      return r.lotNumber;
+    case 'dlc':
+      return r.expiry ?? '';
+    case 'origin':
+      return r.origin ?? '';
+    default:
+      return r.quantity;
+  }
+}
+
+function compareValues(a: SortValue, b: SortValue): number {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return collator.compare(String(a), String(b));
+}
+
+/** Rows ordered by the sort state. Stable: ties keep the default (arrival) order. `null` is the default order. */
+export function sortRegisterRows(rows: RegisterRow[], sort: RegisterSort | null): RegisterRow[] {
+  if (!sort) return rows;
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((x, y) => {
+      // Empty values go last in both directions.
+      const a = sortValue(x.r, sort.key);
+      const b = sortValue(y.r, sort.key);
+      if (a === '' && b !== '') return 1;
+      if (b === '' && a !== '') return -1;
+      return sign * compareValues(a, b) || x.i - y.i;
+    })
+    .map((x) => x.r);
+}
+
+/** Group key of a row: by day for date columns (default order included), by value for low-cardinality columns, none otherwise. */
+export function registerGroupKey(r: RegisterRow, sort: RegisterSort | null): string {
+  switch (sort?.key ?? 'date') {
+    case 'date':
+      return frDate(r.receivedAt);
+    case 'dlc':
+      return r.expiry ? frDate(r.expiry) : '';
+    case 'product':
+      return r.productName;
+    case 'supplier':
+      return r.supplierName;
+    case 'origin':
+      return r.origin ?? '';
+    default:
+      return '';
+  }
+}
 
 export function RegisterScreen() {
   const { kilo } = useServices();
@@ -98,6 +170,7 @@ export function RegisterScreen() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [lotId, setLotId] = useState<string | null>(null);
+  const [sort, setSort] = useState<RegisterSort | null>(null);
 
   const data = useKiloQuery(readOptions);
   const productLabels = labelsOf(data?.products ?? []);
@@ -124,7 +197,7 @@ export function RegisterScreen() {
   }, [printing, setPrinting]);
 
   if (!kilo || !data) return null;
-  const rows = filtered ?? [];
+  const rows = sortRegisterRows(filtered ?? [], sort);
 
   if (printing) {
     return (
@@ -211,8 +284,11 @@ export function RegisterScreen() {
           ) : (
             <DataTable
               caption={t('register.title', { count: rows.length })}
-              columns={columns()}
+              columns={columns(true)}
               rows={tableRows(rows)}
+              sort={sort}
+              onSortChange={setSort}
+              groupBy={(_, i) => registerGroupKey(rows[i]!, sort)}
               onRow={(r) => setLotId(String(r.id))}
               rowLabel={(r) =>
                 t('register.row', { product: String(r.product), lot: String(r.lot) })
