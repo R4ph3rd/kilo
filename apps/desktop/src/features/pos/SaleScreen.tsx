@@ -601,19 +601,27 @@ export function SaleScreen() {
     />
   );
 
-  // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
-  if (tillLocked) return <TillLocked />;
-
-  return (
-    <Stack gap={4}>
-      {aside ? createPortal(ticket, aside) : ticket}
-      {toast && <Toast>{toast}</Toast>}
+  // The confirmation sits under the ticket, next to the buttons that triggered it: its reserved
+  // line would otherwise open a gap between the banners above the catalogue.
+  const ticketColumn = (
+    <>
+      {ticket}
       <ActionFeedback
         message={feedback?.message}
         triggerKey={feedback?.key}
         onDismiss={() => setFeedback(null)}
         data-testid="sale-feedback"
       />
+    </>
+  );
+
+  // FISCAL: no unsigned sale. Without a signing key the till is closed (the manager can fix it).
+  if (tillLocked) return <TillLocked />;
+
+  return (
+    <Stack gap={4}>
+      {aside ? createPortal(ticketColumn, aside) : ticketColumn}
+      {toast && <Toast>{toast}</Toast>}
       {notice && <Banner tone={notice.tone} title={notice.text} />}
       {preview.lines.some((l) => l.labelOutdated) && <Provisional id="f11" compact />}
       {draft.lines.some((l) => l.kind === 'weight' && l.weightSource === 'manual') && (

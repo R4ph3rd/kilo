@@ -32,6 +32,7 @@ for (const size of [
     await openTill(page);
     for (let i = 1; i <= 30; i++) await scanLine(page, labelCode(BARQUETTE, 100 + i), i);
     await expect(ticketLines(page)).toHaveCount(30);
+    expect(await page.locator('.kl-page').evaluate((el) => el.scrollTop)).toBe(0);
     await expect(page.getByRole('button', { name: /^Encaisser/ })).toBeInViewport();
     const panel = page.getByTestId('ticket-panel');
     const box = await panel.boundingBox();
@@ -62,15 +63,21 @@ for (const size of [
   });
 }
 
-// K-POS-037: top bar and nav « Réglages » stay on screen on the till. This needs the layout fix of
-// K-DSY-034 (design system): it fails without it and is run by the orchestrator once both merge.
-test('top bar and « Réglages » are visible on the till at 1024x768', async ({ page }) => {
+// K-POS-037: top bar and nav « Réglages » stay on screen on the till (layout of K-DSY-034), and
+// the two setup banners stack with the normal gap (no reserved empty line between them).
+test('top bar, « Réglages » and setup banners on the till at 1024x768', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openTill(page);
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole('navigation').getByRole('button', { name: 'Réglages', exact: true }),
   ).toBeInViewport({ ratio: 1 });
+  const banner = (text: string) => page.locator('.kl-banner').filter({ hasText: text });
+  const setup = (await banner('Configuration du magasin incomplète').boundingBox())!;
+  const mentions = (await banner('Mentions légales manquantes').boundingBox())!;
+  // One Stack gap (space-4, 16 px).
+  expect(mentions.y - (setup.y + setup.height)).toBeLessThanOrEqual(17);
+  await page.screenshot({ path: `${SHOTS}/till-1024.png` });
 });
 
 test('pin edit on then off: a tile tap adds a line again', async ({ page }) => {
