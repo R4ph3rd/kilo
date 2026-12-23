@@ -76,6 +76,19 @@ export async function ownEvents(page: Page): Promise<StoredEvent[]> {
 export const ticketLines = (page: Page): Locator =>
   page.getByTestId('ticket-panel').locator('.kl-line');
 
+/** Reveals the swipe actions of a ticket line from the keyboard (Enter on the focused line). */
+export async function openLineActions(page: Page, index: number): Promise<Locator> {
+  const swipe = ticketLines(page)
+    .nth(index)
+    .locator(
+      'xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," kl-swipe ")][1]',
+    );
+  await swipe.locator('.kl-swipe__fg').focus();
+  await page.keyboard.press('Enter');
+  await expect(swipe).toHaveClass(/is-open/);
+  return swipe;
+}
+
 export async function typeKeys(scope: Locator, keys: string) {
   for (const k of keys) await scope.getByRole('button', { name: k, exact: true }).click();
 }
@@ -254,16 +267,14 @@ export async function replayTicket(
     await expect(ticketLines(page)).toHaveCount(t.lines.length);
   }
   for (const i of t.cancelledLineIndexes)
-    await ticketLines(page)
-      .nth(i)
+    await (
+      await openLineActions(page, i)
+    )
       .getByRole('button', { name: /^Annuler la ligne/ })
-      .first()
       .click();
   for (const [i, line] of t.lines.entries()) {
     if (!line.discount) continue;
-    const row = ticketLines(page).nth(i);
-    await row.locator('.kl-line__select').click();
-    await row.getByRole('button', { name: 'Remise ligne' }).click();
+    await (await openLineActions(page, i)).getByRole('button', { name: /^Remise ligne/ }).click();
     await applyDiscount(page, line.discount);
   }
   if (t.discount) {
