@@ -412,6 +412,31 @@ describe('Vente', () => {
     expect(screen.queryByRole('button', { name: t('pos.pin.edit') })).toBeNull();
   });
 
+  it('leaving the Catalogue tab ends pin edit: a tap in Zone dynamique sells, nothing is pinned', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.catalogue') }));
+    await user.click(screen.getByRole('button', { name: t('pos.pin.edit') }));
+    expect(screen.getByRole('button', { name: t('pos.pin.edit') })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.dynamic') }));
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.catalogue') }));
+    expect(screen.getByRole('button', { name: t('pos.pin.edit') })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.click(screen.getByRole('tab', { name: t('pos.zone.dynamic') }));
+    const first = await within(screen.getByTestId('dynamic-slot')).findByTestId(
+      `dyn-${rig.seed.lentilles}`,
+    );
+    await user.click(first!);
+    await waitFor(() => expect(screen.getByTestId('ticket-panel')).toHaveTextContent(/1 pièce ×/));
+    expect((await rig.kilo.queries.settings())['pos.pinned']).toBeUndefined();
+  });
+
   it('cash received above the total: records received and change, prints both, Z stays net', async () => {
     const user = userEvent.setup();
     renderPos(rig, 'sale');
