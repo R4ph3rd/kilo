@@ -25,3 +25,9 @@ export const Pay: Story = {
 export const IconEnd: Story = {
   args: { variant: 'secondary', iconEnd: 'external', children: 'Ouvrir le design system' },
 };
+export const Small: Story = {
+  args: { size: 'sm', variant: 'secondary', icon: 'edit', children: 'Modifier' },
+};
+export const DangerOutline: Story = {
+  args: { size: 'sm', variant: 'danger-outline', children: 'Supprimer' },
+};

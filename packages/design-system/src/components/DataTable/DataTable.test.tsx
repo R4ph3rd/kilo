@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DataTable } from './DataTable';
+import { DataTable, type DataTableSort } from './DataTable';
 
 const columns = [
   { key: 'p', label: 'Produit' },
@@ -105,5 +106,155 @@ describe('DataTable', () => {
       expect(onRow).toHaveBeenCalledTimes(1);
       expect(screen.getByText('6,30 €').closest('tr')).toHaveClass('is-clickable');
     });
+  });
+
+  it('is compact by default and fills on request', () => {
+    const { container, rerender } = render(<DataTable columns={columns} rows={rows} />);
+    expect(container.firstChild).not.toHaveClass('kl-table--fill');
+    rerender(<DataTable columns={columns} rows={rows} layout="fill" />);
+    expect(container.firstChild).toHaveClass('kl-table--fill');
+  });
+  it('gives only clickable rows a hover state', () => {
+    const { rerender } = render(<DataTable columns={columns} rows={rows} />);
+    expect(screen.getAllByRole('row')[1]).not.toHaveClass('is-clickable');
+    rerender(<DataTable columns={columns} rows={rows} onRow={() => undefined} />);
+    expect(screen.getAllByRole('row')[1]).toHaveClass('is-clickable');
+  });
+
+  describe('sorting', () => {
+    const cols = [
+      { key: 'p', label: 'Produit', sortable: true },
+      { key: 'q', label: 'Restant', num: true },
+    ];
+    function Harness({ spy }: { spy: (s: DataTableSort | null) => void }) {
+      const [sort, setSort] = useState<DataTableSort | null>(null);
+      return (
+        <DataTable
+          columns={cols}
+          rows={rows}
+          sort={sort}
+          onSortChange={(s) => {
+            spy(s);
+            setSort(s);
+          }}
+        />
+      );
+    }
+    it('cycles asc, desc, none and sets aria-sort', async () => {
+      const spy = vi.fn();
+      render(<Harness spy={spy} />);
+      const th = screen.getByRole('columnheader', { name: /Produit/ });
+      const btn = screen.getByRole('button', { name: 'Produit' });
+      expect(th).toHaveAttribute('aria-sort', 'none');
+      await userEvent.click(btn);
+      expect(spy).toHaveBeenLastCalledWith({ key: 'p', dir: 'asc' });
+      expect(th).toHaveAttribute('aria-sort', 'ascending');
+      await userEvent.click(btn);
+      expect(spy).toHaveBeenLastCalledWith({ key: 'p', dir: 'desc' });
+      expect(th).toHaveAttribute('aria-sort', 'descending');
+      await userEvent.click(btn);
+      expect(spy).toHaveBeenLastCalledWith(null);
+      expect(th).toHaveAttribute('aria-sort', 'none');
+    });
+    it('leaves other headers plain and works from the keyboard', async () => {
+      const spy = vi.fn();
+      render(<Harness spy={spy} />);
+      expect(screen.getByRole('columnheader', { name: 'Restant' })).not.toHaveAttribute(
+        'aria-sort',
+      );
+      await userEvent.tab();
+      await userEvent.keyboard('{Enter}');
+      expect(spy).toHaveBeenCalledWith({ key: 'p', dir: 'asc' });
+    });
+  });
+
+  describe('groups', () => {
+    it('inserts a hidden spacer row between groups only', () => {
+      const data = [{ d: 'a' }, { d: 'a' }, { d: 'b' }];
+      const { container } = render(
+        <DataTable
+          columns={[{ key: 'd', label: 'Date' }]}
+          rows={data}
+          groupBy={(r) => String(r.d)}
+        />,
+      );
+      const gaps = container.querySelectorAll('tr.kl-table__gap');
+      expect(gaps).toHaveLength(1);
+      expect(gaps[0]).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getAllByRole('row')).toHaveLength(4);
+      expect(gaps[0]!.nextElementSibling).toHaveTextContent('b');
+    });
+  });
+
+  describe('reorderable', () => {
+    const data = [{ n: 'A' }, { n: 'B' }, { n: 'C' }];
+    const setup = () => {
+      const onReorder = vi.fn();
+      render(
+        <DataTable
+          columns={[{ key: 'n', label: 'Nom' }]}
+          rows={data}
+          reorderable
+          onReorder={onReorder}
+          handleLabel={(r) => `Déplacer ${String(r.n)}`}
+          reorderAnnounce={(e) => `${e.type} ${String(e.row.n)} ${e.to}`}
+        />,
+      );
+      return onReorder;
+    };
+    it('labels each handle', () => {
+      setup();
+      expect(screen.getByRole('button', { name: 'Déplacer B' })).toBeInTheDocument();
+    });
+    it('moves a row with the keyboard and announces it', async () => {
+      const onReorder = setup();
+      screen.getByRole('button', { name: 'Déplacer A' }).focus();
+      await userEvent.keyboard(' ');
+      expect(screen.getByRole('status')).toHaveTextContent('grab A 0');
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      expect(screen.getByRole('status')).toHaveTextContent('move A 2');
+      await userEvent.keyboard('{Enter}');
+      expect(onReorder).toHaveBeenCalledWith(0, 2);
+      expect(screen.getByRole('status')).toHaveTextContent('drop A 2');
+    });
+    it('cancels with Escape', async () => {
+      const onReorder = setup();
+      screen.getByRole('button', { name: 'Déplacer C' }).focus();
+      await userEvent.keyboard(' {ArrowUp}{Escape}');
+      expect(onReorder).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent('cancel C 2');
+    });
+    it('does not call onReorder when dropped in place', async () => {
+      const onReorder = setup();
+      screen.getByRole('button', { name: 'Déplacer B' }).focus();
+      await userEvent.keyboard(' {Enter}');
+      expect(onReorder).not.toHaveBeenCalled();
+    });
+    it('marks the drop target while a row is held', async () => {
+      setup();
+      screen.getByRole('button', { name: 'Déplacer A' }).focus();
+      await userEvent.keyboard(' {ArrowDown}');
+      expect(screen.getAllByRole('row')[2]).toHaveClass('is-drop-after');
+      expect(screen.getAllByRole('row')[1]).toHaveClass('is-dragging');
+    });
+    it('does not fire the row action from the handle', async () => {
+      const onRow = vi.fn();
+      render(
+        <DataTable
+          columns={[{ key: 'n', label: 'Nom' }]}
+          rows={data}
+          reorderable
+          onRow={onRow}
+          handleLabel={() => 'h'}
+        />,
+      );
+      await userEvent.click(screen.getAllByRole('button', { name: 'h' })[0]!);
+      expect(onRow).not.toHaveBeenCalled();
+    });
+  });
+
+  it('tints a row being edited', () => {
+    render(<DataTable columns={columns} rows={rows} rowEditing={(_, i) => i === 1} />);
+    expect(screen.getAllByRole('row')[2]).toHaveClass('is-editing');
   });
 });

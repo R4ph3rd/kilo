@@ -80,6 +80,7 @@ export const sizeTokens = [
   'size-touch',
   'size-touch-lg',
   'size-touch-xl',
+  'size-control-sm',
   'size-tile-w',
   'size-tile-h',
   'size-ticket-w',
