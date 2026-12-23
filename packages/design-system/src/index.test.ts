@@ -88,4 +88,10 @@ describe('public API', () => {
     expect(ds.colorTokens).toContain('leaf');
     expect(ds.iconNames).toHaveLength(56);
   });
+  it('exports the DataTable sort and reorder types', () => {
+    const sort: ds.DataTableSort = { key: 'date', dir: 'asc' };
+    const event: ds.DataTableReorderEvent = { type: 'drop', from: 0, to: 1, row: {} };
+    expect(sort.dir).toBe('asc');
+    expect(event.type).toBe('drop');
+  });
 });

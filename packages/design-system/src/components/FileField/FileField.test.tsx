@@ -88,4 +88,10 @@ describe('FileField', () => {
     expect(screen.getByText('Fichier trop lourd')).toBeInTheDocument();
     expect(screen.getByLabelText('P')).toHaveAttribute('aria-invalid', 'true');
   });
+  it('passes capture to the native input', () => {
+    const { rerender } = render(<FileField label="Photo" onFiles={() => {}} />);
+    expect(screen.getByLabelText('Photo')).not.toHaveAttribute('capture');
+    rerender(<FileField label="Photo" accept="image/*" capture="environment" onFiles={() => {}} />);
+    expect(screen.getByLabelText('Photo')).toHaveAttribute('capture', 'environment');
+  });
 });

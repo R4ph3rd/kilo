@@ -18,6 +18,8 @@ export type DialogOrigin = DOMRect | HTMLElement | RefObject<HTMLElement | null>
 
 export interface DialogProps extends CommonProps {
   title: string;
+  /** Width: `md` (`size-dialog-w`, default) or `lg` (`size-dialog-lg-w`), for a detail window hosting a compact table. */
+  size?: 'md' | 'lg';
   children: ReactNode;
   /** Required unless `blocking`. */
   confirmLabel?: string;
@@ -84,6 +86,7 @@ const FOCUSABLE =
 
 export function Dialog({
   title,
+  size = 'md',
   children,
   confirmLabel,
   cancelLabel = 'Annuler',
@@ -212,7 +215,7 @@ export function Dialog({
     <div
       ref={ref}
       onKeyDown={onKeyDown}
-      className={cx('kl-dialog', className)}
+      className={cx('kl-dialog', size === 'lg' && 'kl-dialog--lg', className)}
       id={id}
       data-testid={testId}
       role="dialog"
