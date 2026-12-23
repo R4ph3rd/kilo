@@ -30,10 +30,6 @@ for (const [w, h] of [
 ] as const) {
   test(`the ticket footer sits at the bottom of the window at ${w}x${h}`, async ({ page }) => {
     test.setTimeout(120_000);
-    // Component request to design-system-agent (K-POS-035): at 800 px high the 11-item SideNav is 862 px
-    // tall, overflows the one-screen page (overflow hidden) and the page element gets scrolled by
-    // 62 px, so the ticket and the top bar are shifted. SideNav needs min-height 0 and overflow-y auto.
-    test.fixme(h < 900, 'SideNav taller than the 800 px page: needs a design-system fix');
     await page.setViewportSize({ width: w, height: h });
     await openSale(page);
     let lines = 0;
