@@ -173,7 +173,13 @@ describe('Seuil de stock bas', () => {
       const text = ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
       expect(text.length).toBeGreaterThan(20);
     }
-    for (const name of ['settings.dyn.save', 'settings.dyn.reset'] as const)
-      expect(screen.getByRole('button', { name: t(name) })).toHaveAttribute('aria-description');
+    for (const [name, help] of [
+      ['settings.dyn.save', 'settings.dyn.help.save'],
+      ['settings.dyn.reset', 'settings.dyn.help.reset'],
+    ] as const) {
+      const btn = screen.getByRole('button', { name: t(name) });
+      expect(btn).toHaveAccessibleDescription(t(help));
+    }
+    expect(document.querySelector('[aria-description]')).toBeNull();
   });
 });

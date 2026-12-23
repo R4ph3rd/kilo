@@ -6,6 +6,7 @@ import {
   Inline,
   Panel,
   Stack,
+  Text,
   TextField,
 } from '@kilo/design-system';
 import { DEFAULT_DYNAMIC_PARAMS, validateDynamicParams } from '@kilo/core';
@@ -155,6 +156,14 @@ export function DynamicSettings() {
             error={err('arrivalWindowHours')}
           />
         </Inline>
+        <Stack gap={1}>
+          <Text variant="caption" muted id="dyn-help-save">
+            {t('settings.dyn.help.save')}
+          </Text>
+          <Text variant="caption" muted id="dyn-help-reset">
+            {t('settings.dyn.help.reset')}
+          </Text>
+        </Stack>
         <Inline justify="end" align="center">
           <ActionFeedback
             message={outcome ? t(`settings.dyn.done.${outcome}`) : undefined}
@@ -164,7 +173,7 @@ export function DynamicSettings() {
           <Button
             variant="secondary"
             icon="return"
-            aria-description={t('settings.dyn.help.reset')}
+            aria-describedby="dyn-help-reset"
             onClick={() => setConfirmReset(true)}
           >
             {t('settings.dyn.reset')}
@@ -172,7 +181,7 @@ export function DynamicSettings() {
           <Button
             variant="primary"
             icon="check"
-            aria-description={t('settings.dyn.help.save')}
+            aria-describedby="dyn-help-save"
             onClick={() => void persist(form, 'saved')}
           >
             {t('settings.dyn.save')}
