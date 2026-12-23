@@ -180,6 +180,6 @@ M3 notes: a stale preview server from a finished agent's worktree held port 4173
 | K-POS-038 | frontend-builder | sonnet | R1-b | DONE |
 | K-PLT-134 | backend-builder | sonnet | R2-a | IN_PROGRESS |
 | K-POS-039 | frontend-builder | sonnet | R2-a | IN_PROGRESS |
-| K-DSY-037 | design-system-agent | sonnet | R2-a | IN_PROGRESS |
+| K-DSY-037 | design-system-agent | sonnet | R2-a | DONE |
 | K-PLT-135 | frontend-builder | sonnet | R2-b | TODO |
 | K-PLT-133 | frontend-builder | sonnet | R1-b | DONE |
