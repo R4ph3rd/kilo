@@ -93,14 +93,23 @@ export function PriceReviewCard({
     onAdjust?.(entered);
   };
   return (
-    <article className={cx('kl-card kl-review', className)} id={id} data-testid={testId}>
+    <article
+      className={cx('kl-card kl-review', className)}
+      id={id}
+      data-testid={testId}
+      aria-label={product}
+    >
       <header>
-        <b className="heading">{product}</b>
-        <Badge tone="amber">
+        <b className="heading kl-review__name" title={product}>
+          {product}
+        </b>
+        <Badge tone="amber" className="kl-review__cost">
           {labels?.cost ?? 'Coût'} {costChange}
         </Badge>
       </header>
-      <p className="caption">{cause}</p>
+      <p className="caption kl-review__cause" title={cause}>
+        {cause}
+      </p>
       <div className="kl-review__prices">
         <span>
           <small>{labels?.current ?? 'Actuel'}</small>

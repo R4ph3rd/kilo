@@ -156,4 +156,86 @@ describe('RefundSelector', () => {
     expect(screen.getByText('Contrôle de stock')).toHaveClass('kl-tone-amber');
     expect(screen.getAllByText(/Contrôle de stock/)).toHaveLength(1);
   });
+  describe('methods', () => {
+    const methods = [
+      { method: 'cash', label: 'Rembourser en espèces {amount}' },
+      { method: 'card', label: 'Rembourser par carte {amount}' },
+    ];
+    it('shows one button per method with the amount, disabled while nothing is selected', () => {
+      render(<RefundSelector ticket="1" lines={lines} methods={methods} />);
+      expect(screen.getByRole('group', { name: 'Mode de remboursement' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /^Rembourser en espèces 0,00\s€$/ }),
+      ).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Rembourser par carte 0,00\s€$/ })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Sélectionnez des lignes' })).toBeNull();
+    });
+    it('each button reports its method, the quantities and the restock choice', async () => {
+      const onRefund = vi.fn();
+      render(
+        <RefundSelector
+          ticket="1"
+          lines={lines}
+          methods={methods}
+          defaultValue={{ l2: 1 }}
+          onRefund={onRefund}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: /^Rembourser par carte 4,90\s€$/ }));
+      expect(onRefund).toHaveBeenCalledWith('card', { l2: 1 }, { restock: true });
+      await userEvent.click(screen.getByRole('button', { name: /^Rembourser en espèces/ }));
+      expect(onRefund).toHaveBeenLastCalledWith('cash', { l2: 1 }, { restock: true });
+    });
+    it('restock is checked by default, can be unchecked, and is reported', async () => {
+      const onRefund = vi.fn();
+      const onRestockChange = vi.fn();
+      render(
+        <RefundSelector
+          ticket="1"
+          lines={lines}
+          methods={methods}
+          defaultValue={{ l2: 1 }}
+          onRefund={onRefund}
+          onRestockChange={onRestockChange}
+        />,
+      );
+      const box = screen.getByRole('checkbox', { name: 'Remettre en stock' });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
+      expect(onRestockChange).toHaveBeenCalledWith(false);
+      await userEvent.click(screen.getByRole('button', { name: /^Rembourser en espèces/ }));
+      expect(onRefund).toHaveBeenCalledWith('cash', { l2: 1 }, { restock: false });
+    });
+    it('restock is controlled when set; defaultRestock=false starts unchecked', () => {
+      const { rerender } = render(
+        <RefundSelector ticket="1" lines={lines} methods={methods} restock={false} />,
+      );
+      expect(screen.getByRole('checkbox', { name: 'Remettre en stock' })).not.toBeChecked();
+      rerender(<RefundSelector ticket="1" lines={lines} methods={methods} restock />);
+      expect(screen.getByRole('checkbox', { name: 'Remettre en stock' })).toBeChecked();
+    });
+    it('defaultRestock false starts unchecked', () => {
+      render(<RefundSelector ticket="1" lines={lines} methods={methods} defaultRestock={false} />);
+      expect(screen.getByRole('checkbox', { name: 'Remettre en stock' })).not.toBeChecked();
+    });
+    it('the first method is the primary action, the others secondary', () => {
+      render(<RefundSelector ticket="1" lines={lines} methods={methods} />);
+      expect(screen.getByRole('button', { name: /espèces/ })).toHaveClass('kl-btn--primary');
+      expect(screen.getByRole('button', { name: /carte/ })).toHaveClass('kl-btn--secondary');
+    });
+    it('rows share one grid: name, control and amount are separate cells of each row', () => {
+      render(<RefundSelector ticket="1" lines={lines} methods={methods} />);
+      for (const row of screen.getAllByRole('listitem')) {
+        expect(row.children).toHaveLength(3);
+        expect(row.children[1]).toHaveClass('kl-refund__ctl');
+        expect(row.children[2]?.tagName).toBe('OUTPUT');
+      }
+    });
+    it('the checkbox of a weighed line keeps its accessible name without a visible label', () => {
+      render(<RefundSelector ticket="1" lines={lines} methods={methods} />);
+      expect(
+        screen.getByRole('checkbox', { name: 'Rembourser Lentilles vertes' }).closest('label'),
+      ).not.toHaveTextContent('Rembourser');
+    });
+  });
 });

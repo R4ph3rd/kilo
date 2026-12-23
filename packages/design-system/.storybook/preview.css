@@ -6,3 +6,39 @@ body {
 .sb-main-fullscreen body {
   padding: 0;
 }
+
+/* Forced hover for the « Survol » stories only (CSS :hover cannot be set from a story). Mirrors src/styles/interaction.css. */
+.kl-btn--secondary.is-hover {
+  background: var(--surface-hover);
+  border-color: var(--ink);
+}
+.kl-btn--ghost.is-hover {
+  background: var(--surface-sunken-hover);
+}
+.kl-btn--primary.is-hover,
+.kl-btn--pay.is-hover,
+.kl-btn--danger.is-hover {
+  filter: brightness(1.12);
+}
+.kl-chip.is-hover:not([aria-pressed='true']) {
+  background: var(--surface-hover);
+  border-color: var(--ink);
+}
+.kl-seg button.is-hover:not([aria-pressed='true']),
+.kl-tabs button.is-hover:not([aria-selected='true']) {
+  background: var(--surface-sunken-hover);
+}
+.kl-tile.is-hover:not(.is-selected) {
+  border-color: var(--ink-muted);
+  background: var(--surface-hover);
+}
+.kl-input.is-hover {
+  border-color: var(--ink);
+}
+.kl-pad__keys button.is-hover {
+  background: var(--surface-sunken-hover);
+}
+.kl-held__row.is-hover,
+.kl-refund__row.is-hover {
+  background: var(--surface-hover);
+}

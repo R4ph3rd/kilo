@@ -38,7 +38,12 @@ export interface RefundSelectorLabels {
   quantityOf: string;
   alreadyRefunded: string;
   selectLines: string;
+  /** Single button of the legacy form (no `methods`). */
   confirm: string;
+  /** Checkbox « Remettre en stock ». */
+  restock: string;
+  /** Heading of the action group. */
+  refundWith: string;
 }
 
 const DEFAULT_LABELS: RefundSelectorLabels = {
@@ -49,7 +54,20 @@ const DEFAULT_LABELS: RefundSelectorLabels = {
   alreadyRefunded: 'Déjà remboursée',
   selectLines: 'Sélectionnez des lignes',
   confirm: 'Rembourser {amount}',
+  restock: 'Remettre en stock',
+  refundWith: 'Mode de remboursement',
 };
+
+/** A refund action: one button per payment method. */
+export interface RefundMethod {
+  /** Identifier given back to `onRefund` (for example `cash`, `card`). */
+  method: string;
+  /** Visible text. `{amount}` is replaced by the formatted total (R-C2): « Rembourser en espèces {amount} ». */
+  label: string;
+  /** The button of the preferred method is the primary one (default: the first). */
+  primary?: boolean;
+  disabled?: boolean;
+}
 
 const fill = (t: string, v: Record<string, string>) =>
   t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m);
@@ -62,7 +80,19 @@ export interface RefundSelectorProps extends CommonProps {
   value?: RefundQuantities;
   defaultValue?: RefundQuantities;
   onChange?: (value: RefundQuantities) => void;
+  /**
+   * @deprecated Single « Rembourser » button, used only when `methods` is absent. Pass `methods`
+   * and `onRefund` instead.
+   */
   onConfirm?: (value: RefundQuantities) => void;
+  /** One action button per refund method, replacing the single button. Enables the restock checkbox. */
+  methods?: RefundMethod[];
+  /** A method button was pressed. `restock` is the state of « Remettre en stock ». */
+  onRefund?: (method: string, value: RefundQuantities, options: { restock: boolean }) => void;
+  /** Restock checkbox (controlled when set). Default checked. */
+  restock?: boolean;
+  defaultRestock?: boolean;
+  onRestockChange?: (restock: boolean) => void;
   /**
    * Refund amount of `qty` units of a line, integer micro-euros (pro-rata, rounded by the caller).
    * When given, each row and the total use it; the total is the sum over lines. Without it the
@@ -81,6 +111,11 @@ export function RefundSelector({
   defaultValue = {},
   onChange,
   onConfirm,
+  methods,
+  onRefund,
+  restock,
+  defaultRestock = true,
+  onRestockChange,
   amountOf,
   labels,
   className,
@@ -94,6 +129,8 @@ export function RefundSelector({
     setInner(next);
     onChange?.(next);
   };
+  const [innerRestock, setInnerRestock] = useState(defaultRestock);
+  const restockOn = restock ?? innerRestock;
   const t = { ...DEFAULT_LABELS, ...labels };
   // Without amountOf: cent-rounded unit amount times quantity, like the ticket total.
   const amount = (l: RefundLine, qty: number) =>
@@ -114,7 +151,7 @@ export function RefundSelector({
           const qty = cur[l.id] ?? 0;
           return (
             <li key={l.id} className="kl-refund__row">
-              <div>
+              <div className="kl-refund__name">
                 <b>{l.name}</b>
                 <small>{l.detail}</small>
                 {l.marker && (
@@ -123,23 +160,26 @@ export function RefundSelector({
                   </Badge>
                 )}
               </div>
-              {max === 0 ? (
-                <Badge>{t.alreadyRefunded}</Badge>
-              ) : l.weighed || max === 1 ? (
-                <Checkbox
-                  label={fill(t.refundLine, { name: l.name })}
-                  checked={qty > 0}
-                  onChange={(e) => set(l.id, e.target.checked ? 1 : 0)}
-                />
-              ) : (
-                <QuantityStepper
-                  label={fill(t.quantityOf, { name: l.name })}
-                  value={qty}
-                  min={0}
-                  max={max}
-                  onChange={(n) => set(l.id, n)}
-                />
-              )}
+              <div className="kl-refund__ctl">
+                {max === 0 ? (
+                  <Badge>{t.alreadyRefunded}</Badge>
+                ) : l.weighed || max === 1 ? (
+                  <Checkbox
+                    hideLabel
+                    label={fill(t.refundLine, { name: l.name })}
+                    checked={qty > 0}
+                    onChange={(e) => set(l.id, e.target.checked ? 1 : 0)}
+                  />
+                ) : (
+                  <QuantityStepper
+                    label={fill(t.quantityOf, { name: l.name })}
+                    value={qty}
+                    min={0}
+                    max={max}
+                    onChange={(n) => set(l.id, n)}
+                  />
+                )}
+              </div>
               <output>{eur(amount(l, qty))}</output>
             </li>
           );
@@ -149,15 +189,41 @@ export function RefundSelector({
         <span className="heading">{t.total}</span>
         <output className="display-lg">{eur(total)}</output>
       </div>
-      <Button
-        variant="primary"
-        size="xl"
-        block
-        disabled={count === 0}
-        onClick={() => onConfirm?.(cur)}
-      >
-        {count === 0 ? t.selectLines : fill(t.confirm, { amount: eur(total) })}
-      </Button>
+      {methods ? (
+        <>
+          <Checkbox
+            label={t.restock}
+            checked={restockOn}
+            onChange={(e) => {
+              setInnerRestock(e.target.checked);
+              onRestockChange?.(e.target.checked);
+            }}
+          />
+          <div className="kl-refund__actions" role="group" aria-label={t.refundWith}>
+            {methods.map((m, i) => (
+              <Button
+                key={m.method}
+                variant={(m.primary ?? i === 0) ? 'primary' : 'secondary'}
+                size="lg"
+                disabled={count === 0 || m.disabled}
+                onClick={() => onRefund?.(m.method, cur, { restock: restockOn })}
+              >
+                {fill(m.label, { amount: eur(total) })}
+              </Button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Button
+          variant="primary"
+          size="xl"
+          block
+          disabled={count === 0}
+          onClick={() => onConfirm?.(cur)}
+        >
+          {count === 0 ? t.selectLines : fill(t.confirm, { amount: eur(total) })}
+        </Button>
+      )}
     </section>
   );
 }

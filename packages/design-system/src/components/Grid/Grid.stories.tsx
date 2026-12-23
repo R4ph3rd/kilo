@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { DataTable } from '../DataTable/DataTable';
+import { Numpad } from '../Numpad/Numpad';
 import { StatCard } from '../StatCard/StatCard';
 import { Grid } from './Grid';
 
@@ -19,4 +21,24 @@ export const ThreeColumns: Story = {
     </Grid>
   ),
   args: { columns: 3, gap: 4 },
+};
+
+/** Two-column form pattern (day close, counts): values on the left, `Numpad` on the right. Two equal columns of `Grid`; the left column is a compact table, not stretched. */
+export const ValuesAndNumpad: Story = {
+  render: () => (
+    <Grid columns={2} gap={8}>
+      <DataTable
+        caption="Comptage des espèces"
+        columns={[
+          { key: 'k', label: 'Mode', fit: true },
+          { key: 'v', label: 'Compté', num: true },
+        ]}
+        rows={[
+          { k: 'Espèces', v: '124,50 €' },
+          { k: 'Cartes', v: '842,10 €' },
+        ]}
+      />
+      <Numpad label="Espèces comptées" />
+    </Grid>
+  ),
 };

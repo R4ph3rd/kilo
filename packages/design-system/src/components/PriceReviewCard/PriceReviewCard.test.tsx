@@ -87,4 +87,18 @@ describe('PriceReviewCard', () => {
     rerender(<PriceReviewCard {...rest} labels={{ none: 'nouveau' }} />);
     expect(screen.getByText('nouveau')).toBeInTheDocument();
   });
+  it('a long name stays on one line with its full text in title, badge on the first line', () => {
+    const long =
+      'Mélange de graines germées biologiques du Sud-Ouest, sachet vrac de grande taille';
+    render(<PriceReviewCard {...props} product={long} />);
+    const name = screen.getByText(long);
+    expect(name).toHaveClass('kl-review__name');
+    expect(name).toHaveAttribute('title', long);
+    const header = name.parentElement!;
+    expect(header.tagName).toBe('HEADER');
+    // name and cost badge are the two children of one header row (styled nowrap, name truncates)
+    expect(Array.from(header.children)).toEqual([name, screen.getByText('Coût +8 %')]);
+    expect(screen.getByText('Coût +8 %')).toHaveClass('kl-review__cost');
+    expect(screen.getByRole('article', { name: long })).toBeInTheDocument();
+  });
 });
