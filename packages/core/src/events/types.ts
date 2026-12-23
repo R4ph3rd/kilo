@@ -1,3 +1,4 @@
+import type { DiscountSpec } from '../pos/line.js';
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
 import type { Micros } from '../money.js';
@@ -153,6 +154,14 @@ export interface EventPayloads {
     reason: string | null;
     /** When the lost ticket was opened (recovered tickets only); absent on older events. */
     openedAt?: string;
+    /**
+     * What the cashier had done to the ticket, so that recovery restores it (K-POS-036). Indexes
+     * are positions in `lines`, which holds every line, cancelled ones included. All three are
+     * absent on older events and when there is nothing to record.
+     */
+    cancelledLineIndexes?: number[];
+    lineDiscounts?: { lineIndex: number; discount: NonNullable<DiscountSpec> }[];
+    ticketDiscount?: NonNullable<DiscountSpec>;
   };
   // FISCAL (placeholder): an abandoned ticket taken back into a new open ticket. Not a sale.
   'sale.recovered': {
