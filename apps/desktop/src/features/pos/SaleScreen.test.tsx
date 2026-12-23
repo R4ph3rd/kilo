@@ -28,6 +28,16 @@ async function swipeAction(
   await user.click(screen.getByRole('button', { name: `${t(`pos.line.${action}`)} : ${name}` }));
 }
 
+/**
+ * Clicks « Récupérer le ticket » and returns the panel of the remounted till. The till is keyed to
+ * remount when the banner goes, so a panel grabbed earlier would be detached.
+ */
+async function recoverFromBanner(user: ReturnType<typeof userEvent.setup>, banner: HTMLElement) {
+  await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+  await waitFor(() => expect(banner).not.toBeInTheDocument());
+  return within(await screen.findByTestId('ticket-panel'));
+}
+
 async function sales() {
   return rig.kilo.queries.salesOfDay('2026-01-05');
 }
@@ -629,8 +639,7 @@ describe('Vente', () => {
     const banner = await screen.findByTestId('recover-banner');
     expect(within(banner).queryByRole('button', { name: t('common.ok') })).toBeNull();
     expect(within(banner).getByTestId('provisional-m815')).toBeInTheDocument();
-    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
-    const ticket = within(screen.getByTestId('ticket-panel'));
+    const ticket = await recoverFromBanner(user, banner);
     expect(await ticket.findByText('Lentilles vertes 500 g')).toBeInTheDocument();
     expect(ticket.getByText(t('pos.line.priceChanged'))).toBeInTheDocument();
     expect(screen.queryByTestId('recover-banner')).toBeNull();
@@ -647,8 +656,7 @@ describe('Vente', () => {
     await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
     renderPos(rig, 'sale');
     const banner = await screen.findByTestId('recover-banner');
-    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
-    const ticket = within(screen.getByTestId('ticket-panel'));
+    const ticket = await recoverFromBanner(user, banner);
     await ticket.findByText(t('pos.line.priceChanged'));
     // Same product added again: a new line at the current price, not flagged.
     await user.click(await tile(rig.seed.lentilles));
@@ -672,8 +680,7 @@ describe('Vente', () => {
     await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
     renderPos(rig, 'sale');
     const banner = await screen.findByTestId('recover-banner');
-    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
-    const ticket = within(screen.getByTestId('ticket-panel'));
+    const ticket = await recoverFromBanner(user, banner);
     await ticket.findByText(t('pos.line.priceChanged'));
     await user.click(screen.getByRole('button', { name: t('pos.abandon') }));
     await user.click(screen.getByRole('button', { name: t('pos.abandon.confirm') }));
@@ -692,8 +699,7 @@ describe('Vente', () => {
     await rig.kilo.setManualPrice(rig.seed.lentilles, 3_100_000);
     renderPos(rig, 'sale');
     const banner = await screen.findByTestId('recover-banner');
-    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
-    const ticket = within(screen.getByTestId('ticket-panel'));
+    const ticket = await recoverFromBanner(user, banner);
     await ticket.findByText(t('pos.line.priceChanged'));
     await user.click(ticket.getByRole('button', { name: 'En attente' }));
     await waitFor(() => expect(ticket.queryByText('Lentilles vertes 500 g')).toBeNull());
@@ -716,8 +722,7 @@ describe('Vente', () => {
     renderPos(rig, 'sale');
     const banner = await screen.findByTestId('recover-banner');
     expect(banner).toHaveTextContent(/3,75/);
-    await user.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
-    const ticket = within(screen.getByTestId('ticket-panel'));
+    const ticket = await recoverFromBanner(user, banner);
     expect(await ticket.findByText('Annulée')).toBeInTheDocument();
     expect(ticket.getAllByText('Lentilles vertes 500 g')).toHaveLength(2);
     expect(pay()).toHaveTextContent(/3,75/);
