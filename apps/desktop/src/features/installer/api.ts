@@ -3,8 +3,8 @@ import { normalizeServerUrl } from '../../app/serverUrl';
 import type {
   SetupApplyRequest,
   SetupApplyResult,
-  SetupArchiveRequest,
-  SetupArchiveResult,
+  SetupDeleteRequest,
+  SetupDeleteResult,
   SetupError,
   SetupPlan,
   SetupPlanRequest,
@@ -129,9 +129,9 @@ export function createSetupApi(baseUrl: string, token: string, fetchFn: Installe
     precheck: (b: SetupPrecheckRequest) => call<SetupPrecheckResult>('POST', '/setup/precheck', b),
     plan: (b: SetupPlanRequest) => call<SetupPlan>('POST', '/setup/plan', b),
     apply: (b: SetupApplyRequest) => call<SetupApplyResult>('POST', '/setup/apply', b),
-    /** « Repartir de zéro »: renames (never deletes) the existing database, accounts and config. */
-    archiveExisting: (b: SetupArchiveRequest) =>
-      call<SetupArchiveResult>('POST', '/setup/archive-existing', b),
+    /** « Repartir de zéro »: deletes the existing database, accounts and config (K-PLT-126). */
+    deleteExisting: (b: SetupDeleteRequest) =>
+      call<SetupDeleteResult>('POST', '/setup/delete-existing', b),
   };
 }
 export type SetupApi = ReturnType<typeof createSetupApi>;

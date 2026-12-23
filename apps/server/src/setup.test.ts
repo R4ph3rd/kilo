@@ -7,8 +7,6 @@ import { parseConfig, readConfig, writeConfig } from './config';
 import { MemoryServerEventRepository } from './repository';
 import {
   SetupController,
-  archiveStamp,
-  archivedName,
   buildPlan,
   generateSecret,
   parsePgUrl,
@@ -241,47 +239,42 @@ describe('role safety (recommended mode)', () => {
   });
 });
 
-describe('archive existing data naming (K-PLT-123)', () => {
-  it('stamps in UTC as YYYYMMDD_HHMM', () => {
-    expect(archiveStamp(Date.UTC(2026, 11, 7, 9, 5, 59))).toBe('20261207_0905');
-  });
-  it('appends the archive suffix, keeps it within 63 characters, and numbers collisions', () => {
-    expect(archivedName('kilo', '20261217_1030')).toBe('kilo_archive_20261217_1030');
-    expect(archivedName('kilo', '20261217_1030', 2)).toBe('kilo_archive_20261217_1030_2');
-    const long = archivedName('a'.repeat(63), '20261217_1030');
-    expect(long).toHaveLength(63);
-    expect(long.endsWith('_archive_20261217_1030')).toBe(true);
-  });
-});
-
-describe('POST /setup/archive-existing guards', () => {
-  it('is 401 without the token, 400 on a bad body, 403 once configured', async () => {
+describe('POST /setup/delete-existing guards (K-PLT-126)', () => {
+  const url = '/setup/delete-existing';
+  it('is 401 without the token, 400 without the typed confirmation, 403 once configured', async () => {
     const { app, setup } = await make();
     const h = { authorization: `Bearer ${setup.token}` };
+    const post = (payload: object, headers: Record<string, string> = h) =>
+      app.inject({ method: 'POST', url, headers, payload });
+    expect((await app.inject({ method: 'POST', url, payload: {} })).statusCode).toBe(401);
+    const body = { adminUrl: 'postgres://a:b@h/postgres' };
+    for (const confirm of [undefined, '', 'supprimer', 'OUI', true]) {
+      const r = await post({ ...body, confirm });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().reason).toBe('confirmation required');
+    }
+    expect((await post({ adminUrl: 'nope', confirm: 'SUPPRIMER' })).statusCode).toBe(400);
+    expect((await post({ ...body, confirm: 'SUPPRIMER', database: 'a; DROP' })).statusCode).toBe(
+      400,
+    );
+    expect((await post({ ...body, confirm: 'SUPPRIMER', database: 'postgres' })).statusCode).toBe(
+      400,
+    );
     expect(
-      (await app.inject({ method: 'POST', url: '/setup/archive-existing', payload: {} }))
+      (await post({ ...body, confirm: 'SUPPRIMER', ownerRole: 'same', appRole: 'same' }))
         .statusCode,
-    ).toBe(401);
-    expect(
-      (
-        await app.inject({
-          method: 'POST',
-          url: '/setup/archive-existing',
-          headers: h,
-          payload: { adminUrl: 'nope' },
-        })
-      ).statusCode,
     ).toBe(400);
     setup.markConfigured();
-    expect(
-      (
-        await app.inject({
-          method: 'POST',
-          url: '/setup/archive-existing',
-          headers: h,
-          payload: { adminUrl: 'postgres://a@h/postgres' },
-        })
-      ).statusCode,
-    ).toBe(403);
+    expect((await post({ ...body, confirm: 'SUPPRIMER' })).statusCode).toBe(403);
+  });
+  it('no longer serves the archive route', async () => {
+    const { app, setup } = await make();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/setup/archive-existing',
+      headers: { authorization: `Bearer ${setup.token}` },
+      payload: {},
+    });
+    expect(r.statusCode).toBe(404);
   });
 });
