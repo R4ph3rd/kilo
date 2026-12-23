@@ -43,8 +43,8 @@ export interface DataTableProps extends CommonProps {
   caption?: string;
   /** `compact` (default): every column takes its content width plus the column gap, the table hugs the left. `fill`: full width, `fit` columns shrink. */
   layout?: 'compact' | 'fill';
-  /** Makes rows clickable and keyboard accessible (tabIndex 0, Enter and Space, focus ring), with hover and pressed feedback. */
-  onRow?: (row: DataTableRow) => void;
+  /** Makes rows clickable and keyboard accessible (tabIndex 0, Enter and Space, focus ring), with hover and pressed feedback. Receives the row data and its `tr` element (e.g. as `Dialog` `origin`), so the app needs no DOM query. Extra argument is backward compatible. */
+  onRow?: (row: DataTableRow, element: HTMLTableRowElement) => void;
   /** Accessible name of a clickable row (aria-label). Only used with `onRow`. */
   rowLabel?: (row: DataTableRow) => string;
   /** Controlled sort state. `null` is the caller's default order. */
@@ -247,7 +247,7 @@ export function DataTable({
                           // A control inside a cell handles its own click.
                           const inner = (e.target as HTMLElement).closest(NESTED);
                           if (inner && inner !== e.currentTarget) return;
-                          onRow(r);
+                          onRow(r, e.currentTarget);
                         }
                       : undefined
                   }
@@ -257,7 +257,7 @@ export function DataTable({
                           if (e.target !== e.currentTarget) return;
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onRow(r);
+                            onRow(r, e.currentTarget);
                           }
                         }
                       : undefined
