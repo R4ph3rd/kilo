@@ -3,8 +3,8 @@ import { cx } from '../../internal/cx';
 import { Icon, type IconName } from '../Icon/Icon';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
-  variant?: 'primary' | 'pay' | 'secondary' | 'ghost' | 'danger';
-  size?: 'md' | 'lg' | 'xl';
+  variant?: 'primary' | 'pay' | 'secondary' | 'ghost' | 'danger' | 'danger-outline';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   icon?: IconName;
   /** Icon rendered after the label (e.g. `external` for links that leave the app). */
   iconEnd?: IconName;
@@ -34,9 +34,9 @@ export function Button({
       )}
       {...p}
     >
-      {icon && <Icon name={icon} size={size === 'xl' ? 26 : 20} />}
+      {icon && <Icon name={icon} size={size === 'xl' ? 26 : size === 'sm' ? 16 : 20} />}
       <span>{children}</span>
-      {iconEnd && <Icon name={iconEnd} size={size === 'xl' ? 26 : 20} />}
+      {iconEnd && <Icon name={iconEnd} size={size === 'xl' ? 26 : size === 'sm' ? 16 : 20} />}
     </button>
   );
 }

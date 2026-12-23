@@ -105,6 +105,7 @@
   --size-touch: 48px; /* Minimum touch target (spec). */
   --size-touch-lg: 56px; /* Default till buttons, keypad keys. */
   --size-touch-xl: 72px; /* Encaisser. */
+  --size-control-sm: 36px; /* Visible height of a small row action; hit area stays size-touch. */
   --size-tile-w: 176px; /* Product tile width (minimum width of a fluid tile, Grid min). */
   --size-tile-h: 136px; /* Product tile height. */
   --size-ticket-w: 400px; /* Ticket panel width on a 15 inch screen. */

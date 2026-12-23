@@ -43,4 +43,15 @@ describe('Button', () => {
     expect(b.lastElementChild).toBe(container.querySelector('svg.kl-icon'));
     expect(b.firstElementChild?.tagName).toBe('SPAN');
   });
+  it('supports the small size and the outlined danger variant', () => {
+    render(
+      <Button size="sm" variant="danger-outline">
+        Supprimer
+      </Button>,
+    );
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toHaveClass(
+      'kl-btn--sm',
+      'kl-btn--danger-outline',
+    );
+  });
 });

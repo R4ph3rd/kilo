@@ -54,6 +54,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-F2** Separate with `line` borders and `shadow-card`. `shadow-overlay` is for dialogs only.
 - **R-F3** 4px base grid. `space-3` between tiles, `space-4` inside cards, `space-6` for screen gutters. Only `--space-*` values.
 - **R-F4** Till layout: `SideNav` on the left, pinned and dynamic tile zones with catalogue in the centre, `TicketPanel` (`size-ticket-w`) on the right. Separate pinned from dynamic with a heading each (`PageLayout` and `Panel`).
+- **R-F5** (K-DSY-031) Tables are compact: `DataTable` columns take their content width (values and headers never truncated or wrapped) with the `space-4` column padding, stacked from the left. Never stretch columns across the page; use `layout="fill"` only when a table is the whole screen on purpose. Sortable columns use the header button with a chevron (asc, desc, back to the default order). Rows that belong to the same bucket (date, type) are grouped with `groupBy`, a small space separates buckets. A reorderable or editable list is a `DataTable` with `reorderable` and inline inputs in the cells, not a separate editor below. Row actions use `Button size="sm"`, Supprimer in `danger-outline`. Hover of a clickable row follows the general hover rule R-G7 (K-DSY-032); non-clickable rows show none.
 
 ## G. Motion, focus, states
 
