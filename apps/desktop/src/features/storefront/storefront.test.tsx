@@ -242,6 +242,25 @@ describe('Photos', () => {
     );
   });
 
+  it('removes a phone photo with « Retirer la photo » then Enregistrer, and a plain save keeps it', async () => {
+    await rig.kilo.setProductPhoto({ productId: rig.seed.tomates, imageId: 'phone-1' });
+    const editor = await openPaired();
+    const save = () =>
+      userEvent.click(within(editor).getByRole('button', { name: t('storefront.products.save') }));
+    // A save that does not touch the image keeps the phone photo.
+    await save();
+    await within(editor).findByText(t('storefront.products.saved', { name: 'Tomates grappe' }));
+    expect((await online(rig.seed.tomates)).settings.imageId).toBe('phone-1');
+    // Removing then saving leaves the product without image.
+    await userEvent.click(
+      within(editor).getByRole('button', { name: t('storefront.image.remove') }),
+    );
+    await save();
+    await waitFor(async () =>
+      expect((await online(rig.seed.tomates)).settings.imageId).toBeUndefined(),
+    );
+  });
+
   it.each([
     [403, 'forbidden'],
     [413, 'too_large'],

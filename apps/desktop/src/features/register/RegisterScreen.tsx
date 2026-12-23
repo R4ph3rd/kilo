@@ -82,9 +82,9 @@ function tableRows(rows: RegisterRow[]): DataTableRow[] {
 
 const columns = (sortable = false) => [
   { key: 'date', label: t('register.col.date'), sortable },
-  { key: 'supplier', label: t('register.col.supplier'), sortable },
+  { key: 'supplier', label: t('register.col.supplier'), sortable, wrap: true },
   { key: 'note', label: t('register.col.note'), sortable },
-  { key: 'product', label: t('register.col.product'), sortable },
+  { key: 'product', label: t('register.col.product'), sortable, wrap: true },
   { key: 'lot', label: t('register.col.lot'), sortable },
   { key: 'dlc', label: t('register.col.dlc'), sortable },
   { key: 'origin', label: t('register.col.origin'), sortable },

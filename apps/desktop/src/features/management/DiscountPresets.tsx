@@ -189,6 +189,12 @@ export function DiscountPresets() {
         },
   );
   if (isNew) rows.push(editCells(t('management.presets.new')));
+  // Plain-text name per row: the label cell of an edited row holds an input, not text.
+  const rowName = (r: DataTableRow): string => {
+    const i = rows.indexOf(r);
+    if (i >= list.length) return t('management.presets.new');
+    return list[i]?.label ?? '';
+  };
 
   return (
     <Panel raised title={t('management.presets.title')} data-testid="discount-presets">
@@ -214,10 +220,10 @@ export function DiscountPresets() {
               next.splice(to, 0, item!);
               change(next);
             }}
-            handleLabel={(r) => t('management.presets.handle', { name: String(r.label) })}
+            handleLabel={(r) => t('management.presets.handle', { name: rowName(r) })}
             reorderAnnounce={(e) =>
               t(`management.presets.reorder.${e.type}`, {
-                name: String(e.row.label),
+                name: rowName(e.row),
                 pos: e.to + 1,
                 total: list.length,
               })

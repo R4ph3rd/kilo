@@ -90,6 +90,20 @@ describe('Remises prédéfinies', () => {
     expect(screen.queryByLabelText(t('management.presets.value.percent'))).toBeNull();
   });
 
+  it('names the drag handle of an edited row with its label, never [object Object]', async () => {
+    const user = userEvent.setup();
+    renderApp(makeStore(), 'management');
+    await screen.findByText('Anti-gaspi');
+    await user.click(
+      screen.getByRole('button', { name: t('management.presets.edit', { name: 'Anti-gaspi' }) }),
+    );
+    const names = screen
+      .getAllByRole('button', { name: /^Déplacer la remise/ })
+      .map((b) => b.getAttribute('aria-label'));
+    expect(names).toContain(t('management.presets.handle', { name: 'Anti-gaspi' }));
+    expect(names.join(' ')).not.toContain('[object Object]');
+  });
+
   it('creates a new row in edit mode, validates it, and cancel removes an unsaved row', async () => {
     const store = makeStore();
     const kilo = seedKilo(store);
