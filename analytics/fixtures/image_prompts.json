@@ -359,17 +359,18 @@
       "promptHash": "ffd8729e15ab6b0dd6f7592bbc80d7833ee2f456c3ceb2c6435b1f53bb8f073b"
     },
     {
-      "id": "bidi-isolate-kept",
-      "rationale": "Current behaviour: U+2066, U+2069 and U+00AD are not in the separator class.",
+      "id": "space-bidi-soft-hyphen",
+      "rationale": "Bidi isolates (U+2066 to U+2069) and the soft hyphen act as separators.",
+      "sameAs": "space-plain",
       "input": {
         "type": "product",
-        "name": "Figues\u2066\u00ad\u2069",
+        "name": "\u2066\u2067Pois\u00ad\u2068chiches\u2069",
         "kind": "bulk"
       },
-      "canonicalJson": "{\"kind\":\"bulk\",\"name\":\"Figues\u2066\u00ad\u2069\",\"type\":\"product\"}",
-      "prompt": "Photorealistic product photograph for the online shop of a French bulk grocer and greengrocer. The product names are in French.\nProduct: \"Figues\u2066\u00ad\u2069\".\nPresentation: loose bulk goods in an open kraft paper bag, some spilling onto a light wooden shelf.\nShow only this product.\nStyle: warm natural light, realistic textures and natural imperfections, shallow depth of field, light wood background.\nStrict rules: no text, no letters, no numbers, no price tags, no labels, no logo, no watermark, no brand, no people, no hands.",
-      "sourceHash": "096b264cbdd7058f0e5eba0c11f593d805008f50ac353a11ab3733da3c2891de",
-      "promptHash": "c1eb016d126dd32dd064470ce370ebdcd8342f0ad1bb2bbe0b8720a2a2eb94e5"
+      "canonicalJson": "{\"kind\":\"bulk\",\"name\":\"Pois chiches\",\"type\":\"product\"}",
+      "prompt": "Photorealistic product photograph for the online shop of a French bulk grocer and greengrocer. The product names are in French.\nProduct: \"Pois chiches\".\nPresentation: loose bulk goods in an open kraft paper bag, some spilling onto a light wooden shelf.\nShow only this product.\nStyle: warm natural light, realistic textures and natural imperfections, shallow depth of field, light wood background.\nStrict rules: no text, no letters, no numbers, no price tags, no labels, no logo, no watermark, no brand, no people, no hands.",
+      "sourceHash": "5e4dd56e9cb6f665fb5928e8a6e97b7209ca8016d75edf55ec4e83b03193add6",
+      "promptHash": "5e4ea00d74a672661378f9260a6d651ca9c28ba9e16c290b476e9d2b37419c0f"
     },
     {
       "id": "name-80",

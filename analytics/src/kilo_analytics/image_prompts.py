@@ -25,8 +25,8 @@ MAX_SAFE_INTEGER = 2**53 - 1
 
 # Controls, every kind of space, invisible format characters, lone surrogates, double quote.
 SEPARATORS = re.compile(
-    "[\u0000-\u0020\"\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f"
-    "\u205f-\u2064\u3000\ud800-\udfff\ufeff]+"
+    "[\u0000-\u0020\"\u007f-\u00a0\u00ad\u1680\u2000-\u200f\u2028-\u202f"
+    "\u205f-\u2064\u2066-\u2069\u3000\ud800-\udfff\ufeff]+"
 )
 
 PRODUCT_PRESENTATION = {
