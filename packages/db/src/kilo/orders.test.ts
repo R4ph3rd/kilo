@@ -257,6 +257,83 @@ describe('golden: the ticket of an order (D3, D11)', () => {
     expect(again?.type).toBe('sale.abandoned');
   });
 
+  const pickup = (): TicketDraft => ({
+    id: 't9',
+    lines: [{ kind: 'unit', productId: 'len', quantityMilli: 2000, orderPrice: LEN }],
+    order: {
+      orderId: 'o1',
+      number: 'K-4821',
+      productIds: ['tom', 'len'],
+      weigh: [],
+      skipped: ['tom'],
+    },
+  });
+
+  it('keeps the order link of an interrupted pickup and restores its context', async () => {
+    const { kilo } = await ready();
+    const drafts = new MemoryDraftStore();
+    await drafts.saveOpen(pickup());
+    const e = await kilo.recoverOpenTicket(drafts);
+    expect(e).toMatchObject({ type: 'sale.abandoned', payload: { orderId: 'o1' } });
+    expect(await kilo.queries.recoverableAbandonedTicket()).toMatchObject({
+      orderId: 'o1',
+      orderNumber: 'K-4821',
+    });
+    const back = await kilo.recoverAbandonedTicket('t9', drafts);
+    expect(back.orderId).toBe('o1');
+    // Rebuilt from the order: the weighed line is to weigh again, at its frozen price.
+    expect(back.draft.order).toEqual({
+      orderId: 'o1',
+      number: 'K-4821',
+      productIds: ['tom', 'len'],
+      weigh: [expect.objectContaining({ productId: 'tom', requestedGrams: 500, orderPrice: TOM })],
+      skipped: [],
+    });
+    expect((await drafts.loadOpen())!.draft.order).toEqual(back.draft.order);
+    expect(await kilo.auditChain()).toMatchObject({ ok: true });
+  });
+
+  it('takes the link from the order price without a context, and none for a plain ticket', async () => {
+    const { kilo } = await ready();
+    const bare: TicketDraft = { ...pickup() };
+    delete bare.order;
+    expect((await kilo.abandonTicket(bare))!.payload).toMatchObject({ orderId: 'o1' });
+    const plain = await kilo.abandonTicket({
+      lines: [{ kind: 'unit', productId: 'len', quantityMilli: 1000 }],
+    });
+    expect(plain!.payload).not.toHaveProperty('orderId');
+  });
+
+  it('restores no context for an order no longer ready', async () => {
+    const { kilo } = await ready();
+    await kilo.abandonTicket(pickup());
+    await kilo.cancelOrder('o1');
+    const back = await kilo.recoverAbandonedTicket('t9');
+    expect(back.orderId).toBe('o1');
+    expect(back.draft).not.toHaveProperty('order');
+  });
+
+  it('writes sample orders on a trial store only, by a manager', async () => {
+    const { kilo } = await setup();
+    const input = {
+      number: 'K-9001',
+      slot: { start: '2026-03-10T16:00:00.000Z', end: '2026-03-10T16:30:00.000Z' },
+      lines: [line('len', 'unit', 1000, ['s2', 2_000_000, 2_000_000])],
+      estimatedTotalMicros: 2_000_000,
+    };
+    expect(await code(kilo.placeTrialOrder(input))).toBe('forbidden');
+    await kilo.setSetting('store.trial', 'pilot:test:1');
+    const order = await kilo.placeTrialOrder(input);
+    expect(order.id).toMatch(/^trial-/);
+    expect(order.customer.customerId).toMatch(/^trial-/);
+    expect((await kilo.cancelTrialOrderByCustomer(order.id)).cancelledBy).toBe('customer');
+    // never a server order
+    expect(await code(kilo.cancelTrialOrderByCustomer('o1'))).toBe('order_state');
+    const cashier = await setup('cashier');
+    await cashier.kilo.setSetting('store.trial', 'pilot:test:1').catch(() => undefined);
+    expect(await code(cashier.kilo.placeTrialOrder(input))).toBe('forbidden');
+  });
+
   it('an old sale event without the field replays unchanged', async () => {
     const { kilo, store } = await setup();
     const { sale } = await kilo.completeSale({

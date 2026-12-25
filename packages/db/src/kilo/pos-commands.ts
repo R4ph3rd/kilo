@@ -18,6 +18,7 @@ import {
   type LineInput,
   type LotStock,
   type OrderPriceRef,
+  pickupContext,
   projectOrders,
   type PaymentMethod,
   type PriceSnapshot,
@@ -47,6 +48,7 @@ import { businessDayAt, computeDayZ, lastClosedDay, oldestUnclosedDay } from './
 import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { labelDraftsForPrice } from './label-queue.js';
+import { createOrderQueries } from './order-queries.js';
 import { assertAboveFloor } from './price-commands.js';
 import { floorOverflows, referenceCost } from './pricing.js';
 import { dayKey, type KiloState } from './state.js';
@@ -85,6 +87,8 @@ export interface RecoveredTicket {
   recoveredFrom: Id;
   /** Products whose current price differs from the kept snapshot. */
   priceChangedProductIds: Id[];
+  /** Online order the ticket was collecting; `draft.order` is set while it is still ready. */
+  orderId?: Id;
   event: KiloEvent;
 }
 
@@ -496,6 +500,21 @@ function abandonedMarks(
   };
 }
 
+/**
+ * The online order a ticket was collecting: its pickup context, else the order price of a line.
+ * Undefined when there is none or the id is unusable (recording an abandonment never fails).
+ */
+function draftOrderId(draft: TicketDraft): Id | undefined {
+  let id: unknown = draft.order?.orderId;
+  if (id === undefined)
+    for (const l of draft.lines)
+      if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) {
+        id = l.orderPrice.orderId;
+        break;
+      }
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : undefined;
+}
+
 /** Lots of a product with their theoretical stock, minus what the ticket already drew. */
 function lotStocks(state: KiloState, productId: Id, consumed: Map<Id, number>): LotStock[] {
   const out: LotStock[] = [];
@@ -578,6 +597,7 @@ export function createPosCommands(deps: PosDeps) {
       pd = priceDraft(s, draft, now, false, false);
     }
     pd.lines.forEach((l) => (l.id = makeId()));
+    const orderId = draftOrderId(draft);
     const [e] = await emit([
       {
         type: 'sale.abandoned',
@@ -592,6 +612,7 @@ export function createPosCommands(deps: PosDeps) {
           reason,
           ...(usableOpenedAt ? { openedAt } : {}),
           ...abandonedMarks(draft, pd.cancelled),
+          ...(orderId ? { orderId } : {}),
         },
       },
     ]);
@@ -740,7 +761,9 @@ export function createPosCommands(deps: PosDeps) {
      * and ticket discounts are reapplied (abandonments written before K-POS-036 carry neither, so
      * their lines all come back active and undiscounted). When `drafts` is given the new
      * ticket is saved as the open ticket first (a non-empty slot refuses with
-     * `open_ticket_conflict`, and then nothing is written).
+     * `open_ticket_conflict`, and then nothing is written). A ticket that was collecting an
+     * online order gets its pickup context back (`draft.order`) while that order is still ready;
+     * weighed products left out before are to be skipped again.
      */
     recoverAbandonedTicket(
       abandonedTicketId: Id,
@@ -825,6 +848,11 @@ export function createPosCommands(deps: PosDeps) {
           const kept = s.snapshots.get(l.priceSnapshotId);
           if (cur && cur.unitPriceMicros !== kept?.unitPriceMicros) changed.add(l.productId);
         }
+        const orders = createOrderQueries(s, { now: () => now });
+        const till =
+          p.orderId && orders.order(p.orderId)?.status === 'ready'
+            ? orders.orderTillDraft(p.orderId)
+            : null;
         const ticketId = makeId();
         const draft: TicketDraft = {
           id: ticketId,
@@ -833,6 +861,7 @@ export function createPosCommands(deps: PosDeps) {
           ...(cancelled.size ? { cancelledLineIndexes: [...cancelled] } : {}),
           ...(p.ticketDiscount ? { discount: p.ticketDiscount } : {}),
           ...(p.cashierId ? { cashierId: p.cashierId } : {}),
+          ...(till ? { order: pickupContext(till) } : {}),
         };
         if (drafts) await drafts.saveOpen(draft);
         const [event] = await emit([
@@ -852,6 +881,7 @@ export function createPosCommands(deps: PosDeps) {
           draft,
           recoveredFrom: abandonedTicketId,
           priceChangedProductIds: [...changed].sort(),
+          ...(p.orderId ? { orderId: p.orderId } : {}),
           event: event as KiloEvent,
         };
       });

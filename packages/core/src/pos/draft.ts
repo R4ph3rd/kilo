@@ -1,4 +1,5 @@
 import type { OrderPriceRef, PaymentMethod } from '../types/entities.js';
+import type { PickupContext } from '../orders/till.js';
 import type { DiscountSpec } from './line.js';
 
 interface DraftLineBase {
@@ -75,4 +76,6 @@ export interface TicketDraft {
   discount?: DiscountSpec;
   payments?: DraftPayment[];
   cashierId?: string;
+  /** Online order being collected on this ticket (kept with held and open drafts). */
+  order?: PickupContext;
 }

@@ -609,6 +609,55 @@ describeRepos('click and collect', () => {
     await auditOk(w);
   });
 
+  it('accepts the sample orders of a trial store from its register, nothing else', async () => {
+    const w = await world(await newRepo());
+    await w.sync();
+    const push = async (events: unknown[]) =>
+      (
+        await inject(w.app, 'POST', `/v1/stores/${STORE}/events`, {
+          headers: { authorization: `Bearer ${w.token}` },
+          payload: { deviceId: 'A', events },
+        })
+      ).json() as { reason?: string };
+    const sample = {
+      type: 'order.placed',
+      payload: { orderId: 'trial-1', customerId: 'trial-2' },
+    };
+    // Not a trial store yet.
+    expect(await push([sample])).toMatchObject({ reason: 'server only event type' });
+
+    await w.kilo.setSetting('store.trial', 'pilot:test:1');
+    await w.sync();
+    const order = await w.kilo.placeTrialOrder({
+      number: 'K-9001',
+      slot: { start: '2026-03-10T16:00:00.000Z', end: '2026-03-10T16:30:00.000Z' },
+      lines: [
+        {
+          productId: 'len',
+          kind: 'unit',
+          quantity: 1000,
+          priceSnapshot: {
+            id: 's2',
+            unitPriceTtcMicros: 2_000_000,
+            listPriceTtcMicros: 2_000_000,
+            vatBps: 550,
+            label: 'Lentilles',
+          },
+        },
+      ],
+      estimatedTotalMicros: 2_000_000,
+    });
+    await w.kilo.cancelTrialOrderByCustomer(order.id);
+    await w.sync();
+    // Real order ids and customer events stay refused on a trial store.
+    for (const forged of [
+      { type: 'order.placed', payload: { orderId: 'o1', customerId: 'trial-2' } },
+      { type: 'customer.erased', payload: { customerId: 'trial-2' } },
+    ])
+      expect(await push([sample, forged])).toMatchObject({ reason: 'server only event type' });
+    await auditOk(w);
+  });
+
   it('publishes the configured retention period', async () => {
     const w = await world(await newRepo());
     const app = buildApp({ repository: w.repo, storeDir: null, retentionMonths: 6 });

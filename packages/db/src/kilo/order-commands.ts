@@ -3,6 +3,7 @@
 // data here (D1): the customer's name and phone are fetched from the server and never stored.
 import {
   encodeOrderSettings,
+  isOrderNumber,
   ORDER_CANCEL_REASONS,
   ORDER_SETTINGS_KEY,
   orderStateMachine,
@@ -14,14 +15,25 @@ import {
   type OrderAction,
   type OrderCancelReason,
   type OrderSettings,
+  type OrderLine,
+  type PickupSlot,
+  TRIAL_ORDER_ID_PREFIX,
 } from '@kilo/core';
 import { can, type Action } from '../users/roles.js';
 import { KiloError } from './errors.js';
 import type { PosDeps } from './pos-commands.js';
 import type { KiloState } from './state.js';
 
+/** A sample order of a trial dataset. No customer data: the customer is a generated id. */
+export interface TrialOrderInput {
+  number: string;
+  slot: PickupSlot;
+  lines: OrderLine[];
+  estimatedTotalMicros: number;
+}
+
 export function createOrderCommands(deps: PosDeps) {
-  const { command, emit, actor } = deps;
+  const { command, emit, actor, makeId } = deps;
 
   function need(s: KiloState, action: Action): void {
     const role = deps.role(s);
@@ -46,7 +58,63 @@ export function createOrderCommands(deps: PosDeps) {
     return find(s, id);
   }
 
+  function needTrialStore(s: KiloState): void {
+    need(s, 'settings');
+    if (!s.trialStore)
+      throw new KiloError('forbidden', 'sample orders are written on a trial store only');
+  }
+
   return {
+    /**
+     * Trial stores only (K-PLT-140): writes a sample `order.placed` on this register's chain.
+     * Real orders are written by the server.
+     */
+    placeTrialOrder(input: TrialOrderInput): Promise<Order> {
+      return command(async (s) => {
+        needTrialStore(s);
+        if (!isOrderNumber(input.number)) throw new KiloError('invalid_input', 'bad order number');
+        const orderId = `${TRIAL_ORDER_ID_PREFIX}${makeId()}`;
+        return run(
+          s,
+          {
+            type: 'order.placed',
+            actor,
+            payload: {
+              orderId,
+              number: input.number,
+              customerId: `${TRIAL_ORDER_ID_PREFIX}${makeId()}`,
+              slot: input.slot,
+              lines: input.lines,
+              estimatedTotalMicros: input.estimatedTotalMicros,
+            },
+          },
+          orderId,
+        );
+      });
+    },
+
+    /** Trial stores only: a sample order the customer cancelled before acceptance. */
+    cancelTrialOrderByCustomer(orderId: Id): Promise<Order> {
+      return command(async (s) => {
+        needTrialStore(s);
+        const order = find(s, orderId);
+        if (
+          !orderId.startsWith(TRIAL_ORDER_ID_PREFIX) ||
+          !orderStateMachine(order.status, 'cancel', 'customer').ok
+        )
+          throw new KiloError('order_state', `order ${order.number} is ${order.status}`);
+        return run(
+          s,
+          {
+            type: 'order.cancelled',
+            actor,
+            payload: { orderId, by: 'customer', reason: 'customer_request' },
+          },
+          orderId,
+        );
+      });
+    },
+
     /** « Accepter ». A second call writes nothing. */
     acceptOrder(orderId: Id): Promise<Order> {
       return command(async (s) => {
