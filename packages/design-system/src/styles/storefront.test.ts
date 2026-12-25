@@ -46,15 +46,18 @@ describe('storefront styles', () => {
   });
 });
 
-describe('K-DSY-042 AI caption on a product card', () => {
+describe('K-DSY-042, K-DSY-043 AI caption on a product card and an offer card', () => {
   const content = readFileSync(resolve(import.meta.dirname, 'content.css'), 'utf8').replace(
     /\s+/g,
     '',
   );
-  it('takes no height from sm, so a mixed row keeps one picture-to-name gap', () => {
+  it('takes no height from sm on both cards, so a mixed row keeps one picture-to-name gap', () => {
     expect(content).toMatch(
-      /@media\(min-width:480px\)\{\.kl-pcard\.kl-aiimg__caption\{position:absolute;right:0;bottom:0;left:0;[^}]*background:var\(--surface\)/,
+      /@media\(min-width:480px\)\{\.kl-pcard\.kl-aiimg__caption,\.kl-offer\.kl-aiimg__caption\{position:absolute;right:0;bottom:0;left:0;[^}]*background:var\(--surface\)/,
     );
+  });
+  it('has the offer picture box as its positioning parent, so the strip sits on the photo', () => {
+    expect(css.replace(/\s+/g, '')).toMatch(/\.kl-offer__media\{position:relative;?\}/);
   });
   it('stays visible', () => {
     for (const rule of content.match(/[^{}]*kl-aiimg__caption[^{}]*\{[^}]*\}/g) ?? []) {

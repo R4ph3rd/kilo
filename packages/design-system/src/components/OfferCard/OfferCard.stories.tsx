@@ -70,3 +70,27 @@ export const RowWithOneAiPhoto: Story = {
     </Grid>
   ),
 };
+/**
+ * AI and personal photos in one row (K-DSY-043): from `bp-sm` the AI caption is a strip on the bottom
+ * of its picture, so every offer keeps the same picture-to-title gap.
+ */
+export const MixedPhotoRow: Story = {
+  render: () => (
+    <Grid min="size-offer-w" gap={4}>
+      <OfferCard
+        title="Panier de saison"
+        imageSrc={photo}
+        imageGenerated
+        price={12_000_000}
+        ctaLabel="Ajouter"
+      />
+      <OfferCard title="Panier goûter" imageSrc={photo} price={8_000_000} ctaLabel="Ajouter" />
+      <OfferCard
+        title="Fruits de saison"
+        imageSrc={photo}
+        badge="−20 %"
+        ctaLabel="Voir les produits"
+      />
+    </Grid>
+  ),
+};
