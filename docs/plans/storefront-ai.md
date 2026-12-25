@@ -209,3 +209,7 @@ F2, F3, F4 and F5 go to the human packet.
 | K-PLT-154 | frontend-builder | sonnet | F1 regression guard, after K-DSY-043 | `CI=1 pnpm --filter @kilo/store e2e`: at 1280 px on `/?demo=1`, offer title top minus picture bottom equal (±2 px) across the offers row and at most 24 px; the case fails when the caption is back in the flow |
 
 F2 (caption strip covers 44 of 167 px at 1280 px) goes to the human packet.
+
+## K-DSY-043 audit (recorded by the orchestrator from the K-DSY-043 report and review round 3)
+
+AI caption render paths: `ProductCard` and `OfferCard` (shared-row grids, both fixed by K-DSY-042 / K-DSY-043); store `Product.tsx` (`ProductDetail`, single image) and offer detail page (single `OfferCard`, strip from 480 px); desktop `ImagePicker` (single image); desktop products and offers tables (status cells only). `CategoryTile`, `HeroBanner`, `BrandHero`, `StoryBlock`, `ProductTile` never receive a generated image (P3).
