@@ -64,6 +64,13 @@ const parisDayOf = (iso: string): string => {
 const DESTRUCTIVE_TYPE =
   /(^|[._])(delete|deleted|remove|removed|purge|purged|erase|erased|edit|edited|overwrite|overwritten|rewrite|truncate|void|voided)([._]|$)/i;
 
+/**
+ * `customer.erased` (M9, RGPD) matches the pattern by name but edits no history: it records that
+ * the personal data of an opaque customer id, held OUTSIDE the event log (D1), was blanked. Its
+ * payload is closed to that id. It is the only exemption.
+ */
+const PERSONAL_DATA_ERASURE: KiloEvent['type'] = 'customer.erased';
+
 const safeJson = (v: unknown): string => {
   try {
     return canonicalJson(v);
@@ -126,7 +133,7 @@ export async function auditEvents(
       }
       if (computed !== e.hash)
         block('hash', `event seq ${e.seq}: content does not match its hash (altered)`, e);
-      if (DESTRUCTIVE_TYPE.test(String(e.type)))
+      if (DESTRUCTIVE_TYPE.test(String(e.type)) && e.type !== PERSONAL_DATA_ERASURE)
         block('event_type', `event type "${e.type}" would edit or delete history`, e);
       else if (!isKiloEventType(e.type))
         block('event_type', `unknown event type "${String(e.type)}"`, e);

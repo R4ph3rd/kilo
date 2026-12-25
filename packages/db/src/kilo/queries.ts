@@ -40,6 +40,7 @@ import {
 } from './pricing.js';
 import { KiloError } from './errors.js';
 import { createStorefrontQueries } from './storefront-queries.js';
+import { createOrderQueries } from './order-queries.js';
 import {
   computeGrid,
   dynamicParamsOf,
@@ -958,6 +959,7 @@ export function createQueries(
 
   return {
     ...createStorefrontQueries(state, ctx),
+    ...createOrderQueries(state, ctx),
     printQueue,
     printedLabel,
     printRecords,

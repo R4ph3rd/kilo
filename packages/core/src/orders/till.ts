@@ -1,4 +1,5 @@
 // Turning an order into lines for the till at pickup (D3, invariants 3 and 4).
+import type { OrderPriceRef } from '../types/entities.js';
 import type { Order, OrderLine } from './types.js';
 
 export interface CurrentPrice {
@@ -22,6 +23,11 @@ interface TillLineBase {
    * draft line pinning the snapshot alone would charge the wrong amount.
    */
   priceOverride: boolean;
+  /**
+   * Present when the frozen price is lower than the current one: copy it to the draft line
+   * (`DraftLine.orderPrice`), so the till charges it and records it on the sale.
+   */
+  orderPrice?: OrderPriceRef;
 }
 
 export type TillLine = TillLineBase &
@@ -38,7 +44,7 @@ export interface TillDraft {
   skippedLineIndexes: number[];
 }
 
-function priceFor(line: OrderLine, current: CurrentPrice | undefined) {
+function priceFor(line: OrderLine, orderId: string, current: CurrentPrice | undefined) {
   const frozen = line.priceSnapshot;
   if (current && current.unitPriceMicros <= frozen.unitPriceTtcMicros) {
     return {
@@ -53,6 +59,11 @@ function priceFor(line: OrderLine, current: CurrentPrice | undefined) {
     priceSnapshotId: frozen.id,
     vatBps: current?.vatBps ?? frozen.vatBps,
     priceOverride: frozen.unitPriceTtcMicros !== frozen.listPriceTtcMicros,
+    orderPrice: {
+      orderId,
+      unitPriceTtcMicros: frozen.unitPriceTtcMicros,
+      snapshotId: frozen.id,
+    },
   };
 }
 
@@ -68,7 +79,7 @@ export function orderToTillDraft(
       lineIndex,
       productId: line.productId,
       label: line.priceSnapshot.label,
-      ...priceFor(line, currentPrices[line.productId]),
+      ...priceFor(line, order.id, currentPrices[line.productId]),
     };
     lines.push(
       line.kind === 'unit'

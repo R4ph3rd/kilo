@@ -226,3 +226,38 @@ Their guards reject any unknown field, and ids must match `[A-Za-z0-9_-]{1,64}`.
 `{ "cases": [ { "name", "storefront", "request": { "lines": [{ "productId", "kind", "quantity" }], "slot": { "start", "end" } }, "now", "expected": { "ok", "estimatedTotal", "errors", "slots" } } ] }`
 
 `storefront` is an `OrderingStorefront`: the public storefront shape, each product with `vatBps` and `priceSnapshotId`, plus `ordering` (the settings above). `estimatedTotal` is micro-euros, null when not ok; `errors` lists codes in line order, `slot_unavailable` last; `slots` is every slot available at `now`.
+
+### Server, accounts and sync (K-PLT-132)
+
+FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,customer-store,passwords}.ts`, `packages/db/src/kilo/order-{commands,queries}.ts`.
+
+**Server chain.** `order.placed`, `customer.registered`, `customer.erased` and a cancellation by the customer are written by the server under the reserved device id `kilo-server` (its own hash chain, appended under that device's lock and checked by the normal ingest rules, never signed: they are not tickets or closures). A push may not use that id or carry those events (400 `server only event type`), and no pairing code may be issued for it. The chain audit exempts exactly `customer.erased` from the destructive-name rule: it edits no event. The server chain is in the backup but in no register's monthly archive.
+
+**Routes.** Public routes take JSON only (415), at most 16 KiB (413), and are rate limited per client address (provisional, M9-8: orders 10 per 10 min, sign-up 5 per hour, sign-in 20 per 15 min, reads and cancel 120 per min; 5 failed sign-ins lock an email for 15 min). Set `KILO_TRUST_PROXY` behind a reverse proxy, else every client shares one address. CORS: `KILO_STOREFRONT_ORIGINS`. Contracts: `@kilo/core` `orders/api.ts`.
+
+| Route | Auth | Answers |
+| --- | --- | --- |
+| `GET /v1/public/ordering` | none | `{ enabled, slots, settings }` |
+| `POST /v1/public/customers` `{email, password (10 to 200), displayName, phone?, consent: true}` | none | 201 session; 400 `invalid_fields`; 409 `signup_failed` |
+| `POST /v1/public/sessions` `{email, password}` | none | session; 401 `invalid_credentials`; 429 |
+| `DELETE /v1/public/sessions/current` | session | 204 |
+| `GET /v1/public/me`, `GET /v1/public/me/orders` | session | profile; `{ orders }` newest first |
+| `POST /v1/public/me/erase` | session | 204 |
+| `POST /v1/public/orders` `{lines, slot}` plus `{name, phone, consent}` for a guest; optional `Idempotency-Key` (16 to 128 `[A-Za-z0-9_-]`) | session or none | 201 `{orderId, orderNumber, statusToken}` (200 on replay); 400 `invalid_order` with codes; 409 `idempotency_conflict` |
+| `GET /v1/public/orders/:orderNumber?token=` | status token | `PublicOrder`; 404 |
+| `POST /v1/public/orders/:id/cancel` `{token?}` | owner session or status token | `PublicOrder`; 409 `not_cancellable` (only while placed) |
+| `GET /v1/orders/contacts?ids=` (100 at most) | paired manager or register | `{ contacts }`, never stored on the device |
+| `POST /v1/customers/:id/password-reset` | paired manager | `{ temporaryPassword }` (shown once, M9-5) |
+
+**Sessions.** 30 days, only the SHA-256 of the token is stored. From the store's own origin over https or localhost: `kilo_session` cookie (`HttpOnly; Secure; SameSite=Lax; Path=/v1/public`) and no token in the body; cookie writes require an `Origin` equal to the host (403 `csrf`). Elsewhere (other origin, plain http on the LAN): `token` for `Authorization: Bearer`. Passwords: scrypt (N 2^15, r 8, p 1), constant time, same answer for an unknown email.
+
+**Status token.** HMAC-SHA256 of store and order id with the server private key: nothing to store, kept by backup and restore.
+
+**Basket offers** are not orderable in M9: `offer_not_orderable` (an `offerId`/`offers` field, or an offer id as `productId`).
+
+**Data model** (migration 0008, additive). `customer_pii` (customer_id, store_id, display_name, phone, email unique per store, password_hash, consent_at, created_at, erased_at), `customer_sessions` (token_hash, customer_id, expires_at, revoked_at), `order_contacts` (order_id, customer_id or guest_name and guest_phone, consent_at, idempotency and request hashes). Rows are never deleted (triggers). A guest's `customerId` in events is `guest-<orderId>`.
+
+**Privacy notes (D1, D7; provisional M9-6).** Personal data is only in those three tables: not in events, logs, the desktop database or the status answers (a test scans the event log). Erasure by the customer appends `customer.erased` and blanks name, phone, email and password hash, revokes sessions, and keeps the anonymised orders; open orders are not cancelled. Password reset is the other update of personal data. Backups contain these tables: protect the file, and note that restoring an older backup brings erased data back (erasures must be replayed by hand). Guests have no self-service erasure and the 24 month retention purge is not implemented yet.
+
+**Till.** Orders arrive with the normal pull. `kilo.queries.orders({status})`, `order(id)`, `orderSettings()`, `orderTillDraft(id)`; commands `acceptOrder`, `markLineUnavailable`, `markOrderReady`, `cancelOrder`, `collectOrder(orderId, ticketId)` (role `sell`), `saveOrderSettings` (manager). All work offline. A customer's cancellation that has not reached an offline till wins over its acceptance.
+

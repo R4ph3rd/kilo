@@ -10,7 +10,12 @@ import {
   type KiloEvent,
   type Signer,
 } from '@kilo/core';
-import type { ArchiveRecord, ArchiveStore, ServerEventRepository } from './repository.js';
+import type {
+  ArchiveRecord,
+  ArchiveStore,
+  ServerEventRepository,
+  ServerKeyRecord,
+} from './repository.js';
 
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const;
 const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const;
@@ -38,7 +43,11 @@ export function loadServerSigner(
   return cached;
 }
 
-async function createServerSigner(store: ArchiveStore, now: () => number): Promise<Signer> {
+/** The stored server key pair, created on first use. */
+export async function loadServerKey(
+  store: ArchiveStore,
+  now: () => number = Date.now,
+): Promise<ServerKeyRecord> {
   const pair = await globalThis.crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
   const candidate = {
     publicKeyJwk: await globalThis.crypto.subtle.exportKey('jwk', pair.publicKey),
@@ -46,7 +55,11 @@ async function createServerSigner(store: ArchiveStore, now: () => number): Promi
     createdAt: now(),
   };
   // First writer wins: concurrent boots converge on the stored key.
-  const stored = await store.getOrCreateServerKey(candidate);
+  return store.getOrCreateServerKey(candidate);
+}
+
+async function createServerSigner(store: ArchiveStore, now: () => number): Promise<Signer> {
+  const stored = await loadServerKey(store, now);
   const privateKey = await globalThis.crypto.subtle.importKey(
     'jwk',
     stored.privateKeyJwk,

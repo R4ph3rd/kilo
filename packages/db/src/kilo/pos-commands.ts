@@ -17,6 +17,8 @@ import {
   type KiloEvent,
   type LineInput,
   type LotStock,
+  type OrderPriceRef,
+  projectOrders,
   type PaymentMethod,
   type PriceSnapshot,
   type PricedLine,
@@ -128,12 +130,76 @@ function printedLabel(state: KiloState, ean: string, productId: string) {
   return rec && state.printJobs.get(rec.jobId)?.productId === productId ? rec : null;
 }
 
-/** Prices every line of a draft from frozen snapshots and computes the ticket totals. */
+function badOrderPrice(i: number, why: string): never {
+  throw new KiloError('order_price_invalid', `line ${i}: ${why}`);
+}
+
+/** The reference copy of `orderPrice` (known fields only), or a refusal. */
+function orderPriceOf(v: unknown, i: number): OrderPriceRef {
+  const o = v as Partial<OrderPriceRef> | null;
+  if (
+    !o ||
+    typeof o.orderId !== 'string' ||
+    typeof o.snapshotId !== 'string' ||
+    !Number.isSafeInteger(o.unitPriceTtcMicros) ||
+    (o.unitPriceTtcMicros as number) < 0
+  )
+    badOrderPrice(i, 'malformed orderPrice');
+  return {
+    orderId: o.orderId as string,
+    unitPriceTtcMicros: o.unitPriceTtcMicros as number,
+    snapshotId: o.snapshotId as string,
+  };
+}
+
+/**
+ * FISCAL (placeholder M9-9): an order price is accepted only for a line that comes from a READY
+ * order: same product and kind, available, the order's own frozen price and snapshot, not more
+ * pieces than ordered, one weighed line per order line, and never charged on an earlier sale.
+ * `used` counts what the ticket already took per order and product.
+ */
+function assertOrderLine(
+  state: KiloState,
+  ref: OrderPriceRef,
+  line: { kind: 'unit' | 'weight'; productId: string; quantityMilli?: number },
+  used: Map<string, number>,
+  i: number,
+): void {
+  const order = projectOrders(state.orders).find((o) => o.id === ref.orderId);
+  if (!order) badOrderPrice(i, 'unknown order');
+  if (order.status !== 'ready') badOrderPrice(i, `order is ${order.status}, not ready`);
+  const at = order.lines.findIndex((l) => l.productId === line.productId && l.kind === line.kind);
+  if (at < 0) badOrderPrice(i, 'product is not in the order');
+  if (order.unavailableLineIndexes.includes(at)) badOrderPrice(i, 'line is unavailable');
+  const frozen = order.lines[at]!.priceSnapshot;
+  if (ref.unitPriceTtcMicros !== frozen.unitPriceTtcMicros || ref.snapshotId !== frozen.id)
+    badOrderPrice(i, 'price differs from the order');
+  const key = `${ref.orderId}|${line.productId}`;
+  const taken = (used.get(key) ?? 0) + (line.kind === 'unit' ? (line.quantityMilli ?? 0) : 1);
+  if (taken > (line.kind === 'unit' ? order.lines[at]!.quantity : 1))
+    badOrderPrice(i, 'more than ordered');
+  used.set(key, taken);
+  for (const rec of state.salesById.values()) {
+    if (
+      rec.sale.lines.some(
+        (l) => l.orderPrice?.orderId === ref.orderId && l.productId === line.productId,
+      )
+    )
+      badOrderPrice(i, 'order price already charged on another ticket');
+  }
+}
+
+/**
+ * Prices every line of a draft from frozen snapshots and computes the ticket totals.
+ * `checkOrders` false (recording an abandoned ticket) keeps the order price shown to the cashier
+ * without re-checking the order: recording an abandonment must never fail.
+ */
 export function priceDraft(
   state: KiloState,
   draft: TicketDraft,
   nowIso: string,
   checkPayments = true,
+  checkOrders = true,
 ): PricedDraft {
   if (!draft || !Array.isArray(draft.lines)) bad('draft.lines is required');
   const checkLabel = (d: { label?: unknown } | null | undefined): void => {
@@ -155,6 +221,44 @@ export function priceDraft(
   };
   const lines: SaleLine[] = [];
   const priced: PricedLine[] = [];
+  const usedOrderLines = new Map<string, number>();
+  /**
+   * Price of a unit or weighed line. With `orderPrice`, the order's frozen price applies when it
+   * is strictly lower than the current one (D3); otherwise the current price is charged and no
+   * order price is recorded.
+   */
+  const linePrice = (
+    l: Extract<TicketDraft['lines'][number], { kind: 'unit' | 'weight' }>,
+    productId: string,
+    i: number,
+  ): { unitPriceMicros: number; snapshotId: string; orderPrice?: OrderPriceRef } => {
+    if (l.orderPrice === undefined) {
+      const snap = snapshotFor(productId, l.snapshotId);
+      return { unitPriceMicros: snap.unitPriceMicros, snapshotId: snap.id };
+    }
+    const ref = orderPriceOf(l.orderPrice, i);
+    if (checkOrders && !cancelled.has(i)) {
+      assertOrderLine(
+        state,
+        ref,
+        {
+          kind: l.kind,
+          productId,
+          ...(l.kind === 'unit' ? { quantityMilli: l.quantityMilli } : {}),
+        },
+        usedOrderLines,
+        i,
+      );
+    }
+    const current = state.currentSnapshot(productId, nowIso);
+    if (current && current.unitPriceMicros <= ref.unitPriceTtcMicros)
+      return { unitPriceMicros: current.unitPriceMicros, snapshotId: current.id };
+    return {
+      unitPriceMicros: ref.unitPriceTtcMicros,
+      snapshotId: ref.snapshotId,
+      orderPrice: ref,
+    };
+  };
   draft.lines.forEach((l, i) => {
     if (!l || typeof l !== 'object') bad(`line ${i} is invalid`);
     checkLabel(l.discount);
@@ -168,25 +272,28 @@ export function priceDraft(
     // Printed price in the print records of the scanned label, when it is found there.
     let printedPrice: number | null = null;
     let amountOnLabel: number | null = null;
+    let orderPrice: OrderPriceRef | undefined;
     switch (l.kind) {
       case 'unit': {
         const p = product(l.productId);
-        const snap = snapshotFor(p.id, l.snapshotId);
+        const price = linePrice(l, p.id, i);
+        orderPrice = price.orderPrice;
         input = {
           kind: 'unit',
           productId: p.id,
           quantityMilli: l.quantityMilli,
-          unitPriceMicros: snap.unitPriceMicros,
+          unitPriceMicros: price.unitPriceMicros,
           vatBps: p.vatBps,
           ...disc,
         };
-        snapshotId = snap.id;
+        snapshotId = price.snapshotId;
         productId = p.id;
         break;
       }
       case 'weight': {
         const p = product(l.productId);
-        const snap = snapshotFor(p.id, l.snapshotId);
+        const price = linePrice(l, p.id, i);
+        orderPrice = price.orderPrice;
         let tare = l.tareGrams;
         if (tare === undefined && l.containerId) {
           const c = state.containers.get(l.containerId);
@@ -210,11 +317,11 @@ export function priceDraft(
           productId: p.id,
           grossGrams: l.grossGrams,
           tareGrams: tare ?? 0,
-          pricePerKgMicros: snap.unitPriceMicros,
+          pricePerKgMicros: price.unitPriceMicros,
           vatBps: p.vatBps,
           ...disc,
         };
-        snapshotId = snap.id;
+        snapshotId = price.snapshotId;
         productId = p.id;
         break;
       }
@@ -324,6 +431,7 @@ export function priceDraft(
       else line.quantityDerived = true;
     }
     if (pl.kind === 'free') line.categoryId = pl.categoryId as string;
+    if (orderPrice) line.orderPrice = orderPrice;
     lines.push(line);
   });
   const t = computeTicket({
@@ -462,12 +570,12 @@ export function createPosCommands(deps: PosDeps) {
     }
     let pd: PricedDraft;
     try {
-      pd = priceDraft(s, draft, pricedAt, false);
+      pd = priceDraft(s, draft, pricedAt, false, false);
     } catch (err) {
       // No snapshot in force at the opening time: fall back to the recovery time and day.
       if (pricedAt === now) throw err;
       businessDay = businessDayAt(s, deviceId, now);
-      pd = priceDraft(s, draft, now, false);
+      pd = priceDraft(s, draft, now, false, false);
     }
     pd.lines.forEach((l) => (l.id = makeId()));
     const [e] = await emit([
@@ -669,6 +777,7 @@ export function createPosCommands(deps: PosDeps) {
                 ...(l.tareGrams !== undefined ? { tareGrams: l.tareGrams } : {}),
                 ...(l.weightSource ? { weightSource: l.weightSource } : {}),
                 snapshotId,
+                ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
               };
             case 'label_weight':
               return {
@@ -698,6 +807,7 @@ export function createPosCommands(deps: PosDeps) {
                 productId: l.productId,
                 quantityMilli: l.quantity,
                 snapshotId,
+                ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
               };
           }
         });

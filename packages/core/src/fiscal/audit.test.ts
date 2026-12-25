@@ -68,4 +68,22 @@ describe('auditEvents (hash chain and sequence)', () => {
     expect(msgs.some((m) => /edit or delete/.test(m))).toBe(true);
     expect(msgs.some((m) => /unknown/.test(m))).toBe(true);
   });
+
+  it('accepts customer.erased (personal data outside the log), and only that name', async () => {
+    const e = {
+      id: 'S1',
+      storeId: 'S',
+      deviceId: 'kilo-server',
+      seq: 1,
+      at: '2026-03-10T09:00:00.000Z',
+      actor: 'system',
+      type: 'customer.erased',
+      payload: { customerId: 'c1' },
+    } as UnhashedEvent;
+    const hash = await hashEvent(GENESIS_HASH, e);
+    expect(await auditEvents([{ ...e, prevHash: GENESIS_HASH, hash } as KiloEvent])).toEqual({
+      ok: true,
+      items: [],
+    });
+  });
 });
