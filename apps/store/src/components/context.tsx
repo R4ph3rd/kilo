@@ -26,6 +26,8 @@ export interface StoreContextValue {
   openCart: () => void;
   closeCart: () => void;
   showNotice: () => void;
+  /** The store takes online orders (never in demo mode or when the server cannot be asked). */
+  orderingOpen: boolean;
 }
 
 export const StoreContext = createContext<StoreContextValue | null>(null);

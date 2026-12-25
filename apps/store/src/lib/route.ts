@@ -5,7 +5,11 @@ export type Route =
   | { name: 'search'; q: string }
   | { name: 'product'; id: string }
   | { name: 'offer'; id: string }
-  | { name: 'cart' };
+  | { name: 'cart' }
+  | { name: 'checkout' }
+  | { name: 'order'; number: string; token: string }
+  | { name: 'account' }
+  | { name: 'privacy' };
 
 export const ALL_CATEGORIES = 'all';
 
@@ -25,6 +29,14 @@ export function parseRoute(hash: string): Route {
       return arg ? { name: 'offer', id: arg } : { name: 'home' };
     case 'panier':
       return { name: 'cart' };
+    case 'commande':
+      return arg
+        ? { name: 'order', number: arg, token: new URLSearchParams(query).get('token') ?? '' }
+        : { name: 'checkout' };
+    case 'compte':
+      return { name: 'account' };
+    case 'confidentialite':
+      return { name: 'privacy' };
     default:
       return { name: 'home' };
   }
@@ -45,6 +57,11 @@ export const href = {
   product: (id: string) => `#/produit/${encodeURIComponent(id)}`,
   offer: (id: string) => `#/offre/${encodeURIComponent(id)}`,
   cart: () => '#/panier',
+  checkout: () => '#/commande',
+  order: (number: string, token: string) =>
+    `#/commande/${encodeURIComponent(number)}?token=${encodeURIComponent(token)}`,
+  account: () => '#/compte',
+  privacy: () => '#/confidentialite',
 };
 
 export function navigate(target: string, replace = false): void {

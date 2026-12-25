@@ -70,7 +70,7 @@ function scrollToStart(): void {
 
 export function Home() {
   const ctx = useStore();
-  const { storefront, imageSrc, categoryOf, categoryName } = ctx;
+  const { storefront, imageSrc, categoryOf, categoryName, orderingOpen } = ctx;
   const { products, categories, offers } = storefront;
   const featured = products.filter((p) => p.featured);
   const slides = storefront.banners.map((b, i) => slideOf(b, i, ctx));
@@ -113,10 +113,14 @@ export function Home() {
     <>
       <BrandHero
         headline={[t('home.hero.line1'), t('home.hero.line2'), t('home.hero.line3')]}
-        kicker={[t('home.hero.kicker1'), t('home.hero.kicker2'), t('home.hero.kicker3')]}
+        kicker={[
+          t(orderingOpen ? 'home.hero.kicker1.order' : 'home.hero.kicker1'),
+          t(orderingOpen ? 'home.hero.kicker2.order' : 'home.hero.kicker2'),
+          t('home.hero.kicker3'),
+        ]}
         ctaLabel={t('home.hero.cta')}
         onCta={scrollToStart}
-        note={t('home.hero.note')}
+        note={t(orderingOpen ? 'home.hero.note.order' : 'home.hero.note')}
         stampWord={t('home.hero.stamp')}
         media={plates.length >= 2 ? <PlateCluster plates={plates} eager /> : undefined}
       />
@@ -165,7 +169,10 @@ export function Home() {
             </Grid>
           </Stack>
         )}
-        <SectionIntro headline={t('home.intro.headline')} lead={t('home.intro.lead')} />
+        <SectionIntro
+          headline={t('home.intro.headline')}
+          lead={t(orderingOpen ? 'home.intro.lead.order' : 'home.intro.lead')}
+        />
         {bulk.length > 0 && (
           <StoryBlock
             media={story(bulkStory, t('home.story.alt.bulk'))}
@@ -182,10 +189,14 @@ export function Home() {
           <StoryBlock
             side="right"
             media={story(freshStory, t('home.story.alt.fresh'))}
-            headline={t('home.story.pickup.headline')}
+            headline={t(
+              orderingOpen ? 'home.story.pickup.headline.order' : 'home.story.pickup.headline',
+            )}
             stat={{ value: String(products.length), label: t('home.story.pickup.stat') }}
           >
-            <Text>{t('home.story.pickup.text')}</Text>
+            <Text>
+              {t(orderingOpen ? 'home.story.pickup.text.order' : 'home.story.pickup.text')}
+            </Text>
           </StoryBlock>
         )}
       </Container>

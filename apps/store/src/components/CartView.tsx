@@ -9,6 +9,7 @@ import {
 } from '@kilo/design-system';
 import { t } from '../i18n';
 import { cartLineLabels, cartSummaryLabels } from '../i18n/labels';
+import { basketLines, orderableLines } from '../lib/checkout';
 import { DEFAULT_WEIGHT_G, weightOptions } from '../lib/money';
 import { href, navigate } from '../lib/route';
 import { useStore } from './context';
@@ -17,7 +18,7 @@ const OPTIONS = weightOptions();
 
 /** Lines of the cart (or the empty state), and the banner for lines that went away. Used by the drawer and the cart page. */
 export function CartLines({ inDrawer = false }: { inDrawer?: boolean }) {
-  const { cart, categoryOf, imageSrc, closeCart } = useStore();
+  const { cart, categoryOf, imageSrc, closeCart, orderingOpen } = useStore();
   const available = cart.lines.filter((l) => l.status === 'ok');
   const gone = cart.lines.filter((l) => l.status !== 'ok');
 
@@ -44,6 +45,7 @@ export function CartLines({ inDrawer = false }: { inDrawer?: boolean }) {
   }
   return (
     <Stack gap={4}>
+      {orderingOpen && <BasketNotice />}
       {gone.length > 0 && (
         <Banner
           tone="warning"
@@ -101,9 +103,24 @@ export function CartLines({ inDrawer = false }: { inDrawer?: boolean }) {
   );
 }
 
-/** Subtotal and the one main action, « Commander » (phase 2: opens the notice). */
+/** Baskets cannot be ordered online (D11): say so wherever the cart or the order shows. */
+export function BasketNotice() {
+  const { cart } = useStore();
+  const baskets = basketLines(cart.lines);
+  if (baskets.length === 0) return null;
+  return (
+    <Banner tone="info" title={t('cart.basketTitle')} data-testid="cart-baskets">
+      {t('cart.basketText', {
+        names: baskets.map((l) => l.basket!.title).join(', '),
+      })}
+    </Banner>
+  );
+}
+
+/** Subtotal and the one main action, « Commander »: the checkout when the store takes orders. */
 export function CartSummaryBox() {
-  const { cart, showNotice } = useStore();
+  const { cart, showNotice, closeCart, orderingOpen } = useStore();
+  const nothingToOrder = orderingOpen && orderableLines(cart.lines).length === 0;
   return (
     <CartSummary
       data-testid="cart-summary"
@@ -111,12 +128,16 @@ export function CartSummaryBox() {
       subtotal={cart.totals.subtotal}
       estimated={cart.totals.estimated}
       ctaLabel={t('cart.checkout')}
-      ctaDisabled={cart.totals.count === 0}
-      onCta={showNotice}
+      ctaDisabled={cart.totals.count === 0 || nothingToOrder}
+      onCta={() => {
+        if (!orderingOpen) return showNotice();
+        closeCart();
+        navigate(href.checkout());
+      }}
       labels={cartSummaryLabels}
       note={
         <Text variant="caption" muted>
-          {t('cart.note')}
+          {t(orderingOpen ? 'cart.note.order' : 'cart.note')}
         </Text>
       }
     />
