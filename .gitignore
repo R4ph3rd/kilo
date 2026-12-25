@@ -4,6 +4,7 @@ storybook-static/
 coverage/
 *.log
 .env*
+!deploy/.env.example
 analytics/out/
 analytics/.venv/
 __pycache__/

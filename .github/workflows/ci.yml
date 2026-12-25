@@ -81,6 +81,21 @@ jobs:
         working-directory: analytics
         run: uv run pytest
 
+  # Hosting kit (deploy/): the compose file resolves and the server image builds. Nothing is pushed.
+  deploy-kit:
+    runs-on: ubuntu-latest
+    env:
+      # Throwaway values: compose refuses to resolve without them.
+      KILO_DOMAIN: localhost
+      POSTGRES_PASSWORD: ci
+      KILO_OWNER_PASSWORD: ci
+      KILO_APP_PASSWORD: ci
+      KILO_ADMIN_TOKEN: ci
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f deploy/compose.yaml config --quiet
+      - run: docker compose -f deploy/compose.yaml build server
+
   e2e:
     runs-on: ubuntu-latest
     needs: checks

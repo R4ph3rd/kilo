@@ -1,0 +1,11 @@
+# Https automatique (Let's Encrypt) pour KILO_DOMAIN. Voir docs/pilot/hosting.md.
+{$KILO_DOMAIN} {
+	encode gzip zstd
+
+	# Administration et installateur : jamais depuis internet (les commandes s'exécutent dans le conteneur).
+	@private path /admin /admin/* /setup /setup/*
+	respond @private 404
+
+	redir / /boutique/ 302
+	reverse_proxy server:3000
+}

@@ -1,7 +1,8 @@
 name: Release
 
 # Push of a tag vX.Y.Z publishes a GitHub Release. A manual run (workflow_dispatch with `version`)
-# is a dry run: it builds everything and creates a DRAFT release, never a published one.
+# creates the tag vX.Y.Z on the dispatched commit and publishes the release (`publish`, default
+# true), or with `publish` false builds everything and creates a DRAFT release (dry run).
 # See docs/harness/CI.md "Release process".
 on:
   push:
@@ -10,9 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to dry-run, X.Y.Z (must equal the version of the root package.json)
+        description: Version to release, X.Y.Z (must equal the version of the root package.json)
         type: string
         required: true
+      publish:
+        description: Create the tag and publish the release (unchecked = draft only, no tag)
+        type: boolean
+        default: true
 
 concurrency:
   group: release-${{ github.ref }}
@@ -50,6 +55,20 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      # Fails before the long builds when the tag already points elsewhere.
+      - name: Tag is free or already on this commit
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          set -euo pipefail
+          refs="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}")"
+          # An annotated tag lists its commit on the peeled "^{}" line, which sorts last.
+          sha="$(printf '%s\n' "$refs" | tail -n 1 | cut -f1)"
+          if [ -n "$sha" ] && [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $TAG already exists on $sha, not on the dispatched commit $GITHUB_SHA"
+            exit 1
+          fi
 
   # checks, e2e and the four builds (web, windows, android, ios), builds forced on.
   ci:
@@ -259,11 +278,28 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
           TAG: ${{ needs.meta.outputs.tag }}
           EVENT: ${{ github.event_name }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
+          create() {
+            gh release create "$TAG" assets/* --title "Kilo $VERSION (pilote)" --notes-file notes.md "$@"
+          }
           if [ "$EVENT" = "push" ]; then
-            gh release create "$TAG" assets/* --verify-tag --title "Kilo $VERSION (pilote)" --notes-file notes.md
+            create --verify-tag --latest
+          elif [ "$PUBLISH" = "true" ]; then
+            # Create the tag on the dispatched commit, unless it is already there (re-run).
+            # The token's ref creation does not start another workflow run.
+            refs="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}")"
+            sha="$(printf '%s\n' "$refs" | tail -n 1 | cut -f1)"
+            if [ -z "$sha" ]; then
+              gh api --silent -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+            elif [ "$sha" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $TAG already exists on $sha, not on the dispatched commit $GITHUB_SHA"
+              exit 1
+            fi
+            create --verify-tag --latest
           else
             # Dry run: always a draft, never published. Delete the draft before re-running.
-            gh release create "$TAG" assets/* --draft --target "$GITHUB_SHA" --title "Kilo $VERSION (pilote)" --notes-file notes.md
+            create --draft --target "$GITHUB_SHA"
           fi

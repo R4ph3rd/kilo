@@ -1,0 +1,21 @@
+# Lu par BuildKit à la place d'un .dockerignore à la racine.
+.git
+.claude
+**/node_modules
+**/dist
+**/release
+**/target
+**/coverage
+**/storybook-static
+**/test-results
+**/playwright-report
+apps/desktop/android
+apps/desktop/ios
+apps/server-launcher/src-tauri/resources
+# Le build de la boutique lit analytics/fixtures (photos de démonstration).
+analytics/*
+!analytics/fixtures
+# Secrets et données d'un magasin : jamais dans l'image.
+**/.env*
+**/kilo-server.json
+**/kilo-*.jsonl
