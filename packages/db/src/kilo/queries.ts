@@ -78,6 +78,9 @@ export interface RecoverableTicket {
   totalMicros: number;
   openedAt?: string;
   abandonedAt: string;
+  /** Online order the ticket was collecting, and its number when the order is known. */
+  orderId?: Id;
+  orderNumber?: string;
 }
 
 export interface PrintQueueItem {
@@ -654,7 +657,12 @@ export function createQueries(
     const latest = list[list.length - 1];
     if (!latest) return null;
     if (state.recoveredByTicket.has(latest.ticketId)) return null;
+    const orderNumber = latest.orderId
+      ? state.orders[latest.orderId]?.placed?.payload.number
+      : undefined;
     return {
+      ...(latest.orderId ? { orderId: latest.orderId } : {}),
+      ...(orderNumber ? { orderNumber } : {}),
       ticketId: latest.ticketId,
       businessDay: latest.businessDay,
       reason: latest.reason,

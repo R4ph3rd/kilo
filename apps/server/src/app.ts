@@ -1,4 +1,4 @@
-import { DEVICE_ROLES, auditEvents, type DeviceRole } from '@kilo/core';
+import { DEVICE_ROLES, auditEvents, type DeviceRole, isTrialOrderEvent } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
@@ -500,7 +500,17 @@ export function buildApp(options: AppOptions = {}) {
       }
       const events = body.events as unknown[];
       // FISCAL: what only the server may write (M9) is refused from a register's chain.
-      const forged = events.findIndex(isServerOnly);
+      // Exception: the sample orders of a trial store, written by its trial data loader.
+      let forged = events.findIndex((e) => isServerOnly(e) && !isTrialOrderEvent(e));
+      if (forged < 0) {
+        const sample = events.findIndex(isServerOnly);
+        if (
+          sample >= 0 &&
+          !events.some(isTrialStoreSetting) &&
+          !(await repo.deviceEvents(identity.storeId, identity.deviceId)).some(isTrialStoreSetting)
+        )
+          forged = sample;
+      }
       if (forged >= 0) {
         return reply
           .code(400)
@@ -572,6 +582,17 @@ function isServerOnly(raw: unknown): boolean {
   if (typeof e?.type !== 'string') return false;
   if (e.type === 'order.placed' || e.type.startsWith('customer.')) return true;
   return e.type === 'order.cancelled' && e.payload?.by === 'customer';
+}
+
+/** The `store.trial` setting written by the trial data loader before any data (K-PLT-057). */
+function isTrialStoreSetting(raw: unknown): boolean {
+  const e = raw as { type?: unknown; payload?: { key?: unknown; value?: unknown } } | null;
+  return (
+    e?.type === 'settings.changed' &&
+    e.payload?.key === 'store.trial' &&
+    typeof e.payload.value === 'string' &&
+    e.payload.value.startsWith('pilot:')
+  );
 }
 
 function parseIntParam(

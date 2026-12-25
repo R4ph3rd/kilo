@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fromBase64Url, SimulatedSigner, type Verifier } from '@kilo/core';
+import { fromBase64Url, projectOrders, SimulatedSigner, type Verifier } from '@kilo/core';
 import { addDays, parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import {
@@ -37,6 +37,44 @@ function fresh() {
     store: p.store,
   };
   return { ...p, opts };
+}
+
+/** K-PLT-140: the sample orders, their statuses and slots, and nothing personal in the log. */
+async function expectOrders(
+  ds: PilotDataset,
+  kilo: ReturnType<typeof fresh>['kilo'],
+  events: { type: string }[],
+  baseDay: string,
+) {
+  const sample = ds.orders!;
+  const state = await kilo.state();
+  expect(state.settings.get('orders.settings')).toBe(JSON.stringify(sample.settings.value));
+  const orders = projectOrders(state.orders);
+  expect(orders.length).toBe(sample.samples.length);
+  const hm = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  for (const s of sample.samples) {
+    const o = orders.find((x) => x.number === s.number)!;
+    expect(o.status, s.ref).toBe(s.status);
+    expect(o.cancelledBy ?? null, s.ref).toBe(s.cancelled_by);
+    expect(o.estimatedTotalMicros).toBe(s.estimated_total_micros);
+    expect(hm.format(new Date(o.slot.start))).toBe(s.slot_start);
+    expect(hm.format(new Date(o.slot.end))).toBe(s.slot_end);
+    const day = parisDay(o.slot.start);
+    const from = addDays(baseDay, s.slot_day);
+    expect(day >= from && day <= addDays(from, 6), `${s.ref} ${day}`).toBe(true);
+    const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const hours = sample.settings.value.openingHours[String(weekday)]!;
+    expect(hours[0] <= s.slot_start && s.slot_end <= hours[1], `${s.ref} ${day}`).toBe(true);
+  }
+  const text = JSON.stringify(events.filter((e) => e.type.startsWith('order.')));
+  for (const s of sample.samples) {
+    expect(text).not.toContain(s.customer.display_name);
+    expect(text).not.toContain(s.customer.phone);
+  }
 }
 
 /** Independent recomputation of per-lot stock from the dataset (FEFO, bin latest fill first). */
@@ -179,6 +217,9 @@ describe.each([['pilot_bulk.json'], ['pilot_greengrocer.json']])('loadPilotDatas
     for (const [ref, qty] of perProduct)
       expect(s.stockByProduct.get(productId.get(ref)!) ?? 0, `product ${ref}`).toBe(qty);
 
+    expect(r.orders).toBe(ds.orders!.samples.length);
+    await expectOrders(ds, kilo, events, BASE_DAY);
+
     // audit has no blocking item
     const audit = await kilo.auditChain();
     expect(audit.items.filter((i) => i.severity === 'blocking')).toEqual([]);
@@ -298,6 +339,7 @@ describe.each([
         false,
       );
       expect(r.closures).toBe(ds.closes.length);
+      await expectOrders(ds, kilo, events, today);
       // 2 refunds, one on today's ticket
       const day0Refunds = ds.refunds.filter((x) => x.day === 0);
       expect(day0Refunds.length).toBe(2);

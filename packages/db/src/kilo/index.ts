@@ -26,6 +26,7 @@ export {
   loadPilotDataset,
   PilotMismatchError,
   type PilotDataset,
+  type PilotOrders,
   type PilotProgress,
   type PilotLoadOptions,
   type PilotLoadResult,

@@ -2,7 +2,19 @@
 // Kilo commands, so a trial store gets a realistic, fully signed history. Pure over the parsed
 // object: no file system access, the caller imports the JSON. FISCAL: the sales, refunds and Z are
 // signed by the signer of the `kilo` instance given, exactly as in production; nothing is forged.
-import { STORE_SETTING_KEYS, type DlcKind, type DraftLine, type Id } from '@kilo/core';
+import {
+  estimateLine,
+  minutesOfDay,
+  STORE_SETTING_KEYS,
+  type DlcKind,
+  type DraftLine,
+  type Id,
+  type OpeningHours,
+  type OrderCancelReason,
+  type OrderLine,
+  type OrderSettings,
+  type OrderStatus,
+} from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { createUser, listUsers } from '../users/users.js';
 import { addDays, parisDay } from './dates.js';
@@ -140,6 +152,39 @@ export interface PilotDataset {
     counted_cash_micros: number;
   }[];
   storefront?: PilotStorefront;
+  orders?: PilotOrders;
+}
+
+/** K-ANA-014: sample online orders (optional: older datasets have none). */
+export interface PilotOrders {
+  synthetic: true;
+  settings: { key: 'orders.settings'; value: OrderSettings };
+  samples: {
+    ref: string;
+    number: string;
+    /** Placeholders only. The loader never reads them (D1): they belong on no device. */
+    customer: { display_name: string; phone: string };
+    status: OrderStatus;
+    cancelled_by: 'store' | 'customer' | null;
+    cancel_reason: OrderCancelReason | null;
+    /** Offsets from the load day; times are Europe/Paris « HH:MM ». */
+    placed_day: number;
+    placed_time: string;
+    slot_day: number;
+    slot_start: string;
+    slot_end: string;
+    lines: {
+      product: string;
+      kind: 'unit' | 'weight';
+      quantity: number;
+      label: string;
+      vat_bps: number;
+      unit_price_ttc_micros: number;
+      list_price_ttc_micros: number;
+      estimated_micros: number;
+    }[];
+    estimated_total_micros: number;
+  }[];
 }
 
 /** K-ANA-010: storefront section of the dataset (optional: older datasets have none). */
@@ -228,6 +273,8 @@ export interface PilotLoadResult {
   gridTiles: number;
   /** Storefront events written from the dataset (K-PLT-117): products, banners, offers, pickup. */
   storefront: { products: number; banners: number; offers: number; pickup: boolean };
+  /** Sample online orders written (K-PLT-140). */
+  orders: number;
   /** Price proposals left pending (« Prix à valider »): nobody accepts them. */
   pendingPriceReviews: number;
 }
@@ -441,6 +488,108 @@ async function loadStorefront(
   return res;
 }
 
+/* ------------------------------ sample orders ------------------------------ */
+
+/**
+ * First day from `day` on whose opening hours contain the slot (a closed day, or a day that opens
+ * later or closes earlier, is passed over).
+ */
+function openDayFor(day: string, start: string, end: string, hours: OpeningHours): string {
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(day, i);
+    const weekday = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
+    const h = hours[String(weekday)];
+    if (
+      h &&
+      minutesOfDay(h[0])! <= minutesOfDay(start)! &&
+      minutesOfDay(end)! <= minutesOfDay(h[1])!
+    )
+      return d;
+  }
+  return bad(`no open day for the pickup slot ${start}-${end}`);
+}
+
+/**
+ * Writes `orders.settings` and the sample orders with their statuses. The events are dated at the
+ * load instant (the log never goes backwards), so `placed_day` and `placed_time` only order them.
+ * Customer placeholders are not read: the till shows these orders without a contact (D1).
+ */
+async function loadOrders(
+  kilo: Kilo,
+  orders: PilotOrders,
+  ctx: { productId: Map<string, Id>; baseDay: string; nowIso: string },
+): Promise<number> {
+  const settings = orders.settings.value;
+  await kilo.saveOrderSettings(settings);
+  const state = await kilo.state();
+  const placedKey = (o: PilotOrders['samples'][number]): number =>
+    o.placed_day * 100_000 + (minutesOfDay(o.placed_time.slice(0, 5)) ?? 0);
+  let written = 0;
+  for (const o of [...orders.samples].sort((a, b) => placedKey(a) - placedKey(b))) {
+    // As on the storefront, a product without a validated price cannot be ordered: the order is
+    // left out (only a cut-down dataset has one).
+    const unpriced = o.lines.some((l) => {
+      const id = ctx.productId.get(l.product);
+      return id !== undefined && !state.currentSnapshot(id, ctx.nowIso);
+    });
+    if (unpriced) continue;
+    written++;
+    const lines: OrderLine[] = o.lines.map((l) => {
+      const productId = ctx.productId.get(l.product) ?? bad(`${o.ref}: unknown ${l.product}`);
+      const snap = state.currentSnapshot(productId, ctx.nowIso);
+      if (snap?.unitPriceMicros !== l.list_price_ttc_micros)
+        throw new PilotMismatchError(
+          o.ref,
+          `price of ${l.product}`,
+          l.list_price_ttc_micros,
+          snap!.unitPriceMicros,
+        );
+      return {
+        productId,
+        kind: l.kind,
+        quantity: l.quantity,
+        priceSnapshot: {
+          id: snap!.id,
+          unitPriceTtcMicros: l.unit_price_ttc_micros,
+          listPriceTtcMicros: l.list_price_ttc_micros,
+          vatBps: l.vat_bps,
+          label: l.label,
+        },
+      };
+    });
+    const total = lines.reduce((sum, line) => {
+      const amount = estimateLine(line);
+      return amount.ok ? sum + amount.value : bad(`${o.ref}: invalid quantity`);
+    }, 0);
+    if (total !== o.estimated_total_micros)
+      throw new PilotMismatchError(o.ref, 'order total', o.estimated_total_micros, total);
+    const day = openDayFor(
+      addDays(ctx.baseDay, o.slot_day),
+      o.slot_start,
+      o.slot_end,
+      settings.openingHours,
+    );
+    const { id } = await kilo.placeTrialOrder({
+      number: o.number,
+      slot: {
+        start: localToUtc(day, `${o.slot_start}:00`),
+        end: localToUtc(day, `${o.slot_end}:00`),
+      },
+      lines,
+      estimatedTotalMicros: total,
+    });
+    if (o.status === 'accepted' || o.status === 'ready') await kilo.acceptOrder(id);
+    if (o.status === 'ready') await kilo.markOrderReady(id);
+    if (o.status === 'cancelled') {
+      if (o.cancelled_by === 'customer') await kilo.cancelTrialOrderByCustomer(id);
+      else await kilo.cancelOrder(id, o.cancel_reason ?? 'other');
+    }
+    // A collected order needs a ticket: the datasets have none.
+    if (o.status === 'collected') bad(`${o.ref}: collected sample orders are not supported`);
+  }
+  return written;
+}
+
 /* ------------------------------ loader ------------------------------ */
 
 type Step = { day: number; time: string; order: number; run: () => Promise<void> };
@@ -631,6 +780,7 @@ export async function loadPilotDataset(
     products: dataset.products.length,
     gridTiles: 0,
     storefront: { products: 0, banners: 0, offers: 0, pickup: false },
+    orders: 0,
     pendingPriceReviews: proposalOf.size,
   };
 
@@ -837,6 +987,8 @@ export async function loadPilotDataset(
       dayStart: (offset) => localToUtc(dayOf(offset), '00:00:00'),
       categoryOf: new Map(dataset.products.map((p) => [p.ref, p.category])),
     });
+  if (dataset.orders)
+    out.orders = await loadOrders(kilo, dataset.orders, { productId, baseDay, nowIso });
   const grid = await kilo.recomputeGrid('opening');
   out.gridTiles = grid.payload.tiles.length;
   // Proposals left open are the pending reviews (day 0 has no price entry on purpose).

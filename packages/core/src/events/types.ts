@@ -169,6 +169,8 @@ export interface EventPayloads {
     cancelledLineIndexes?: number[];
     lineDiscounts?: { lineIndex: number; discount: NonNullable<DiscountSpec> }[];
     ticketDiscount?: NonNullable<DiscountSpec>;
+    /** Online order that was being collected (K-PLT-140). Absent on older events. */
+    orderId?: Id;
   };
   // FISCAL (placeholder): an abandoned ticket taken back into a new open ticket. Not a sale.
   'sale.recovered': {

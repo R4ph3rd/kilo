@@ -437,6 +437,8 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     cancelledLineIndexes: optional(arrayOf(nonNegInt)),
     lineDiscounts: optional(arrayOf(obj({ lineIndex: nonNegInt, discount: discountSpec }))),
     ticketDiscount: optional(discountSpec),
+    // `opaqueId` is declared below: called at validation time only.
+    orderId: optional((v) => opaqueId(v)),
   }),
   'sale.recovered': obj({
     abandonedTicketId: str,

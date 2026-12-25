@@ -94,3 +94,51 @@ export function orderToTillDraft(
     skippedLineIndexes: [...order.unavailableLineIndexes],
   };
 }
+
+/** A weighed line of a pickup: charged only once read on the scale (invariant 4). */
+export interface PickupWeighLine {
+  productId: string;
+  label: string;
+  requestedGrams: number;
+  unitPriceMicros: number;
+  priceSnapshotId: string;
+  orderPrice?: OrderPriceRef;
+}
+
+/**
+ * What an open ticket (`TicketDraft.order`) remembers of the order being collected. Device-local,
+ * never part of an event. No personal data.
+ */
+export interface PickupContext {
+  orderId: string;
+  number: string;
+  /** Products of the served lines. */
+  productIds: string[];
+  weigh: PickupWeighLine[];
+  /** Weighed products the cashier left out of this pickup. */
+  skipped: string[];
+}
+
+/** Pickup context of a till draft: every served weighed line, none skipped. */
+export function pickupContext(till: TillDraft): PickupContext {
+  return {
+    orderId: till.orderId,
+    number: till.orderNumber,
+    productIds: till.lines.map((l) => l.productId),
+    weigh: till.lines.flatMap((l) =>
+      l.kind === 'weight'
+        ? [
+            {
+              productId: l.productId,
+              label: l.label,
+              requestedGrams: l.requestedGrams,
+              unitPriceMicros: l.unitPriceMicros,
+              priceSnapshotId: l.priceSnapshotId,
+              ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
+            },
+          ]
+        : [],
+    ),
+    skipped: [],
+  };
+}

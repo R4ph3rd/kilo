@@ -249,7 +249,7 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 | `GET /v1/public/orders/:orderNumber?token=` | status token | `PublicOrder`; 404 |
 | `POST /v1/public/orders/:id/cancel` `{token?}` | owner session or status token | `PublicOrder`; 409 `not_cancellable` (only while placed) |
 | `GET /v1/orders/contacts?ids=` (100 at most) | paired manager or register | `{ contacts }`, never stored on the device |
-| `POST /v1/customers/:id/password-reset` | paired manager | `{ temporaryPassword }` (shown once, M9-5) |
+| `POST /v1/customers/:id/password-reset` | paired manager (see « Password reset role ») | `{ temporaryPassword }` (shown once, M9-5) |
 
 **Customer view (K-PLT-138).** `PublicOrder` (status, cancel and `me/orders` answers) carries `times: { placed, accepted?, ready?, collected?, cancelled? }`, UTC ISO 8601 from the order events (`cancelled` only when the status is `cancelled`; a step whose event has not reached the server is absent), and `guest`, true for an order placed without an account. `placedAt` stays and equals `times.placed`.
 
@@ -267,6 +267,24 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Till.** Orders arrive with the normal pull. `kilo.queries.orders({status})`, `order(id)`, `orderSettings()`, `orderTillDraft(id)`; commands `acceptOrder`, `markLineUnavailable`, `markOrderReady`, `cancelOrder`, `collectOrder(orderId, ticketId)` (role `sell`), `saveOrderSettings` (manager). All work offline. A customer's cancellation that has not reached an offline till wins over its acceptance.
 
+
+### Trial orders, pickup recovery, reset role (K-PLT-140)
+
+FISCAL (additive event field, ingest rule).
+
+**Password reset role.** Kept at `manager`. Every in-product pairing gives the till that role: the guided installer's first code, `pnpm --filter @kilo/server pair` and `POST /admin/pairing-codes` without `role` all default to `manager`. Only a code explicitly asked with `role: register` gives a `register` till, which gets 403. The server validates no staff session or PIN (PINs are local to the till), so there is nothing to widen it with. On the till the button is also shown to a signed-in manager only.
+
+**Sample orders of the trial data.** `loadPilotDataset` reads the `orders` section: it saves `orders.settings`, then writes the sample orders on the register's own chain (`placeTrialOrder`, `cancelTrialOrderByCustomer`: trial store and manager only), with `trial-` order and customer ids. Accept and ready use the normal commands. A slot moves to the first following day whose opening hours contain it. Events are dated at the load instant (`placed_day` and `placed_time` only order them). The `customer` placeholders are never read: these orders have no contact on the till (D1), and the store site cannot show them a status page. An order with a product that has no validated price is left out (only a cut-down dataset has one); a price that differs from the dataset stops the load. `PilotLoadResult.orders` counts the orders written.
+
+**Ingest exception.** A register push may carry `order.placed`, or a cancellation by the customer, only when `isTrialOrderEvent` (`trial-` ids) and the batch or the device's stored chain holds `store.trial = pilot:…`. Everything else server-only, `customer.*` included, is still refused.
+
+**Pickup recovery contract (till).**
+
+- `sale.abandoned.orderId?` comes from `TicketDraft.order.orderId`, else from a line's `orderPrice`. Older events have none and replay unchanged.
+- `TicketDraft.order?: PickupContext` (`@kilo/core`, `pickupContext(tillDraft)`): kept by the draft store with open and held drafts, never in an event.
+- `queries.recoverableAbandonedTicket()` adds `orderId?` and `orderNumber?` (to name the order in the recovery prompt).
+- `recoverAbandonedTicket()` adds `orderId?`, and while the order is still `ready` sets `draft.order` (also in the saved open slot), so the sale screen shows the pickup panel and collects the order as usual. Weighed products left out before the interruption are listed again (skip them again). An order cancelled or collected meanwhile gives no `draft.order`.
+- A pickup ticket with no line yet (only products still to weigh) records nothing, as any empty ticket: collect the order again from « Commandes ».
 
 ### Store site: ordering and accounts (K-PLT-133)
 
