@@ -3,7 +3,7 @@
 - Slug: storefront-ai
 - Date: 2026-12-25
 - Branch: kilo/storefront-ai, cut from kilo/ui-feedback. It needs the U6 image precedence and `imageRemoved` work, and it merges after it.
-- Status: DRAFT
+- Status: APPROVED by the human on 2026-12-25 with the default choice for the 9 decisions; decision 9 is amended by the shadcn request below
 
 ## Goal
 
@@ -49,6 +49,9 @@ The two reference photos the human attached set the house style for generated im
 
 | ID | Module | Owner | Model | Depends on | Acceptance (command or test) |
 | --- | --- | --- | --- | --- | --- |
+| K-PLT-147 | platform (manifests) | build-agent | haiku | none | `pnpm install --frozen-lockfile && pnpm --filter @kilo/design-system typecheck`. Adds `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `class-variance-authority` and `clsx` to `packages/design-system/package.json` dependencies, lockfile updated, licences (MIT) listed in the report |
+| K-DSY-040 | design-system | design-system-agent | sonnet | K-PLT-147 | `pnpm --filter @kilo/design-system test && build-storybook`, then `pnpm --filter @kilo/desktop test` and `pnpm --filter @kilo/store test`. A shadcn/ui base layer in `packages/design-system/src/ui/` (Card, Button, Badge, Sheet, Dialog), ported from shadcn/ui source (MIT, attribution in the folder), Tailwind classes replaced by design-system CSS using tokens only. `ProductCard`, `Button`, `IconButton`, `Badge`, `CartDrawer` and `Dialog` keep their public API and are rebuilt on it. Fixes: the « Nos coups de cœur » card spacing, and the cart icon centred in the header cart button when the cart is empty. INDEX and RULES updated |
+| K-PLT-148 | platform (store) | frontend-builder | sonnet | K-DSY-040 | `pnpm --filter @kilo/store test` plus store e2e. The « Vrac · Local · De saison » `TickerBand` is removed from the store home (and its i18n keys). Screenshots of the home at 390 px and 1280 px wide in the report show the featured cards and the empty cart button |
 | K-PLT-139 | platform (core, db) | backend-builder | sonnet | none | `pnpm --filter @kilo/core test && pnpm --filter @kilo/db test`. Events `product.image_generated` and `offer.image_generated` carry `{targetId, imageId, provider, model, promptHash, sourceHash}`. Event `storefront.ai_settings_set` carries `{enabled, provider, model, dailyCap}` and no key. Precedence: a personal image always beats a generated one; a generated image shows only when there is no personal image, including after « Retirer la photo ». Pure `buildImagePrompt(sheet \| basket)` and `isGeneratedImageStale`. `effectiveImage` returns `{imageId, generated: boolean}`. Old logs replay unchanged |
 | K-DSY-038 | design-system | design-system-agent | sonnet | none | `pnpm --filter @kilo/design-system test && build-storybook`. `ProductImage` gets a `generated` prop (badge plus caption « Image générée par IA, non contractuelle »). `SecretField` (masked, « Clé enregistrée », Remplacer, Retirer; never shows the value). `GuideSteps` (numbered steps). `PromptBlock` (monospace text, « Copier » with feedback). INDEX and RULES updated |
 | K-DSY-039 | design-system | design-system-agent | sonnet | none | `pnpm --filter @kilo/design-system test`. A documented theme override contract: the CSS variables a site may override (brand colours, surface tint, radius scale, heading and body font from an allowlist). Everything else is locked. Fonts are bundled as OFL files (no npm dependency). A story shows three themes |
@@ -63,6 +66,7 @@ The two reference photos the human attached set the house style for generated im
 
 ## Waves
 
+0. **Store fixes and shadcn base layer (human request):** K-PLT-147, then K-DSY-040, then K-PLT-148. K-PLT-139 and K-ANA-012 run alongside.
 1. **Contracts and components:** K-PLT-139, K-DSY-038, K-DSY-039, K-ANA-012 (golden vectors from the brief's contract).
 2. **Implementation, in parallel:** K-PLT-140, K-PLT-142, K-PLT-143.
 3. **Integration:** K-PLT-141 (after K-PLT-140) and K-PLT-144 (after K-PLT-143).
@@ -70,6 +74,17 @@ The two reference photos the human attached set the house style for generated im
 5. `/test`, then the review loop until APPROVE, then the human review packet.
 
 The AI images track (waves 1–3) is usable on its own on the store LAN. The customisation track needs the hosting decision below before it is useful on the public internet.
+
+## Working rules (every brief refers to these)
+
+- Setup in your worktree: `git fetch origin kilo/storefront-ai && git switch -C $(git branch --show-current) origin/kilo/storefront-ai`, then `pnpm install --frozen-lockfile`.
+- Read CLAUDE.md first. UI work: `docs/modules/design-system.md`, `docs/design-system/RULES.md`, `docs/design-system/INDEX.md` first, and the skill rule below. Only indexed components and tokens in app code. A missing component is an escalation, never a local copy.
+- i18n keys are additive, except keys your task explicitly removes.
+- No new dependency beyond decision 9 (escalate). No edit outside the owned paths.
+- Tests: `pnpm --filter <pkg> test`, `pnpm --filter <pkg> typecheck`, `pnpm lint`, prettier on touched files. PostgreSQL tests need `KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test` and `KILO_TEST_ADMIN_DATABASE_URL=postgres://kilo_setup_admin:kilo_setup_admin@localhost:5432/postgres`. Playwright: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `--trace off`, a config copy outside the repo on a free port, `reuseExistingServer: false`. Never `playwright install`.
+- Fiscal and security questions do not block: placeholder, listed in the report.
+- Commit `K-<MOD>-<NNN>: <summary>` with trailers `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_01L4vZEZfT5atLX8PxwSLJCg`. Add files by name, never `git add -A`. Never push. Never write outside your worktree.
+- Report in `docs/harness/templates/agent-report.md` format, with the commit hash.
 
 ## Risks and assumptions
 
@@ -115,7 +130,8 @@ The AI images track (waves 1–3) is usable on its own on the store LAN. The cus
 8. **Fonts.**
    - Default: bundle a short allowlist of open-licence (OFL) font files in the design system, with no external font service and no npm dependency.
 9. **New dependencies.**
-   - None planned: `fetch` for the provider, a hand-written validator instead of ajv. Any exception comes back to you.
+   - `fetch` for the provider, a hand-written validator instead of ajv.
+   - Amended on 2026-12-25 by the human request « réutilise des composants shadcn ui autant que possible »: `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `class-variance-authority` and `clsx` in `packages/design-system` (K-PLT-147). No Tailwind, no `tailwind-merge`. Any other dependency comes back to you.
 
 ## Definition of done
 
@@ -137,6 +153,15 @@ The other skills in that repository are not installed:
 
 Rule for every UI task in this plan (K-DSY-038, K-DSY-039, K-PLT-141, K-PLT-142, K-PLT-143, K-PLT-145):
 - Consult the skill for guidance on style direction, palettes, font pairings, UX checks and the pre-delivery checklist. Use queries such as `python3 -I .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --design-system` or `--domain ux`.
-- The Kilo rules always win. Its hex colours become tokens. Its Google Fonts become bundled OFL files: no CDN, no `@import`. Its stack advice (Tailwind, shadcn) is ignored.
+- The Kilo rules always win. Its hex colours become tokens. Its Google Fonts become bundled OFL files: no CDN, no `@import`. Its Tailwind advice is ignored. shadcn is now used as described in « shadcn/ui base layer » below.
 - K-DSY-039 uses it to propose three theme presets that pass contrast checks: « épicerie vrac », « primeur » and « bio nature ».
 - The reviewer may use its checklist as a second opinion. It never replaces RULES.md.
+
+## shadcn/ui base layer (human request, 2026-12-25)
+
+The human asked: « Réutilise des composants shadcn ui autant que possible (et ajoute le css pour styler avec notre design system par dessus) pour réutiliser leurs logics et comps de base. »
+
+- shadcn/ui is copied source, not a package. Its components are taken from upstream (MIT), with their structure and Radix logic (focus trap, Escape, portals, `asChild`), and live in `packages/design-system/src/ui/`.
+- Styling: Tailwind utility classes are replaced by design-system CSS classes that use tokens only. Tailwind is not added. RULES.md keeps applying: screens still import only indexed components from `@kilo/design-system`, never `src/ui/` directly.
+- This iteration covers the components the storefront uses: Card, Button, Badge, Sheet (cart drawer) and Dialog. Other components (Tabs, Select, Checkbox, SegmentedControl, Progress, Tooltip) move to the same base in a later task, each with its Radix package as a new dependency for the human to approve.
+- `Dialog` is shared with the desktop till: blocking and information modes, focus return and Escape behaviour stay identical, and the desktop tests and e2e stay green.
