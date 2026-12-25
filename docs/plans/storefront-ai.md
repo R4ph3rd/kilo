@@ -178,3 +178,13 @@ backend-builder, sonnet. From the K-ANA-012 report:
 - `productImageInput` and `basketImageInput` send the readable French category label, not the internal slug (`legumineuses_pk`); the vectors stay valid since only callers change;
 - the invisible characters U+00AD and U+2066–U+2069 are kept today in core and in the reference: collapsing them needs core and analytics to change together (a K-ANA follow-up regenerates the vectors). Orchestrator choice: collapse them, in K-PLT-149 plus K-ANA-013.
 - P3, picture slots without an AI label (from K-DSY-038): `CartLine`, `CategoryTile`, `PlateCluster`, `HeroBanner` and `BrandHero` show personal photos only; with no personal photo they show the illustration. Only `ProductImage`, `ProductCard` and `OfferCard` (which carry the label) show generated images. Keeps decision 3 « always labelled » true.
+
+## For the human review packet (collected during the build)
+
+- FISCAL (K-PLT-140): the server writes AI events on its own hash chain (device `kilo-server`, unsigned, AI events only); ingest refuses them from devices. No ticket, closure or archive code changed. To confirm.
+- BLOCKING before real use (K-PLT-140): the Gemini adapter has never called the real API. Model id `gemini-2.5-flash-image` is a provisional default from memory. Someone with a key sets the model and runs one real generation (check JPEG output and the 2 MB limit).
+- `KILO_SECRET_KEY` (key encryption) is an env var only: without it no key can be saved. Option: the installer generates it.
+- P1 nuance: a stale basket image leaves the public API but `/v1/public/images/:id` still serves it to whoever has the id.
+- Migration 0008 is additive (two tables, no data change).
+- The AI key and attempt counts are not in the backup: re-enter the key after a restore.
+- Picked P3 extension: home story blocks show personal photos only.
