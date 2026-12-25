@@ -42,12 +42,22 @@ M9 makes the storefront take real orders: a customer orders in one click without
 | K-PLT-135 | db version | backend-builder | haiku | K-PLT-134 | software version 0.1.0 |
 | K-PLT-136 | core, analytics | backend-builder | sonnet | K-ANA-014 | DST-safe pickup slots |
 | K-PLT-137 | server, deploy | backend-builder | sonnet | K-PLT-132 | change password, retention purge, guest erasure, proxy trust |
+| K-PLT-138 | core, server | backend-builder | sonnet | K-PLT-133 | order step times, guest flag, retention in the public API |
+| K-PLT-139 | store | frontend-builder | sonnet | K-PLT-138, K-DSY-036 | store uses order times, guest flag, retention, no guest e-mail |
+| K-DSY-036 | design system | design-system-agent | sonnet | K-PLT-133 | CheckoutContact `showEmail`, AuthCard overflow |
+| K-DSY-037 | design system | design-system-agent | sonnet | K-POS-039 | OrderDetail locked lines, 24 h TimeField |
+| K-PLT-140 | core, db, server | backend-builder | sonnet | K-POS-039 | trial orders import, abandoned ticket order link |
+| K-POS-040 | desktop | frontend-builder | sonnet | K-PLT-140, K-DSY-037 | TimeField, locked lines, shared pickup context, order-aware recovery |
+| K-PLT-141 | core, db, server | backend-builder | sonnet | review round 1 | F1 db part (order price on label-weight lines), F2, F4, F5 |
+| K-POS-041 | desktop | frontend-builder | sonnet | K-PLT-141 | F1 till part, F7 |
+| K-PLT-142 | release workflow | build-agent | sonnet | review round 1 | F3 |
 
 ## Waves
 
 1. Wave 1 (contracts and components): K-PLT-131, K-DSY-035, K-PLT-134 (independent).
 2. Wave 2 (data and server): K-PLT-132, K-ANA-014.
-3. Wave 3 (screens and follow-ups): K-PLT-133, K-POS-039, K-PLT-137.
+3. Wave 3 (screens and follow-ups): K-PLT-133, K-POS-039, K-PLT-137, then follow-ups K-PLT-138, K-DSY-036, K-PLT-139, K-DSY-037, K-PLT-140, K-POS-040 (small tasks briefed by message from agents' reports; their contracts are in docs/modules/platform.md). K-PLT-136 was briefed by message too.
+4. Review fixes round 1: K-PLT-141, K-PLT-142, then K-POS-041 (brief `briefs/round-1-fixes.md`).
 4. Wave 4: full /test, review loop until APPROVE, merge to the working branch and main, green main CI, release v0.1.0 published with its tag.
 
 ## Decisions (taken by the orchestrator under the human's go-ahead; to confirm later where marked)
@@ -63,6 +73,7 @@ M9 makes the storefront take real orders: a customer orders in one click without
 - D9 Security: rate limits on public POST routes (orders, sign-up, sign-in), body size limits, CSRF protection for cookie sessions, CORS restricted to `KILO_STOREFRONT_ORIGINS`. Provisional values (M9-8).
 - D10 Release: the release workflow gains a `publish` input (default true from M9 on) that creates the tag `v<version>` on the dispatched commit and publishes the GitHub Release (not a draft), using the workflow's own token. Version 0.1.0.
 - D11 (after K-PLT-131) The frozen order price is the price the customer saw, promo included. Unlike M8 D7 (online percentage offers are display only at the till), a till line converted from an order honours that frozen price when it is lower (M9-9). Basket offers (« paniers ») are not orderable in M9: the store explains « Panier à composer en magasin ».
+- D12 (review round 1, F1, provisional, fiscal M9-9) At pickup, a pre-weighed weight or price label scanned for an ordered bulk product counts as the weighing and the line still gets the frozen order unit price when it is lower (option a): the customer always pays the lower price, whatever way the weight is captured. The weight on the label is read, never modified (invariant 4).
 
 ## Risks and assumptions
 
