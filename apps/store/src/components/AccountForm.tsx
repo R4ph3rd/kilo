@@ -8,6 +8,7 @@ import {
   type AuthValues,
 } from '@kilo/design-system';
 import { t } from '../i18n';
+import { useStore } from './context';
 import { authLabels } from '../i18n/labels';
 import {
   apiMessage,
@@ -32,9 +33,10 @@ export function PrivacyLink() {
 }
 
 export function ConsentHint() {
+  const { retentionMonths: months } = useStore();
   return (
     <ProvisionalNotice title={t('provisional.title')} compact>
-      {t('checkout.consentHint')}
+      {months ? t('checkout.consentHintMonths', { months }) : t('checkout.consentHint')}
     </ProvisionalNotice>
   );
 }

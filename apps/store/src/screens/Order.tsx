@@ -18,8 +18,7 @@ import { PageTitle } from '../components/PageTitle';
 import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { summaryLabels } from '../i18n/labels';
-import type { Account } from '../lib/account';
-import { apiMessage, formatSlot, formatTime, orderSummaryLines, orderUrl } from '../lib/checkout';
+import { apiMessage, formatSlot, orderSummaryLines, orderUrl, stepTimes } from '../lib/checkout';
 import { parseHours, splitAddress } from '../lib/footer';
 import { ApiError, loadOrderLinks, saveOrderLink, type OrderApi } from '../lib/orders';
 import { href, navigate } from '../lib/route';
@@ -34,13 +33,11 @@ type Load =
 
 export function OrderPage({
   api,
-  account,
   number,
   token,
   justPlaced,
 }: {
   api: OrderApi | null;
-  account: Account;
   number: string;
   token: string;
   justPlaced: boolean;
@@ -55,22 +52,6 @@ export function OrderPage({
   const [erasing, setErasing] = useState(false);
   const [erased, setErased] = useState(false);
   const [eraseError, setEraseError] = useState<string>();
-  /** True once we know the order belongs to an account (not a guest order). */
-  const [ofAccount, setOfAccount] = useState(false);
-  const orderId = load.state === 'ready' ? load.order.orderId : undefined;
-
-  useEffect(() => {
-    if (!api || !orderId || account.state !== 'signedIn') return;
-    let cancelled = false;
-    api.myOrders().then(
-      (mine) => !cancelled && setOfAccount(mine.some((o) => o.orderId === orderId)),
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [api, orderId, account.state]);
-
   const read = useCallback(async () => {
     if (!api || !statusToken) return setLoad({ state: 'missing' });
     try {
@@ -164,7 +145,6 @@ export function OrderPage({
       await api!.eraseGuestOrder(order.orderNumber, statusToken);
       setErased(true);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'not_guest_order') setOfAccount(true);
       setEraseError(apiMessage(e));
     }
   };
@@ -196,7 +176,7 @@ export function OrderPage({
           data-testid="order-timeline"
           orderNumber={order.orderNumber}
           status={order.status}
-          times={{ placed: formatTime(order.placedAt) }}
+          times={stepTimes(order.times)}
           detail={detail}
         />
         <TextField
@@ -254,7 +234,7 @@ export function OrderPage({
             {eraseError}
           </Banner>
         )}
-        {finished && !erased && !ofAccount && account.state !== 'loading' && (
+        {finished && order.guest && !erased && (
           <Button variant="secondary" block onClick={() => setErasing(true)}>
             {t('guestErase.action')}
           </Button>

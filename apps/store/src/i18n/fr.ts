@@ -188,11 +188,12 @@ export const fr = {
   'checkout.privacyLink': 'Lire la notice sur vos données',
   'checkout.consentHint':
     'Le texte légal et la durée de conservation ne sont pas encore validés par le magasin.',
+  'checkout.consentHintMonths':
+    'Vos informations sont conservées {months} mois. Le texte légal et cette durée ne sont pas encore validés par le magasin.',
   'checkout.errorName': 'Indiquez votre nom (80 caractères au plus).',
   'checkout.errorPhone': 'Indiquez un numéro de téléphone, par exemple 06 00 00 00 00.',
   'checkout.errorConsent': 'Cochez la case pour envoyer la commande.',
   'checkout.errorSlot': 'Choisissez un créneau de retrait.',
-  'checkout.emailUnused': 'E-mail (facultatif, non enregistré)',
   'checkout.empty': 'Aucun article à commander',
   'checkout.emptyText': 'Ajoutez des produits à votre panier pour commander.',
   'checkout.lastOrder': 'Voir ma dernière commande ({number})',
@@ -300,7 +301,9 @@ export const fr = {
   'privacy.why':
     'Ces informations servent à préparer votre commande et à vous contacter à son sujet.',
   'privacy.keep':
-    'Elles sont effacées 24 mois après votre dernière commande. Avec un compte, vous pouvez les supprimer vous-même depuis « Mon compte ». Sans compte, utilisez « Effacer mes coordonnées » sur la page de suivi une fois la commande terminée.',
+    'Elles sont effacées après la durée de conservation fixée par le magasin. Avec un compte, vous pouvez les supprimer vous-même depuis « Mon compte ». Sans compte, utilisez « Effacer mes coordonnées » sur la page de suivi une fois la commande terminée.',
+  'privacy.keepMonths':
+    'Elles sont effacées {months} mois après votre dernière commande. Avec un compte, vous pouvez les supprimer vous-même depuis « Mon compte ». Sans compte, utilisez « Effacer mes coordonnées » sur la page de suivi une fois la commande terminée.',
   'privacy.back': 'Retour à la boutique',
 
   'checkout.payNote': 'Paiement au retrait en magasin',

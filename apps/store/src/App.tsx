@@ -256,6 +256,7 @@ function Shop({
         setNotice(true);
       },
       orderingOpen: ordering?.enabled === true,
+      retentionMonths: ordering?.retentionMonths,
     }),
     [storefront, config, categoryMap, cart, ordering],
   );
@@ -311,7 +312,6 @@ function Shop({
         <OrderPage
           key={`n:${route.number}`}
           api={api}
-          account={account}
           number={route.number}
           token={route.token}
           justPlaced={justPlaced === route.number}

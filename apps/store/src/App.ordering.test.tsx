@@ -41,8 +41,11 @@ const appFetch = (async (input: string, init?: RequestInit) => {
   });
 }) as unknown as typeof fetch;
 
-async function boot(opts: { orders?: boolean } = {}) {
-  app = buildApp({ storeDir: null });
+async function boot(opts: { orders?: boolean; retentionMonths?: number } = {}) {
+  app = buildApp({
+    storeDir: null,
+    ...(opts.retentionMonths ? { retentionMonths: opts.retentionMonths } : {}),
+  });
   await seedStore(new InProcessTransport(app, TOKEN), opts);
 }
 
@@ -103,6 +106,7 @@ describe('store ordering', () => {
     expect(screen.getByText('Cochez la case pour envoyer la commande.')).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
 
+    expect(screen.queryByLabelText(/E-mail/)).not.toBeInTheDocument();
     await pickSlot(user);
     await user.type(screen.getByLabelText('Nom'), NAME);
     await user.type(screen.getByLabelText('Téléphone'), PHONE);
@@ -129,6 +133,11 @@ describe('store ordering', () => {
     );
     expect(await screen.findByText('Vous avez annulé cette commande.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Annuler la commande' })).not.toBeInTheDocument();
+
+    // Both steps of the cancelled order carry their time.
+    const steps = within(screen.getByTestId('order-timeline')).getAllByRole('listitem');
+    expect(steps).toHaveLength(2);
+    for (const step of steps) expect(step).toHaveTextContent(/\d{2}:\d{2}/);
 
     // The finished guest order: the contact can be erased, after a confirmation.
     await user.click(screen.getByRole('button', { name: 'Effacer mes coordonnées' }));
@@ -196,6 +205,16 @@ describe('store ordering', () => {
     await user.click(screen.getByRole('button', { name: 'Commander' }));
     const number = (await screen.findByTestId('order-timeline')).textContent!.match(/K-\d{4}/)![0];
 
+    // A finished account order offers no guest erasure.
+    await user.click(screen.getByRole('button', { name: 'Annuler la commande' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }),
+    );
+    expect(await screen.findByText('Vous avez annulé cette commande.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Effacer mes coordonnées' }),
+    ).not.toBeInTheDocument();
+
     await user.click(screen.getAllByRole('button', { name: 'Mon compte' })[0]!);
     const list = await screen.findByTestId('account-orders');
     expect(list).toHaveTextContent(number);
@@ -239,6 +258,16 @@ describe('store ordering', () => {
     expect(await screen.findByTestId('auth-card')).toBeInTheDocument();
     expect(window.localStorage.getItem(ORDER_LINKS_KEY)).toBeNull();
     expect(stored()).not.toContain(EMAIL);
+  });
+
+  it('states the retention period of the server in the privacy text', async () => {
+    await boot({ retentionMonths: 36 });
+    go('#/confidentialite');
+    render(<App fetchImpl={appFetch} />);
+    expect(
+      await screen.findByText(/effacées 36 mois après votre dernière commande/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/24 mois/)).not.toBeInTheDocument();
   });
 
   it('explains an order refused by the server in French', async () => {
