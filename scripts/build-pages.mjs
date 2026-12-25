@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// Builds the GitHub Pages test site into dist/pages (K-PLT-137):
+//   /            apps/desktop web build, simulator mode, no server
+//   /storybook/  design-system Storybook
+//   /store/      storefront in demo mode (built-in catalogue, no server)
+// The sub-path is PAGES_BASE (default /kilo/). Only this build uses it: the default `vite build`
+// keeps base '/' for Tauri and Capacitor. Usage: node scripts/build-pages.mjs
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** `kilo`, `/kilo` and `/kilo/` all give `/kilo/`. */
+export function normalizeBase(raw) {
+  const inner = raw.replace(/^\/+|\/+$/g, '');
+  return inner ? `/${inner}/` : '/';
+}
+
+/** Adds the boot script as a classic script in <head>: it runs before the deferred module bundle. */
+export function injectBoot(html, base) {
+  if (!html.includes('</title>')) throw new Error('index.html has no </title> to inject after');
+  return html.replace('</title>', `</title>\n    <script src="${base}pages-boot.js"></script>`);
+}
+
+function main() {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const out = resolve(root, 'dist/pages');
+  const base = normalizeBase(process.env.PAGES_BASE ?? '/kilo/');
+
+  const run = (cmd, args, env = {}) => {
+    const res = spawnSync(cmd, args, {
+      cwd: root,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+      env: { ...process.env, ...env },
+    });
+    if (res.status !== 0) process.exit(res.status ?? 1);
+  };
+  const vite = (pkg, args, env) =>
+    run('pnpm', ['--filter', pkg, 'exec', 'vite', 'build', ...args], env);
+
+  rmSync(out, { recursive: true, force: true });
+
+  vite('@kilo/desktop', ['--base', base, '--outDir', out], { VITE_KILO_SIM: '1' });
+  copyFileSync(resolve(root, 'scripts/pages/pages-boot.js'), resolve(out, 'pages-boot.js'));
+  const index = resolve(out, 'index.html');
+  writeFileSync(index, injectBoot(readFileSync(index, 'utf8'), base));
+
+  run('node', ['scripts/build-storybook.mjs', resolve(out, 'storybook')], {
+    STORYBOOK_BASE: `${base}storybook/`,
+  });
+
+  // The store already builds with a relative base. Demo mode is set on the output only.
+  const store = resolve(out, 'store');
+  vite('@kilo/store', ['--outDir', store]);
+  writeFileSync(resolve(store, 'config.json'), '{ "apiBaseUrl": "", "demo": true }\n');
+
+  // Without it, GitHub Pages runs Jekyll, which drops files starting with an underscore.
+  writeFileSync(resolve(out, '.nojekyll'), '');
+  console.log(`Pages site built in ${out} with base ${base}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

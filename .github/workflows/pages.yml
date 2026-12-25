@@ -1,0 +1,47 @@
+# Temporary test deployment to GitHub Pages (K-PLT-137), not a release. See docs/harness/CI.md.
+name: Pages
+
+on:
+  push:
+    branches: [kilo/ui-feedback, claude/eager-keller-1pi265, main]
+  workflow_dispatch:
+
+# One site for every branch: the latest run wins.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The push below passes its own credential.
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the site
+        env:
+          PAGES_BASE: /${{ github.event.repository.name }}/
+        run: node scripts/build-pages.mjs
+      # A fresh repository with one commit, force-pushed: gh-pages keeps no history.
+      - name: Publish to the gh-pages branch
+        working-directory: dist/pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git init --quiet --initial-branch=gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          git commit --quiet -m "Pages test build from ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
