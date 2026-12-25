@@ -21,6 +21,12 @@ export const productCardLabels: ProductCardLabels = {
   quantity: t('product.quantity'),
 };
 
+/** Label of an AI-generated picture, for `ProductCard` and `OfferCard` (rule R-C6). */
+export const aiImageLabels = {
+  imageBadgeLabel: t('image.aiBadge'),
+  imageCaption: t('image.aiCaption'),
+};
+
 export const cartLineLabels: CartLineLabels = {
   remove: t('cart.remove'),
   weight: t('product.weight'),

@@ -47,6 +47,8 @@ export const fr = {
   'count.products.one': '{count} produit',
   'count.products.other': '{count} produits',
 
+  'image.aiBadge': 'Image IA',
+  'image.aiCaption': 'Image générée par IA, non contractuelle',
   'product.add': 'Ajouter',
   'product.addToCart': 'Ajouter au panier',
   'product.added': 'Ajouté au panier',

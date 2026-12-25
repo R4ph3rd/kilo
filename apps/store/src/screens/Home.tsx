@@ -19,6 +19,7 @@ import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { heroLabels } from '../i18n/labels';
+import { personalImageId } from '../lib/images';
 import { href } from '../lib/route';
 
 const TONES = ['blush', 'leaf', 'amber', 'lilac'] as const;
@@ -76,8 +77,9 @@ export function Home() {
   }, [storefront.store.name]);
 
   // Photo first: featured products lead, any other product with a photo fills the cluster.
-  const withPhoto = products.filter((p) => p.imageId);
-  const plateProducts = [...featured.filter((p) => p.imageId), ...withPhoto]
+  // Personal photos only (decision P3): these slots cannot carry the AI label.
+  const withPhoto = products.filter(personalImageId);
+  const plateProducts = [...featured.filter(personalImageId), ...withPhoto]
     .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
     .slice(0, 3);
   const plates = plateProducts.map((p) => ({
@@ -86,13 +88,14 @@ export function Home() {
     category: categoryOf(p.categoryId),
   }));
   const bulk = products.filter((p) => p.unit === 'kg');
-  const bulkPhoto = bulk.find((p) => p.imageId) ?? withPhoto[0];
+  const bulkPhoto = bulk.find(personalImageId) ?? withPhoto[0];
   const otherPhoto =
     withPhoto.find((p) => p.id !== bulkPhoto?.id && p.unit !== 'kg') ?? withPhoto[1];
-  const photoOfCategory = (id: string) => products.find((p) => p.categoryId === id && p.imageId);
+  const photoOfCategory = (id: string) =>
+    products.find((p) => p.categoryId === id && personalImageId(p));
   const story = (p: (typeof products)[number] | undefined, alt: string) => (
     <ProductImage
-      src={imageSrc(p?.imageId)}
+      src={imageSrc(personalImageId(p))}
       alt={alt}
       category={p ? categoryOf(p.categoryId) : 'autre'}
       fill

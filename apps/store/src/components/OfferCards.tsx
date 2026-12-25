@@ -1,6 +1,7 @@
 import type { StorefrontOfferView } from '@kilo/core';
 import { OfferCard } from '@kilo/design-system';
 import { t } from '../i18n';
+import { aiImageLabels } from '../i18n/labels';
 import { href, navigate } from '../lib/route';
 import { useStore } from './context';
 import { basketItemLabels, percentBadge, productNames, validity } from './offers';
@@ -14,6 +15,8 @@ export function StoreOfferCard({ offer }: { offer: StorefrontOfferView }) {
     description: offer.description || undefined,
     validity: validity(offer),
     imageSrc: imageSrc(offer.imageId),
+    imageGenerated: offer.imageGenerated,
+    ...aiImageLabels,
     href: href.offer(offer.id),
     onCta: () => navigate(href.offer(offer.id)),
   };
