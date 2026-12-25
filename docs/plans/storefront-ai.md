@@ -170,3 +170,10 @@ The human asked: « Réutilise des composants shadcn ui autant que possible (et 
 
 - P1, stale basket image (from K-PLT-139): a generated basket image whose contents changed is hidden from the public site until regenerated; the store shows its illustration meanwhile. Reason: images must stay truthful. Alternative: keep showing it with the AI caption until regenerated.
 - P2, server-only AI events (from K-PLT-139): devices cannot push `*.image_generated` or `storefront.ai_settings_set`; the server writes them.
+
+## Follow-up K-PLT-149 (after K-PLT-140 merges)
+
+backend-builder, sonnet. From the K-ANA-012 report:
+- add `packages/core/src/storefront/image-prompt.vectors.test.ts` reading `analytics/fixtures/image_prompts.json` (exact test text in the K-ANA-012 report, copied into the brief);
+- `productImageInput` and `basketImageInput` send the readable French category label, not the internal slug (`legumineuses_pk`); the vectors stay valid since only callers change;
+- the invisible characters U+00AD and U+2066–U+2069 are kept today in core and in the reference: collapsing them needs core and analytics to change together (a K-ANA follow-up regenerates the vectors). Orchestrator choice: collapse them, in K-PLT-149 plus K-ANA-013.
