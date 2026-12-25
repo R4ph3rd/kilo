@@ -8,7 +8,6 @@ import {
   type GeneratedImage,
   type KiloEvent,
 } from '@kilo/core';
-import { KiloError } from './errors.js';
 import { KiloState } from './state.js';
 import { storefrontSourceOf } from './storefront-queries.js';
 import { catalogueEvents, makePos } from './test-util.js';
@@ -17,8 +16,8 @@ const NOW = '2026-03-10T12:00:00.000Z';
 const PAST = '2026-03-01T00:00:00.000Z';
 const FUTURE = '2026-03-31T00:00:00.000Z';
 
-async function setup(role: 'manager' | 'cashier' | 'receiver' = 'manager') {
-  const p = makePos({ role, start: NOW });
+async function setup() {
+  const p = makePos({ role: 'manager', start: NOW });
   await p.store.appendMany(
     catalogueEvents({
       products: [
@@ -51,51 +50,33 @@ const hashOf = async (p: Pos, id: string) => {
   const src = storefrontSourceFrom(await p.store.all());
   return imageSourceHash((productImageInput(src, id) ?? basketImageInput(src, id))!);
 };
-const code = async (p: Promise<unknown>) =>
-  p.then(
-    () => null,
-    (e: unknown) => (e instanceof KiloError ? e.code : 'other'),
-  );
+/** AI events are written by the server only (decision P2): tests append them as pulled events. */
+const generated = (p: Pos, target: 'product' | 'offer', payload: GeneratedImage) =>
+  p.store.appendMany([{ type: `${target}.image_generated`, actor: 'server', payload }]);
+const saveSettings = (p: Pos) =>
+  p.store.appendMany([{ type: 'storefront.ai_settings_set', actor: 'server', payload: settings }]);
 const settings = { enabled: true, provider: 'gemini', model: 'image-model', dailyCap: 50 };
 
 describe('AI image events (K-PLT-139)', () => {
-  it('are manager only', async () => {
-    for (const role of ['cashier', 'receiver'] as const) {
-      const { kilo } = await setup(role);
-      expect(await code(kilo.saveAiImageSettings(settings))).toBe('forbidden');
-      expect(await code(kilo.recordGeneratedImage('product', record('tom', 'a'.repeat(64))))).toBe(
-        'forbidden',
-      );
-    }
+  it('has no local command: only the server writes them', async () => {
+    const { kilo } = await setup();
+    expect(kilo).not.toHaveProperty('saveAiImageSettings');
+    expect(kilo).not.toHaveProperty('recordGeneratedImage');
   });
 
-  it('saves settings without any key, chained and skipping an identical write', async () => {
+  it('projects the settings pulled from the server', async () => {
     const p = await setup();
     expect(await p.kilo.queries.storefrontAiSettings()).toBeNull();
-    await p.kilo.saveAiImageSettings({ ...settings, apiKey: 'secret' } as never);
-    const n = (await p.store.all()).length;
-    await p.kilo.saveAiImageSettings(settings);
-    const events = await p.store.all();
-    expect(events.length).toBe(n);
-    const last = events.at(-1)!;
-    expect(last.type).toBe('storefront.ai_settings_set');
-    expect(last.payload).toEqual(settings);
+    await saveSettings(p);
+    const last = (await p.store.all()).at(-1)!;
     expect(validateEventShape(last)).toBeUndefined();
-    expect(last.prevHash).toBe(events.at(-2)!.hash);
-    expect(JSON.stringify(events)).not.toContain('secret');
     expect(await p.kilo.queries.storefrontAiSettings()).toEqual(settings);
-    expect(await code(p.kilo.saveAiImageSettings({ ...settings, dailyCap: -1 }))).toBe(
-      'invalid_input',
-    );
   });
 
-  it('records a product image; a personal photo wins and saving settings keeps it generated', async () => {
+  it('shows a product image; a personal photo wins and removing it brings it back', async () => {
     const p = await setup();
     await p.kilo.saveProductOnline({ productId: 'tom', published: true });
-    await p.kilo.recordGeneratedImage('product', record('tom', await hashOf(p, 'tom')));
-    const n = (await p.store.all()).length;
-    await p.kilo.recordGeneratedImage('product', record('tom', await hashOf(p, 'tom')));
-    expect((await p.store.all()).length).toBe(n);
+    await generated(p, 'product', record('tom', await hashOf(p, 'tom')));
 
     let row = (await p.kilo.queries.storefrontProducts())[0]!;
     expect(row.image).toEqual({ imageId: 'ai-1', generated: true });
@@ -107,7 +88,7 @@ describe('AI image events (K-PLT-139)', () => {
     });
 
     await p.kilo.setProductPhoto({ productId: 'tom', imageId: 'mine' });
-    await p.kilo.recordGeneratedImage('product', record('tom', await hashOf(p, 'tom'), 'ai-2'));
+    await generated(p, 'product', record('tom', await hashOf(p, 'tom'), 'ai-2'));
     row = (await p.kilo.queries.storefrontProducts())[0]!;
     expect(row.image).toEqual({ imageId: 'mine', generated: false });
     expect(row.generated?.imageId).toBe('ai-2');
@@ -131,8 +112,8 @@ describe('AI image events (K-PLT-139)', () => {
       validFrom: PAST,
       validTo: FUTURE,
     });
-    await p.kilo.recordGeneratedImage('product', record('tom', await hashOf(p, 'tom')));
-    await p.kilo.recordGeneratedImage('offer', record(offer.id, await hashOf(p, offer.id), 'ai-b'));
+    await generated(p, 'product', record('tom', await hashOf(p, 'tom')));
+    await generated(p, 'offer', record(offer.id, await hashOf(p, offer.id), 'ai-b'));
     expect(await p.kilo.queries.storefrontOfferImage(offer.id)).toEqual({
       imageId: 'ai-b',
       generated: true,
@@ -162,16 +143,13 @@ describe('AI image events (K-PLT-139)', () => {
       productIds: ['tom'],
       offerIds: [offer.id],
     });
-    expect(await code(p.kilo.recordGeneratedImage('offer', record('nope', 'a'.repeat(64))))).toBe(
-      'not_found',
-    );
   });
 
   it('replays to the same projection duplicated and reordered, on a log with older events', async () => {
     const p = await setup();
     await p.kilo.saveProductOnline({ productId: 'tom', published: true });
-    await p.kilo.saveAiImageSettings(settings);
-    await p.kilo.recordGeneratedImage('product', record('tom', await hashOf(p, 'tom')));
+    await saveSettings(p);
+    await generated(p, 'product', record('tom', await hashOf(p, 'tom')));
     const events = await p.store.all();
     const replay = (list: KiloEvent[]) => {
       const state = new KiloState();

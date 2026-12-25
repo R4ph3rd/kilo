@@ -1,5 +1,6 @@
 import { isLanHost } from '@kilo/core';
 import pg from 'pg';
+import { aiOptionsFromEnv } from './ai/env.js';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import {
@@ -27,6 +28,9 @@ const launcher = isLauncherMode(process.argv.slice(2), process.env);
 const reporter = new LauncherReporter();
 
 try {
+  // K-PLT-149: refuse the fake image provider in production before anything else starts.
+  const ai = aiOptionsFromEnv(process.env);
+  if (ai) console.warn('WARNING: KILO_AI_FAKE_PROVIDER=1, AI images are fake (tests only).');
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
@@ -97,6 +101,7 @@ try {
     setup,
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
+    ...(ai ? { ai } : {}),
   });
   await app.listen({ port, host: '0.0.0.0' });
   if (launcher) {

@@ -78,6 +78,11 @@ Public, read-only routes for the click and collect store: `GET /v1/public/storef
 (AES-256-GCM). Without it no key can be saved. Changing it makes the saved key unreadable: enter it
 again. The key is not in the backup, so enter it again after a restore too.
 
+`KILO_AI_FAKE_PROVIDER=1` (end to end tests only) replaces Gemini with a fake provider that makes
+no network call. Its id is `fake`: save the settings with `provider: "fake"`. A key (any value)
+and `KILO_SECRET_KEY` are still needed. The server refuses to start with it when
+`NODE_ENV=production`.
+
 Manager device token only, under `/v1/stores/:storeId/ai-images`:
 
 | Route | Body | Answer |

@@ -2,6 +2,7 @@
 // gives the same string and the same hashes. K-ANA-012 builds golden vectors from this file.
 import { canonicalJson, sha256Hex } from '../events/hash.js';
 import type { ProductKind, SaleUnit } from '../types/entities.js';
+import { categoryLabel } from './category-label.js';
 import { effectiveImage, effectiveOfferImage } from './source.js';
 import type { StorefrontSource } from './types.js';
 
@@ -39,10 +40,13 @@ const SEPARATORS =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u0020"\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u2064\u3000\ud800-\udfff\ufeff]+/gu;
 
-/** NFC, separator runs to one space, trimmed, at most `max` code points. */
+// Soft hyphen and bidi isolates sit inside words: they are deleted, not turned into a space.
+const DELETED = /[\u00ad\u2066-\u2069]/gu;
+
+/** NFC, deletions, separator runs to one space, trimmed, at most `max` code points. */
 function text(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
-  const flat = v.normalize('NFC').replace(SEPARATORS, ' ').trim();
+  const flat = v.normalize('NFC').replace(DELETED, '').replace(SEPARATORS, ' ').trim();
   return Array.from(flat).slice(0, max).join('').trim();
 }
 
@@ -175,7 +179,8 @@ export async function isGeneratedImageStale(
 
 /**
  * The prompt input of a product, from the storefront projection. Every caller (server, till) must
- * use this so their hashes agree. The origin is the sheet's default origin, not a lot's.
+ * use this so their hashes agree. The origin is the sheet's default origin, not a lot's. The
+ * category is its readable French label (`categoryLabel`), never the internal slug.
  * Undefined when the product is unknown.
  */
 export function productImageInput(
@@ -188,7 +193,7 @@ export function productImageInput(
     type: 'product',
     name: p.name,
     kind: p.kind,
-    ...(p.category ? { category: p.category } : {}),
+    ...(p.category ? { category: categoryLabel(p.category) } : {}),
     ...(p.origin ? { origin: p.origin } : {}),
   };
 }
