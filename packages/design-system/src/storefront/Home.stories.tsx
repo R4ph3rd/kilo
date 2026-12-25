@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { THEME_PRESETS, type ThemePresetId } from '../theme/presets';
+import { themeCss } from '../theme/theme';
 import type { Meta, StoryObj } from '@storybook/react';
 import pommes from './photos/pommes.jpg';
 import poires from './photos/poires.jpg';
@@ -12,7 +14,6 @@ import { PlateCluster } from '../components/PlateCluster/PlateCluster';
 import { ProductImage } from '../components/ProductImage/ProductImage';
 import { SectionIntro } from '../components/SectionIntro/SectionIntro';
 import { StoryBlock } from '../components/StoryBlock/StoryBlock';
-import { TickerBand } from '../components/TickerBand/TickerBand';
 import { CartDrawer } from '../components/CartDrawer/CartDrawer';
 import { CartLine } from '../components/CartLine/CartLine';
 import { CartSummary } from '../components/CartSummary/CartSummary';
@@ -222,7 +223,6 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
           />
         }
       />
-      <TickerBand items={['Vrac', 'Local', 'De saison']} />
       <Container gap={12}>
         <section aria-labelledby="home-offers">
           <h2 className="heading" id="home-offers">
@@ -441,3 +441,24 @@ export const DesktopCartOpen: Story = {
   args: { cartOpen: true },
   parameters: { viewport: { defaultViewport: 'kiloDesktop' } },
 };
+
+/** K-DSY-039: the storefront home under each theme preset (colours apply to the light theme). */
+function ThemedHome({ preset }: { preset: ThemePresetId }) {
+  return (
+    <>
+      <style>{themeCss(THEME_PRESETS[preset].theme)}</style>
+      <Home />
+    </>
+  );
+}
+
+const themed = (preset: ThemePresetId): StoryObj => ({
+  name: `Thème ${THEME_PRESETS[preset].label}`,
+  render: () => <ThemedHome preset={preset} />,
+  // Kept out of the docs page: each theme styles the whole document.
+  tags: ['!autodocs'],
+});
+
+export const ThemeEpicerieVrac = themed('epicerie-vrac');
+export const ThemePrimeur = themed('primeur');
+export const ThemeBioNature = themed('bio-nature');
