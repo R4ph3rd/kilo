@@ -238,3 +238,20 @@ Regenerate (images, manifest, contact sheet, `photo` field of both pilot dataset
 Options: `--keys a,b` re-renders some keys, `--no-datasets` skips rewriting the pilot files. The contact sheet goes to `out/k-ana-012/contact-sheet.png` (git-ignored, checkerboard and light green tint). Code: `src/kilo_analytics/photos/` (`catalog.py` keys, labels, keyword table, produce categories; `shapes.js` drawings; `render.mjs` Chromium driver that centres and exports). Rendering is deterministic on the same Chromium build; the sha256 may differ on another build.
 
 A `storefront.products[].photo` exists only when the product is in a fresh produce category (fruits, agrumes, fruits_exotiques, legumes, salades_herbes, champignons) and its name matches the keyword table; every other product has no `photo` field. Coverage: bulk 0 products with an image (0 produce products), greengrocer 96 of 96 produce products with a key (53 distinct keys), 0 produce products without key, 0 non-produce products with a photo. Mandarines use the clementine image, Nectarines the peach, Coriandre has its own image, Laitue and Salade batavia the salad. Tests: `tests/test_photos.py`.
+
+## Commandes (K-ANA-014)
+
+Synthetic data. Reference: `src/kilo_analytics/orders.py` (slot listing, request validation, estimated total; `docs/modules/platform.md`, "Orders (M9)"). Regenerate:
+
+```
+uv run python -m kilo_analytics.order_vectors   # fixtures/golden/orders.json (67 cases, seed 20261225)
+uv run python -m kilo_analytics.pilot           # orders block of fixtures/pilot_{bulk,greengrocer}.json
+```
+
+- Vectors: `{cases: [{name, storefront, request, now, expected}]}`; `name` starts with the case id and states the rationale. 55 hand-designed cases, 12 seeded random carts. Read by `packages/core/src/orders/vectors.test.ts`.
+- Estimate: each line is `quantity * price / 1000` (grams and price per kg, or milli-units and price per piece), rounded half up to the cent, then summed. The price is the promo price when there is one. No rounding to the store step: these are till line amounts, not shelf prices.
+- Slots are real instants, sorted, without duplicates, listed even when ordering is off. For a wall time that does not exist or happens twice, the offset before the change applies (`zoneinfo` fold=0). The TypeScript differs for opening hours between 02:00 and 03:00 on the two change days (duplicate slot in March, the other occurrence in October); the vectors contain no such hours.
+- Needs the system tz database (`zoneinfo`); no `tzdata` package is declared.
+
+Trial datasets: top-level `orders` = `{synthetic, settings: {key: "orders.settings", value}, samples}`. Ordering is enabled for the greengrocer, off for the bulk store; hours copy `store.opening_hours`. 3 bulk and 5 greengrocer sample orders. `placed_day` and `slot_day` are offsets from the load day, times are Europe/Paris. Open days assume day 0 is a Monday: a loader running on another weekday must move a slot that falls on a closed day. `customer` holds placeholders only and belongs in the server personal data store, never in an event (D1). Sample orders use products outside percentage offers, so the frozen price is the list price in force at load time.
+
