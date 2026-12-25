@@ -265,3 +265,13 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Till.** Orders arrive with the normal pull. `kilo.queries.orders({status})`, `order(id)`, `orderSettings()`, `orderTillDraft(id)`; commands `acceptOrder`, `markLineUnavailable`, `markOrderReady`, `cancelOrder`, `collectOrder(orderId, ticketId)` (role `sell`), `saveOrderSettings` (manager). All work offline. A customer's cancellation that has not reached an offline till wins over its acceptance.
 
+
+### Store site: ordering and accounts (K-PLT-133)
+
+Code: `apps/store/src/` (`lib/orders.ts` API client, `lib/checkout.ts` rules, `screens/{Checkout,Order,Account,Privacy}.tsx`).
+
+- **When.** The store asks `GET /v1/public/ordering` with the storefront. `enabled` opens « Commander » (`#/commande`) and the « Commandez en ligne » wording; otherwise, and in demo mode, the M8 wording and the « Bientôt » notice stay. Accounts (`#/compte`) work whenever the server answers that route, ordering on or off, so that customers can still erase their data.
+- **Routes.** `#/commande`, `#/commande/<number>?token=…` (status, cancel, guest erasure once collected or cancelled; polled every 30 s while open), `#/compte` (profile, orders, password change, erasure), `#/confidentialite` (placeholder notice, M9-6).
+- **Device storage.** Cart; order links `{number, token}` (`kilo.store.orders.v1`, localStorage); the bearer token when the store is on another origin (`kilo.store.session`, sessionStorage). Never a name, phone, e-mail or password.
+- **Baskets** are not orderable (D11): shown with « Panier à composer en magasin » and left out of the request.
+- **Retry.** One `Idempotency-Key` per order content, kept in memory until the content changes.
