@@ -9,6 +9,7 @@ import {
   buildStorefront,
   emptyStorefrontSource,
   reduceStorefrontSource,
+  staleGeneratedTargets,
   type StorefrontSource,
 } from '@kilo/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -39,6 +40,8 @@ interface StoreProjection {
   cursor: number;
   checkedAt: number;
   dirty: boolean;
+  /** Baskets whose generated image no longer matches their contents, as of `cursor`. */
+  staleOfferIds: string[];
   tail: Promise<unknown>;
   /** Last built body with `generatedAt` blanked, to keep the ETag stable while content is. */
   fingerprint?: string;
@@ -76,6 +79,7 @@ export class StorefrontProjections {
         cursor: 0,
         checkedAt: -Infinity,
         dirty: true,
+        staleOfferIds: [],
         tail: Promise.resolve(),
       };
       this.stores.set(storeId, p);
@@ -99,8 +103,10 @@ export class StorefrontProjections {
       p.source = emptyStorefrontSource();
       p.cursor = 0;
       p.origin = origin;
+      p.staleOfferIds = [];
       delete p.fingerprint;
     }
+    const folded = p.cursor;
     while (p.cursor < head) {
       const { items, more } = await this.repo.page(storeId, p.cursor, PAGE);
       for (const it of items) {
@@ -109,6 +115,13 @@ export class StorefrontProjections {
       }
       if (!more || items.length === 0) break;
     }
+    if (p.cursor !== folded) {
+      // If staleness cannot be computed, hide every generated basket image rather than fail.
+      p.staleOfferIds = await staleGeneratedTargets(p.source).then(
+        (stale) => stale.offerIds,
+        () => Object.keys(p.source.generatedOfferImages ?? {}),
+      );
+    }
     p.dirty = false;
     p.checkedAt = t;
   }
@@ -116,7 +129,7 @@ export class StorefrontProjections {
   /** Storefront at `now` as JSON with a strong ETag; content-identical builds share both. */
   async render(storeId: string, nowIso: string): Promise<{ body: string; etag: string }> {
     return this.with(storeId, (p) => {
-      const sf = buildStorefront(p.source, nowIso);
+      const sf = buildStorefront(publicSource(p), nowIso);
       const fingerprint = JSON.stringify({ ...sf, generatedAt: '' });
       if (p.fingerprint !== fingerprint || !p.body || !p.etag) {
         // generatedAt is the instant this exact content was first produced, so an unchanged
@@ -128,6 +141,18 @@ export class StorefrontProjections {
       return { body: p.body, etag: p.etag };
     });
   }
+}
+
+/**
+ * Décision provisoire (P1): a basket whose contents changed since its image was generated shows
+ * no generated image until it is regenerated (the store falls back to its illustration). Only the
+ * public view is filtered: the event log and the source keep the image.
+ */
+function publicSource(p: StoreProjection): StorefrontSource {
+  if (p.staleOfferIds.length === 0) return p.source;
+  const generated = { ...p.source.generatedOfferImages };
+  for (const id of p.staleOfferIds) delete generated[id];
+  return { ...p.source, generatedOfferImages: generated };
 }
 
 /* ------------------------------ helpers ------------------------------ */

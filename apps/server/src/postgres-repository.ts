@@ -390,6 +390,58 @@ export class PostgresRepository implements ServerEventRepository {
     };
   }
 
+  async getAiKey(storeId: string): Promise<string | undefined> {
+    const { rows } = await this.pool.query<{ sealed: string | null }>(
+      'SELECT sealed FROM ai_api_keys WHERE store_id = $1',
+      [storeId],
+    );
+    return rows[0]?.sealed ?? undefined;
+  }
+
+  async saveAiKey(storeId: string, sealed: string | null, at: number, by: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO ai_api_keys (store_id, sealed, updated_at, updated_by)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (store_id) DO UPDATE
+         SET sealed = EXCLUDED.sealed, updated_at = EXCLUDED.updated_at,
+             updated_by = EXCLUDED.updated_by`,
+      [storeId, sealed, at, by],
+    );
+  }
+
+  async reserveAiAttempt(storeId: string, day: string, cap: number, at: number): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        lockKey('ai', storeId),
+      ]);
+      const res = await client.query(
+        `INSERT INTO ai_image_attempts (store_id, paris_day, n, at)
+         SELECT $1, $2, COALESCE(MAX(n), 0) + 1, $4
+         FROM ai_image_attempts WHERE store_id = $1 AND paris_day = $2
+         HAVING COALESCE(MAX(n), 0) < $3`,
+        [storeId, day, cap, at],
+      );
+      await client.query('COMMIT');
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async countAiAttempts(storeId: string, day: string): Promise<number> {
+    const { rows } = await this.pool.query<{ n: number }>(
+      `SELECT COALESCE(MAX(n), 0) AS n FROM ai_image_attempts
+       WHERE store_id = $1 AND paris_day = $2`,
+      [storeId, day],
+    );
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async monthClosures(storeId: string): Promise<KiloEvent[]> {
     const { rows } = await this.pool.query<{ event: KiloEvent }>(
       `SELECT event FROM events WHERE store_id = $1 AND event->>'type' = 'month.closed'

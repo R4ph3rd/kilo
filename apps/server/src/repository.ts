@@ -102,7 +102,22 @@ export interface ImageStore {
   findImage(id: string): Promise<ImageRecord | undefined>;
 }
 
-export interface ServerEventRepository extends DeviceRegistry, ArchiveStore, ImageStore {
+/**
+ * AI image generation state (K-PLT-140): the sealed provider key (configuration, replaceable) and
+ * the generations counted against the daily cap (insert-only). Neither is in the backup.
+ */
+export interface AiImageStore {
+  /** The sealed key of the store, or undefined when none is saved. */
+  getAiKey(storeId: string): Promise<string | undefined>;
+  /** `null` removes the key. */
+  saveAiKey(storeId: string, sealed: string | null, at: number, by: string): Promise<void>;
+  /** Atomically counts one generation for that day. False, and nothing counted, when `cap` is reached. */
+  reserveAiAttempt(storeId: string, day: string, cap: number, at: number): Promise<boolean>;
+  countAiAttempts(storeId: string, day: string): Promise<number>;
+}
+
+export interface ServerEventRepository
+  extends DeviceRegistry, ArchiveStore, ImageStore, AiImageStore {
   byId(storeId: string, id: string): Promise<KiloEvent | undefined>;
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
@@ -301,6 +316,30 @@ export class MemoryServerEventRepository implements ServerEventRepository {
 
   async storeIds(): Promise<string[]> {
     return [...this.heads.keys()].sort();
+  }
+
+  private readonly aiKeys = new Map<string, string>();
+  private readonly aiAttempts = new Map<string, number>();
+
+  async getAiKey(storeId: string): Promise<string | undefined> {
+    return this.aiKeys.get(storeId);
+  }
+
+  async saveAiKey(storeId: string, sealed: string | null): Promise<void> {
+    if (sealed === null) this.aiKeys.delete(storeId);
+    else this.aiKeys.set(storeId, sealed);
+  }
+
+  async reserveAiAttempt(storeId: string, day: string, cap: number): Promise<boolean> {
+    // No await between the check and the write: concurrent callers cannot overshoot the cap.
+    const used = this.aiAttempts.get(`${storeId}#${day}`) ?? 0;
+    if (used >= cap) return false;
+    this.aiAttempts.set(`${storeId}#${day}`, used + 1);
+    return true;
+  }
+
+  async countAiAttempts(storeId: string, day: string): Promise<number> {
+    return this.aiAttempts.get(`${storeId}#${day}`) ?? 0;
   }
 
   private readonly images = new Map<string, ImageRecord>();

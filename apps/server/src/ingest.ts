@@ -1,9 +1,33 @@
-import { computeEventHash, GENESIS_HASH, validateEventShape, type KiloEvent } from '@kilo/core';
+import {
+  computeEventHash,
+  GENESIS_HASH,
+  SERVER_DEVICE_ID,
+  validateEventShape,
+  type KiloEvent,
+  type KiloEventType,
+} from '@kilo/core';
 import type { ServerEventRepository } from './repository.js';
 
 export type IngestResult =
-  | { ok: true; accepted: number; duplicates: number; cursor: number }
+  | {
+      ok: true;
+      accepted: number;
+      duplicates: number;
+      cursor: number;
+      /** The events this call stored (duplicates excluded). */
+      added: KiloEvent[];
+    }
   | { ok: false; status: 400 | 409; error: string; index: number; seq?: number; reason: string };
+
+/**
+ * Written by the server only (K-PLT-140, decision P2): a pushed one is refused, so that a device
+ * cannot publish an image labelled as generated or change the generation settings.
+ */
+export const SERVER_ONLY_EVENT_TYPES: ReadonlySet<KiloEventType> = new Set<KiloEventType>([
+  'product.image_generated',
+  'offer.image_generated',
+  'storefront.ai_settings_set',
+]);
 
 /**
  * Validate and append a batch from one device. All-or-nothing, so a retry is always safe.
@@ -46,6 +70,9 @@ export async function ingestEvents(
     if (event.storeId !== storeId) return bad(index, 'foreign store');
     if (event.deviceId !== deviceId)
       return bad(index, 'event is not from the authenticated device');
+    if (event.deviceId === SERVER_DEVICE_ID) return bad(index, 'reserved device id');
+    if (SERVER_ONLY_EVENT_TYPES.has(event.type))
+      return bad(index, `${event.type} is written by the server only`);
     let computed: string;
     try {
       computed = await computeEventHash(event);
@@ -84,5 +111,11 @@ export async function ingestEvents(
   }
 
   if (toAdd.length > 0) await repo.addAll(storeId, toAdd);
-  return { ok: true, accepted: toAdd.length, duplicates, cursor: await repo.head(storeId) };
+  return {
+    ok: true,
+    accepted: toAdd.length,
+    duplicates,
+    cursor: await repo.head(storeId),
+    added: toAdd,
+  };
 }

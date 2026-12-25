@@ -2,6 +2,7 @@
 // gives the same string and the same hashes. K-ANA-012 builds golden vectors from this file.
 import { canonicalJson, sha256Hex } from '../events/hash.js';
 import type { ProductKind, SaleUnit } from '../types/entities.js';
+import { effectiveImage, effectiveOfferImage } from './source.js';
 import type { StorefrontSource } from './types.js';
 
 /** What the prompt says about one product. Product sheet data only, never customer data. */
@@ -213,4 +214,26 @@ export function basketImageInput(
     lines.push({ ...rest, quantity: item.quantity, unit });
   }
   return { type: 'basket', lines };
+}
+
+/**
+ * Products and baskets whose shown generated image no longer matches the sheet or the basket
+ * contents (« À régénérer »). A target with a personal image is never listed. Ids sorted.
+ */
+export async function staleGeneratedTargets(
+  source: StorefrontSource,
+): Promise<{ productIds: string[]; offerIds: string[] }> {
+  const productIds: string[] = [];
+  for (const [id, g] of Object.entries(source.generatedImages ?? {})) {
+    const input = productImageInput(source, id);
+    if (!input || !effectiveImage(source, id)?.generated) continue;
+    if (await isGeneratedImageStale(g.value.sourceHash, input)) productIds.push(id);
+  }
+  const offerIds: string[] = [];
+  for (const [id, g] of Object.entries(source.generatedOfferImages ?? {})) {
+    const input = basketImageInput(source, id);
+    if (!input || !effectiveOfferImage(source, id)?.generated) continue;
+    if (await isGeneratedImageStale(g.value.sourceHash, input)) offerIds.push(id);
+  }
+  return { productIds: productIds.sort(), offerIds: offerIds.sort() };
 }
