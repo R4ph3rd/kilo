@@ -53,3 +53,7 @@ None needed in this run. During the build: K-DSY-040 broke 2 store e2e (fixed in
 ## Re-test after review round 1 (head d77e973)
 
 K-DSY-042 and K-PLT-153 merged. install, lint, typecheck, build: PASS. `pnpm test`: core 812, design-system 717, server-launcher 22, db 531 + 1 pre-existing skip, server 529, store 80, desktop 574 (3,265). pytest 246, scripts 42, site:check PASS. Playwright desktop 40/40, store 27 + 1 intentional skip (the new 1280-px-only F1 case on the mobile project). cargo check not rerun (ENV, no src-tauri change). No failure, no rerun needed.
+
+## Re-test after review round 2 (head 2609461)
+
+K-DSY-043 and K-PLT-154 merged. install, lint, typecheck, build: PASS. `pnpm test`: core 812, design-system 718, server-launcher 22, db 531 + 1 pre-existing skip, server 529, store 80, desktop 574 (3,266). pytest 246, scripts 42, site:check PASS. Playwright desktop 40/40, store 28 + 2 intentional skips (the two 1280-px-only row cases on the mobile project). cargo check not rerun (ENV). No failure.
