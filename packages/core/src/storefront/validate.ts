@@ -110,3 +110,48 @@ export function validatePickup(v: unknown): string | undefined {
   }
   return undefined;
 }
+
+const HEX64 = /^[0-9a-f]{64}$/;
+/** Provider and model names. Strings that look like an API key are refused. */
+const isAiName = (v: unknown) =>
+  typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/.test(v) && !/^(AIza|sk-)/.test(v);
+export const AI_DAILY_CAP_MAX = 1000;
+
+/** Exact field list: an unknown field (an API key, say) must never enter the event log. */
+function unknownField(v: Record<string, unknown>, allowed: readonly string[]): string | undefined {
+  const extra = Object.keys(v).find((k) => !allowed.includes(k));
+  return extra === undefined ? undefined : `${extra}: unknown field`;
+}
+
+export function validateGeneratedImage(v: unknown): string | undefined {
+  if (!isObj(v)) return 'object';
+  const extra = unknownField(v, [
+    'targetId',
+    'imageId',
+    'provider',
+    'model',
+    'promptHash',
+    'sourceHash',
+  ]);
+  if (extra) return extra;
+  if (!nonEmpty(v.targetId)) return 'targetId: non-empty string';
+  if (!nonEmpty(v.imageId)) return 'imageId: non-empty string';
+  if (!isAiName(v.provider)) return 'provider: invalid name';
+  if (!isAiName(v.model)) return 'model: invalid name';
+  for (const k of ['promptHash', 'sourceHash'] as const) {
+    if (typeof v[k] !== 'string' || !HEX64.test(v[k] as string)) return `${k}: 64 hex`;
+  }
+  return undefined;
+}
+
+export function validateAiImageSettings(v: unknown): string | undefined {
+  if (!isObj(v)) return 'object';
+  const extra = unknownField(v, ['enabled', 'provider', 'model', 'dailyCap']);
+  if (extra) return extra;
+  if (typeof v.enabled !== 'boolean') return 'enabled: boolean';
+  if (!isAiName(v.provider)) return 'provider: invalid name';
+  if (!isAiName(v.model)) return 'model: invalid name';
+  if (!nonNegInt(v.dailyCap) || (v.dailyCap as number) > AI_DAILY_CAP_MAX)
+    return `dailyCap: integer in [0, ${AI_DAILY_CAP_MAX}]`;
+  return undefined;
+}

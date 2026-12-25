@@ -1,9 +1,10 @@
 // Pure storefront projection (D5, D7). No I/O; deterministic for a given (source, now).
 import { divRound } from '../money.js';
-import { effectiveImageId } from './source.js';
+import { effectiveImage, effectiveOfferImage } from './source.js';
 import {
   STOREFRONT_DEFAULT_STEP_MICROS,
   type Availability,
+  type EffectiveImage,
   type Storefront,
   type StorefrontBasketView,
   type StorefrontCategory,
@@ -58,6 +59,9 @@ function priceAt(src: StorefrontSource, productId: string, at: string): number |
   return best;
 }
 
+const imageFields = (image: EffectiveImage | undefined) =>
+  image ? { imageId: image.imageId, ...(image.generated ? { imageGenerated: true } : {}) } : {};
+
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Builds the public storefront at `now` (UTC ISO 8601). Only published products appear. */
@@ -92,7 +96,6 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       p.lowStockThreshold !== undefined && p.lowStockThreshold > 0
         ? p.lowStockThreshold
         : (source.lowStockSettings[p.id] ?? 0);
-    const image = effectiveImageId(source, p.id);
     products.push({
       id: p.id,
       name: p.name,
@@ -101,7 +104,7 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       unit: p.saleUnit,
       priceTtcMicros: price,
       availability: availabilityOf(source.stock[p.id] ?? 0, threshold),
-      ...(image ? { imageId: image } : {}),
+      ...imageFields(effectiveImage(source, p.id)),
       featured: cfg.featured === true,
       sortRank: cfg.sortRank ?? null,
     });
@@ -163,7 +166,7 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       id: o.id,
       title: o.title,
       description: o.description,
-      ...(o.imageId ? { imageId: o.imageId } : {}),
+      ...imageFields(effectiveOfferImage(source, o.id)),
       validFrom: o.validFrom,
       validTo: o.validTo,
     };
@@ -191,7 +194,7 @@ export function buildStorefront(source: StorefrontSource, now: string): Storefro
       id: o.id,
       title: o.title,
       description: o.description,
-      ...(o.imageId ? { imageId: o.imageId } : {}),
+      ...imageFields(effectiveOfferImage(source, o.id)),
       validFrom: o.validFrom,
       validTo: o.validTo,
       kind: 'basket',

@@ -3,7 +3,7 @@
 import { LOW_STOCK_PREFIX } from '../pos/settings.js';
 import { STORE_SETTING_KEYS } from '../pos/store-setup.js';
 import type { KiloEvent } from '../events/types.js';
-import type { Stamped, StorefrontSource } from './types.js';
+import type { EffectiveImage, GeneratedImage, Stamped, StorefrontSource } from './types.js';
 
 export function emptyStorefrontSource(): StorefrontSource {
   return {
@@ -30,12 +30,13 @@ function newer(cur: { at: string; eventId: string } | null | undefined, e: KiloE
 const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({ value, at: e.at, eventId: e.id });
 
 /**
- * Image of a product (decision U6, refined by K-PLT-134): the latest image write wins between the
- * settings events and the photo events, ordered by (event time, event id). A settings write
- * counts only when it sets `imageId` or carries the explicit `imageRemoved` marker; a settings
- * write with neither leaves the image as it was.
+ * The personal image of a product: the manager's storefront image or the phone photo. The latest
+ * write wins between the settings events and the photo events, ordered by (event time, event id).
+ * A settings write counts only when it sets `imageId` or carries the explicit `imageRemoved`
+ * marker; a settings write with neither leaves the image as it was (decision U6, K-PLT-134).
+ * Generated images are never personal.
  */
-export function effectiveImageId(s: StorefrontSource, productId: string): string | undefined {
+export function personalImageId(s: StorefrontSource, productId: string): string | undefined {
   const online = s.online[productId];
   const write: Stamped<string | null> | undefined =
     s.settingsImages?.[productId] ??
@@ -51,6 +52,54 @@ const stamp0 = <T>(value: T, o: { at: string; eventId: string }): Stamped<T> => 
   value,
   at: o.at,
   eventId: o.eventId,
+});
+
+const pick = (
+  personal: string | undefined,
+  generated: Stamped<GeneratedImage> | undefined,
+): EffectiveImage | undefined => {
+  if (personal) return { imageId: personal, generated: false };
+  return generated ? { imageId: generated.value.imageId, generated: true } : undefined;
+};
+
+/**
+ * Image shown for a product (decision 4 of storefront-ai): a personal image always beats a
+ * generated one, whatever the dates. The generated image shows only without a personal image,
+ * including after an explicit removal.
+ */
+export function effectiveImage(s: StorefrontSource, productId: string): EffectiveImage | undefined {
+  return pick(personalImageId(s, productId), s.generatedImages?.[productId]);
+}
+
+/** Id of `effectiveImage`, for callers that do not care where the image comes from. */
+export function effectiveImageId(s: StorefrontSource, productId: string): string | undefined {
+  return effectiveImage(s, productId)?.imageId;
+}
+
+/**
+ * Image shown for an offer: the manager's `offer.imageId`, else the generated basket image.
+ * Generated images apply to baskets only.
+ */
+export function effectiveOfferImage(
+  s: StorefrontSource,
+  offerId: string,
+): EffectiveImage | undefined {
+  const offer = s.offers[offerId]?.value;
+  if (!offer) return undefined;
+  return pick(
+    offer.imageId,
+    offer.kind === 'basket' ? s.generatedOfferImages?.[offerId] : undefined,
+  );
+}
+
+/** Copies the named fields only: nothing else from a payload reaches the projection. */
+const generatedImageOf = (p: GeneratedImage): GeneratedImage => ({
+  targetId: p.targetId,
+  imageId: p.imageId,
+  provider: p.provider,
+  model: p.model,
+  promptHash: p.promptHash,
+  sourceHash: p.sourceHash,
 });
 
 function resolve(src: StorefrontSource, proposalId: string): void {
@@ -80,6 +129,8 @@ export function reduceStorefrontSource(
         name: p.name,
         category: p.category,
         saleUnit: p.saleUnit,
+        kind: p.kind,
+        ...(p.defaultOrigin ? { origin: p.defaultOrigin } : {}),
         ...(p.lowStockThreshold !== undefined ? { lowStockThreshold: p.lowStockThreshold } : {}),
       };
       break;
@@ -92,6 +143,11 @@ export function reduceStorefrontSource(
       if (c.name !== undefined) next.name = c.name;
       if (c.category !== undefined) next.category = c.category;
       if (c.saleUnit !== undefined) next.saleUnit = c.saleUnit;
+      if (c.kind !== undefined) next.kind = c.kind;
+      if (c.defaultOrigin !== undefined) {
+        if (c.defaultOrigin) next.origin = c.defaultOrigin;
+        else delete next.origin;
+      }
       if (c.lowStockThreshold === null) delete next.lowStockThreshold;
       else if (c.lowStockThreshold !== undefined) next.lowStockThreshold = c.lowStockThreshold;
       s.products[cur.id] = next;
@@ -159,6 +215,29 @@ export function reduceStorefrontSource(
     }
     case 'storefront.pickup_set': {
       if (newer(s.pickup, event)) s.pickup = stamp(event.payload.pickup, event);
+      break;
+    }
+    case 'product.image_generated': {
+      const g = generatedImageOf(event.payload);
+      const map = (s.generatedImages ??= {});
+      if (newer(map[g.targetId], event)) map[g.targetId] = stamp(g, event);
+      break;
+    }
+    case 'offer.image_generated': {
+      const g = generatedImageOf(event.payload);
+      const map = (s.generatedOfferImages ??= {});
+      if (newer(map[g.targetId], event)) map[g.targetId] = stamp(g, event);
+      break;
+    }
+    case 'storefront.ai_settings_set': {
+      const p = event.payload;
+      const value = {
+        enabled: p.enabled,
+        provider: p.provider,
+        model: p.model,
+        dailyCap: p.dailyCap,
+      };
+      if (newer(s.aiSettings, event)) s.aiSettings = stamp(value, event);
       break;
     }
     default:

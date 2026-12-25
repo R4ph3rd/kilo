@@ -656,6 +656,9 @@ export class KiloState {
       case 'storefront.banner_set':
       case 'storefront.offer_set':
       case 'storefront.pickup_set':
+      case 'product.image_generated':
+      case 'offer.image_generated':
+      case 'storefront.ai_settings_set':
         reduceStorefrontSource(this.storefront, event);
         break;
       case 'price.validated':

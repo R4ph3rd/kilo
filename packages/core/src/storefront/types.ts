@@ -1,6 +1,6 @@
 // Storefront (« Boutique en ligne », M8) domain types. Pure: no I/O, serialisable plain data.
 // Money is integer micro-EUR, quantities integer grams (kg products) or milli-units (pieces).
-import type { Id, IsoDate } from '../types/entities.js';
+import type { Id, IsoDate, ProductKind } from '../types/entities.js';
 
 export const STOREFRONT_DESCRIPTION_MAX = 500;
 export const STOREFRONT_TITLE_MAX = 80;
@@ -90,6 +90,41 @@ export interface StorefrontPickup {
   pickupInstructions: string;
 }
 
+// ---- generated images (K-PLT-139) ----
+
+/** Which image to show for a product or an offer, and whether an AI generated it. */
+export interface EffectiveImage {
+  imageId: string;
+  /** True when the image was generated: the shop must label it. */
+  generated: boolean;
+}
+
+/**
+ * One image generation (`product.image_generated`, `offer.image_generated`). Never holds an API
+ * key: the payload guard refuses any other field.
+ */
+export interface GeneratedImage {
+  /** Product id or offer id, according to the event type. */
+  targetId: Id;
+  /** Stored storefront image, as for an upload. */
+  imageId: string;
+  provider: string;
+  model: string;
+  /** SHA-256 hex of the exact prompt sent (`imagePromptHash`). */
+  promptHash: string;
+  /** SHA-256 hex of the canonical prompt input (`imageSourceHash`). */
+  sourceHash: string;
+}
+
+/** Image generation settings (`storefront.ai_settings_set`). The API key is stored elsewhere. */
+export interface AiImageSettings {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  /** Images per day, 0 to 1000. */
+  dailyCap: number;
+}
+
 // ---- public projection ----
 
 export type Availability = 'in_stock' | 'low' | 'out';
@@ -114,6 +149,8 @@ export interface StorefrontProduct {
   promo?: { priceTtcMicros: number; percentBps: number; offerId: Id };
   availability: Availability;
   imageId?: string;
+  /** Present (true) only when `imageId` is an AI-generated image. */
+  imageGenerated?: boolean;
   featured: boolean;
   sortRank: number | null;
 }
@@ -140,6 +177,8 @@ interface OfferViewBase {
   title: string;
   description: string;
   imageId?: string;
+  /** Present (true) only when `imageId` is an AI-generated image. */
+  imageGenerated?: boolean;
   validFrom: IsoDate;
   validTo: IsoDate;
 }
@@ -188,7 +227,16 @@ export interface Stamped<T> {
 export interface StorefrontSource {
   products: Record<
     Id,
-    { id: Id; name: string; category: string; saleUnit: 'kg' | 'piece'; lowStockThreshold?: number }
+    {
+      id: Id;
+      name: string;
+      category: string;
+      saleUnit: 'kg' | 'piece';
+      lowStockThreshold?: number;
+      /** Product sheet fields used by the image prompt. */
+      kind?: ProductKind;
+      origin?: string;
+    }
   >;
   /** Validated price snapshots per product, sorted by `at` (unit price per kg or piece). */
   prices: Record<Id, { at: IsoDate; unitPriceMicros: number }[]>;
@@ -213,4 +261,10 @@ export interface StorefrontSource {
   banners: Record<Id, Stamped<StorefrontBanner>>;
   offers: Record<Id, Stamped<StorefrontOffer>>;
   pickup: Stamped<StorefrontPickup> | null;
+  /** Latest generated image per product. Absent until the first one (K-PLT-139). */
+  generatedImages?: Record<Id, Stamped<GeneratedImage>>;
+  /** Latest generated image per offer. */
+  generatedOfferImages?: Record<Id, Stamped<GeneratedImage>>;
+  /** Image generation settings, latest write wins. */
+  aiSettings?: Stamped<AiImageSettings>;
 }
