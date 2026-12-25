@@ -23,6 +23,20 @@ Android job: the SDK is installed with the runner's preinstalled `$ANDROID_HOME/
 Capacitor 9 needs Node 24 and Java 21, so the two mobile jobs use them; other jobs use Node 22.
 The `android/` and `ios/` projects are generated in CI (`cap add`) and are not committed.
 
+## GitHub Pages test build (K-PLT-137)
+
+Temporary test deployment for the human to check and try the app. It is not a release.
+
+- URL: `https://r4ph3rd.github.io/kilo/`. The repository and the site are public.
+- Workflow: `.github/workflows/pages.yml`, on push to `kilo/ui-feedback`, `claude/eager-keller-1pi265` and `main`, or by hand (`workflow_dispatch`, available once the file is on `main`). There is one site: the latest run wins, whatever the branch. It does not wait for CI, so a deployed build may have failing tests.
+- Contents: `/` is the desktop web build in simulator mode; `/storybook/` is the design system; `/store/` is the storefront in demo mode (built-in catalogue, no server).
+- The app has no server here. `scripts/pages/pages-boot.js` (Pages build only) adds `?sim=1` and gives a fresh browser a local identity, so it skips pairing and opens on the manager account creation. Then: enter the store name in Réglages, and load a trial dataset there. Data stays in the browser; clearing the site data resets it. Never enter real store or personal data.
+- Not available without a server: pairing, sync, the server installer, restore, the mobile app and storefront publication.
+- Local build: `node scripts/build-pages.mjs` writes `dist/pages/` (base `PAGES_BASE`, default `/kilo/`). Serve that folder under the same prefix.
+- Publishing: plain `git` with `GITHUB_TOKEN` (`contents: write`), one commit force-pushed to `gh-pages`.
+
+One-time human step, after the first successful run has created the branch: Settings > Pages > Build and deployment > Source « Deploy from a branch », branch `gh-pages`, folder `/ (root)`, Save.
+
 ## Environment variables
 
 - `VITE_STORYBOOK_URL` (build time, optional): absolute URL of a hosted Storybook. In the browser the app links to `/storybook/`; in the Tauri and Capacitor shells there is no local Storybook, so the link is shown only when this variable is set. Unset in CI today, so native builds hide the link.
