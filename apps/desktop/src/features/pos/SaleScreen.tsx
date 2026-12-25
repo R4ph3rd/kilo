@@ -31,6 +31,8 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
+import { collectedOrderId, pendingWeigh, type PickupDraft } from '../orders/model';
+import { PickupPanel } from '../orders/PickupPanel';
 import { useRecovered, useRecoveredLines } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -53,6 +55,7 @@ import {
   emptyDraft,
   freezeGrid,
   layoutKind,
+  orderUnitPrice,
   pinnedOf,
   previewDraft,
   type PrintedLabel,
@@ -87,7 +90,8 @@ export function SaleScreen() {
   const data = useKiloQuery(readPos);
   const isManager = session.user?.role === 'manager';
 
-  const [draft, setDraft] = useState<TicketDraft>(emptyDraft);
+  // A pickup of an online order carries its context on the draft (held and restored with it).
+  const [draft, setDraft] = useState<PickupDraft>(emptyDraft);
   const [mode, setMode] = useState<'catalogue' | 'free'>('catalogue');
   const [category, setCategory] = useState(ALL);
   const [search, setSearch] = useState('');
@@ -118,7 +122,8 @@ export function SaleScreen() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const open = activeCount(draft) > 0 || draft.lines.length > 0;
+  const open = activeCount(draft) > 0 || draft.lines.length > 0 || draft.order !== undefined;
+  const pending = pendingWeigh(draft);
 
   // The open ticket is persisted as it is built (K-POS-014). Writes run in order on a queue and
   // never sit on the render path, so adding a line is not slowed down by storage.
@@ -143,7 +148,7 @@ export function SaleScreen() {
       .catch(() => null)
       .then((o) => {
         if (!live) return;
-        if (o && o.draft.lines.length > 0)
+        if (o && (o.draft.lines.length > 0 || (o.draft as PickupDraft).order))
           setDraft((d) => (d.lines.length === 0 ? { ...o.draft, id: o.id } : d));
         setHydrated(true);
       });
@@ -332,13 +337,16 @@ export function SaleScreen() {
   const addWeight = (w: WeighAdd) => {
     const item = weighId ? byId.get(weighId) : undefined;
     if (!item?.price) return;
+    // Weighing a product of the order being collected: its frozen price applies (D3).
+    const ordered = pending.find((w) => w.productId === item.product.id);
     setDraft((d) =>
       addLine(d, {
         kind: 'weight',
         productId: item.product.id,
         grossGrams: w.grossGrams,
         ...(w.manual ? { weightSource: 'manual' as const } : {}),
-        snapshotId: item.price!.id,
+        snapshotId: ordered?.priceSnapshotId ?? item.price!.id,
+        ...(ordered?.orderPrice ? { orderPrice: ordered.orderPrice } : {}),
         ...(w.containerId ? { containerId: w.containerId } : {}),
         ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
       }),
@@ -356,6 +364,11 @@ export function SaleScreen() {
   // change is recorded on the sale); card and cheque are always the exact amount due.
   const validate = async (method: PaymentMethod, received: number) => {
     if (!kilo || !data) return;
+    if (pending.length > 0) {
+      setPaying(false);
+      setNotice({ tone: 'warning', text: t('orders.pickup.weighFirst') });
+      return;
+    }
     setBusy(true);
     try {
       const due = total - (draft.payments ?? []).reduce((a, p) => a + p.amountMicros, 0);
@@ -376,6 +389,19 @@ export function SaleScreen() {
           : t('pos.sale.done', { number: sale.ticketNumber ?? 0, total: eur(sale.totalMicros) });
       resetTicket();
       setNotice(null);
+      // After the sale, never before: the sale does not depend on the order (invariant 2).
+      const orderId = collectedOrderId(draft);
+      let orderProblem: string | null = null;
+      if (orderId) {
+        try {
+          await kilo.collectOrder(orderId, sale.id);
+        } catch (e) {
+          orderProblem = t('orders.pickup.notCollected', { reason: errorMessage(e) });
+        }
+      } else if (draft.order) {
+        orderProblem = t('orders.pickup.nothingSold', { number: draft.order.number });
+      }
+      if (orderProblem) setNotice({ tone: 'warning', text: orderProblem });
       if (payments.some((p) => p.method === 'cash')) {
         void kilo.openDrawer('sale').catch(() => undefined);
         void devices.drawer.open('sale').catch(() => undefined);
@@ -545,6 +571,8 @@ export function SaleScreen() {
     if (!recoveredLines || recoveredLines.recoveredFrom !== draft.recoveredFrom) return false;
     if (!recoveredLines.lineIds.includes(lineId)) return false;
     if (l.kind === 'free' || l.kind === 'label_price' || !l.snapshotId) return false;
+    // An order line keeps its frozen price by rule: no « prix changé » mark.
+    if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) return false;
     const pinnedPrice = data.snapshotPrice[l.snapshotId];
     const current = byId.get(l.productId)?.price?.unitPriceMicros;
     return pinnedPrice !== undefined && current !== undefined && pinnedPrice !== current;
@@ -559,6 +587,9 @@ export function SaleScreen() {
       ...(p?.stockCheck ? [t('pos.line.stockCheck')] : []),
       ...(p?.labelOutdated ? [t('pos.line.labelOutdated')] : []),
       ...(priceChangedSinceRecovery(l, String(i)) ? [t('pos.line.priceChanged')] : []),
+      ...((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice
+        ? [t('orders.line.price')]
+        : []),
     ];
     let quantity: string | undefined;
     if (pl && (l.kind === 'weight' || l.kind === 'label_weight'))
@@ -591,6 +622,10 @@ export function SaleScreen() {
       onHold={() => void hold()}
       onDiscount={() => setDiscount({ scope: 'ticket', mode: 'percent', value: '' })}
       onPay={() => {
+        if (pending.length > 0) {
+          setNotice({ tone: 'warning', text: t('orders.pickup.weighFirst') });
+          return;
+        }
         if (activeCount(draft) === 0 || !preview.totals) {
           setNotice({ tone: 'warning', text: t('pos.err.empty_ticket') });
           return;
@@ -670,13 +705,28 @@ export function SaleScreen() {
               <Button
                 variant="ghost"
                 icon="x"
-                disabled={draft.lines.length === 0}
+                disabled={draft.lines.length === 0 && !draft.order}
                 onClick={() => setAbandonOpen(true)}
               >
                 {t('pos.abandon')}
               </Button>
             </Inline>
           </Inline>
+          {draft.order && (
+            <PickupPanel
+              order={draft.order}
+              pending={pending}
+              onWeigh={(id) => {
+                setMode('catalogue');
+                pick(id);
+              }}
+              onSkip={(id) =>
+                setDraft((d) =>
+                  d.order ? { ...d, order: { ...d.order, skipped: [...d.order.skipped, id] } } : d,
+                )
+              }
+            />
+          )}
           {mode === 'free' ? (
             <FreeAmountPanel
               categories={data.categories}
@@ -691,7 +741,11 @@ export function SaleScreen() {
                 <WeighPanel
                   key={weighItem.product.id}
                   name={weighItem.product.name}
-                  pricePerKg={weighItem.price.unitPriceMicros}
+                  pricePerKg={orderUnitPrice(
+                    pending.find((w) => w.productId === weighItem.product.id)?.orderPrice
+                      ?.unitPriceTtcMicros ?? weighItem.price.unitPriceMicros,
+                    weighItem.price.unitPriceMicros,
+                  )}
                   vatBps={weighItem.product.vatBps}
                   scale={devices.scale}
                   containers={data.containers}
@@ -810,7 +864,7 @@ export function SaleScreen() {
               total: heldTotal(h.draft, data),
               heldAt: heldTime(h.heldAt),
             }))}
-            resumeDisabled={draft.lines.length > 0}
+            resumeDisabled={draft.lines.length > 0 || draft.order !== undefined}
             onResume={(id) => void resume(id)}
             onCancelTicket={setCancelHeld}
           />
