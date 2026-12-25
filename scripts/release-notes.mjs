@@ -6,12 +6,15 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Matches the `## [version]` heading line of a CHANGELOG section. */
+export function headingPattern(version) {
+  return new RegExp(`^##\\s+\\[${version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\](\\s|$)`);
+}
+
 /** Returns the trimmed body of the `## [version]` section, or null when absent or empty. */
 export function extractSection(changelog, version) {
   const lines = changelog.replace(/\r\n/g, '\n').split('\n');
-  const heading = new RegExp(
-    `^##\\s+\\[${version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\](\\s|$)`,
-  );
+  const heading = headingPattern(version);
   const start = lines.findIndex((l) => heading.test(l));
   if (start < 0) return null;
   let end = lines.length;
