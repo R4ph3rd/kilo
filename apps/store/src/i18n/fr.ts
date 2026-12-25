@@ -20,9 +20,6 @@ export const fr = {
   'home.hero.cta': 'Découvrir la boutique',
   'home.hero.note': 'Sans compte. Retrait en magasin.',
   'home.hero.stamp': 'Miam',
-  'home.ticker.1': 'Vrac',
-  'home.ticker.2': 'Local',
-  'home.ticker.3': 'De saison',
   'home.intro.headline': 'Quelle que soit votre semaine, on a de quoi la remplir',
   'home.intro.lead':
     'Du vrac à la pesée, des produits frais et du quotidien : choisissez ici, retirez en magasin.',
