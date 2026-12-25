@@ -237,3 +237,13 @@ Regenerate (about 2 minutes, needs Node and Chromium, no network, seed 11):
 Options: `--keys a,b` re-renders some keys, `--sheet-only` rebuilds `out/k-ana-011/contact-sheet.png` (git-ignored), `--no-datasets` skips rewriting the pilot files. Code: `src/kilo_analytics/photos/` (`catalog.py` specs, keyword table and category fallback; `core.js`, `produce.js`, `bulk.js`, `pack.js` engine; `render.mjs` driver). Rendering is deterministic on the same Chromium build; the sha256 in the manifest may differ on another build.
 
 Each `storefront.products[].photo` of both pilot datasets is a manifest key chosen from the product name (keyword table, category fallback). Coverage: bulk 300/300 by keyword (85 distinct photos), greengrocer 120/120 by keyword (61 distinct); none by fallback. Semoule uses the boulgour picture, sesame and sunflower oil the rapeseed oil bottle, Papayes a pear-shaped orange fruit. Tests: `tests/test_photos.py`.
+
+## Image prompts (K-ANA-012)
+
+`src/kilo_analytics/image_prompts.py` is the reference of `packages/core/src/storefront/image-prompt.ts` (stdlib only).
+
+```
+uv run python -m kilo_analytics.image_prompts_vectors   # fixtures/image_prompts.json and reports/image_prompts_review.md
+```
+
+Fixture: `{cases, errors}`. A case has `id`, `rationale`, `input`, `canonicalJson`, `prompt`, `sourceHash`, `promptHash` and optionally `sameAs` (same outputs as that case). An error input must raise `TypeError`. Invisible and combining characters are `\u` escapes. Inputs are hand-written; the review sheet draws 30 items from the synthetic pilot datasets (seed 2026).
