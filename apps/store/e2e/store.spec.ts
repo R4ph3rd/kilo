@@ -260,3 +260,39 @@ test('featured row keeps one small picture-to-name gap when a card has an AI ima
   expect(Math.max(...gaps) - Math.min(...gaps), detail).toBeLessThanOrEqual(2);
   expect(Math.max(...gaps), detail).toBeLessThanOrEqual(24);
 });
+
+// Review storefront-ai round 2, F1: the same blank band in the row of offers.
+test('offers row keeps one small picture-to-title gap when an offer has an AI image', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'rows of cards only exist at 1280 px');
+  await page.goto(DEMO);
+  await expect(page.getByText('Offres et paniers en cours')).toBeVisible();
+  const grid = page
+    .locator('.kl-grid')
+    .filter({ has: page.locator('[data-testid^="offer-card-"]') });
+  await expect(grid).toHaveCount(1);
+  await expect(grid.getByText('Image IA')).not.toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+
+  // Measured in one pass, so a late layout change cannot skew one card against another.
+  const cards = await grid.locator('[data-testid^="offer-card-"]').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-testid'),
+      top: Math.round(el.getBoundingClientRect().top),
+      gap:
+        el.querySelector('.kl-offer__title')!.getBoundingClientRect().top -
+        el.querySelector('.kl-pimg')!.getBoundingClientRect().bottom,
+      ai: el.textContent!.includes('Image IA'),
+    })),
+  );
+  const aiCard = cards.find((c) => c.ai);
+  expect(aiCard).toBeDefined();
+  const row = cards.filter((c) => c.top === aiCard!.top);
+  // The AI offer needs neighbours without AI, or the comparison proves nothing.
+  expect(row.some((c) => !c.ai)).toBe(true);
+  const gaps = row.map((c) => c.gap);
+  const detail = JSON.stringify(row);
+  expect(Math.max(...gaps) - Math.min(...gaps), detail).toBeLessThanOrEqual(2);
+  expect(Math.max(...gaps), detail).toBeLessThanOrEqual(24);
+});
