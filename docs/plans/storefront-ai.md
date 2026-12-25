@@ -124,3 +124,19 @@ The AI images track (waves 1–3) is usable on its own on the store LAN. The cus
 - `/test` green, including the golden vectors and `site:check`.
 - `/review` APPROVE.
 - Human review packet written, with the prompt review sheet (K-ANA-012) and a sample customised theme to try.
+
+## Skill ui-ux-pro-max (human request, 2026-12-25)
+
+The human asked for the skills of `nextlevelbuilder/ui-ux-pro-max-skill`. Only `ui-ux-pro-max` is installed, in `.claude/skills/ui-ux-pro-max/`. It is taken from upstream commit 7ecc21c under the MIT licence. It runs locally: Python standard library, CSV data, no network and no shell calls.
+
+The other skills in that repository are not installed:
+- `ui-styling` imposes shadcn and Tailwind, which conflicts with "the Kilo design system is the only source of UI".
+- `design` and `banner-design` call paid external image APIs.
+- `design-system` duplicates our own design system.
+- `brand` and `slides` are off-topic here.
+
+Rule for every UI task in this plan (K-DSY-038, K-DSY-039, K-PLT-141, K-PLT-142, K-PLT-143, K-PLT-145):
+- Consult the skill for guidance on style direction, palettes, font pairings, UX checks and the pre-delivery checklist. Use queries such as `python3 -I .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --design-system` or `--domain ux`.
+- The Kilo rules always win. Its hex colours become tokens. Its Google Fonts become bundled OFL files: no CDN, no `@import`. Its stack advice (Tailwind, shadcn) is ignored.
+- K-DSY-039 uses it to propose three theme presets that pass contrast checks: « épicerie vrac », « primeur » and « bio nature ».
+- The reviewer may use its checklist as a second opinion. It never replaces RULES.md.
