@@ -200,3 +200,12 @@ backend-builder, sonnet. From the K-ANA-012 report:
 | K-PLT-153 | frontend-builder | sonnet | F1 (regression test), after K-DSY-042 | `pnpm --filter @kilo/store e2e`: at 1280 px on `/?demo=1`, the picture-to-name gap is equal (±2 px) across the featured row |
 
 F2, F3, F4 and F5 go to the human packet.
+
+## Review round 2 fixes (docs/reviews/storefront-ai-round-2.md)
+
+| Task | Owner | Model | Closes | Acceptance |
+| --- | --- | --- | --- | --- |
+| K-DSY-043 | design-system-agent | sonnet | F1 (MAJOR) | `pnpm --filter @kilo/design-system test && pnpm --filter @kilo/design-system build-storybook`: from `bp-sm`, the `OfferCard` AI caption adds no height to the row's picture track and stays visible; an `OfferCard` story mixing AI and personal photos; INDEX `OfferCard` row updated; R-S2b stays true. Also audit every other component that can show the AI caption in a shared-row grid and report it |
+| K-PLT-154 | frontend-builder | sonnet | F1 regression guard, after K-DSY-043 | `CI=1 pnpm --filter @kilo/store e2e`: at 1280 px on `/?demo=1`, offer title top minus picture bottom equal (±2 px) across the offers row and at most 24 px; the case fails when the caption is back in the flow |
+
+F2 (caption strip covers 44 of 167 px at 1280 px) goes to the human packet.
