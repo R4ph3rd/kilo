@@ -32,3 +32,14 @@ describe('styles', () => {
     expect(rule).toContain('word-break:normal');
   });
 });
+
+describe('content styles (K-DSY-038)', () => {
+  const css = readFileSync(resolve(import.meta.dirname, 'content.css'), 'utf8');
+  it('is imported by index.css and uses tokens only', () => {
+    expect(index).toContain('./styles/content.css');
+    const body = css.replace(/@media[^{]*\{/g, '{').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(body).not.toMatch(/\brgba?\(/);
+    expect(body).not.toMatch(/(?<![\d.])(?!1px)\d+px/);
+  });
+});

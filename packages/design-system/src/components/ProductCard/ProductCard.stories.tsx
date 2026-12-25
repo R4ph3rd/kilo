@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import lentils from '../../storefront/photos/lentilles.jpg';
 import { Grid } from '../Grid/Grid';
 import { ProductCard, type ProductCardProps } from './ProductCard';
 
@@ -90,6 +91,16 @@ export const AlignedRow: Story = {
         estimatedTotal={3_150_000}
       />
       <ProductCard {...args} name="Miel de fleurs" unit="pièce" price={7_500_000} />
+    </Grid>
+  ),
+};
+
+export const AiGeneratedPhoto: Story = {
+  args: { name: 'Lentilles vertes', price: 6_300_000, unit: 'kg' },
+  render: (args) => (
+    <Grid min="size-card-w" gap={3}>
+      <ProductCard {...args} imageSrc={lentils} imageGenerated stock="low" />
+      <ProductCard {...args} name="Lentilles corail" imageSrc={lentils} />
     </Grid>
   ),
 };

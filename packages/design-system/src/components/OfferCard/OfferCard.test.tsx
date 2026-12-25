@@ -50,3 +50,19 @@ describe('OfferCard', () => {
     expect(onCta).not.toHaveBeenCalled();
   });
 });
+
+describe('OfferCard, AI-generated photo', () => {
+  it('shows the label and takes another caption', () => {
+    render(
+      <OfferCard
+        title="Panier"
+        ctaLabel="Ajouter"
+        imageSrc="/p.jpg"
+        imageGenerated
+        imageCaption="Visuel IA"
+      />,
+    );
+    expect(screen.getByText('Image IA')).toBeInTheDocument();
+    expect(screen.getByText('Visuel IA')).toBeInTheDocument();
+  });
+});

@@ -114,3 +114,13 @@ describe('ProductCard', () => {
     ]);
   });
 });
+
+describe('ProductCard, AI-generated photo', () => {
+  it('passes the label to the picture only when asked', () => {
+    const { rerender } = render(<ProductCard name="Noix" price={1_000_000} imageSrc="/n.jpg" />);
+    expect(screen.queryByText('Image IA')).toBeNull();
+    rerender(<ProductCard name="Noix" price={1_000_000} imageSrc="/n.jpg" imageGenerated />);
+    expect(screen.getByText('Image IA')).toBeInTheDocument();
+    expect(screen.getByText('Image générée par IA, non contractuelle')).toBeInTheDocument();
+  });
+});
