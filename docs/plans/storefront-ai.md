@@ -165,3 +165,8 @@ The human asked: « Réutilise des composants shadcn ui autant que possible (et 
 - Styling: Tailwind utility classes are replaced by design-system CSS classes that use tokens only. Tailwind is not added. RULES.md keeps applying: screens still import only indexed components from `@kilo/design-system`, never `src/ui/` directly.
 - This iteration covers the components the storefront uses: Card, Button, Badge, Sheet (cart drawer) and Dialog. Other components (Tabs, Select, Checkbox, SegmentedControl, Progress, Tooltip) move to the same base in a later task, each with its Radix package as a new dependency for the human to approve.
 - `Dialog` is shared with the desktop till: blocking and information modes, focus return and Escape behaviour stay identical, and the desktop tests and e2e stay green.
+
+## Decisions by the orchestrator (provisional, for the human)
+
+- P1, stale basket image (from K-PLT-139): a generated basket image whose contents changed is hidden from the public site until regenerated; the store shows its illustration meanwhile. Reason: images must stay truthful. Alternative: keep showing it with the AI caption until regenerated.
+- P2, server-only AI events (from K-PLT-139): devices cannot push `*.image_generated` or `storefront.ai_settings_set`; the server writes them.
