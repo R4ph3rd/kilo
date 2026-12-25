@@ -96,3 +96,6 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - **S-3** `KILO_SECRET_KEY` is env-only: the installer could generate it. The AI key is not in backups.
 - **S-4** Server-side AI event chain (`kilo-server`, unsigned): fiscal confirmation.
 - **S-5** Stale basket image (P1) still reachable by direct image id; retention of superseded generated images (M8-10); rate limit on `/key/test` before internet exposure.
+- **S-6** `siteHosting` « Décision provisoire »: customised sites reach the Kilo server only once public hosting lands (M9).
+- **S-7** Template distribution: a novice cannot export the template alone (needs the source, Node and pnpm). Offer a download from the app or a public template repository (decision 6).
+- **S-8** The desktop guide imports `apps/store/src/site/catalogue.ts` across apps: move the catalogue to a shared package.
