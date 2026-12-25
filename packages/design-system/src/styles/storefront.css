@@ -714,9 +714,12 @@
   font: var(--text-body-lg);
   font-weight: 700;
   font-family: var(--font-display);
+  /* Two lines at most: the wider theme fonts must not cut the shop name on a phone (K-DSY-039). */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .kl-sh__tools {
   order: 2;

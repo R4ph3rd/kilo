@@ -272,3 +272,5 @@ export type { SpaceStep } from './internal/space';
 export type { CommonProps } from './internal/cx';
 export { iconNames } from './components/Icon/icons';
 export * from './tokens/tokens';
+
+export * from './theme';

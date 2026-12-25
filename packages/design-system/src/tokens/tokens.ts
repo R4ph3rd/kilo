@@ -11,6 +11,8 @@ export const colorTokens = [
   'ink',
   'ink-muted',
   'ink-inverse',
+  'brand',
+  'on-brand',
   'line',
   'line-strong',
   'leaf',

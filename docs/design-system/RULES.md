@@ -47,7 +47,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 
 - **R-E1** Display face Bricolage Grotesque (`font-display`) for titles, totals, weights and prices. Text face Figtree (`font-sans`) with tabular figures wherever amounts line up.
 - **R-E2** Use only the type scale (`display-xl`, `display-lg`, `title`, `heading`, `body-lg`, `body`, `label`, `caption`, `overline`) through the utility classes or `--text-*` tokens. No other font size.
-- **R-E3** Fonts ship as files with the package (SIL OFL), so the app works offline. No web font CDN.
+- **R-E3** Fonts ship as files with the package (SIL OFL, licences in `src/fonts/licenses/`), so the app works offline. No web font CDN.
 - **R-E4** (K-DSY-038) `font-mono` (system monospace, no file) is only for text to copy as is (`PromptBlock`). Never for prices, weights or running text.
 
 ## F. Shape, depth, space
@@ -105,7 +105,29 @@ The shop is read on phones (from 360 px) and desktops, by customers, not by staf
 - **R-S7** One primary action per view (R-P1) with one exception: the add button of each product card is `primary`, because a catalogue page is a list of equal choices. The cart drawer then has one primary action, the `CartSummary` button, and the header cart button is `primary` only while the cart is closed.
 - **R-S8** A carousel never starts on its own unless the app sets `autoplayMs` of at least 5000, never moves under `prefers-reduced-motion`, pauses on hover and focus, and always offers arrows and dots with accessible names. A single banner has no controls.
 - **R-S9** Photo first (K-DSY-030): every storefront picture slot (`ProductCard`, `ProductDetail` media, `CategoryTile`, `PlateCluster`, `StoryBlock`, `HeroBanner`) is fed a real photo through `ProductImage`/`imageSrc`. The SVG category illustration is only the fallback for a missing or failing photo, never the intended picture. Photos are cropped with `object-fit: cover` and show a skeleton while loading.
-- **R-S10** The landing page opens with ONE `BrandHero` (full-bleed, outside `Container`) followed by a `TickerBand`. Its call to action is the single primary action of the first screen (R-S7 exception stays for product cards). Marquee and floating plates never move under `prefers-reduced-motion`, and the marquee pauses on hover. Hero text sits on the flat `hero` ground, never on a photo (R-S5).
+- **R-S10** The landing page opens with ONE `BrandHero` (full-bleed, outside `Container`) and then by the content in a `Container` (no `TickerBand` between them, K-PLT-148). Its call to action is the single primary action of the first screen (R-S7 exception stays for product cards). Floating plates never move under `prefers-reduced-motion`. Hero text sits on the flat `hero` ground, never on a photo (R-S5).
+
+## T. Site theme (shop customisation, K-DSY-039)
+
+A shop site may restyle the storefront inside a closed contract. Code: `@kilo/design-system/theme` (no React), also exported by `@kilo/design-system`.
+
+- **R-T1** A site supplies a `SiteTheme` object, never CSS. Fields, all optional (absent means the Kilo default):
+
+| Field | Accepts | CSS variables written |
+| --- | --- | --- |
+| `brand` | `#rrggbb`, fill of the primary action | `--brand`, `--on-brand` |
+| `onBrand` | `#rrggbb`, text on brand (picked white or ink when absent) | `--on-brand` |
+| `accent` | `#rrggbb`, light colour of the hero and highlights | `--hero`, `--blush`, `--blush-soft`, `--blush-ink` |
+| `surfaceTint` | `#rrggbb`, very light page ground | `--bg`, `--surface-hover`, `--surface-sunken`, `--surface-sunken-hover`, `--line` |
+| `radius` | `default`, `soft`, `square` | `--radius-xs`, `-sm`, `-md`, `-lg`, `-xl` |
+| `headingFont` | `bricolage`, `figtree`, `literata`, `nunito`, `karla` | `--font-display` |
+| `bodyFont` | `figtree`, `literata`, `nunito`, `karla` | `--font-sans` |
+
+- **R-T2** The variables above (`OVERRIDABLE_VARIABLES`) are the only ones a site changes. Everything else is locked: ink and text colours, `surface`, state colours (leaf, amber, citrus, danger, focus), spacing, type sizes, sizes, shadows, `radius-pill` (R-F1), motion.
+- **R-T3** `validateTheme(input)` returns the errors (French message, field, code, ratio); an empty list means valid. It checks unknown fields, `#rrggbb` format, the closed lists, and WCAG AA: text on brand and accent, secondary text and leaf or danger text on the tint (4.5:1), field contours and the brand button against the page (3:1). A theme with errors is never applied (`themeCss` throws); the consumer falls back to the default.
+- **R-T4** Apply a theme with `themeCss(theme)` in a `<style>` element, so portals (cart drawer, dialogs) get it too. Colours apply to the light theme only; dark keeps the Kilo palette. Fonts and radius apply to both.
+- **R-T5** The till and desktop app are never themed. `--brand` defaults to the value of `ink`, so R-D2 is unchanged there.
+- **R-T6** At most 6 font families are bundled, each with latin and latin-ext `woff2` files and its OFL licence.
 
 ## J. Maintaining the system (design-system-agent)
 

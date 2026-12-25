@@ -19,7 +19,7 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-btn--sm::after{content:"";position:absolute;inset:calc((var(--size-control-sm) - var(--size-touch)) / 2) 0}
 .kl-btn--lg{min-height:var(--size-touch-lg);font-size:var(--text-size-legacy-17);padding:0 var(--space-6)}
 .kl-btn--xl{min-height:var(--size-touch-xl);font-family:var(--font-display);font-size:var(--text-size-legacy-26);font-weight:700}
-.kl-btn--primary{background:var(--ink);color:var(--ink-inverse)}
+.kl-btn--primary{background:var(--brand);color:var(--on-brand)}
 .kl-btn--pay{background:var(--leaf);color:var(--on-leaf)}
 .kl-btn--secondary{background:var(--surface);border-color:var(--line-strong)}
 .kl-btn--ghost{background:transparent}
