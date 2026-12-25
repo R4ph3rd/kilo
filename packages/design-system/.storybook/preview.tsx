@@ -22,6 +22,7 @@ const preview: Preview = {
           'Foundations',
           'Layout',
           'Storefront',
+          'Orders',
           'Actions',
           'Forms',
           'Feedback',
