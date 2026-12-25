@@ -25,8 +25,10 @@ import { errorMessage } from '../../lib/errors';
 import { frDateTime, microsToInput, parsePriceMicros, parseWhole } from '../../lib/format';
 import { bpsToInput, parsePercentBps } from '../management/presetForm';
 import { Provisional } from '../Provisional';
+import { AiAvailability, GenerateMissing, ImageStatusCell } from './AiImageControls';
 import { useStorefrontData } from './data';
 import { ImagePicker } from './ImagePicker';
+import { imageStatusOf, jobOf } from './imageStatus';
 import {
   basketBelowTarget,
   basketRegularMicros,
@@ -34,6 +36,7 @@ import {
   savingPercent,
 } from './margin';
 import { defaultPeriod, PeriodFields, periodOf, periodToUtc, type PeriodDraft } from './period';
+import { useAiImages } from './useAiImages';
 
 type Kind = 'basket' | 'percent';
 interface ItemDraft {
@@ -73,6 +76,16 @@ export function OffersTab() {
   const { kilo } = useServices();
   const { products, base, token, imageSrc, basis } = useStorefrontData();
   const offers = useKiloQuery(async (k) => k.queries.storefrontOffers({ includeRemoved: true }));
+  const ai = useAiImages();
+  const stale = useKiloQuery(async (k) => k.queries.staleGeneratedImages());
+  const generatedImages = useKiloQuery(async (k) => {
+    const out: Record<string, string> = {};
+    for (const o of await k.queries.storefrontOffers()) {
+      const image = await k.queries.storefrontOfferImage(o.id);
+      if (image?.generated) out[o.id] = image.imageId;
+    }
+    return out;
+  });
   const [showRemoved, setShowRemoved] = useState(false);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState<FormError | null>(null);
@@ -234,6 +247,8 @@ export function OffersTab() {
       <small className="caption">{t('storefront.offers.intro')}</small>
       <Provisional id="m8d7" />
       {fault && <Banner tone="danger" title={fault} />}
+      <AiAvailability ai={ai} />
+      <GenerateMissing ai={ai} />
       <Inline gap={3} justify="between">
         <Chip selected={showRemoved} onChange={setShowRemoved}>
           {t('storefront.offers.showRemoved')}
@@ -480,6 +495,7 @@ export function OffersTab() {
               alt={editing.title}
               imageId={editing.imageId}
               src={imageSrc(editing.imageId)}
+              generatedSrc={imageSrc(editing.id ? generatedImages?.[editing.id] : undefined)}
               base={base}
               token={token}
               ratio="wide"
@@ -509,11 +525,34 @@ export function OffersTab() {
             { key: 'kind', label: t('storefront.offers.col.kind') },
             { key: 'period', label: t('storefront.offers.col.period') },
             { key: 'state', label: t('storefront.offers.col.state') },
+            { key: 'image', label: t('ai.column') },
             { key: 'actions', label: '' },
           ]}
           rows={list.map((o) => {
             const s = stateOf(o);
+            const personal = o.imageId !== undefined;
+            const generated = generatedImages?.[o.id] !== undefined;
+            const job = jobOf(ai.status, 'offer', o.id);
             return {
+              // Only a basket has a generated image.
+              image:
+                o.kind === 'basket' && !o.removed ? (
+                  <ImageStatusCell
+                    ai={ai}
+                    target="offer"
+                    id={o.id}
+                    name={o.title}
+                    status={imageStatusOf({
+                      personal,
+                      generated,
+                      stale: stale?.offerIds.includes(o.id) === true,
+                      job,
+                    })}
+                    job={job}
+                    hasGenerated={generated}
+                    eligible={!personal && s !== 'ended'}
+                  />
+                ) : null,
               title: o.title,
               kind: `${t(`storefront.offers.kind.${o.kind}`)} · ${summary(o)}`,
               period: `${frDateTime(o.validFrom)} – ${frDateTime(o.validTo)}`,

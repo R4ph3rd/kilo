@@ -215,10 +215,9 @@ describe('Photos', () => {
     const editor = await openPaired();
     await pickFile(editor);
     expect(await within(editor).findByText(t('storefront.image.uploaded'))).toBeInTheDocument();
-    const [url, init] = fetch.mock.calls[0] as unknown as [
-      string,
-      { headers: Record<string, string> },
-    ];
+    const [url, init] = (fetch.mock.calls as unknown as [string][]).find(([u]) =>
+      u.endsWith('/v1/storefront/images'),
+    ) as unknown as [string, { headers: Record<string, string> }];
     expect(url).toBe(`${URL_OK}/v1/storefront/images`);
     expect(init.headers.authorization).toBe('Bearer secret-token');
     expect(within(editor).getByRole('img', { name: 'Tomates grappe' })).toHaveAttribute(

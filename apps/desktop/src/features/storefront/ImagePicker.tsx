@@ -24,6 +24,7 @@ export function ImagePicker({
   category = 'autre',
   imageId,
   src,
+  generatedSrc,
   base,
   token,
   onChange,
@@ -35,6 +36,8 @@ export function ImagePicker({
   imageId: string | undefined;
   /** Public URL of the current photo, when known. */
   src: string | undefined;
+  /** AI image shown while there is no personal photo (labelled, decision 3). */
+  generatedSrc?: string | undefined;
   base: string | null;
   token: string;
   onChange: (imageId: string | undefined) => void;
@@ -66,7 +69,11 @@ export function ImagePicker({
 
   return (
     <Stack gap={3} data-testid="image-picker">
-      <ProductImage src={src} alt={imageId ? alt : ''} category={category} ratio={ratio} />
+      {!imageId && generatedSrc ? (
+        <ProductImage src={generatedSrc} alt={alt} category={category} ratio={ratio} generated />
+      ) : (
+        <ProductImage src={src} alt={imageId ? alt : ''} category={category} ratio={ratio} />
+      )}
       <FileField
         label={label}
         accept={ACCEPTED_IMAGES}
