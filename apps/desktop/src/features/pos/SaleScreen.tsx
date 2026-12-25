@@ -31,7 +31,7 @@ import {
   type DiscountMode,
   type PaymentMethod,
 } from '@kilo/design-system';
-import { collectedOrderId, pendingWeigh, type PickupDraft } from '../orders/model';
+import { collectedOrderId, pendingWeigh, referencedOrderId, withoutOrder } from '../orders/model';
 import { PickupPanel } from '../orders/PickupPanel';
 import { useRecovered, useRecoveredLines } from '../../app/recovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -90,8 +90,7 @@ export function SaleScreen() {
   const data = useKiloQuery(readPos);
   const isManager = session.user?.role === 'manager';
 
-  // A pickup of an online order carries its context on the draft (held and restored with it).
-  const [draft, setDraft] = useState<PickupDraft>(emptyDraft);
+  const [draft, setDraft] = useState<TicketDraft>(emptyDraft);
   const [mode, setMode] = useState<'catalogue' | 'free'>('catalogue');
   const [category, setCategory] = useState(ALL);
   const [search, setSearch] = useState('');
@@ -148,7 +147,7 @@ export function SaleScreen() {
       .catch(() => null)
       .then((o) => {
         if (!live) return;
-        if (o && (o.draft.lines.length > 0 || (o.draft as PickupDraft).order))
+        if (o && (o.draft.lines.length > 0 || o.draft.order))
           setDraft((d) => (d.lines.length === 0 ? { ...o.draft, id: o.id } : d));
         setHydrated(true);
       });
@@ -185,6 +184,23 @@ export function SaleScreen() {
       setSaveError(null);
     }).catch((e: unknown) => setSaveError(errorMessage(e)));
   }, [draft, open, drafts, enqueue, recovered, hydrated, kilo, forgetRecovered]);
+
+  // The order a ticket collects may stop being ready (cancelled, collected elsewhere), also
+  // between an interruption and its recovery: its prices are then dropped, the ticket stays.
+  const orderId = referencedOrderId(draft);
+  const ordered = useKiloQuery(
+    async (k) => ({ id: orderId, order: orderId ? await k.queries.order(orderId) : null }),
+    [orderId],
+  );
+  if (orderId && ordered?.id === orderId && ordered.order?.status !== 'ready') {
+    setDraft(withoutOrder);
+    setNotice({
+      tone: 'warning',
+      text: t('orders.pickup.dropped', {
+        number: ordered.order?.number ?? draft.order?.number ?? '',
+      }),
+    });
+  }
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
   const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);

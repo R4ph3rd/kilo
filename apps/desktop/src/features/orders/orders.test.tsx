@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { orderLine, placeOrder } from '../../test/orders';
 import { CASHIER, makeRig, renderPos, weigh, type Rig } from '../../test/pos';
 import { CLOCK, MANAGER } from '../../test/helpers';
+import { pickupDraft } from './model';
 
 const URL_OK = 'https://sync.example.test';
 const GRANT = { url: URL_OK, storeId: 's', deviceId: 'd', token: 'secret-token' };
@@ -77,6 +78,10 @@ describe('Commandes: queue', () => {
       expect((await rig.kilo.queries.order('o1'))!.unavailableLineIndexes).toEqual([0]),
     );
     expect(await dialog.findByText('Non servi')).toBeInTheDocument();
+    // Append-only: the switch of an unavailable line is locked and says why.
+    const locked = dialog.getByRole('group', { name: 'Tomates grappe' });
+    expect(within(locked).getByRole('switch')).toBeDisabled();
+    expect(locked).toHaveAccessibleDescription(t('orders.detail.unavailableHint'));
     await userEvent.click(dialog.getByRole('button', { name: 'Fermer' }));
     await userEvent.click((await card('K-1000')).getByRole('button', { name: 'Marquer prête' }));
     await waitFor(() => expect(numbers('ready')).toEqual(['K-1000']));
@@ -265,6 +270,67 @@ describe('Commandes: pickup at the till', () => {
   });
 });
 
+describe('Commandes: recovery of an interrupted pickup', () => {
+  /** A pickup left on the till with the tomatoes weighed, as after a crash. */
+  async function interrupted() {
+    await readyOrder();
+    const till = (await rig.kilo.queries.orderTillDraft('o1'))!;
+    const draft = pickupDraft(till);
+    const weighed = till.lines.find((l) => l.kind === 'weight')!;
+    await rig.drafts.saveOpen({
+      ...draft,
+      lines: [
+        ...draft.lines,
+        {
+          kind: 'weight',
+          productId: weighed.productId,
+          grossGrams: 512,
+          snapshotId: weighed.priceSnapshotId,
+          orderPrice: weighed.orderPrice!,
+        },
+      ],
+    });
+    renderPos(rig, 'sale', CASHIER);
+    return screen.findByTestId('recover-banner');
+  }
+  const total = () =>
+    within(screen.getByTestId('ticket-panel')).getByRole('button', { name: /Encaisser/ });
+
+  it('names the order, restores the pickup panel and collects it', async () => {
+    const banner = await interrupted();
+    expect(banner).toHaveTextContent('Commande K-1000.');
+    await userEvent.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    const pickup = await screen.findByTestId('pickup-panel');
+    expect(pickup).toHaveTextContent(t('orders.pickup.done'));
+    await waitFor(() => expect(total()).toHaveTextContent('6,54'));
+    await userEvent.click(total());
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte' }));
+    await userEvent.click(screen.getByRole('button', { name: /Paiement accepté/ }));
+    await waitFor(async () =>
+      expect((await rig.kilo.queries.order('o1'))!.status).toBe('collected'),
+    );
+  });
+
+  it('drops the order prices and warns when the order was cancelled meanwhile', async () => {
+    const banner = await interrupted();
+    await rig.kilo.cancelOrder('o1', 'customer_request');
+    await userEvent.click(within(banner).getByRole('button', { name: t('pos.recover.action') }));
+    expect(
+      await screen.findByText(t('orders.pickup.dropped', { number: 'K-1000' })),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('pickup-panel')).toBeNull();
+    // 0,512 kg at the till's 4,00 (2,05) + 2 x 2,50.
+    await waitFor(() => expect(total()).toHaveTextContent('7,05'));
+    await userEvent.click(total());
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte' }));
+    await userEvent.click(screen.getByRole('button', { name: /Paiement accepté/ }));
+    await waitFor(async () =>
+      expect((await rig.store.all()).some((e) => e.type === 'sale.completed')).toBe(true),
+    );
+    expect((await rig.kilo.queries.order('o1'))!.status).toBe('cancelled');
+  });
+});
+
 describe('Gestion > Commandes en ligne', () => {
   it('switches orders on, saves slots and hours, and refuses bad hours', async () => {
     renderPos(rig, 'management/orders');
@@ -284,6 +350,11 @@ describe('Gestion > Commandes en ligne', () => {
     await userEvent.click(form.getByRole('button', { name: t('orders.settings.save') }));
     expect(
       await form.findByText(t('orders.settings.err.hours', { day: 'Mardi' })),
+    ).toBeInTheDocument();
+    fireEvent.change(form.getByLabelText('Fermeture Mardi'), { target: { value: '25:00' } });
+    await userEvent.click(form.getByRole('button', { name: t('orders.settings.save') }));
+    expect(
+      await form.findByText(t('orders.settings.err.time', { day: 'Mardi' })),
     ).toBeInTheDocument();
     fireEvent.change(form.getByLabelText('Fermeture Mardi'), { target: { value: '19:30' } });
     await userEvent.click(form.getByRole('button', { name: t('orders.settings.save') }));

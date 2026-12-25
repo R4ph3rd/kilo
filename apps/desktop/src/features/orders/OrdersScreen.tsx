@@ -15,14 +15,7 @@ import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { useArrivals } from './arrivals';
-import {
-  bySlot,
-  isEstimated,
-  pickupDraft,
-  servedCount,
-  slotLabel,
-  type PickupDraft,
-} from './model';
+import { bySlot, isEstimated, isTrialOrder, pickupDraft, servedCount, slotLabel } from './model';
 import { OrderDetailDialog } from './OrderDetailDialog';
 import { useContacts } from './useContacts';
 
@@ -40,7 +33,7 @@ export function OrdersScreen() {
   const [cancel, setCancel] = useState<{ id: string; number: string } | null>(null);
   const [reason, setReason] = useState<OrderCancelReason>('customer_request');
   const [blocked, setBlocked] = useState<'open' | 'held' | null>(null);
-  const contacts = useContacts((orders ?? []).map((o) => o.id));
+  const contacts = useContacts((orders ?? []).map((o) => o.id).filter((id) => !isTrialOrder(id)));
   // Visiting the screen answers the notice of the top bar.
   useEffect(() => dismiss(), [dismiss, orders]);
 
@@ -68,7 +61,7 @@ export function OrdersScreen() {
   const collect = (order: Order) =>
     run(order.id, async () => {
       const slot = await drafts.loadOpen();
-      const open = slot?.draft as PickupDraft | undefined;
+      const open = slot?.draft;
       if (open && (open.lines.length > 0 || open.order)) {
         // The pickup of this very order is already on the till: go back to it.
         if (open.order?.orderId === order.id) navigate('sale');
@@ -76,7 +69,7 @@ export function OrdersScreen() {
         return;
       }
       const held = await drafts.list();
-      if (held.some((h) => (h.draft as PickupDraft).order?.orderId === order.id)) {
+      if (held.some((h) => h.draft.order?.orderId === order.id)) {
         setBlocked('held');
         return;
       }

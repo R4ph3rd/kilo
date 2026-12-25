@@ -26,6 +26,15 @@ export function toForm(s: OrderSettings): OrderForm {
   };
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** First open day whose hours are not two `HH:MM` times, or null. */
+export const badTimeDay = (f: OrderForm): string | null =>
+  DAYS.find((d) => {
+    const h = f.hours[d]!;
+    return h.open && !(HHMM.test(h.from) && HHMM.test(h.to));
+  }) ?? null;
+
 /** A field that is not a whole number stays invalid for the core validator. */
 const whole = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : -1);
 

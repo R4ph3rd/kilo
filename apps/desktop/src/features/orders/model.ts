@@ -2,41 +2,19 @@
 import {
   estimateLine,
   newId,
+  pickupContext,
+  TRIAL_ORDER_ID_PREFIX,
   type Order,
-  type OrderPriceRef,
+  type PickupWeighLine,
   type TicketDraft,
   type TillDraft,
 } from '@kilo/core';
 import type { OrderDetailLine } from '@kilo/design-system';
 import { t } from '../../i18n';
 
-/** A weighed line of a pickup: charged only once read on the scale (invariant 4). */
-export interface PickupWeighLine {
-  productId: string;
-  label: string;
-  requestedGrams: number;
-  unitPriceMicros: number;
-  priceSnapshotId: string;
-  orderPrice?: OrderPriceRef;
-}
-
-/** What the open ticket remembers of the order being collected. No personal data. */
-export interface PickupContext {
-  orderId: string;
-  number: string;
-  /** Products of the served lines. */
-  productIds: string[];
-  weigh: PickupWeighLine[];
-  /** Weighed products the cashier left out of this pickup. */
-  skipped: string[];
-}
-
-export type PickupDraft = TicketDraft & { order?: PickupContext };
-
 /** The till ticket of a ready order: piece lines prefilled, weighed lines left to weigh. */
-export function pickupDraft(till: TillDraft): PickupDraft {
+export function pickupDraft(till: TillDraft): TicketDraft {
   const lines: TicketDraft['lines'] = [];
-  const weigh: PickupWeighLine[] = [];
   for (const l of till.lines) {
     if (l.kind === 'unit')
       lines.push({
@@ -46,33 +24,41 @@ export function pickupDraft(till: TillDraft): PickupDraft {
         snapshotId: l.priceSnapshotId,
         ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
       });
-    else
-      weigh.push({
-        productId: l.productId,
-        label: l.label,
-        requestedGrams: l.requestedGrams,
-        unitPriceMicros: l.unitPriceMicros,
-        priceSnapshotId: l.priceSnapshotId,
-        ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
-      });
   }
+  return { id: newId(), lines, order: pickupContext(till) };
+}
+
+/** The order a ticket refers to: its pickup context, or the order price of one of its lines. */
+export function referencedOrderId(draft: TicketDraft): string | null {
+  if (draft.order) return draft.order.orderId;
+  for (const l of draft.lines)
+    if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) return l.orderPrice.orderId;
+  return null;
+}
+
+/**
+ * The ticket without its order: no pickup context, and the order lines lose their frozen price and
+ * price pin, so they are charged at the current price.
+ */
+export function withoutOrder(draft: TicketDraft): TicketDraft {
+  const { order: _order, ...rest } = draft;
+  void _order;
   return {
-    id: newId(),
-    lines,
-    order: {
-      orderId: till.orderId,
-      number: till.orderNumber,
-      productIds: till.lines.map((l) => l.productId),
-      weigh,
-      skipped: [],
-    },
+    ...rest,
+    lines: draft.lines.map((l) => {
+      if ((l.kind !== 'unit' && l.kind !== 'weight') || !l.orderPrice) return l;
+      const { orderPrice: _price, snapshotId: _pin, ...line } = l;
+      void _price;
+      void _pin;
+      return line;
+    }),
   };
 }
 
 const WEIGHED_KINDS = new Set(['weight', 'label_weight', 'label_price']);
 
 /** Weighed lines of the pickup not yet on the ticket (a cancelled line counts as not on it). */
-export function pendingWeigh(draft: PickupDraft): PickupWeighLine[] {
+export function pendingWeigh(draft: TicketDraft): PickupWeighLine[] {
   const ctx = draft.order;
   if (!ctx) return [];
   const cancelled = new Set(draft.cancelledLineIndexes ?? []);
@@ -94,7 +80,7 @@ export function pendingWeigh(draft: PickupDraft): PickupWeighLine[] {
  * line (a ticket recovered after an interruption keeps it). Null when the ticket sold nothing of
  * the order.
  */
-export function collectedOrderId(draft: PickupDraft): string | null {
+export function collectedOrderId(draft: TicketDraft): string | null {
   const cancelled = new Set(draft.cancelledLineIndexes ?? []);
   const active = draft.lines.filter((_, i) => !cancelled.has(i));
   if (draft.order) {
@@ -164,6 +150,10 @@ export function detailLines(order: Order): OrderDetailLine[] {
       estimated: l.kind === 'weight',
       total: amount.ok ? amount.value : 0,
       unavailable: order.unavailableLineIndexes.includes(i),
+      // Append-only: a line marked unavailable stays so.
+      ...(order.unavailableLineIndexes.includes(i)
+        ? { toggleDisabled: true, toggleHint: t('orders.detail.unavailableHint') }
+        : {}),
     };
   });
 }
@@ -176,3 +166,6 @@ export const servedCount = (order: Order): number =>
 
 /** `tel:` link: digits and a leading plus only. */
 export const telHref = (phone: string): string => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+/** A sample order of the trial data: nobody to contact, never asked to the server. */
+export const isTrialOrder = (orderId: string): boolean => orderId.startsWith(TRIAL_ORDER_ID_PREFIX);

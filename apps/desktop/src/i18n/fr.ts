@@ -1771,6 +1771,7 @@ export const fr = {
   'orders.qty.toWeigh': '{weight} à peser',
   'orders.contact.offline': 'Coordonnées disponibles en ligne',
   'orders.contact.forbidden': 'Cet appareil n’a pas le droit de lire les coordonnées.',
+  'orders.contact.trial': 'Commande d’essai : aucune coordonnée.',
   'orders.contact.erased': 'Données du client supprimées.',
   'orders.detail.title': 'Commande {number}',
   'orders.detail.unavailableHint': 'Une ligne marquée indisponible ne peut pas être rétablie.',
@@ -1806,6 +1807,9 @@ export const fr = {
   'orders.pickup.notCollected':
     'Vente enregistrée, mais la commande n’est pas marquée retirée. {reason}',
   'orders.pickup.nothingSold': 'Aucun article de la commande {number} vendu : elle reste prête.',
+  'orders.pickup.dropped':
+    'La commande {number} n’est plus à encaisser (annulée ou déjà retirée) : ses prix sont retirés, le ticket est au prix actuel.',
+  'pos.recover.order': 'Commande {number}.',
   'orders.line.price': 'Prix commande',
   'orders.reset.open': 'Réinitialiser le mot de passe du client',
   'orders.reset.title': 'Réinitialiser le mot de passe ?',
@@ -1845,6 +1849,8 @@ export const fr = {
   'orders.settings.err.slotMinutes': 'Durée d’un créneau : un entier de 5 à 240 minutes.',
   'orders.settings.err.minPrepMinutes': 'Délai de préparation : un entier de 0 à 10 080 minutes.',
   'orders.settings.err.maxDaysAhead': 'Jours à l’avance : un entier de 0 à 60.',
+  'orders.settings.err.time': 'Horaires {day} : saisissez les heures au format HH:MM.',
+  'orders.settings.err.timeField': 'Heure au format HH:MM, par exemple 18:30',
   'orders.settings.err.hours': 'Horaires {day} : l’ouverture doit précéder la fermeture.',
 } as const;
 

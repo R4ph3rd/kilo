@@ -1,6 +1,7 @@
+import type { PickupContext, PickupWeighLine } from '@kilo/core';
 import { Badge, Button, Inline, Panel, Stack, Text } from '@kilo/design-system';
 import { t } from '../../i18n';
-import { gramsLabel, type PickupContext, type PickupWeighLine } from './model';
+import { gramsLabel } from './model';
 
 /**
  * Above the catalogue while an order is being collected: its weighed products. Every row stays

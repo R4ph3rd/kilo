@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { MANAGER_NAME, MANAGER_PIN, pressPin, setStoreName } from './helpers';
+import { MANAGER_NAME, MANAGER_PIN, pressPin, setStoreName, signInAsManager } from './helpers';
 import {
   ADMIN_URL,
   TEST_URL,
@@ -275,6 +275,20 @@ test.describe('K-POS-039: an online order from the server to the ticket', () => 
     // 512 g x 3,00 (frozen, below the 4,00 of the till) + 2 x 2,50 = 6,54.
     await expect(ticket.getByRole('button', { name: /Encaisser/ })).toContainText('6,54');
     await page.screenshot({ path: `${SHOTS}/retrait-1280.png` });
+
+    // Interrupted (reload): the recovery names the order and brings the pickup panel back.
+    await page.reload();
+    const users = page.getByTestId('user-list');
+    await expect(users).toBeVisible({ timeout: READY_MS });
+    await users.getByRole('button', { name: new RegExp(MANAGER_NAME) }).click();
+    await pressPin(page, MANAGER_PIN);
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+    const banner = page.getByTestId('recover-banner');
+    await expect(banner).toContainText(`Commande ${main}.`, { timeout: READY_MS });
+    await page.screenshot({ path: `${SHOTS}/reprise-1280.png` });
+    await banner.getByRole('button', { name: 'Récupérer le ticket' }).click();
+    await expect(pickup).toContainText('Sur le ticket');
+    await expect(ticket.getByRole('button', { name: /Encaisser/ })).toContainText('6,54');
     await ticket.getByRole('button', { name: /Encaisser/ }).click();
     await page.getByRole('button', { name: 'Carte', exact: true }).click();
     await page.getByRole('button', { name: /Paiement accepté/ }).click();
@@ -299,6 +313,70 @@ test.describe('K-POS-039: an online order from the server to the ticket', () => 
     await nav(page, 'Commandes');
     await expect(card(second)).toBeVisible();
     await expect(card(main)).toHaveCount(0);
+    await context.close();
+  });
+
+  test('a trial store shows its sample orders, without contact, through the same flow', async ({
+    browser,
+  }) => {
+    test.setTimeout(600_000);
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await page.route(/openfoodfacts\.org/, (route) => route.abort());
+    await page.goto('/?sim=1#/sale');
+    await signInAsManager(page);
+    await nav(page, 'Réglages');
+    const panel = page.getByTestId('trial-panel');
+    await panel.getByRole('button', { name: 'Primeur' }).click();
+    await panel.getByRole('button', { name: 'Charger un jeu d’essai' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Charger le jeu d’essai' }).click();
+    await expect(page.getByText(/Jeu d’essai chargé/)).toBeVisible({ timeout: 400_000 });
+
+    await nav(page, 'Commandes');
+    const queue = page.getByTestId('orders-screen');
+    const column = (id: string) => queue.locator(`[data-column="${id}"] article`);
+    await expect(column('incoming').first()).toBeVisible({ timeout: READY_MS });
+    await expect(column('ready').first()).toBeVisible();
+    await expect(queue.locator('.kl-ocard__customer')).toHaveCount(0);
+    await page.screenshot({ path: `${SHOTS}/essai-queue-1280.png` });
+
+    // One new order walks the whole flow.
+    const number = (await column('incoming').first().getAttribute('aria-label'))!;
+    const card = queue.getByTestId(`order-${number}`);
+    await card.getByRole('button', { name: 'Accepter' }).click();
+    await card.getByRole('button', { name: 'Détail' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Commande d’essai : aucune coordonnée.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await card.getByRole('button', { name: 'Marquer prête' }).click();
+    await card.getByRole('button', { name: 'Encaisser' }).click();
+    const pickup = page.getByTestId('pickup-panel');
+    await expect(pickup).toContainText(number);
+    const weighButtons = pickup.getByRole('button', { name: /^Peser / });
+    for (let i = 0; i < (await weighButtons.count()); i++) {
+      await weighButtons.nth(i).click();
+      // A product out of stock in the trial data asks for a confirmation.
+      const oos = page.getByRole('dialog').getByRole('button', { name: 'Vendre' });
+      const weigh = page.getByTestId('weigh-panel');
+      await expect(oos.or(weigh)).toBeVisible();
+      if (await oos.isVisible()) await oos.click();
+      await page.getByLabel('Poids simulé (g)').fill('');
+      await page.getByLabel('Poids simulé (g)').fill(String(500 + i));
+      await page.getByRole('switch', { name: 'Poids stable' }).check();
+      await weigh.getByRole('button', { name: 'Ajouter au ticket' }).click();
+      await expect(weigh).toBeHidden();
+    }
+    const ticket = page.getByTestId('ticket-panel');
+    await ticket.getByRole('button', { name: /Encaisser/ }).click();
+    await page.getByRole('button', { name: 'Carte', exact: true }).click();
+    await page.getByRole('button', { name: /Paiement accepté/ }).click();
+    await expect(pickup).toBeHidden();
+    await nav(page, 'Commandes');
+    await expect(queue).toBeVisible();
+    await expect(queue.getByTestId(`order-${number}`)).toHaveCount(0);
     await context.close();
   });
 });
