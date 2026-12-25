@@ -39,12 +39,15 @@ M9 makes the storefront take real orders: a customer orders in one click without
 | K-PLT-133 | platform (store) | frontend-builder | sonnet | K-DSY-035, K-PLT-132 | brief; store tests, e2e desktop and mobile against a real server |
 | K-POS-039 | pos (desktop) | frontend-builder | sonnet | K-DSY-035, K-PLT-132 | brief; desktop tests, e2e order to ticket |
 | K-PLT-134 | build and release | build-agent | sonnet | - | brief; workflow lint, compose config check, release dry run |
+| K-PLT-135 | db version | backend-builder | haiku | K-PLT-134 | software version 0.1.0 |
+| K-PLT-136 | core, analytics | backend-builder | sonnet | K-ANA-014 | DST-safe pickup slots |
+| K-PLT-137 | server, deploy | backend-builder | sonnet | K-PLT-132 | change password, retention purge, guest erasure, proxy trust |
 
 ## Waves
 
 1. Wave 1 (contracts and components): K-PLT-131, K-DSY-035, K-PLT-134 (independent).
 2. Wave 2 (data and server): K-PLT-132, K-ANA-014.
-3. Wave 3 (screens): K-PLT-133, K-POS-039.
+3. Wave 3 (screens and follow-ups): K-PLT-133, K-POS-039, K-PLT-137.
 4. Wave 4: full /test, review loop until APPROVE, merge to the working branch and main, green main CI, release v0.1.0 published with its tag.
 
 ## Decisions (taken by the orchestrator under the human's go-ahead; to confirm later where marked)

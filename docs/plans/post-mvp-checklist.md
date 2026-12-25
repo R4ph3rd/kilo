@@ -92,3 +92,8 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M9-7 | Hosting kit uses container images (PostgreSQL, reverse proxy) and a domain chosen by the store (D8) | Kit and guide, not deployed | OPEN |
 | M9-8 | Rate limits, body limits, CSRF and CORS values for public routes (D9) | Provisional values | PLACEHOLDER (security) |
 | M9-9 | A till line converted from an order may charge the order's frozen unit price when lower than the current price (additive `orderPrice` field on the sale line, D3, D11): fiscal treatment to confirm | Frozen order price honoured | PLACEHOLDER (fiscal) |
+| M9-10 | The chain audit accepts `customer.erased` (payload: customer id only) although its name matches the destructive-event rule (K-PLT-132) | Exempted for this exact type | PLACEHOLDER (fiscal) |
+| M9-11 | Server-written events (`kilo-server` chain: orders placed, customers registered or erased) are hash-chained but unsigned, kept in the server backup and in no register's monthly archive | Unsigned server chain | PLACEHOLDER (fiscal) |
+| M9-12 | Restoring a backup taken before an erasure brings the erased personal data back; erasures must be replayed by hand | Manual replay | OPEN (RGPD) |
+| M9-13 | Sign-up with an existing email returns 409, which reveals that the account exists (rate limited); five failed sign-ins lock an email 15 minutes | Provisional | PLACEHOLDER (security) |
+| M9-14 | Pickup slots on DST change days: opening uses the first occurrence of a repeated hour, closing the last; a time in the spring gap moves forward (K-PLT-136) | Convention | OPEN |
