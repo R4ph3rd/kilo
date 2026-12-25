@@ -10,6 +10,7 @@ import {
   type KiloEventType,
   type UnhashedEvent,
 } from '@kilo/core';
+import { BatchBackend } from './batch-backend.js';
 
 export { validateEventShape };
 
@@ -63,6 +64,15 @@ export interface EventStore {
   getMeta(key: string): Promise<string | undefined>;
   saveMeta(key: string, value: string): Promise<void>;
   /**
+   * K-PLT-138: runs `fn` with grouped writes, for a bulk load on a store nothing else writes to.
+   * Events are built exactly as usual (same chain); they are stored in a few atomic writes, all
+   * of them before `batch` settles (also when `fn` throws), and subscribers are notified once,
+   * at the end. Until stored they are not durable, so never use it around a sale. `fn` must not
+   * call `importRemote` (it waits for the batch to end). If a write fails, `batch` rejects and
+   * projections that applied the unstored events must be rebuilt.
+   */
+  batch?<T>(fn: () => Promise<T>): Promise<T>;
+  /**
    * Notified after a successful append, appendMany or importRemote (import only when at
    * least one event was imported). Listener errors never affect writes. Returns an unsubscribe.
    */
@@ -82,6 +92,10 @@ export interface EventStoreConfig {
   newId?: () => string;
 }
 
+/** Cursors at or above this were handed out during a batch (see `ChainedEventStore.batch`). */
+const BATCH_CURSOR = 2 ** 50;
+const BATCH_CURSOR_SPAN = 2 ** 32;
+
 export type BackendAddResult = 'added' | 'duplicate' | 'conflict';
 
 /** Storage primitive. Insertion-ordered, add-only. */
@@ -97,6 +111,8 @@ export interface EventBackend {
    * events and cursor are consistent with each other.
    */
   since?(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }>;
+  /** Optional: the cursor `since` would return now, without reading the events. */
+  endCursor?(): Promise<number>;
   /** Optional indexed lookups; the store falls back to `all()` when absent. */
   byId?(id: string): Promise<KiloEvent | undefined>;
   atSeq?(deviceId: string, seq: number): Promise<KiloEvent | undefined>;
@@ -138,6 +154,7 @@ export class ChainedEventStore implements EventStore {
   }
 
   private notify(change: StoreChange): void {
+    if (this.batching) return; // one notification at the end of the batch
     for (const l of [...this.listeners]) {
       try {
         const r = l(change) as unknown;
@@ -157,6 +174,68 @@ export class ChainedEventStore implements EventStore {
     return run;
   }
 
+  private batching: BatchBackend | undefined;
+  private batchDone: Promise<unknown> = Promise.resolve();
+  /**
+   * Per finished or running batch: the real backend cursor at its start, and once it is stored,
+   * the last cursor the batch handed out with the real cursor at its end.
+   */
+  private readonly batches: { start: number; lastCursor?: number; end?: number }[] = [];
+
+  /** Where reads and writes go: the backend, or the running batch in front of it. */
+  private get io(): EventBackend {
+    return this.batching ?? this.backend;
+  }
+
+  batch<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.batching) return fn();
+    const run = this.batchDone.then(() => this.runBatch(fn));
+    this.batchDone = run.catch(() => undefined);
+    return run;
+  }
+
+  private async runBatch<T>(fn: () => Promise<T>): Promise<T> {
+    // Opened inside the write queue: no append is half done when the buffer takes over.
+    const batch = await this.enqueue(async () => {
+      this.batches.push({ start: await this.endCursor() });
+      const cursorBase = BATCH_CURSOR + (this.batches.length - 1) * BATCH_CURSOR_SPAN;
+      return (this.batching = new BatchBackend(this.backend, cursorBase));
+    });
+    try {
+      return await fn();
+    } finally {
+      await this.enqueue(async () => {
+        try {
+          await batch.flush();
+          const done = this.batches[this.batches.length - 1]!;
+          done.lastCursor = batch.cursorBase + batch.count;
+          done.end = await this.endCursor();
+        } finally {
+          this.batching = undefined;
+          if (batch.count > 0) this.notify({ kind: 'append', count: batch.count });
+        }
+      });
+    }
+  }
+
+  private async endCursor(): Promise<number> {
+    return this.backend.endCursor ? this.backend.endCursor() : (await this.since(0)).cursor;
+  }
+
+  /**
+   * A cursor handed out by a finished batch, as a real one. A reader that had seen the whole batch
+   * resumes at its end; any other reads again from its start (it may see some events twice;
+   * projections apply by id).
+   */
+  private realCursor(cursor: number): number {
+    // The running batch reads its own cursors itself.
+    if (cursor < BATCH_CURSOR || (this.batching && cursor >= this.batching.cursorBase))
+      return cursor;
+    const b = this.batches[Math.floor((cursor - BATCH_CURSOR) / BATCH_CURSOR_SPAN)];
+    if (!b) return 0;
+    return cursor === b.lastCursor ? b.end! : b.start;
+  }
+
   append(draft: EventDraft): Promise<KiloEvent> {
     return this.enqueue(async () => {
       const event = await this.appendOne(draft);
@@ -169,7 +248,7 @@ export class ChainedEventStore implements EventStore {
     return this.enqueue(async () => {
       if (drafts.length === 0) return [];
       // Build the whole chain in memory, then store it in one atomic backend write.
-      const last = await this.backend.lastOf(this.config.deviceId);
+      const last = await this.io.lastOf(this.config.deviceId);
       let prevHash = last?.hash ?? GENESIS_HASH;
       let seq = last?.seq ?? 0;
       const out: KiloEvent[] = [];
@@ -178,7 +257,7 @@ export class ChainedEventStore implements EventStore {
         out.push(event);
         prevHash = event.hash;
       }
-      const res = await this.backend.addMany(out);
+      const res = await this.io.addMany(out);
       if (res !== 'added') throw new Error(`Append refused by backend: ${res}`);
       this.notify({ kind: 'append', count: out.length });
       return out;
@@ -203,43 +282,44 @@ export class ChainedEventStore implements EventStore {
   }
 
   private async appendOne(draft: EventDraft): Promise<KiloEvent> {
-    const last = await this.backend.lastOf(this.config.deviceId);
+    const last = await this.io.lastOf(this.config.deviceId);
     const event = await this.build(draft, last?.hash ?? GENESIS_HASH, (last?.seq ?? 0) + 1);
-    const res = await this.backend.add(event);
+    const res = await this.io.add(event);
     if (res !== 'added') throw new Error(`Append refused by backend: ${res}`);
     return event;
   }
 
   all(): Promise<KiloEvent[]> {
-    return this.backend.all();
+    return this.io.all();
   }
 
   async ownAfter(afterSeq: number): Promise<KiloEvent[]> {
-    if (this.backend.ofDevice) return this.backend.ofDevice(this.config.deviceId, afterSeq);
-    const all = await this.backend.all();
+    if (this.io.ofDevice) return this.io.ofDevice(this.config.deviceId, afterSeq);
+    const all = await this.io.all();
     return all
       .filter((e) => e.deviceId === this.config.deviceId && e.seq > afterSeq)
       .sort((a, b) => a.seq - b.seq);
   }
 
   async since(cursor: number): Promise<{ events: KiloEvent[]; cursor: number }> {
-    if (this.backend.since) return this.backend.since(cursor);
-    const all = await this.backend.all();
+    cursor = this.realCursor(cursor);
+    if (this.io.since) return this.io.since(cursor);
+    const all = await this.io.all();
     return { events: all.slice(cursor), cursor: all.length };
   }
 
   async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {
-    if (this.backend.byType) return this.backend.byType(type);
-    const all = await this.backend.all();
+    if (this.io.byType) return this.io.byType(type);
+    const all = await this.io.all();
     return all.filter((e): e is Extract<KiloEvent, { type: T }> => e.type === type);
   }
 
   loadProjection(): Promise<ProjectionSnapshot | undefined> {
-    return this.backend.loadProjection?.() ?? Promise.resolve(undefined);
+    return this.io.loadProjection?.() ?? Promise.resolve(undefined);
   }
 
   async saveProjection(snapshot: ProjectionSnapshot): Promise<void> {
-    await this.backend.saveProjection?.(snapshot);
+    await this.io.saveProjection?.(snapshot);
   }
 
   async getMeta(key: string): Promise<string | undefined> {
@@ -252,25 +332,27 @@ export class ChainedEventStore implements EventStore {
   }
 
   async head(): Promise<StoreHead> {
-    const last = await this.backend.lastOf(this.config.deviceId);
+    const last = await this.io.lastOf(this.config.deviceId);
     return { seq: last?.seq ?? 0, hash: last?.hash ?? GENESIS_HASH };
   }
 
   async verify(): Promise<VerifyResult> {
-    return verifyEvents(await this.backend.all(), this.config.deviceId);
+    return verifyEvents(await this.io.all(), this.config.deviceId);
   }
 
-  importRemote(events: KiloEvent[]): Promise<ImportResult> {
+  async importRemote(events: KiloEvent[]): Promise<ImportResult> {
+    // Never inside a batch: the pull cursor is saved after the import, so it must be durable.
+    while (this.batching) await this.batchDone;
     return this.enqueue(async () => {
       const result: ImportResult = { imported: 0, duplicates: 0, rejected: [] };
       // Indexed lookups (id, device+seq): the cost depends on the batch, not on the log size.
       let all: KiloEvent[] | undefined;
-      const fallback = async (): Promise<KiloEvent[]> => (all ??= await this.backend.all());
+      const fallback = async (): Promise<KiloEvent[]> => (all ??= await this.io.all());
       const byId = async (id: string): Promise<KiloEvent | undefined> =>
-        this.backend.byId ? this.backend.byId(id) : (await fallback()).find((e) => e.id === id);
+        this.io.byId ? this.io.byId(id) : (await fallback()).find((e) => e.id === id);
       const atSeq = async (deviceId: string, seq: number): Promise<KiloEvent | undefined> =>
-        this.backend.atSeq
-          ? this.backend.atSeq(deviceId, seq)
+        this.io.atSeq
+          ? this.io.atSeq(deviceId, seq)
           : (await fallback()).find((e) => e.deviceId === deviceId && e.seq === seq);
       const reject = (event: unknown, reason: string) => {
         const id = (event as { id?: unknown } | null)?.id;
@@ -326,7 +408,7 @@ export class ChainedEventStore implements EventStore {
           continue;
         }
         all = undefined; // the fallback snapshot is stale once something was added
-        const res = await this.backend.add(event); // backends copy on write
+        const res = await this.io.add(event); // backends copy on write
         if (res === 'added') {
           result.imported++;
         } else if (res === 'duplicate') result.duplicates++;

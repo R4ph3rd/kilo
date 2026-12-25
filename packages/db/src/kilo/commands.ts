@@ -1390,6 +1390,14 @@ export function createKilo(config: KiloConfig) {
     queries,
     /** Cache the projection now (call before signing out so the next sign-in starts warm). */
     persistProjection: (): Promise<void> => exclusive(async () => (await sync(), persist())),
+    /** Forget the in-memory read model: the next command or query rebuilds it from the store. */
+    resetProjection: (): Promise<void> =>
+      exclusive(async () => {
+        state = new KiloState();
+        cursor = 0;
+        unsaved = 0;
+        warmed = undefined;
+      }),
     /** Catches up with the store and returns the projection (read only by convention). */
     async state(): Promise<KiloState> {
       return exclusive(sync);
