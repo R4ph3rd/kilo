@@ -188,3 +188,4 @@ backend-builder, sonnet. From the K-ANA-012 report:
 - Migration 0008 is additive (two tables, no data change).
 - The AI key and attempt counts are not in the backup: re-enter the key after a restore.
 - Picked P3 extension: home story blocks show personal photos only.
+- Follow-ups from K-PLT-149 (not scheduled yet): the public storefront and the desktop category lists show raw category slugs (`legumineuses_pk`); `categoryLabel` in core can fix both. The K-ANA-012 review sheet still shows slugs: regenerate it with the labels.
