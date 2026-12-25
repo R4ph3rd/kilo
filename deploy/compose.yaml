@@ -37,6 +37,9 @@ services:
       # Compte propriétaire : migrations, sauvegarde, restauration.
       KILO_MIGRATION_DATABASE_URL: postgres://kilo_owner:${KILO_OWNER_PASSWORD}@postgres:5432/kilo
       KILO_ADMIN_TOKEN: ${KILO_ADMIN_TOKEN:?à renseigner dans deploy/.env}
+      # Clé des liens de suivi de commande (32 caractères au moins). Vide : dérivée de la clé du
+      # serveur. La changer invalide les liens déjà envoyés (docs/pilot/hosting.md).
+      KILO_ORDER_TOKEN_SECRET: ${KILO_ORDER_TOKEN_SECRET:-}
       # Un seul proxy (Caddy) devant le serveur.
       KILO_TRUST_PROXY: '1'
       KILO_STOREFRONT_ORIGINS: ${KILO_STOREFRONT_ORIGINS:-}

@@ -121,6 +121,15 @@ un changement de version majeure demande une sauvegarde puis une restauration.
 - **Origines autorisées** : par défaut, seules les pages du même domaine lisent l'API publique. Si la boutique est
   hébergée ailleurs, renseigner `KILO_STOREFRONT_ORIGINS=https://www.exemple.fr` (plusieurs séparées par des virgules,
   jamais `*`).
+- **Liens de suivi de commande** : chaque client reçoit un lien signé. Sans réglage, la clé de signature des liens est
+  dérivée de la clé du serveur (conservée dans la base, donc dans les sauvegardes) : rien à faire. Pour une clé à part,
+  ajouter `KILO_ORDER_TOKEN_SECRET` (32 caractères au moins, `openssl rand -hex 32`) dans `deploy/.env`, à conserver
+  avec les autres secrets : il n'est pas dans les sauvegardes de la base.
+  **Changer de clé** (fuite d'un lien ou du secret) : modifier la valeur, puis
+  `docker compose -f deploy/compose.yaml up -d server`. Tous les liens déjà envoyés cessent de fonctionner, y compris
+  ceux qui permettent à un client sans compte d'annuler ou d'effacer sa commande (le faire alors à la main sur
+  demande) ; les commandes ne sont pas touchées et les clients avec compte retrouvent les leurs en se reconnectant.
+  Définir ce secret pour la première fois a le même effet. Le retirer revient à la clé dérivée.
 - `deploy/.env` reste sur la machine (droits `0600`) et n'est jamais versionné.
 - Tenir la machine à jour (correctifs du système et de Docker), connexion SSH par clé.
 - Paiement au retrait en magasin uniquement : aucune donnée bancaire ne passe par ce serveur.

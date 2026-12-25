@@ -45,6 +45,8 @@ export type DraftLine =
       amountMicros: number;
       /** EAN-13 as scanned: lets the till find the print record of the label. */
       ean13?: string;
+      /** D12: label of a ready order's bulk line, charged at this price when lower. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & {
       kind: 'label_weight';
@@ -53,6 +55,8 @@ export type DraftLine =
       snapshotId?: string;
       /** EAN-13 as scanned: lets the till find the print record of the label. */
       ean13?: string;
+      /** D12: label of a ready order's bulk line, charged at this price when lower. */
+      orderPrice?: OrderPriceRef;
     });
 
 export interface DraftPayment {

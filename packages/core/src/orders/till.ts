@@ -1,4 +1,7 @@
 // Turning an order into lines for the till at pickup (D3, invariants 3 and 4).
+import { labelPriceGrams } from '../pos/label.js';
+import type { DraftLine } from '../pos/draft.js';
+import { priceLine } from '../pos/line.js';
 import type { OrderPriceRef } from '../types/entities.js';
 import type { Order, OrderLine } from './types.js';
 
@@ -141,4 +144,59 @@ export function pickupContext(till: TillDraft): PickupContext {
     ),
     skipped: [],
   };
+}
+
+/**
+ * D12: puts the pickup's order price on the line about to be added for a weighed product still to
+ * weigh: a scale weighing or a scanned weight or price label. Other lines come back unchanged.
+ * Pass the weighed lines not yet on the ticket. The weight itself is never touched (invariant 4).
+ */
+export function withOrderPrice(line: DraftLine, pending: readonly PickupWeighLine[]): DraftLine {
+  if (line.kind !== 'weight' && line.kind !== 'label_weight' && line.kind !== 'label_price')
+    return line;
+  const w = pending.find((p) => p.productId === line.productId);
+  if (!w) return line;
+  const price = w.orderPrice ? { orderPrice: w.orderPrice } : {};
+  // A label keeps its own snapshot pin; a weighing is pinned to the order's.
+  return line.kind === 'weight'
+    ? { ...line, snapshotId: w.priceSnapshotId, ...price }
+    : { ...line, ...price };
+}
+
+/** A scanned label of a kg product: its weight (printed or in the print records), else its amount. */
+export type ScannedLabel = { grams: number } | { amountMicros: number };
+
+export interface OrderLabelCharge {
+  /** Net grams charged per kg at the order price. */
+  grams: number;
+  /** True when the grams come from the label amount, not from a weight. */
+  derived: boolean;
+}
+
+/**
+ * D12: how a label is charged at the order price. Null when the order price does not apply and the
+ * label is charged as usual: it is not lower than the current price per kg, or (price label) no
+ * weight can be derived, or the result would exceed the amount on the label.
+ * A price label's grams are derived from the current price, as for its stock estimate.
+ */
+export function orderLabelCharge(
+  label: ScannedLabel,
+  orderPerKgMicros: number,
+  currentPerKgMicros: number | null,
+): OrderLabelCharge | null {
+  if (currentPerKgMicros !== null && currentPerKgMicros <= orderPerKgMicros) return null;
+  if ('grams' in label) return { grams: label.grams, derived: false };
+  const { amountMicros } = label;
+  // Labels are whole cents; anything else is left to the usual path, which refuses it.
+  if (amountMicros % 10_000 !== 0) return null;
+  const grams = labelPriceGrams(amountMicros, currentPerKgMicros);
+  if (grams === null || grams <= 0) return null;
+  const charged = priceLine({
+    kind: 'label_weight',
+    productId: '',
+    grams,
+    pricePerKgMicros: orderPerKgMicros,
+    vatBps: 0,
+  });
+  return charged.ok && charged.value.totalMicros <= amountMicros ? { grams, derived: true } : null;
 }

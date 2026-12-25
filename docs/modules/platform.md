@@ -235,6 +235,12 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Routes.** Public routes take JSON only (415), at most 16 KiB (413), and are rate limited per client address (provisional, M9-8: orders 10 per 10 min, sign-up 5 per hour, sign-in 20 per 15 min, reads and cancel 120 per min; 5 failed sign-ins lock an email for 15 min). Set `KILO_TRUST_PROXY` behind a reverse proxy, else every client shares one address. CORS: `KILO_STOREFRONT_ORIGINS`. Contracts: `@kilo/core` `orders/api.ts`.
 
+**Status tokens (K-PLT-141).** Stateless HMAC of store and order id (`status-token.ts`), keyed with `KILO_ORDER_TOKEN_SECRET` (at least 32 characters, else the server refuses to start). Without it the key is derived from the server signing key (HKDF-SHA256, label `kilo-order-status`) and tokens signed directly with the signing key are still accepted. Rotation: docs/pilot/hosting.md, section 6.
+
+**Sign-up (K-PLT-141).** `customer.registered` is written before the account row, under the server chain lock. A failed row write leaves an event that names no one; the retry uses a new id.
+
+**Order price on labels (K-PLT-141, D12, FISCAL).** `label_weight` and `label_price` draft lines accept `orderPrice` under the rules of a weighed line (ready order, frozen price and snapshot, one weighing per order line, not already charged); it applies only when lower than the current price. A price label not found in the print records is then recorded as `label_weight`, `quantityDerived`, with `labelAmountMicros`, grams derived from the current price and no `grossGrams`; it stays a `label_price` line at its amount when the order price would charge more than the label. Till helpers: `withOrderPrice`, `orderLabelCharge` (`@kilo/core`).
+
 | Route | Auth | Answers |
 | --- | --- | --- |
 | `GET /v1/public/ordering` | none | `{ enabled, slots, settings, retentionMonths }` |

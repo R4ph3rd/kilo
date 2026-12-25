@@ -6,6 +6,7 @@ import {
   hashEvent,
   reduceOrders,
   WebCryptoSigner,
+  type EventDraft,
   type KiloEvent,
   type OrderLine,
   type OrderPriceRef,
@@ -238,6 +239,184 @@ describe('golden: the ticket of an order (D3, D11)', () => {
     const { kilo } = await ready();
     await kilo.completeSale(ticket());
     expect(await code(kilo.completeSale(ticket()))).toBe('order_price_invalid');
+  });
+
+  const card = (amountMicros: number) => [{ method: 'card' as const, amountMicros }];
+  const weightLabel = (grams: number, orderPrice = TOM): TicketDraft['lines'][number] => ({
+    kind: 'label_weight',
+    productId: 'tom',
+    grams,
+    snapshotId: 's1b',
+    orderPrice,
+  });
+  const priceLabel = (amountMicros: number, ean13?: string): TicketDraft['lines'][number] => ({
+    kind: 'label_price',
+    productId: 'tom',
+    amountMicros,
+    ...(ean13 ? { ean13 } : {}),
+    orderPrice: TOM,
+  });
+
+  it('golden: a weight label of an ordered line is charged at the order price (D12)', async () => {
+    const { kilo } = await ready();
+    const { sale } = await kilo.completeSale({
+      lines: [
+        weightLabel(512),
+        { kind: 'unit', productId: 'len', quantityMilli: 2000, orderPrice: LEN },
+      ],
+      payments: card(5_650_000),
+    });
+    expect(sale.lines[0]).toMatchObject({
+      kind: 'label_weight',
+      grossGrams: 512,
+      quantity: 512,
+      unitPriceMicros: 4_000_000,
+      priceSnapshotId: 's1',
+      totalMicros: 2_050_000,
+      orderPrice: TOM,
+    });
+    expect(sale.totalMicros).toBe(5_650_000);
+    expect(sale.vat).toEqual([
+      { vatBps: 550, baseHtMicros: 5_355_450, vatMicros: 294_550, ttcMicros: 5_650_000 },
+    ]);
+    expect(await kilo.auditChain()).toMatchObject({ ok: true });
+  });
+
+  it('golden: a price label derives the weight as usual, then charges the order price', async () => {
+    const { kilo } = await ready();
+    // 2.56 EUR at the current 5.00/kg is 512 g; 512 g at 4.00/kg is 2.05.
+    const { sale } = await kilo.completeSale({
+      lines: [priceLabel(2_560_000)],
+      payments: card(2_050_000),
+    });
+    expect(sale.lines[0]).toMatchObject({
+      kind: 'label_weight',
+      quantity: 512,
+      quantityDerived: true,
+      labelAmountMicros: 2_560_000,
+      unitPriceMicros: 4_000_000,
+      totalMicros: 2_050_000,
+      orderPrice: TOM,
+    });
+    expect(sale.lines[0]).not.toHaveProperty('grossGrams');
+    expect(sale.lines[0]).not.toHaveProperty('labelPriceOutdated');
+    expect(sale.totalMicros).toBe(2_050_000);
+  });
+
+  it('golden: a price label found in the print records uses its printed weight', async () => {
+    const { kilo, store } = await ready();
+    const ean13 = '2100001002501';
+    await store.appendMany([
+      {
+        type: 'label.queued',
+        actor: 'u1',
+        payload: {
+          job: {
+            id: 'j1',
+            templateId: 'weighed',
+            productId: 'tom',
+            priceSnapshotId: 's1b',
+            status: 'queued',
+          },
+        },
+      },
+      {
+        type: 'label.printed',
+        actor: 'u1',
+        payload: {
+          jobId: 'j1',
+          document: {
+            kind: 'weighed',
+            priceSnapshotId: 's1b',
+            productId: 'tom',
+            lotId: null,
+            name: 'tom',
+            origin: null,
+            allergens: [],
+            ingredients: null,
+            unitPriceMicros: 5_000_000,
+            unit: 'kg',
+            netGrams: 500,
+            priceToPayMicros: 2_500_000,
+            expiry: null,
+            lotNumber: null,
+            ean13,
+            binQr: null,
+          },
+        },
+      },
+    ] as EventDraft[]);
+    const { sale } = await kilo.completeSale({
+      lines: [priceLabel(2_500_000, ean13)],
+      payments: card(2_000_000),
+    });
+    expect(sale.lines[0]).toMatchObject({
+      kind: 'label_weight',
+      grossGrams: 500,
+      totalMicros: 2_000_000,
+      ean13,
+      orderPrice: TOM,
+    });
+    expect(sale.lines[0]).not.toHaveProperty('quantityDerived');
+    expect(sale.lines[0]).not.toHaveProperty('labelPriceOutdated');
+  });
+
+  it('charges a label as usual when the order price is not lower', async () => {
+    const { store } = await ready();
+    await store.appendMany(
+      catalogueEvents({
+        products: [],
+        lots: [],
+        prices: [{ id: 's3', productId: 'tom', unitPriceMicros: 3_000_000, from: NOW }],
+      }),
+    );
+    const { kilo } = makePos({ start: NOW, store });
+    const { sale } = await kilo.completeSale({
+      lines: [priceLabel(1_500_000)],
+      payments: card(1_500_000),
+    });
+    expect(sale.lines[0]).toMatchObject({ kind: 'label_price', totalMicros: 1_500_000 });
+    expect(sale.lines[0]).not.toHaveProperty('orderPrice');
+  });
+
+  it.each([
+    ['another price', [weightLabel(512, { ...TOM, unitPriceTtcMicros: 100 })]],
+    ['a label after the weighing', [ticket().lines[0]!, weightLabel(512)]],
+    ['two labels', [priceLabel(2_560_000), priceLabel(2_560_000)]],
+  ])('refuses %s on a label', async (_name, lines) => {
+    const { kilo } = await ready();
+    expect(await code(kilo.completeSale({ lines, payments: [] }))).toBe('order_price_invalid');
+  });
+
+  it('refuses a label before the order is ready, and after it was charged', async () => {
+    const draft = { lines: [weightLabel(512)], payments: card(2_050_000) };
+    const early = await setup();
+    expect(await code(early.kilo.completeSale(draft))).toBe('order_price_invalid');
+    const { kilo } = await ready();
+    await kilo.completeSale(draft);
+    expect(await code(kilo.completeSale(draft))).toBe('order_price_invalid');
+  });
+
+  it('recovers label lines with their order price', async () => {
+    const { kilo } = await ready();
+    const lines = [priceLabel(2_560_000)];
+    await kilo.abandonTicket({ id: 't2', lines });
+    const back = await kilo.recoverAbandonedTicket('t2');
+    expect(back.orderId).toBe('o1');
+    expect(back.draft.lines).toEqual(lines);
+    const { sale } = await kilo.completeSale({ ...back.draft, payments: card(2_050_000) });
+    expect(sale.totalMicros).toBe(2_050_000);
+  });
+
+  it('recovers a weight label with its order price', async () => {
+    const { kilo } = await ready();
+    await kilo.abandonTicket({ id: 't3', lines: [weightLabel(512)] });
+    const back = await kilo.recoverAbandonedTicket('t3');
+    expect(back.draft.lines[0]).toMatchObject({
+      kind: 'label_weight',
+      grams: 512,
+      orderPrice: TOM,
+    });
   });
 
   it('keeps the order price through abandonment and recovery, even once cancelled', async () => {

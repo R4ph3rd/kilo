@@ -3,7 +3,7 @@
 //
 // Personal data (D1) goes only to the `CustomerStore` tables. Events carry opaque customer ids
 // and order numbers. Nothing from a request body is logged or echoed in an error.
-import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
   availableSlots,
   buildOrderingStorefront,
@@ -28,7 +28,7 @@ import { loadServerKey } from './archive.js';
 import type { DeviceIdentity } from './auth.js';
 import type { CustomerRecord } from './customer-store.js';
 import { eraseAccount, eraseGuestOrder, guestCustomerId } from './erasure.js';
-import { FailureLimiter, generateToken, safeEqual, sha256Hex } from './pairing.js';
+import { FailureLimiter, generateToken, sha256Hex } from './pairing.js';
 import {
   hashPassword,
   PASSWORD_MAX_LENGTH,
@@ -36,8 +36,10 @@ import {
   temporaryPassword,
   verifyPassword,
 } from './passwords.js';
+import { WindowLimiter } from './rate-limit.js';
 import type { ServerEventRepository } from './repository.js';
 import { withServerChain } from './server-events.js';
+import { isStatusToken, signStatusToken, statusKeys, type StatusKeys } from './status-token.js';
 import type { StorefrontApi } from './storefront.js';
 
 export const PUBLIC_BODY_LIMIT_BYTES = 16 * 1024;
@@ -62,23 +64,6 @@ const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,128}$/;
 // Control characters are refused in names.
 const NAME = /^\P{Cc}{1,80}$/u;
 
-/** Fixed window counter per key, in memory. */
-class WindowLimiter {
-  private readonly hits = new Map<string, { since: number; n: number }>();
-  constructor(private readonly limit: { max: number; windowMs: number }) {}
-
-  /** 0 when allowed (and counted), else the milliseconds to wait. */
-  take(key: string, now: number): number {
-    if (this.hits.size > 10_000)
-      for (const [k, v] of this.hits) if (now - v.since >= this.limit.windowMs) this.hits.delete(k);
-    let h = this.hits.get(key);
-    if (!h || now - h.since >= this.limit.windowMs) this.hits.set(key, (h = { since: now, n: 0 }));
-    if (h.n >= this.limit.max) return h.since + this.limit.windowMs - now;
-    h.n++;
-    return 0;
-  }
-}
-
 export interface OrderingOptions {
   repo: ServerEventRepository;
   now: () => number;
@@ -86,6 +71,8 @@ export interface OrderingOptions {
   storefront: StorefrontApi;
   /** Published so that the store's privacy text follows the purge. */
   retentionMonths: number;
+  /** `KILO_ORDER_TOKEN_SECRET`; without it the status key is derived from the server key. */
+  orderTokenSecret?: string | undefined;
 }
 
 type Body = Record<string, unknown>;
@@ -168,20 +155,24 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
   }
 
   /** Cached per underlying repository (the installer may switch it while running). */
-  const secrets = new WeakMap<object, Promise<string>>();
-  /** Derived from the server key, which backups keep: no table of status tokens. */
-  async function statusToken(storeId: string, orderId: string): Promise<string> {
+  const secrets = new WeakMap<object, Promise<StatusKeys>>();
+  /** Stateless tokens: no table of status tokens. */
+  function tokenKeys(): Promise<StatusKeys> {
     const origin = (repo as { current?: ServerEventRepository }).current ?? repo;
-    let secret = secrets.get(origin);
-    if (!secret) {
-      secret = loadServerKey(repo, now).then((k) => String(k.privateKeyJwk.d));
-      secrets.set(origin, secret);
-      secret.catch(() => secrets.delete(origin));
+    let keys = secrets.get(origin);
+    if (!keys) {
+      keys = loadServerKey(repo, now).then((k) =>
+        statusKeys(String(k.privateKeyJwk.d), opts.orderTokenSecret),
+      );
+      secrets.set(origin, keys);
+      keys.catch(() => secrets.delete(origin));
     }
-    return createHmac('sha256', await secret)
-      .update(`order-status:${storeId}:${orderId}`)
-      .digest('base64url');
+    return keys;
   }
+  const statusToken = async (storeId: string, orderId: string): Promise<string> =>
+    signStatusToken(await tokenKeys(), storeId, orderId);
+  const holdsToken = async (storeId: string, orderId: string, token: string): Promise<boolean> =>
+    isStatusToken(await tokenKeys(), storeId, orderId, token);
 
   async function publicOrder(storeId: string, o: Order): Promise<PublicOrder> {
     return {
@@ -354,8 +345,13 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
     if (fields.length > 0) return reply.code(400).send({ error: 'invalid_fields', fields });
     const passwordHash = await hashPassword(password as string);
     const customerId = randomUUID();
+    // The event first: an account can then never exist without it. Under the chain lock, the only
+    // place accounts are created, so the address check holds. If saving the row fails, the retry
+    // signs up again under a new id; the event left behind names no one.
     const created = await withServerChain(repo, storeId, now, async (append) => {
-      const ok = await repo.createCustomer({
+      if (await repo.findCustomerByEmail(storeId, email!)) return false;
+      await append([{ type: 'customer.registered', actor: 'system', payload: { customerId } }]);
+      return repo.createCustomer({
         storeId,
         customerId,
         displayName: displayName!,
@@ -366,9 +362,6 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
         createdAt: now(),
         erasedAt: null,
       });
-      if (ok)
-        await append([{ type: 'customer.registered', actor: 'system', payload: { customerId } }]);
-      return ok;
     });
     // Generic: it does not say that the address already has an account.
     if (!created) return reply.code(409).send({ error: 'signup_failed' });
@@ -597,7 +590,7 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
       if (typeof token === 'string' && isOrderNumber(orderNumber)) {
         const { orders } = await view(storeId);
         for (const o of orders.filter((x) => x.number === orderNumber)) {
-          if (safeEqual(token, await statusToken(storeId, o.id))) return publicOrder(storeId, o);
+          if (await holdsToken(storeId, o.id, token)) return publicOrder(storeId, o);
         }
       }
       return reply.code(404).send({ error: 'order_not_found' });
@@ -614,7 +607,7 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
       // The account that placed it, or the holder of its status token (guests).
       const token = isObj(req.body) && typeof req.body.token === 'string' ? req.body.token : null;
       const byToken =
-        token !== null && ID.test(orderId) && safeEqual(token, await statusToken(storeId, orderId));
+        token !== null && ID.test(orderId) && (await holdsToken(storeId, orderId, token));
       let customerId: string | undefined;
       if (!byToken) {
         const s = await signedIn(req, reply, storeId);
@@ -655,7 +648,7 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
         if (typeof token !== 'string' || !isOrderNumber(orderNumber)) return 'order_not_found';
         let order: Order | undefined;
         for (const o of (await view(storeId)).orders.filter((x) => x.number === orderNumber))
-          if (safeEqual(token, await statusToken(storeId, o.id))) order = o;
+          if (await holdsToken(storeId, o.id, token)) order = o;
         if (!order) return 'order_not_found';
         const [contact] = await repo.orderContacts(storeId, [order.id]);
         // An account order is erased with the account (`/v1/public/me/erase`).
