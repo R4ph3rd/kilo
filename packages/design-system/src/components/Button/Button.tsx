@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { cx } from '../../internal/cx';
+import { Button as UiButton } from '../../ui/button';
 import { Icon, type IconName } from '../Icon/Icon';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -22,21 +22,12 @@ export function Button({
   className,
   ...p
 }: ButtonProps) {
+  const iconSize = size === 'xl' ? 26 : size === 'sm' ? 16 : 20;
   return (
-    <button
-      type="button"
-      className={cx(
-        'kl-btn',
-        'kl-btn--' + variant,
-        'kl-btn--' + size,
-        block && 'kl-block',
-        className,
-      )}
-      {...p}
-    >
-      {icon && <Icon name={icon} size={size === 'xl' ? 26 : size === 'sm' ? 16 : 20} />}
+    <UiButton variant={variant} size={size} block={block} className={className} {...p}>
+      {icon && <Icon name={icon} size={iconSize} />}
       <span>{children}</span>
-      {iconEnd && <Icon name={iconEnd} size={size === 'xl' ? 26 : size === 'sm' ? 16 : 20} />}
-    </button>
+      {iconEnd && <Icon name={iconEnd} size={iconSize} />}
+    </UiButton>
   );
 }

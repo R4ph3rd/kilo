@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { CommonProps } from '../../internal/cx';
 import { cx } from '../../internal/cx';
+import { Dialog as UiDialog, DialogContent, DialogTitle } from '../../ui/dialog';
 import { Button } from '../Button/Button';
 import { IconButton } from '../IconButton/IconButton';
 
@@ -160,10 +161,9 @@ export function Dialog({
     [origin, inline],
   );
   const cancel = () => close(onCancel);
-  // Modal only: move focus in on open, give it back on close.
-  useEffect(() => {
-    if (inline) return;
-    const previous = document.activeElement as HTMLElement | null;
+  // Focus rules of the till, kept on top of the Radix focus trap: the first body control or Annuler
+  // on open (never the close cross), the box itself when blocking, and the opener again on close.
+  const focusInitial = useCallback(() => {
     if (blocking) ref.current?.focus();
     else
       ref.current
@@ -173,6 +173,11 @@ export function Dialog({
             .join(', '),
         )
         ?.focus();
+  }, [blocking]);
+  // Remember the opener once per opening (before focus moves in) and lock the page scroll.
+  useEffect(() => {
+    if (inline) return;
+    const previous = document.activeElement as HTMLElement | null;
     // Scroll lock on the page behind (the dialog body scrolls instead).
     if (scrollLocks++ === 0) {
       savedOverflow = document.body.style.overflow;
@@ -182,7 +187,13 @@ export function Dialog({
       if (--scrollLocks === 0) document.body.style.overflow = savedOverflow;
       previous?.focus?.();
     };
-  }, [inline, blocking]);
+  }, [inline]);
+  useEffect(() => {
+    if (!inline) focusInitial();
+  }, [inline, focusInitial]);
+  // Escape and, when blocking, Tab. The Tab loop of a normal modal is the Radix focus trap. Escape
+  // stays on the React handler (not on Radix's document listener) so that a control inside the dialog
+  // can keep it for itself with stopPropagation (table drag, swipe row, inline edit).
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (blocking) {
       if (e.key === 'Escape' || e.key === 'Tab') {
@@ -195,39 +206,20 @@ export function Dialog({
     if (e.key === 'Escape') {
       e.stopPropagation();
       cancel();
-      return;
-    }
-    if (e.key !== 'Tab' || inline) return;
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || !ref.current?.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !ref.current?.contains(active))) {
-      e.preventDefault();
-      first.focus();
     }
   };
-  const box = (
-    <div
-      ref={ref}
-      onKeyDown={onKeyDown}
-      className={cx('kl-dialog', size === 'lg' && 'kl-dialog--lg', className)}
-      id={id}
-      data-testid={testId}
-      role="dialog"
-      aria-modal={!inline}
-      aria-labelledby={titleId}
-      aria-busy={blocking ? true : undefined}
-      tabIndex={blocking ? -1 : undefined}
-    >
+  const boxProps = {
+    ref,
+    onKeyDown,
+    className: cx('kl-dialog', size === 'lg' && 'kl-dialog--lg', className),
+    id,
+    'data-testid': testId,
+    'aria-busy': blocking ? true : undefined,
+  };
+  const content = (heading: ReactNode) => (
+    <>
       <div className="kl-dialog__head">
-        <h2 id={titleId} className="title">
-          {title}
-        </h2>
+        {heading}
         {closeButton && !blocking && (
           <IconButton className="kl-dialog__close" icon="x" label={dismissLabel} onClick={cancel} />
         )}
@@ -256,20 +248,54 @@ export function Dialog({
           )}
         </div>
       )}
-    </div>
+    </>
   );
-  return inline ? (
-    box
-  ) : (
-    <div
-      ref={scrimRef}
-      className="kl-scrim"
-      onMouseDown={(e) => {
-        if (blocking) e.preventDefault();
-        else if (e.target === e.currentTarget && (dismissOnScrim ?? !danger)) cancel();
-      }}
-    >
-      {box}
-    </div>
+  if (inline) {
+    return (
+      <div
+        {...boxProps}
+        role="dialog"
+        aria-modal={false}
+        aria-labelledby={titleId}
+        tabIndex={blocking ? -1 : undefined}
+      >
+        {content(
+          <h2 id={titleId} className="title">
+            {title}
+          </h2>,
+        )}
+      </div>
+    );
+  }
+  return (
+    <UiDialog open>
+      <div
+        ref={scrimRef}
+        className="kl-scrim"
+        // Radix turns pointer events off on the page: the scrim keeps them to receive its own click.
+        style={{ pointerEvents: 'auto' }}
+        onMouseDown={(e) => {
+          if (blocking) e.preventDefault();
+          else if (e.target === e.currentTarget && (dismissOnScrim ?? !danger)) cancel();
+        }}
+      >
+        <DialogContent
+          {...boxProps}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            focusInitial();
+          }}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          {content(
+            <DialogTitle asChild>
+              <h2 className="title">{title}</h2>
+            </DialogTitle>,
+          )}
+        </DialogContent>
+      </div>
+    </UiDialog>
   );
 }

@@ -65,4 +65,10 @@ describe('StoreHeader', () => {
     expect(span.querySelector('.kl-sh__cart-label')).not.toBeNull();
     expect(span.querySelector('.kl-sh__count')).not.toBeNull();
   });
+  it('empty cart has its own class (icon centred below md), a filled one does not', () => {
+    const { rerender } = render(<StoreHeader name="V" cartCount={0} />);
+    expect(screen.getByRole('button', { name: /Panier/ })).toHaveClass('kl-sh__cart--empty');
+    rerender(<StoreHeader name="V" cartCount={1} />);
+    expect(screen.getByRole('button', { name: /Panier/ })).not.toHaveClass('kl-sh__cart--empty');
+  });
 });

@@ -217,6 +217,8 @@ describe('TicketLine swipe actions', () => {
     expect(fg).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(wrap).toHaveClass('is-open');
+    // Opening moves the focus to the first action on the next frame: let it happen before refocusing.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     fg.focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(wrap).not.toHaveClass('is-open');

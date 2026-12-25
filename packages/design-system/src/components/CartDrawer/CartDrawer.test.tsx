@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CartDrawer } from './CartDrawer';
 
@@ -67,5 +68,28 @@ describe('CartDrawer', () => {
     );
     expect(screen.getByTestId('d')).toHaveClass('kl-drawer--full', 'kl-drawer--inline');
     expect(screen.getByTestId('d')).toHaveAttribute('aria-modal', 'false');
+  });
+  it('gives focus back to the opener on close and locks the page scroll', async () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Panier</button>
+          <CartDrawer open={open} title="T" onClose={() => setOpen(false)}>
+            x
+          </CartDrawer>
+        </>
+      );
+    }
+    render(<Host />);
+    const opener = screen.getByRole('button', { name: 'Panier' });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole('button', { name: 'Fermer le panier' })).toHaveFocus();
+    expect(document.body).toHaveAttribute('data-scroll-locked');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(document.body).not.toHaveAttribute('data-scroll-locked');
   });
 });

@@ -75,3 +75,21 @@ function Interactive(args: ProductCardProps) {
   );
 }
 export const Interactive_: Story = { name: 'Interactive', render: (a) => <Interactive {...a} /> };
+
+// Cards of a row line up: prices, weight choices and buttons, whatever the text length.
+export const AlignedRow: Story = {
+  render: (args) => (
+    <Grid min="size-card-w" gap={4}>
+      <ProductCard {...args} name="Carottes" description="De saison." />
+      <ProductCard
+        {...args}
+        name="Lentilles vertes du Puy, agriculture biologique"
+        description="En vrac, à la pesée. Récolte de l'année, conservation au sec."
+        weightOptions={weights}
+        weight={500}
+        estimatedTotal={3_150_000}
+      />
+      <ProductCard {...args} name="Miel de fleurs" unit="pièce" price={7_500_000} />
+    </Grid>
+  ),
+};

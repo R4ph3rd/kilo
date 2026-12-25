@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { cx } from '../../internal/cx';
+import { Button as UiButton } from '../../ui/button';
 import { Icon, type IconName } from '../Icon/Icon';
 
 export interface IconButtonProps extends Omit<
@@ -14,14 +14,15 @@ export interface IconButtonProps extends Omit<
 
 export function IconButton({ icon, label, variant = 'ghost', className, ...p }: IconButtonProps) {
   return (
-    <button
-      type="button"
-      className={cx('kl-iconbtn', 'kl-btn--' + variant, className)}
+    <UiButton
+      variant={variant}
+      size="icon"
+      className={className}
       aria-label={label}
       title={label}
       {...p}
     >
       <Icon name={icon} size={22} />
-    </button>
+    </UiButton>
   );
 }

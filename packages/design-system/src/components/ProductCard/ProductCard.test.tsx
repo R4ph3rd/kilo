@@ -98,4 +98,19 @@ describe('ProductCard', () => {
     rerender(<ProductCard {...base} weightOptions={four} />);
     expect(w().style.getPropertyValue('--kl-wcols')).toBe('2');
   });
+  it('is built from the Card parts, in a fixed order (rows aligned in a Grid)', () => {
+    render(
+      <ProductCard {...base} description="Croquantes" weightOptions={weights} data-testid="c" />,
+    );
+    const card = screen.getByTestId('c');
+    expect(card.tagName).toBe('ARTICLE');
+    expect(card).toHaveClass('kl-ui-card', 'kl-pcard');
+    expect(Array.from(card.children).map((c) => c.classList[c.classList.length - 1])).toEqual([
+      'kl-pcard__media',
+      'kl-pcard__head',
+      'kl-pcard__body',
+      'kl-pcard__weight',
+      'kl-pcard__action',
+    ]);
+  });
 });
