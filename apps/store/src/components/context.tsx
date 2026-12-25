@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Storefront, StorefrontProduct } from '@kilo/core';
 import type { StoreCategory } from '@kilo/design-system';
+import type { SiteConfig } from '../site/defaults';
 import type { CartTotals, ResolvedLine } from '../lib/cart';
 
 export interface CartApi {
@@ -17,6 +18,8 @@ export interface CartApi {
 
 export interface StoreContextValue {
   storefront: Storefront;
+  /** The look and the home sections (`site/site.config.json`). */
+  site: SiteConfig;
   imageSrc: (imageId: string | undefined) => string | undefined;
   categoryOf: (categoryId: string) => StoreCategory;
   cart: CartApi;

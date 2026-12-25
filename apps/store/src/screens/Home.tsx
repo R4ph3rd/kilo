@@ -1,11 +1,13 @@
 import type { StorefrontBannerView } from '@kilo/core';
-import { useEffect } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import {
   BrandHero,
   CategoryTile,
   Container,
   Grid,
   HeroBanner,
+  KeyValueList,
+  Panel,
   PlateCluster,
   ProductImage,
   SectionIntro,
@@ -15,12 +17,16 @@ import {
   type HeroSlide,
 } from '@kilo/design-system';
 import { StoreOfferCard } from '../components/OfferCards';
+import { PageTitle } from '../components/PageTitle';
 import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { heroLabels } from '../i18n/labels';
+import { parseHours, splitAddress } from '../lib/footer';
 import { personalImageId } from '../lib/images';
 import { href } from '../lib/route';
+import type { SectionOf, SiteSection } from '../site/catalogue';
+import { siteAsset } from '../site/load';
 
 const TONES = ['blush', 'leaf', 'amber', 'lilac'] as const;
 
@@ -65,119 +71,238 @@ function scrollToStart(): void {
   el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
-export function Home() {
-  const ctx = useStore();
-  const { storefront, imageSrc, categoryOf } = ctx;
-  const { products, categories, offers } = storefront;
-  const featured = products.filter((p) => p.featured);
-  const slides = storefront.banners.map((b, i) => slideOf(b, i, ctx));
-
-  useEffect(() => {
-    document.title = `${t('page.home')} · ${storefront.store.name || t('error.siteName')}`;
-  }, [storefront.store.name]);
-
+function Hero({ section }: { section: SectionOf<'hero'> }) {
+  const { storefront, imageSrc, categoryOf } = useStore();
+  const { products } = storefront;
   // Photo first: featured products lead, any other product with a photo fills the cluster.
   // Personal photos only (decision P3): these slots cannot carry the AI label.
-  const withPhoto = products.filter(personalImageId);
-  const plateProducts = [...featured.filter(personalImageId), ...withPhoto]
+  const plateProducts = [
+    ...products.filter((p) => p.featured && personalImageId(p)),
+    ...products.filter(personalImageId),
+  ]
     .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
     .slice(0, 3);
-  const plates = plateProducts.map((p) => ({
-    src: imageSrc(p.imageId),
-    alt: p.name,
-    category: categoryOf(p.categoryId),
-  }));
+  const plates = section.images
+    ? section.images.map((path) => ({ src: siteAsset(path), alt: '' }))
+    : plateProducts.map((p) => ({
+        src: imageSrc(p.imageId),
+        alt: p.name,
+        category: categoryOf(p.categoryId),
+      }));
+  return (
+    <BrandHero
+      headline={section.headline ?? []}
+      kicker={section.kicker}
+      ctaLabel={section.ctaLabel ?? ''}
+      onCta={scrollToStart}
+      note={section.note || undefined}
+      stampWord={section.stamp || undefined}
+      media={plates.length >= 2 ? <PlateCluster plates={plates} /> : undefined}
+    />
+  );
+}
+
+function Titled({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <Stack gap={4}>
+      <h2 className="title">{title}</h2>
+      {children}
+    </Stack>
+  );
+}
+
+function Stories({ section }: { section: SectionOf<'story'> }) {
+  const { storefront, imageSrc, categoryOf } = useStore();
+  const { products } = storefront;
+  const withPhoto = products.filter(personalImageId);
   const bulk = products.filter((p) => p.unit === 'kg');
   const bulkPhoto = bulk.find(personalImageId) ?? withPhoto[0];
   const otherPhoto =
     withPhoto.find((p) => p.id !== bulkPhoto?.id && p.unit !== 'kg') ?? withPhoto[1];
-  const photoOfCategory = (id: string) =>
-    products.find((p) => p.categoryId === id && personalImageId(p));
-  const story = (p: (typeof products)[number] | undefined, alt: string) => (
+  const media = (
+    image: string | undefined,
+    p: (typeof products)[number] | undefined,
+    alt: string,
+  ) => (
     <ProductImage
-      src={imageSrc(personalImageId(p))}
+      src={image ? siteAsset(image) : imageSrc(personalImageId(p))}
       alt={alt}
       category={p ? categoryOf(p.categoryId) : 'autre'}
       fill
     />
   );
+  return (
+    <>
+      {bulk.length > 0 && (
+        <StoryBlock
+          media={media(section.bulkImage, bulkPhoto, t('home.story.alt.bulk'))}
+          headline={section.bulkTitle ?? ''}
+          stat={{ value: String(bulk.length), label: section.bulkStat ?? '' }}
+        >
+          <Text>{section.bulkText}</Text>
+        </StoryBlock>
+      )}
+      {products.length > 0 && (
+        <StoryBlock
+          side="right"
+          media={media(section.pickupImage, otherPhoto, t('home.story.alt.fresh'))}
+          headline={section.pickupTitle ?? ''}
+          stat={{ value: String(products.length), label: section.pickupStat ?? '' }}
+        >
+          <Text>{section.pickupText}</Text>
+        </StoryBlock>
+      )}
+    </>
+  );
+}
+
+function Hours({ section }: { section: SectionOf<'hours'> }) {
+  const { store } = useStore().storefront;
+  const address = [
+    ...splitAddress(store.address),
+    ...(store.phone ? [t('footer.phone', { phone: store.phone })] : []),
+  ];
+  return (
+    <Titled title={section.title}>
+      <Panel>
+        <Stack gap={3}>
+          <KeyValueList
+            items={parseHours(store.hours).map((h) => ({
+              key: h.days,
+              label: h.days,
+              value: h.hours,
+            }))}
+          />
+          {section.showAddress && address.map((line) => <Text key={line}>{line}</Text>)}
+          {section.showPickup && store.pickupInfo && <Text>{store.pickupInfo}</Text>}
+          {section.note && <Text>{section.note}</Text>}
+        </Stack>
+      </Panel>
+    </Titled>
+  );
+}
+
+/** One home section other than the hero and the footer. Null when the store has nothing for it. */
+function Section({ section }: { section: SiteSection }) {
+  const ctx = useStore();
+  const { storefront, imageSrc, categoryOf } = ctx;
+  const { products, categories, offers, banners } = storefront;
+  switch (section.type) {
+    case 'banners': {
+      const slides = banners.slice(0, section.limit).map((b, i) => slideOf(b, i, ctx));
+      return slides.length > 0 ? (
+        <HeroBanner
+          slides={slides}
+          autoplayMs={(section.autoplaySeconds ?? 0) * 1000}
+          labels={heroLabels}
+        />
+      ) : null;
+    }
+    case 'offers':
+      return offers.length > 0 ? (
+        <Titled title={section.title}>
+          <Grid min="size-offer-w" gap={4}>
+            {offers.slice(0, section.limit).map((o) => (
+              <StoreOfferCard key={o.id} offer={o} />
+            ))}
+          </Grid>
+        </Titled>
+      ) : null;
+    case 'featured': {
+      const featured = products.filter((p) => p.featured).slice(0, section.limit);
+      return featured.length > 0 ? (
+        <Titled title={section.title}>
+          <Grid min="size-card-w" gap={4}>
+            {featured.map((p) => (
+              <StoreProductCard key={p.id} product={p} />
+            ))}
+          </Grid>
+        </Titled>
+      ) : null;
+    }
+    case 'categories':
+      return categories.length > 0 ? (
+        <Titled title={section.title}>
+          <Grid min="size-card-w" gap={4}>
+            {categories.slice(0, section.limit).map((c) => (
+              <CategoryTile
+                key={c.id}
+                data-testid={`category-tile-${c.id}`}
+                label={c.name}
+                category={categoryOf(c.id)}
+                imageSrc={imageSrc(
+                  products.find((p) => p.categoryId === c.id && personalImageId(p))?.imageId,
+                )}
+                href={href.category(c.id)}
+                count={products.filter((p) => p.categoryId === c.id).length}
+              />
+            ))}
+          </Grid>
+        </Titled>
+      ) : null;
+    case 'text':
+      return (
+        <SectionIntro
+          eyebrow={section.eyebrow || undefined}
+          headline={section.headline ?? ''}
+          lead={section.text || undefined}
+        />
+      );
+    case 'hours':
+      return <Hours section={section} />;
+    case 'story':
+      return <Stories section={section} />;
+    default:
+      return null;
+  }
+}
+
+export function Home() {
+  const { storefront, site } = useStore();
+  const shown = site.sections.filter((s) => s.visible && s.type !== 'footer');
+  const hasHero = shown.some((s) => s.type === 'hero');
+
+  useEffect(() => {
+    document.title = `${t('page.home')} · ${storefront.store.name || t('error.siteName')}`;
+  }, [storefront.store.name]);
+
+  // The hero is full bleed: the other sections are grouped in containers around it.
+  const groups: (SectionOf<'hero'> | SiteSection[])[] = [];
+  for (const s of shown) {
+    const last = groups[groups.length - 1];
+    if (s.type === 'hero') groups.push(s);
+    else if (Array.isArray(last)) last.push(s);
+    else groups.push([s]);
+  }
+  // The hero button scrolls to what follows it.
+  const start = groups.findIndex((g) => !Array.isArray(g)) + 1;
 
   return (
     <>
-      <BrandHero
-        headline={[t('home.hero.line1'), t('home.hero.line2'), t('home.hero.line3')]}
-        kicker={[t('home.hero.kicker1'), t('home.hero.kicker2'), t('home.hero.kicker3')]}
-        ctaLabel={t('home.hero.cta')}
-        onCta={scrollToStart}
-        note={t('home.hero.note')}
-        stampWord={t('home.hero.stamp')}
-        media={plates.length >= 2 ? <PlateCluster plates={plates} /> : undefined}
-      />
-      <Container gap={12}>
-        <Stack gap={12} id="home-start">
-          {slides.length > 0 && (
-            <HeroBanner slides={slides} autoplayMs={7000} labels={heroLabels} />
-          )}
-          {offers.length > 0 && (
-            <Stack gap={4}>
-              <h2 className="title">{t('home.offers')}</h2>
-              <Grid min="size-offer-w" gap={4}>
-                {offers.map((o) => (
-                  <StoreOfferCard key={o.id} offer={o} />
-                ))}
-              </Grid>
+      {!hasHero && (
+        <Container gap={6}>
+          <PageTitle
+            title={storefront.store.name || t('error.siteName')}
+            tabTitle={t('page.home')}
+            storeName={storefront.store.name}
+          />
+        </Container>
+      )}
+      {groups.map((group, i) =>
+        Array.isArray(group) ? (
+          <Container key={i} gap={12}>
+            <Stack gap={12} id={i === start ? 'home-start' : undefined}>
+              {group.map((s) => (
+                <Fragment key={s.id}>
+                  <Section section={s} />
+                </Fragment>
+              ))}
             </Stack>
-          )}
-        </Stack>
-        {featured.length > 0 && (
-          <Stack gap={4}>
-            <h2 className="title">{t('home.featured')}</h2>
-            <Grid min="size-card-w" gap={4}>
-              {featured.map((p) => (
-                <StoreProductCard key={p.id} product={p} />
-              ))}
-            </Grid>
-          </Stack>
-        )}
-        {categories.length > 0 && (
-          <Stack gap={4}>
-            <h2 className="title">{t('home.categories')}</h2>
-            <Grid min="size-card-w" gap={4}>
-              {categories.map((c) => (
-                <CategoryTile
-                  key={c.id}
-                  data-testid={`category-tile-${c.id}`}
-                  label={c.name}
-                  category={categoryOf(c.id)}
-                  imageSrc={imageSrc(photoOfCategory(c.id)?.imageId)}
-                  href={href.category(c.id)}
-                  count={products.filter((p) => p.categoryId === c.id).length}
-                />
-              ))}
-            </Grid>
-          </Stack>
-        )}
-        <SectionIntro headline={t('home.intro.headline')} lead={t('home.intro.lead')} />
-        {bulk.length > 0 && (
-          <StoryBlock
-            media={story(bulkPhoto, t('home.story.alt.bulk'))}
-            headline={t('home.story.bulk.headline')}
-            stat={{ value: String(bulk.length), label: t('home.story.bulk.stat') }}
-          >
-            <Text>{t('home.story.bulk.text')}</Text>
-          </StoryBlock>
-        )}
-        {products.length > 0 && (
-          <StoryBlock
-            side="right"
-            media={story(otherPhoto, t('home.story.alt.fresh'))}
-            headline={t('home.story.pickup.headline')}
-            stat={{ value: String(products.length), label: t('home.story.pickup.stat') }}
-          >
-            <Text>{t('home.story.pickup.text')}</Text>
-          </StoryBlock>
-        )}
-      </Container>
+          </Container>
+        ) : (
+          <Hero key={group.id} section={group} />
+        ),
+      )}
     </>
   );
 }

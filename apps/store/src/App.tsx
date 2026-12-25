@@ -5,15 +5,19 @@ import {
   Button,
   CartDrawer,
   Container,
+  ProductImage,
   ProgressBar,
   SearchField,
+  Stack,
   StoreFooter,
   StoreHeader,
   Text,
+  themeCss,
 } from '@kilo/design-system';
 import { CartLines, CartSummaryBox } from './components/CartView';
 import { NoticeDialog } from './components/NoticeDialog';
 import { PageTitle } from './components/PageTitle';
+import { SiteErrors } from './components/SiteErrors';
 import { StoreContext, type CartApi, type StoreContextValue } from './components/context';
 import { t } from './i18n';
 import { footerLabels, headerLabels } from './i18n/labels';
@@ -37,6 +41,9 @@ import { Home } from './screens/Home';
 import { Offer } from './screens/Offer';
 import { Product } from './screens/Product';
 import { Search } from './screens/Search';
+import type { SectionOf } from './site/catalogue';
+import type { SiteConfig } from './site/defaults';
+import { loadSite, siteAsset, type LoadedSite } from './site/load';
 
 const REFRESH_MS = 60_000;
 
@@ -55,9 +62,23 @@ function useHashRoute(): Route {
   return route;
 }
 
-export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
+export function App({
+  fetchImpl,
+  dev = import.meta.env.DEV,
+}: { fetchImpl?: typeof fetch; dev?: boolean } = {}) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [site, setSite] = useState<LoadedSite | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadSite(fetchImpl).then((loaded) => {
+      if (!cancelled) setSite(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchImpl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,39 +120,57 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [ready, fetchImpl]);
 
-  if (load.state === 'ready')
-    return <Shop config={load.config} storefront={load.snapshot.storefront} />;
+  // The site file is read before the shop shows, so the default look never flashes before the theme.
+  const theme = site && Object.keys(site.config.theme).length > 0 ? site.config.theme : null;
   return (
-    <main>
-      <Container gap={6}>
-        <PageTitle title={t('error.siteName')} storeName="" manageFocus={false} />
-        {load.state === 'loading' ? (
-          <ProgressBar label={t('status.loading')} />
-        ) : (
-          <Banner
-            tone={load.reason === 'not_configured' ? 'info' : 'danger'}
-            title={t(load.reason === 'not_configured' ? 'error.notConfiguredTitle' : 'error.title')}
-            data-testid="load-error"
-            action={
-              <Button
-                onClick={() => {
-                  setLoad({ state: 'loading' });
-                  setAttempt((n) => n + 1);
-                }}
+    <>
+      {theme && <style data-testid="site-theme">{themeCss(theme)}</style>}
+      {dev && site && site.errors.length > 0 && <SiteErrors errors={site.errors} />}
+      {load.state === 'ready' && site ? (
+        <Shop config={load.config} storefront={load.snapshot.storefront} site={site.config} />
+      ) : (
+        <main>
+          <Container gap={6}>
+            <PageTitle title={t('error.siteName')} storeName="" manageFocus={false} />
+            {load.state === 'error' ? (
+              <Banner
+                tone={load.reason === 'not_configured' ? 'info' : 'danger'}
+                title={t(
+                  load.reason === 'not_configured' ? 'error.notConfiguredTitle' : 'error.title',
+                )}
+                data-testid="load-error"
+                action={
+                  <Button
+                    onClick={() => {
+                      setLoad({ state: 'loading' });
+                      setAttempt((n) => n + 1);
+                    }}
+                  >
+                    {t('error.retry')}
+                  </Button>
+                }
               >
-                {t('error.retry')}
-              </Button>
-            }
-          >
-            {t(`error.${load.reason}`)}
-          </Banner>
-        )}
-      </Container>
-    </main>
+                {t(`error.${load.reason}`)}
+              </Banner>
+            ) : (
+              <ProgressBar label={t('status.loading')} />
+            )}
+          </Container>
+        </main>
+      )}
+    </>
   );
 }
 
-function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefront }) {
+function Shop({
+  config,
+  storefront,
+  site,
+}: {
+  config: StoreConfig;
+  storefront: Storefront;
+  site: SiteConfig;
+}) {
   const route = useHashRoute();
   const [lines, dispatch] = useReducer(cartReducer, undefined, () => loadCart());
   const [drawer, setDrawer] = useState(false);
@@ -180,6 +219,7 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
   const ctx = useMemo<StoreContextValue>(
     () => ({
       storefront,
+      site,
       imageSrc: (id) => demoPhotoSrc(id) ?? imageUrl(config, id),
       categoryOf: (categoryId) => categoryMap.get(categoryId) ?? 'autre',
       cart,
@@ -190,7 +230,7 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
         setNotice(true);
       },
     }),
-    [storefront, config, categoryMap, cart],
+    [storefront, site, config, categoryMap, cart],
   );
 
   const onSearch = useCallback((value: string) => {
@@ -204,6 +244,10 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
     ...splitAddress(store.address),
     ...(store.phone ? [t('footer.phone', { phone: store.phone })] : []),
   ];
+
+  const footer = site.sections.find(
+    (s): s is SectionOf<'footer'> => s.type === 'footer' && s.visible,
+  );
 
   let page;
   switch (route.name) {
@@ -230,6 +274,14 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
     <StoreContext.Provider value={ctx}>
       <StoreHeader
         name={store.name}
+        logo={
+          site.logo && (
+            // StoreHeader has no logo sizing: the box is one touch target wide, the picture square.
+            <Stack maxWidth="size-touch">
+              <ProductImage src={siteAsset(site.logo)} alt="" eager />
+            </Stack>
+          )
+        }
         homeHref={href.home()}
         labels={headerLabels}
         cartCount={totals.count}
@@ -246,13 +298,22 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
         onAccountClick={() => setNotice(true)}
       />
       <main>{page}</main>
-      <StoreFooter
-        name={store.name}
-        address={address}
-        hours={parseHours(store.hours)}
-        pickupInfo={store.pickupInfo ? <Text>{store.pickupInfo}</Text> : undefined}
-        labels={footerLabels}
-      />
+      {footer && (
+        <StoreFooter
+          name={store.name}
+          address={address}
+          hours={parseHours(store.hours)}
+          pickupInfo={
+            footer.showPickup && store.pickupInfo ? <Text>{store.pickupInfo}</Text> : undefined
+          }
+          labels={{
+            ...footerLabels,
+            address: footer.addressTitle,
+            hours: footer.hoursTitle,
+            pickup: footer.pickupTitle,
+          }}
+        />
+      )}
       <CartDrawer
         open={drawer}
         title={t('cart.title')}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { THEME_PRESETS } from '../../../packages/design-system/src/theme/presets';
 
 const SHOTS = 'test-results/k-plt-122';
 const AI_CAPTION = 'Image générée par IA, non contractuelle';
@@ -127,8 +128,7 @@ test('cart page has no horizontal overflow', async ({ page }, testInfo) => {
 
 test('footer lists the hours from Lundi', async ({ page }) => {
   await page.goto(DEMO);
-  const days = await page.locator('footer dt').allTextContents();
-  expect(days[0]).toBe('Lun');
+  await expect(page.locator('footer dt').first()).toHaveText('Lun');
 });
 
 test('landing: hero with CTA above the fold, sections', async ({ page }) => {
@@ -196,4 +196,30 @@ test('AI-generated pictures are labelled, personal photos are not', async ({ pag
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pommes Gala');
   await expect(page.locator('main img').first()).toBeVisible();
   await expect(page.getByText(AI_CAPTION)).toHaveCount(0);
+});
+
+test('site.config.json is served beside the page and themes the shop', async ({ page }) => {
+  const shipped = await page.request.get('/site/site.config.json');
+  expect(shipped.ok()).toBe(true);
+  const { sections } = (await shipped.json()) as { sections: unknown[] };
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const preset of ['epicerie-vrac', 'primeur', 'bio-nature'] as const) {
+    await page.route('**/site/site.config.json', (route) =>
+      route.fulfill({ json: { version: 1, theme: { preset }, sections } }),
+    );
+    await page.goto(DEMO);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Local');
+    const brand = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand'));
+    await expect.poll(brand).toBe(THEME_PRESETS[preset].theme.brand);
+    await noHorizontalOverflow(page);
+    await page.unroute('**/site/site.config.json');
+  }
+});
+
+test('an invalid site file leaves the default shop, without an error panel', async ({ page }) => {
+  await page.route('**/site/site.config.json', (route) => route.fulfill({ body: '{ oups' }));
+  await page.goto(DEMO);
+  await expect(page.getByText('Offres et paniers en cours')).toBeVisible();
+  await expect(page.getByTestId('site-errors')).toHaveCount(0);
 });

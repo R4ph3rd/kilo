@@ -44,7 +44,7 @@ describe('store app', () => {
     render(<App fetchImpl={f} />);
     expect(await screen.findByTestId('load-error')).toHaveTextContent('momentanément injoignable');
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
-    await waitFor(() => expect(f).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(5));
   });
 
   it('shows a friendly state when the server has no storefront yet', async () => {
@@ -80,7 +80,7 @@ describe('store app', () => {
       await screen.findByText(/Bientôt disponible : la commande en ligne/),
     ).toBeInTheDocument();
     expect(screen.getByText('Décision provisoire')).toBeInTheDocument();
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(3); // site file, config, storefront: nothing sent
     expect(window.localStorage.getItem('kilo.store.cart.v1')).not.toMatch(/Micros/);
   });
 });

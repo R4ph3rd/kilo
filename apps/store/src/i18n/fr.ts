@@ -152,6 +152,10 @@ export const fr = {
     'Le magasin n’a pas encore publié sa boutique en ligne. Revenez bientôt, ou passez nous voir en magasin.',
   'error.retry': 'Réessayer',
   'error.siteName': 'Boutique',
+
+  'site.invalid': 'Configuration du site invalide',
+  'site.invalidText':
+    'La présentation par défaut est affichée. Corrigez site/site.config.json (message visible en développement seulement).',
 } as const;
 
 export type FrKey = keyof typeof fr;
