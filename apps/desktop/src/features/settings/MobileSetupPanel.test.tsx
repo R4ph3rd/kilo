@@ -23,6 +23,10 @@ function answer(status: number, json: unknown, expiresIn = 300_000) {
   return fn;
 }
 
+/** Réglages also asks for the AI image status: only the pairing code requests count here. */
+const pairingCalls = (fn: ReturnType<typeof answer>) =>
+  (fn.mock.calls as unknown as [string][]).filter(([url]) => url.includes('mobile-pairing-codes'));
+
 beforeEach(() => {
   localStorage.clear();
   window.location.hash = '#/settings';
@@ -46,7 +50,7 @@ describe('Application mobile panel in Réglages', () => {
     fireEvent.click(screen.getByRole('button', { name: t('settings.mobile.show') }));
     const qr = await screen.findByRole('img', { name: t('settings.mobile.qrLabel') });
     expect(qr).toBeInTheDocument();
-    const [url, init] = fetch.mock.calls[0] as unknown as [
+    const [url, init] = pairingCalls(fetch)[0] as unknown as [
       string,
       { headers: Record<string, string> },
     ];
@@ -129,7 +133,7 @@ describe('Application mobile panel in Réglages', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.show') }));
     await screen.findByTestId('mobile-countdown');
-    const [url] = fetch.mock.calls[0] as unknown as [string];
+    const [url] = pairingCalls(fetch)[0] as unknown as [string];
     expect(url).toBe('http://10.1.2.3:3000/v1/stores/store-1/mobile-pairing-codes');
     expect(screen.getByText('http://10.1.2.3:3000')).toBeInTheDocument();
   });

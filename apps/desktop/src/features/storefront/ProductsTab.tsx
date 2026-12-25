@@ -19,13 +19,16 @@ import {
   Toggle,
 } from '@kilo/design-system';
 import { useMemo, useState } from 'react';
-import { useServices } from '../../app/services';
+import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { normalizeText } from '../../lib/search';
+import { AiAvailability, GenerateMissing, ImageStatusCell } from './AiImageControls';
 import { useStorefrontData } from './data';
 import { ImagePicker } from './ImagePicker';
 import { illustrationOf } from './illustration';
+import { imageStatusOf, jobOf } from './imageStatus';
+import { useAiImages } from './useAiImages';
 
 interface Draft {
   description: string;
@@ -60,6 +63,8 @@ function draftOf(row: StorefrontProductRow): Draft {
 export function ProductsTab() {
   const { kilo } = useServices();
   const { products, view, base, token, imageSrc } = useStorefrontData();
+  const ai = useAiImages();
+  const stale = useKiloQuery(async (k) => k.queries.staleGeneratedImages());
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [onlyPublished, setOnlyPublished] = useState(false);
@@ -183,6 +188,8 @@ export function ProductsTab() {
     <Stack gap={4} data-testid="storefront-products">
       <small className="caption">{t('storefront.products.intro')}</small>
       {fault && <Banner tone="danger" title={fault} />}
+      <AiAvailability ai={ai} />
+      <GenerateMissing ai={ai} />
       <Panel tone="sunken">
         <Stack gap={3}>
           <Inline gap={3} align="end">
@@ -263,6 +270,7 @@ export function ProductsTab() {
               category={illustrationOf(editedRow.category)}
               imageId={editing.draft.imageId}
               src={imageSrc(editing.draft.imageId)}
+              generatedSrc={imageSrc(editedRow.generated?.imageId)}
               base={base}
               token={token}
               onChange={(imageId) =>
@@ -294,12 +302,33 @@ export function ProductsTab() {
             { key: 'online', label: t('storefront.products.col.online') },
             { key: 'price', label: t('storefront.products.col.price'), num: true },
             { key: 'stock', label: t('storefront.products.col.stock') },
+            { key: 'image', label: t('ai.column') },
             { key: 'actions', label: '' },
           ]}
           rows={shown.map((row) => {
             const v = online.get(row.productId);
             const a = v ? AVAILABILITY[v.availability] : null;
+            const personal = row.settings.imageId !== undefined;
+            const job = jobOf(ai.status, 'product', row.productId);
+            const imageStatus = imageStatusOf({
+              personal,
+              generated: row.image?.generated === true,
+              stale: stale?.productIds.includes(row.productId) === true,
+              job,
+            });
             return {
+              image: (
+                <ImageStatusCell
+                  ai={ai}
+                  target="product"
+                  id={row.productId}
+                  name={row.name}
+                  status={imageStatus}
+                  job={job}
+                  hasGenerated={row.generated !== undefined}
+                  eligible={row.settings.published && !personal}
+                />
+              ),
               name: (
                 <Stack gap={1}>
                   {row.name}
