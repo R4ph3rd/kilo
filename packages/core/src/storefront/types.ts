@@ -1,5 +1,6 @@
 // Storefront (« Boutique en ligne », M8) domain types. Pure: no I/O, serialisable plain data.
 // Money is integer micro-EUR, quantities integer grams (kg products) or milli-units (pieces).
+import type { OrderSettings } from '../orders/types.js';
 import type { Id, IsoDate } from '../types/entities.js';
 
 export const STOREFRONT_DESCRIPTION_MAX = 500;
@@ -183,13 +184,20 @@ export interface Stamped<T> {
 export interface StorefrontSource {
   products: Record<
     Id,
-    { id: Id; name: string; category: string; saleUnit: 'kg' | 'piece'; lowStockThreshold?: number }
+    {
+      id: Id;
+      name: string;
+      category: string;
+      saleUnit: 'kg' | 'piece';
+      vatBps?: number;
+      lowStockThreshold?: number;
+    }
   >;
   /** Validated price snapshots per product, sorted by `at` (unit price per kg or piece). */
-  prices: Record<Id, { at: IsoDate; unitPriceMicros: number }[]>;
+  prices: Record<Id, { at: IsoDate; unitPriceMicros: number; snapshotId?: Id }[]>;
   /** Pending halves of a price snapshot (proposal and validation may arrive in any order). */
   proposals: Record<Id, { productId: Id; unitPriceMicros: number }>;
-  validations: Record<Id, { productId: Id; validFrom: IsoDate }>;
+  validations: Record<Id, { productId: Id; validFrom: IsoDate; snapshotId?: Id }>;
   /** Net stock per product (grams or milli-units). */
   stock: Record<Id, number>;
   /** Legacy `lowStock:<id>` settings. */
@@ -201,4 +209,6 @@ export interface StorefrontSource {
   banners: Record<Id, Stamped<StorefrontBanner>>;
   offers: Record<Id, Stamped<StorefrontOffer>>;
   pickup: Stamped<StorefrontPickup> | null;
+  /** Online order settings (M9). Absent until written. */
+  ordering?: Stamped<OrderSettings>;
 }

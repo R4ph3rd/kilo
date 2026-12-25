@@ -1,0 +1,85 @@
+// Turning an order into lines for the till at pickup (D3, invariants 3 and 4).
+import type { Order, OrderLine } from './types.js';
+
+export interface CurrentPrice {
+  unitPriceMicros: number;
+  priceSnapshotId: string;
+  vatBps: number;
+}
+
+interface TillLineBase {
+  /** Index of the order line. */
+  lineIndex: number;
+  productId: string;
+  label: string;
+  vatBps: number;
+  /** min(frozen, current) price, per piece or per kg. */
+  unitPriceMicros: number;
+  /** Till price snapshot the price refers to. */
+  priceSnapshotId: string;
+  /**
+   * True when `unitPriceMicros` is not the price of `priceSnapshotId` (frozen promo price): a
+   * draft line pinning the snapshot alone would charge the wrong amount.
+   */
+  priceOverride: boolean;
+}
+
+export type TillLine = TillLineBase &
+  (
+    | { kind: 'unit'; quantityMilli: number }
+    /** « à peser »: no weight until the scale gives one (invariant 4). */
+    | { kind: 'weight'; toWeigh: true; requestedGrams: number }
+  );
+
+export interface TillDraft {
+  orderId: string;
+  orderNumber: string;
+  lines: TillLine[];
+  skippedLineIndexes: number[];
+}
+
+function priceFor(line: OrderLine, current: CurrentPrice | undefined) {
+  const frozen = line.priceSnapshot;
+  if (current && current.unitPriceMicros <= frozen.unitPriceTtcMicros) {
+    return {
+      unitPriceMicros: current.unitPriceMicros,
+      priceSnapshotId: current.priceSnapshotId,
+      vatBps: current.vatBps,
+      priceOverride: false,
+    };
+  }
+  return {
+    unitPriceMicros: frozen.unitPriceTtcMicros,
+    priceSnapshotId: frozen.id,
+    vatBps: current?.vatBps ?? frozen.vatBps,
+    priceOverride: frozen.unitPriceTtcMicros !== frozen.listPriceTtcMicros,
+  };
+}
+
+/** Unavailable lines are skipped. `currentPrices` is keyed by product id. */
+export function orderToTillDraft(
+  order: Order,
+  currentPrices: Readonly<Record<string, CurrentPrice>>,
+): TillDraft {
+  const lines: TillLine[] = [];
+  order.lines.forEach((line, lineIndex) => {
+    if (order.unavailableLineIndexes.includes(lineIndex)) return;
+    const base = {
+      lineIndex,
+      productId: line.productId,
+      label: line.priceSnapshot.label,
+      ...priceFor(line, currentPrices[line.productId]),
+    };
+    lines.push(
+      line.kind === 'unit'
+        ? { ...base, kind: 'unit', quantityMilli: line.quantity }
+        : { ...base, kind: 'weight', toWeigh: true, requestedGrams: line.quantity },
+    );
+  });
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    lines,
+    skippedLineIndexes: [...order.unavailableLineIndexes],
+  };
+}

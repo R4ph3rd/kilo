@@ -1,0 +1,861 @@
+{
+  "cases": [
+    {
+      "name": "units and bulk, winter time",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": true,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 0,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-12-24T09:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "jam",
+            "kind": "unit",
+            "quantity": 2000
+          },
+          {
+            "productId": "lentils",
+            "kind": "weight",
+            "quantity": 500
+          }
+        ],
+        "slot": {
+          "start": "2026-12-24T11:00:00.000Z",
+          "end": "2026-12-24T12:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "estimatedTotal": 9980000,
+        "errors": [],
+        "slots": [
+          {
+            "start": "2026-12-24T11:00:00.000Z",
+            "end": "2026-12-24T12:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T12:00:00.000Z",
+            "end": "2026-12-24T13:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T13:00:00.000Z",
+            "end": "2026-12-24T14:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T14:00:00.000Z",
+            "end": "2026-12-24T15:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T15:00:00.000Z",
+            "end": "2026-12-24T16:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T16:00:00.000Z",
+            "end": "2026-12-24T17:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T17:00:00.000Z",
+            "end": "2026-12-24T18:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "promo price and half-up cent, summer time",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": true,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 0,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-07-02T08:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "oats",
+            "kind": "weight",
+            "quantity": 750
+          }
+        ],
+        "slot": {
+          "start": "2026-07-02T16:00:00.000Z",
+          "end": "2026-07-02T17:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "estimatedTotal": 2140000,
+        "errors": [],
+        "slots": [
+          {
+            "start": "2026-07-02T10:00:00.000Z",
+            "end": "2026-07-02T11:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T11:00:00.000Z",
+            "end": "2026-07-02T12:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T12:00:00.000Z",
+            "end": "2026-07-02T13:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T13:00:00.000Z",
+            "end": "2026-07-02T14:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T14:00:00.000Z",
+            "end": "2026-07-02T15:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T15:00:00.000Z",
+            "end": "2026-07-02T16:00:00.000Z"
+          },
+          {
+            "start": "2026-07-02T16:00:00.000Z",
+            "end": "2026-07-02T17:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "orders disabled",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": false,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 0,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-12-24T09:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "jam",
+            "kind": "unit",
+            "quantity": 1000
+          }
+        ],
+        "slot": {
+          "start": "2026-12-24T11:00:00.000Z",
+          "end": "2026-12-24T12:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "estimatedTotal": null,
+        "errors": ["orders_disabled"],
+        "slots": [
+          {
+            "start": "2026-12-24T11:00:00.000Z",
+            "end": "2026-12-24T12:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T12:00:00.000Z",
+            "end": "2026-12-24T13:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T13:00:00.000Z",
+            "end": "2026-12-24T14:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T14:00:00.000Z",
+            "end": "2026-12-24T15:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T15:00:00.000Z",
+            "end": "2026-12-24T16:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T16:00:00.000Z",
+            "end": "2026-12-24T17:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T17:00:00.000Z",
+            "end": "2026-12-24T18:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "line errors",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": true,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 0,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-12-24T09:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "nope",
+            "kind": "unit",
+            "quantity": 1000
+          },
+          {
+            "productId": "out",
+            "kind": "unit",
+            "quantity": 1000
+          },
+          {
+            "productId": "jam",
+            "kind": "weight",
+            "quantity": 500
+          },
+          {
+            "productId": "lentils",
+            "kind": "weight",
+            "quantity": 50
+          },
+          {
+            "productId": "oats",
+            "kind": "unit",
+            "quantity": 1500
+          }
+        ],
+        "slot": {
+          "start": "2026-12-24T12:00:00.000Z",
+          "end": "2026-12-24T13:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "estimatedTotal": null,
+        "errors": [
+          "unknown_product",
+          "out_of_stock",
+          "wrong_kind",
+          "invalid_quantity",
+          "wrong_kind"
+        ],
+        "slots": [
+          {
+            "start": "2026-12-24T11:00:00.000Z",
+            "end": "2026-12-24T12:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T12:00:00.000Z",
+            "end": "2026-12-24T13:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T13:00:00.000Z",
+            "end": "2026-12-24T14:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T14:00:00.000Z",
+            "end": "2026-12-24T15:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T15:00:00.000Z",
+            "end": "2026-12-24T16:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T16:00:00.000Z",
+            "end": "2026-12-24T17:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T17:00:00.000Z",
+            "end": "2026-12-24T18:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "slot before preparation time",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": true,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 0,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-12-24T09:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "jam",
+            "kind": "unit",
+            "quantity": 1000
+          }
+        ],
+        "slot": {
+          "start": "2026-12-24T10:00:00.000Z",
+          "end": "2026-12-24T11:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "estimatedTotal": null,
+        "errors": ["slot_unavailable"],
+        "slots": [
+          {
+            "start": "2026-12-24T11:00:00.000Z",
+            "end": "2026-12-24T12:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T12:00:00.000Z",
+            "end": "2026-12-24T13:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T13:00:00.000Z",
+            "end": "2026-12-24T14:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T14:00:00.000Z",
+            "end": "2026-12-24T15:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T15:00:00.000Z",
+            "end": "2026-12-24T16:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T16:00:00.000Z",
+            "end": "2026-12-24T17:00:00.000Z"
+          },
+          {
+            "start": "2026-12-24T17:00:00.000Z",
+            "end": "2026-12-24T18:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "daylight saving change and closed Monday",
+      "storefront": {
+        "store": {
+          "name": "Magasin d'essai",
+          "address": "",
+          "phone": "",
+          "hours": "",
+          "pickupInfo": ""
+        },
+        "categories": [],
+        "banners": [],
+        "offers": [],
+        "generatedAt": "2026-12-24T09:00:00.000Z",
+        "products": [
+          {
+            "id": "jam",
+            "name": "Confiture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 3900000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-jam"
+          },
+          {
+            "id": "lentils",
+            "name": "Lentilles",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 4350000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-lentils"
+          },
+          {
+            "id": "oats",
+            "name": "Flocons",
+            "description": "",
+            "categoryId": "x",
+            "unit": "kg",
+            "priceTtcMicros": 3150000,
+            "availability": "in_stock",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-oats",
+            "promo": {
+              "priceTtcMicros": 2850000,
+              "percentBps": 1000,
+              "offerId": "off-1"
+            }
+          },
+          {
+            "id": "out",
+            "name": "Rupture",
+            "description": "",
+            "categoryId": "x",
+            "unit": "piece",
+            "priceTtcMicros": 1000000,
+            "availability": "out",
+            "featured": false,
+            "sortRank": null,
+            "vatBps": 550,
+            "priceSnapshotId": "snap-out"
+          }
+        ],
+        "ordering": {
+          "enabled": true,
+          "slotMinutes": 60,
+          "minPrepMinutes": 120,
+          "maxDaysAhead": 2,
+          "openingHours": {
+            "0": null,
+            "1": ["08:00", "19:30"],
+            "2": ["08:00", "19:30"],
+            "3": ["08:00", "19:30"],
+            "4": ["08:00", "19:30"],
+            "5": ["08:00", "19:30"],
+            "6": ["08:00", "13:00"]
+          }
+        }
+      },
+      "now": "2026-03-28T19:00:00.000Z",
+      "request": {
+        "lines": [
+          {
+            "productId": "jam",
+            "kind": "unit",
+            "quantity": 1000
+          }
+        ],
+        "slot": {
+          "start": "2026-03-29T06:00:00.000Z",
+          "end": "2026-03-29T07:00:00.000Z"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "estimatedTotal": 3900000,
+        "errors": [],
+        "slots": [
+          {
+            "start": "2026-03-29T06:00:00.000Z",
+            "end": "2026-03-29T07:00:00.000Z"
+          },
+          {
+            "start": "2026-03-29T07:00:00.000Z",
+            "end": "2026-03-29T08:00:00.000Z"
+          },
+          {
+            "start": "2026-03-29T08:00:00.000Z",
+            "end": "2026-03-29T09:00:00.000Z"
+          },
+          {
+            "start": "2026-03-29T09:00:00.000Z",
+            "end": "2026-03-29T10:00:00.000Z"
+          },
+          {
+            "start": "2026-03-29T10:00:00.000Z",
+            "end": "2026-03-29T11:00:00.000Z"
+          }
+        ]
+      }
+    }
+  ]
+}

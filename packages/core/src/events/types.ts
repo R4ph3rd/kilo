@@ -1,6 +1,13 @@
 import type { DiscountSpec } from '../pos/line.js';
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
+import type {
+  OrderCancelActor,
+  OrderCancelReason,
+  OrderLine,
+  OrderNumber,
+  PickupSlot,
+} from '../orders/types.js';
 import type { Micros } from '../money.js';
 import type { ClosureTotals, GrandTotals } from '../fiscal/totals.js';
 import type { ZTotals } from '../pos/closing.js';
@@ -283,6 +290,24 @@ export interface EventPayloads {
   'storefront.offer_set': { offer: StorefrontOffer };
   /** Public business info of the store for click and collect. Latest write wins. */
   'storefront.pickup_set': { pickup: StorefrontPickup };
+  // Click and collect (M9). No personal data, ever (D1): customers are opaque ids.
+  /** Written by the server. Lines carry their frozen price snapshot (invariant 3). */
+  'order.placed': {
+    orderId: Id;
+    number: OrderNumber;
+    customerId: Id;
+    slot: PickupSlot;
+    lines: OrderLine[];
+    estimatedTotalMicros: number;
+  };
+  'order.accepted': { orderId: Id };
+  'order.line_unavailable': { orderId: Id; lineIndex: number };
+  'order.ready': { orderId: Id };
+  'order.collected': { orderId: Id; ticketId: Id };
+  'order.cancelled': { orderId: Id; by: OrderCancelActor; reason: OrderCancelReason };
+  'customer.registered': { customerId: Id };
+  /** RGPD: the server blanks the personal fields of this customer. */
+  'customer.erased': { customerId: Id };
 }
 
 export type KiloEventType = keyof EventPayloads;
@@ -330,6 +355,14 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'storefront.banner_set': true,
   'storefront.offer_set': true,
   'storefront.pickup_set': true,
+  'order.placed': true,
+  'order.accepted': true,
+  'order.line_unavailable': true,
+  'order.ready': true,
+  'order.collected': true,
+  'order.cancelled': true,
+  'customer.registered': true,
+  'customer.erased': true,
 };
 
 /** Runtime list of every known event type (compile-time exhaustive). */

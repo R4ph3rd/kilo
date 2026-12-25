@@ -188,3 +188,41 @@ Code: `apps/desktop/src/features/settings/trialPhotos.ts` and `TrialPhotosSender
 - UI: after « Charger un jeu d'essai » (Réglages) the upload starts on its own when the device is paired, with `ProgressBar` « Photos envoyées : 34 / 85 » and « Annuler l'envoi »; the end is an `ActionFeedback`. Otherwise (and in Gestion › Boutique en ligne › Produits, trial store only) a banner says the photos will be sent later and « Envoyer les photos d'essai » starts the same run.
 - Tests: `trialPhotos.test.ts` (dedup, throttle, Retry-After, resume, errors, writes), `pilotDataset.test.tsx` (unpaired, paired, bulk), `e2e/trial-photos.spec.ts` (real server, full run about 4,6 min, public storefront and `image/webp`).
 - Strings: `trial.photos.*`.
+
+## Orders (M9)
+
+Click and collect domain, pure, in `packages/core/src/orders/` (K-PLT-131). No personal data anywhere in it (D1): a customer is an opaque `customerId`.
+
+- Lines: `unit` (quantity in milli-units, whole pieces, 1 to 50) or `weight` (requested grams, 100 g to 10 kg), 50 lines at most, one line per product. Limits are provisional.
+- Each line freezes `priceSnapshot { id, unitPriceTtcMicros, listPriceTtcMicros, vatBps, label }` (invariant 3). `unitPriceTtcMicros` is what the customer saw (the promo price when there is one); `listPriceTtcMicros` is the price of the till snapshot `id`. Estimates use the till line rounding (half up to the cent).
+- `buildOrderingStorefront(source, now)` is the public storefront plus `vatBps` and `priceSnapshotId` per product and `ordering` (settings). `validateOrderRequest` returns a clean copy of the request or error codes: `orders_disabled`, `invalid_request`, `empty_order`, `too_many_lines`, `duplicate_product`, `unknown_product`, `out_of_stock`, `wrong_kind`, `invalid_quantity`, `slot_unavailable`.
+- Settings: `settings.changed` with key `orders.settings` and a JSON value `{ enabled, slotMinutes, minPrepMinutes, maxDaysAhead, openingHours }`. `openingHours` days are `"0"` (Monday) to `"6"` (Sunday), `["HH:MM","HH:MM"]` in Europe/Paris or null. Defaults (provisional): off, 30 min, 120 min, 3 days, no hours.
+- Slots: from today to `maxDaysAhead` days later, every `slotMinutes` from opening, ending by closing, starting at least `minPrepMinutes` after now. Returned in UTC.
+- Numbers: `K-4821`; `randomOrderNumber(randomInt, isTaken)` or `formatOrderNumber(counter)`.
+
+### Events
+
+| Type | Payload | Written by |
+| --- | --- | --- |
+| `order.placed` | orderId, number, customerId, slot, lines, estimatedTotalMicros | server |
+| `order.accepted`, `order.ready` | orderId | till |
+| `order.line_unavailable` | orderId, lineIndex | till |
+| `order.collected` | orderId, ticketId | till |
+| `order.cancelled` | orderId, by (`store` or `customer`), reason (`customer_request`, `out_of_stock`, `store_closed`, `not_collected`, `other`) | till or server |
+| `customer.registered`, `customer.erased` | customerId | server |
+
+Their guards reject any unknown field, and ids must match `[A-Za-z0-9_-]{1,64}`.
+
+### State machine and projection
+
+`placed` (`accept`) `accepted` (`ready`) `ready` (`collect`) `collected`. `line_unavailable` only while `accepted`. `cancel`: from `placed` by either side, from `accepted` or `ready` by the store. `orderStateMachine` guards commands; `reduceOrders(events)` is independent of event order and repetitions, waits for `order.placed`, and settles concurrent events by rank: collected, cancelled, ready, accepted, placed.
+
+`orderToTillDraft(order, currentPrices)` skips unavailable lines, takes the lower of the frozen and current price (D3), and gives weight lines no weight (`toWeigh`, invariant 4). `priceOverride: true` marks a frozen promo price that pinning the snapshot alone would not charge.
+
+### Golden vectors
+
+`analytics/fixtures/golden/orders.json` (optional; also `src/orders/vectors.json` in core):
+
+`{ "cases": [ { "name", "storefront", "request": { "lines": [{ "productId", "kind", "quantity" }], "slot": { "start", "end" } }, "now", "expected": { "ok", "estimatedTotal", "errors", "slots" } } ] }`
+
+`storefront` is an `OrderingStorefront`: the public storefront shape, each product with `vatBps` and `priceSnapshotId`, plus `ordering` (the settings above). `estimatedTotal` is micro-euros, null when not ok; `errors` lists codes in line order, `slot_unavailable` last; `slots` is every slot available at `now`.
