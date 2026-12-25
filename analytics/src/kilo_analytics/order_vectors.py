@@ -164,6 +164,23 @@ def build(seed: int = SEED) -> dict:
     add("no opening hours: no slot", one, cfg=settings(openingHours={}),
         chosen=slot("2026-12-24T11:00:00.000Z", "2026-12-24T12:00:00.000Z"))
 
+    # daylight saving inside the opening hours (night hours, so the change is within the day)
+    def night_of(opening: str, closing: str) -> dict:
+        return settings(openingHours={"6": [opening, closing]}, minPrepMinutes=0, maxDaysAhead=0)
+
+    spring, fall = "2026-03-28T23:00:00.000Z", "2026-10-24T22:00:00.000Z"
+    add("spring night: the skipped hour gives no duplicate slot", one, now=spring,
+        cfg=night_of("00:00", "05:00"), chosen="last")
+    add("fall night: first 02:00 (summer time) is bookable", one, now=fall, cfg=night_of("00:00", "05:00"),
+        chosen=slot("2026-10-25T00:00:00.000Z", "2026-10-25T01:00:00.000Z"))
+    add("fall night: second 02:00 (winter time) is bookable", one, now=fall, cfg=night_of("00:00", "05:00"),
+        chosen=slot("2026-10-25T01:00:00.000Z", "2026-10-25T02:00:00.000Z"))
+    add("opening at a skipped time maps forward", one, now=spring, cfg=night_of("02:30", "05:00"))
+    add("closing at a skipped time maps forward", one, now=spring, cfg=night_of("00:00", "02:30"), chosen="last")
+    add("opening at a repeated time uses its first occurrence", one, now=fall, cfg=night_of("02:30", "05:00"))
+    add("closing at a repeated time uses its last occurrence", one, now=fall, cfg=night_of("00:00", "02:30"),
+        chosen="last")
+
     rng = random.Random(seed)
     sellable = ["jam", "honey", "lentils", "oats", "low", "odd", "half"]
     units = {p["id"]: p["unit"] for p in PRODUCTS}

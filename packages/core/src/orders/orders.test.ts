@@ -269,6 +269,27 @@ describe('order numbers and settings', () => {
   });
 });
 
+describe('availableSlots on daylight saving days', () => {
+  const rules = { slotMinutes: 60, minPrepMinutes: 0, maxDaysAhead: 0 };
+  const starts = (now: string) =>
+    availableSlots(rules, { '6': ['00:00', '05:00'] }, now).map((s) => s.start.slice(11, 16));
+
+  it('spring: skips no instant and lists none twice', () => {
+    expect(starts('2026-03-28T23:00:00.000Z')).toEqual(['23:00', '00:00', '01:00', '02:00']);
+  });
+
+  it('fall: lists both instants of the repeated hour', () => {
+    expect(starts('2026-10-24T22:00:00.000Z')).toEqual([
+      '22:00',
+      '23:00',
+      '00:00',
+      '01:00',
+      '02:00',
+      '03:00',
+    ]);
+  });
+});
+
 describe('buildOrderingStorefront', () => {
   it('carries VAT, price snapshot and settings from the events, in any order', () => {
     const at = '2026-12-01T00:00:00.000Z';

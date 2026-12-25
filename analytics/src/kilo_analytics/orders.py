@@ -3,9 +3,10 @@ validation and estimated total. Source: docs/modules/platform.md, "Orders (M9)",
 and error codes of packages/core/src/orders.
 
 Money is Decimal (micro-euros), rounded half up to the cent per line, like the till. Wall-clock
-times use `zoneinfo` (system tz database). Slots are real instants: sorted and without
-duplicates. For a wall time that does not exist (spring forward) or happens twice (fall back),
-`zoneinfo` fold=0 applies, i.e. the offset in force before the change; the spec is silent there.
+times use `zoneinfo` (system tz database). Slots are generated on the UTC timeline between the
+opening and closing instants of the local day: sorted, without duplicates or gaps. A wall time that
+does not exist (spring forward) maps forward by the length of the gap. A wall time that happens
+twice (fall back) means its first occurrence for opening and its last for closing.
 """
 from __future__ import annotations
 
@@ -40,6 +41,14 @@ def _minutes(value: object) -> int | None:
     return total if int(m) < 60 and total <= 24 * 60 else None
 
 
+def _instant(wall: datetime, last: bool) -> datetime:
+    """UTC instant of a naive Paris wall time (see the module docstring for DST)."""
+    first, second = (wall.replace(tzinfo=PARIS, fold=f).astimezone(timezone.utc) for f in (0, 1))
+    # In a gap, fold=0 (offset before the change) is already the forward mapping and is the later one.
+    repeated = first < second
+    return second if last and repeated else first
+
+
 def available_slots(settings: dict, now: str) -> list[dict]:
     """Slots bookable at `now`, whether or not ordering is enabled."""
     size, prep, ahead = settings["slotMinutes"], settings["minPrepMinutes"], settings["maxDaysAhead"]
@@ -48,7 +57,8 @@ def available_slots(settings: dict, now: str) -> list[dict]:
     now_utc = parse_instant(now)
     today = now_utc.astimezone(PARIS).date()
     earliest = now_utc + timedelta(minutes=prep)
-    starts: set[datetime] = set()
+    length = timedelta(minutes=size)
+    starts: list[datetime] = []
     for i in range(ahead + 1):
         day = today + timedelta(days=i)
         hours = settings["openingHours"].get(str(day.weekday()))
@@ -58,12 +68,13 @@ def available_slots(settings: dict, now: str) -> list[dict]:
         if opening is None or closing is None:
             continue
         midnight = datetime(day.year, day.month, day.day)
-        for t in range(opening, closing - size + 1, size):
-            wall = (midnight + timedelta(minutes=t)).replace(tzinfo=PARIS)
-            start = wall.astimezone(timezone.utc)
+        start = _instant(midnight + timedelta(minutes=opening), last=False)
+        end_of_day = _instant(midnight + timedelta(minutes=closing), last=True)
+        while start + length <= end_of_day:
             if start >= earliest:
-                starts.add(start)
-    return [{"start": iso(s), "end": iso(s + timedelta(minutes=size))} for s in sorted(starts)]
+                starts.append(start)
+            start += length
+    return [{"start": iso(s), "end": iso(s + length)} for s in starts]
 
 
 def _is_int(v: object) -> bool:

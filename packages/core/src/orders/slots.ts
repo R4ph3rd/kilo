@@ -30,14 +30,28 @@ function wallFormat(tz: string): (ms: number) => Wall {
   };
 }
 
-/** UTC ms of a wall-clock time in the zone (two passes settle a daylight saving change). */
-function toUtc(wallAsUtc: number, wall: (ms: number) => Wall): number {
+const DAY = 24 * 60 * MINUTE;
+
+/**
+ * UTC ms of a wall-clock time in the zone. A time skipped by the spring change maps forward by the
+ * length of the gap (02:30 becomes 03:30). A time repeated by the fall change has two instants:
+ * `occurrence` picks one.
+ */
+function toUtc(
+  wallAsUtc: number,
+  wall: (ms: number) => Wall,
+  occurrence: 'first' | 'last',
+): number {
   const offset = (ms: number) => {
     const w = wall(ms);
     return Date.UTC(w.y, w.m - 1, w.d, w.h, w.min) - ms;
   };
-  const first = wallAsUtc - offset(wallAsUtc);
-  return wallAsUtc - offset(first);
+  const before = offset(wallAsUtc - DAY);
+  const real = [before, offset(wallAsUtc + DAY)]
+    .map((o) => wallAsUtc - o)
+    .filter((ms) => ms + offset(ms) === wallAsUtc);
+  if (real.length === 0) return wallAsUtc - before;
+  return occurrence === 'first' ? Math.min(...real) : Math.max(...real);
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$|^24:00$/;
@@ -51,8 +65,10 @@ export function minutesOfDay(value: unknown): number | null {
 
 /**
  * Slots that can still be booked at `now`: from today to `maxDaysAhead` days later, starting at
- * opening time every `slotMinutes`, ending at closing time at the latest, and starting at least
- * `minPrepMinutes` after `now`. Sorted by start. Invalid rules or hours give no slot.
+ * the opening instant and then every `slotMinutes` of elapsed (UTC) time, ending at the closing
+ * instant at the latest, and starting at least `minPrepMinutes` after `now`. On the fall change the
+ * day runs from the first occurrence of the opening time to the last occurrence of the closing
+ * time, so both repeated hours are listed. Sorted by start. Invalid rules or hours give no slot.
  */
 export function availableSlots(
   pickup: PickupRules,
@@ -85,12 +101,14 @@ export function availableSlots(
     const open = minutesOfDay(hours[0]);
     const close = minutesOfDay(hours[1]);
     if (open === null || close === null) continue;
-    for (let t = open; t + slotMinutes <= close; t += slotMinutes) {
-      const start = toUtc(midnight + t * MINUTE, wall);
+    const opening = toUtc(midnight + open * MINUTE, wall, 'first');
+    const closing = toUtc(midnight + close * MINUTE, wall, 'last');
+    const length = slotMinutes * MINUTE;
+    for (let start = opening; start + length <= closing; start += length) {
       if (start < earliest) continue;
       out.push({
         start: new Date(start).toISOString(),
-        end: new Date(start + slotMinutes * MINUTE).toISOString(),
+        end: new Date(start + length).toISOString(),
       });
     }
   }
