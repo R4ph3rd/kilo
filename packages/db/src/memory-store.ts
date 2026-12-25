@@ -89,6 +89,10 @@ export class MemoryBackend implements EventBackend {
     return { events: structuredClone(this.events.slice(cursor)), cursor: this.events.length };
   }
 
+  async endCursor(): Promise<number> {
+    return this.events.length;
+  }
+
   async byId(id: string): Promise<KiloEvent | undefined> {
     const e = this.ids.get(id);
     return e && structuredClone(e);

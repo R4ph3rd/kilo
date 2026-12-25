@@ -58,28 +58,18 @@ export class IndexedDbBackend implements EventBackend {
     return 'added';
   }
 
-  /** One IndexedDB transaction for the whole batch: it commits entirely or aborts entirely. */
+  /**
+   * One IndexedDB transaction for the whole batch: it commits entirely or aborts entirely.
+   * K-PLT-138: the adds are queued together (one round trip each was most of a bulk load); the
+   * unique indexes refuse a duplicate id or a taken (device, seq), which aborts the transaction.
+   */
   async addMany(events: KiloEvent[]): Promise<BackendAddResult> {
     const tx = this.db.transaction('events', 'readwrite');
-    const store = tx.objectStore('events');
-    const finished = tx.done.then(
-      () => undefined,
-      () => undefined,
-    );
-    const abort = async (result: BackendAddResult): Promise<BackendAddResult> => {
-      tx.abort();
-      await finished;
-      return result;
-    };
+    const done = tx.done;
+    const requests: Promise<unknown>[] = [done];
     try {
-      for (const event of events) {
-        if (await store.index('id').get(event.id)) return await abort('duplicate');
-        if (await store.index('device_seq').get([event.deviceId, event.seq])) {
-          return await abort('conflict');
-        }
-        await store.add(event);
-      }
-      await tx.done;
+      for (const event of events) requests.push(tx.store.add(event));
+      await Promise.all(requests);
       return 'added';
     } catch (err) {
       try {
@@ -87,9 +77,26 @@ export class IndexedDbBackend implements EventBackend {
       } catch {
         // already finished or aborted
       }
-      await finished;
-      throw err;
+      await Promise.allSettled([done, ...requests]);
+      if ((err as { name?: unknown } | null)?.name !== 'ConstraintError') throw err;
+      const refused = await this.refusalOf(events);
+      if (refused === null) throw err;
+      return refused;
     }
+  }
+
+  /** Why an aborted batch was refused: the first event that is stored, or repeats in the batch. */
+  private async refusalOf(events: KiloEvent[]): Promise<BackendAddResult | null> {
+    const ids = new Set<string>();
+    const slots = new Set<string>();
+    for (const event of events) {
+      const slot = `${event.deviceId}#${event.seq}`;
+      if (ids.has(event.id) || (await this.byId(event.id))) return 'duplicate';
+      if (slots.has(slot) || (await this.atSeq(event.deviceId, event.seq))) return 'conflict';
+      ids.add(event.id);
+      slots.add(slot);
+    }
+    return null;
   }
 
   all(): Promise<KiloEvent[]> {
@@ -111,6 +118,12 @@ export class IndexedDbBackend implements EventBackend {
       c = await c.continue();
     }
     return { events, cursor: last };
+  }
+
+  /** The key of the newest event (0 on an empty log): one read, whatever the log size. */
+  async endCursor(): Promise<number> {
+    const last = await this.db.transaction('events').store.openKeyCursor(null, 'prev');
+    return last?.key ?? 0;
   }
 
   async byType<T extends KiloEventType>(type: T): Promise<Extract<KiloEvent, { type: T }>[]> {

@@ -445,6 +445,9 @@ async function loadStorefront(
 
 type Step = { day: number; time: string; order: number; run: () => Promise<void> };
 
+/** Lets the screen repaint: with grouped writes the replay hardly ever waits on I/O. */
+const repaint = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 /**
  * Replays `dataset` through the real commands of `kilo`, anchored on `opts.baseDay`.
  * Allowed only on a store with no business events (`store_not_empty` otherwise). The first
@@ -484,6 +487,29 @@ export async function loadPilotDataset(
       'a pilot dataset loads only on a store without business events',
     );
 
+  // K-PLT-138: the events are the same, their writes are grouped (one storage transaction per
+  // couple of thousand events instead of several per event, one change notification).
+  const replayAll = () => replay(kilo, dataset, opts, { baseDay, nowIso, clamp });
+  let out: PilotLoadResult;
+  try {
+    out = opts.store.batch ? await opts.store.batch(replayAll) : await replayAll();
+  } catch (e) {
+    // A failed write may leave the read model ahead of the log: rebuild it from the log.
+    await kilo.resetProjection();
+    throw e;
+  }
+  // The batch kept no projection cache: write it now, so the next start is warm.
+  await kilo.persistProjection();
+  return out;
+}
+
+/** The replay itself; `loadPilotDataset` has checked the dataset and the empty store. */
+async function replay(
+  kilo: Kilo,
+  dataset: PilotDataset,
+  opts: PilotLoadOptions,
+  { baseDay, nowIso, clamp }: { baseDay: string; nowIso: string; clamp: (iso: string) => string },
+): Promise<PilotLoadResult> {
   const dayOf = (offset: number): string => addDays(baseDay, offset);
   const at = (offset: number, time: string): void =>
     opts.setClock(clamp(localToUtc(dayOf(offset), time)));
@@ -826,7 +852,10 @@ export async function loadPilotDataset(
     lastClock = clamp(localToUtc(dayOf(s.day), s.time));
     await s.run();
     done++;
-    if (done % 100 === 0 || done === total) progress({ phase: 'replay', done, total });
+    if (done % 100 === 0 || done === total) {
+      progress({ phase: 'replay', done, total });
+      await repaint();
+    }
   }
   // The dynamic zone is computed once at the opening, so the register shows it at first sight.
   opts.setClock(nowIso > lastClock ? nowIso : lastClock);
@@ -841,6 +870,8 @@ export async function loadPilotDataset(
   out.gridTiles = grid.payload.tiles.length;
   // Proposals left open are the pending reviews (day 0 has no price entry on purpose).
   out.pendingPriceReviews = proposalOf.size;
+  // Read up to the last event inside the batch: the read model then has nothing to read again.
+  await kilo.state();
   progress({ phase: 'done', done, total });
   return out;
 }
