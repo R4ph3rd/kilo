@@ -49,3 +49,7 @@ None needed in this run. During the build: K-DSY-040 broke 2 store e2e (fixed in
 - ENV: `cargo check` needs GTK3 / WebKit2GTK on the host.
 - CONFIG (non-blocking): the desktop and store `preview` scripts hardcode their ports (4173, 4310), so parallel e2e runs cannot pick a free port.
 - Human items are listed in docs/plans/storefront-ai.md (« For the human review packet ») and post-MVP checklist S-1 to S-8.
+
+## Re-test after review round 1 (head d77e973)
+
+K-DSY-042 and K-PLT-153 merged. install, lint, typecheck, build: PASS. `pnpm test`: core 812, design-system 717, server-launcher 22, db 531 + 1 pre-existing skip, server 529, store 80, desktop 574 (3,265). pytest 246, scripts 42, site:check PASS. Playwright desktop 40/40, store 27 + 1 intentional skip (the new 1280-px-only F1 case on the mobile project). cargo check not rerun (ENV, no src-tauri change). No failure, no rerun needed.
