@@ -223,3 +223,40 @@ test('an invalid site file leaves the default shop, without an error panel', asy
   await expect(page.getByText('Offres et paniers en cours')).toBeVisible();
   await expect(page.getByTestId('site-errors')).toHaveCount(0);
 });
+
+// Review storefront-ai round 1, F1: the AI caption of one card opened a blank band under every
+// picture of the row.
+test('featured row keeps one small picture-to-name gap when a card has an AI image', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'rows of cards only exist at 1280 px');
+  await page.goto(DEMO);
+  await expect(page.getByText('Nos coups de cœur')).toBeVisible();
+  const grid = page
+    .locator('.kl-grid')
+    .filter({ has: page.locator('[data-testid^="product-card-"]') });
+  await expect(grid).toHaveCount(1);
+  await expect(grid.getByText('Image IA')).not.toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+
+  // Measured in one pass, so a late layout change cannot skew one card against another.
+  const cards = await grid.locator('[data-testid^="product-card-"]').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-testid'),
+      top: Math.round(el.getBoundingClientRect().top),
+      gap:
+        el.querySelector('.kl-pcard__name')!.getBoundingClientRect().top -
+        el.querySelector('.kl-pimg')!.getBoundingClientRect().bottom,
+      ai: el.textContent!.includes('Image IA'),
+    })),
+  );
+  const aiCard = cards.find((c) => c.ai);
+  expect(aiCard).toBeDefined();
+  const row = cards.filter((c) => c.top === aiCard!.top);
+  // The AI card needs neighbours without AI, or the comparison proves nothing.
+  expect(row.some((c) => !c.ai)).toBe(true);
+  const gaps = row.map((c) => c.gap);
+  const detail = JSON.stringify(row);
+  expect(Math.max(...gaps) - Math.min(...gaps), detail).toBeLessThanOrEqual(2);
+  expect(Math.max(...gaps), detail).toBeLessThanOrEqual(24);
+});
