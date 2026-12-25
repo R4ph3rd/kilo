@@ -3,7 +3,7 @@ import { t } from '../i18n';
 
 /** Checklist ids of the placeholder decisions shown on screen (docs/plans/post-mvp-checklist.md). */
 export type ProvisionalId =
-  'f1' | 'f4' | 'f6' | 'f11' | 'f12' | 'm72' | 'm8d2' | 'm8d7' | 'aiModel';
+  'f1' | 'f4' | 'f6' | 'f11' | 'f12' | 'm72' | 'm8d2' | 'm8d7' | 'aiModel' | 'siteHosting';
 
 /**
  * The design-system notice with the app strings: title and tag, and the one sentence of the
