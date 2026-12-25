@@ -8,3 +8,8 @@ Owner: backend-builder (packages/core/, packages/db/). After K-PLT-140 merges. P
 4. core and db tests green, typecheck, lint.
 
 Working rules, commit format and report: docs/plans/storefront-ai.md. Commit `K-PLT-149: <summary>`.
+
+Added after K-PLT-140 (merged), also for backend-builder in this task (apps/server allowed):
+5. Decision P2: make `saveAiImageSettings` and `recordGeneratedImage` in packages/db unreachable from the app (remove them from the public command surface, keep test-only helpers if tests need them). The desktop uses the server routes `/v1/stores/:storeId/ai-images` only.
+6. A server start switch for e2e: `KILO_AI_FAKE_PROVIDER=1` (refused when `NODE_ENV=production`) makes `main.ts` use `fakeImageProvider()`, so K-PLT-141's e2e can run end to end with no real call.
+7. Wait for K-ANA-013's fixture before step 3: coordinate through the orchestrator (the regenerated `analytics/fixtures/image_prompts.json` will be merged on kilo/storefront-ai first). If it is not there when you reach step 3, do steps 1, 2, 4–6 against the current fixture, keep the invisible-character change out, and report it.
