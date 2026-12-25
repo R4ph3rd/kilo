@@ -76,6 +76,9 @@ jobs:
       - run: pnpm test
       - name: Scripts tests
         run: node --test scripts/*.test.mjs
+      # The default shop site: schema, contrast, images, allowed files, then the store build.
+      - name: Site check (default configuration)
+        run: pnpm site:check
       - uses: astral-sh/setup-uv@v6
       - name: Analytics tests
         working-directory: analytics

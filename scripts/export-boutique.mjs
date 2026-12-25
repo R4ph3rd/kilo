@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { buildStore, loadStoreModules, repoRoot, storeRoot } from './site-check/store.mjs';
 
@@ -29,6 +30,24 @@ export function limitsTable(sectionFields) {
     }
   }
   return lines.join('\n');
+}
+
+/**
+ * The prompt library for novices. Its one source is `scripts/boutique-template/prompts.fr.json`
+ * (`{ version, prompts: [{ id, title, when, text }] }`): the template gets that file and the
+ * generated PROMPTS.md, and the desktop guide imports the same JSON by a relative path.
+ */
+export function promptsMarkdown({ version, prompts }) {
+  const blocks = prompts.map(
+    (p) => `## ${p.title}\n\n${p.when}\n\n\`\`\`text\n${p.text}\n\`\`\`\n`,
+  );
+  return [
+    '# Demandes toutes prêtes pour l’assistant\n',
+    'Ouvrez ce dossier avec votre assistant, copiez une demande, remplacez les mots entre crochets,',
+    'puis envoyez-la.\n',
+    `Version ${version}. Fichier produit à partir de prompts.fr.json.\n`,
+    ...blocks,
+  ].join('\n');
 }
 
 /** Bundles the validator and the folder rules into `<outDir>/site-check.mjs`. */
@@ -93,10 +112,12 @@ async function main() {
   );
   writeFileSync(join(out, 'AGENTS.md'), guide);
   writeFileSync(join(out, 'CLAUDE.md'), guide);
+  const library = JSON.parse(readFileSync(join(out, 'prompts.fr.json'), 'utf8'));
+  writeFileSync(join(out, 'PROMPTS.md'), promptsMarkdown(library));
   writeFileSync(join(out, '.gitignore'), '_site/\nnode_modules/\n.DS_Store\nThumbs.db\n');
 
   await buildChecker(join(out, 'tools'));
   console.log(`Modèle de boutique écrit dans ${out}`);
 }
 
-await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

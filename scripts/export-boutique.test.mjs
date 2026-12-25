@@ -1,10 +1,13 @@
+/* global fetch */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promptsMarkdown } from './export-boutique.mjs';
 import { imageSize } from './site-check/rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,6 +52,9 @@ test('the template holds the store, the site folder, the guardrails and the work
     'AGENTS.md',
     'CLAUDE.md',
     'README.md',
+    'prompts.fr.json',
+    'PROMPTS.md',
+    'tools/preview.mjs',
     '.github/workflows/check.yml',
     '.github/workflows/pages.yml',
   ])
@@ -61,6 +67,42 @@ test('the template holds the store, the site folder, the guardrails and the work
   assert.doesNotMatch(read('dist/index.html'), /(src|href)="\//);
   // No bare import: the checker needs no installed package.
   assert.doesNotMatch(read('tools/site-check.mjs'), /from ["'](?!node:)[^."']/);
+});
+
+test('each prompt is unique, complete, keeps to site/ and runs the checker', () => {
+  const source = readFileSync(join(root, 'scripts/boutique-template/prompts.fr.json'), 'utf8');
+  const library = JSON.parse(source);
+  assert.ok(Number.isInteger(library.version));
+  const ids = library.prompts.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const prompt of library.prompts) {
+    for (const key of ['id', 'title', 'when', 'text'])
+      assert.ok(prompt[key], `${prompt.id} ${key}`);
+    assert.match(prompt.text, /site\//, prompt.id);
+    assert.match(prompt.text, /node tools\/site-check\.mjs/, prompt.id);
+    assert.doesNotMatch(prompt.text, /```/, prompt.id);
+  }
+  assert.equal(readFileSync(join(template, 'prompts.fr.json'), 'utf8'), source);
+  assert.equal(readFileSync(join(template, 'PROMPTS.md'), 'utf8'), promptsMarkdown(library));
+});
+
+test('the preview serves _site/ on localhost and nothing outside it', async () => {
+  assert.equal(node(template, 'tools/assemble.mjs').status, 0);
+  const server = spawn(process.execPath, [join(template, 'tools/preview.mjs'), '0']);
+  try {
+    const [line] = await once(server.stdout, 'data');
+    const url = /http:\/\/localhost:\d+/.exec(String(line))[0];
+    assert.equal((await fetch(`${url}/`)).status, 200);
+    assert.equal((await fetch(`${url}/site/site.config.json`)).status, 200);
+    assert.equal((await fetch(`${url}/..%2fREADME.md`)).status, 404);
+  } finally {
+    server.kill();
+  }
+});
+
+test('the sample themed site of the Pages build passes the checker', () => {
+  const res = node(template, 'tools/site-check.mjs', join(root, 'scripts/pages/sample-site'));
+  assert.equal(res.status, 0, res.stderr);
 });
 
 test('an export never overwrites a folder that has content', () => {
