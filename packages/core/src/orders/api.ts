@@ -20,6 +20,8 @@ export interface PublicOrderingResponse {
   /** Empty when disabled. */
   slots: PickupSlot[];
   settings: PickupRules & { openingHours: OpeningHours };
+  /** Months personal data is kept (`KILO_PII_RETENTION_MONTHS`), for the privacy text. */
+  retentionMonths: number;
 }
 
 /** Body of `POST /v1/public/orders`. Guests send `name`, `phone` and `consent`; accounts do not. */
@@ -56,6 +58,16 @@ export interface PublicOrderLine {
   unavailable: boolean;
 }
 
+/** When each step of the order happened (UTC ISO 8601), from the order events. */
+export interface PublicOrderTimes {
+  placed: IsoDate;
+  accepted?: IsoDate;
+  ready?: IsoDate;
+  collected?: IsoDate;
+  /** Only when `status` is `cancelled`. */
+  cancelled?: IsoDate;
+}
+
 /** Order as the customer sees it. No personal data. */
 export interface PublicOrder {
   orderId: Id;
@@ -67,7 +79,11 @@ export interface PublicOrder {
   estimatedTotalMicros: number;
   /** Estimate without the unavailable lines. */
   availableTotalMicros: number;
+  /** Same as `times.placed`. */
   placedAt: IsoDate;
+  times: PublicOrderTimes;
+  /** True when the order was placed without an account. */
+  guest: boolean;
   cancelledBy?: OrderCancelActor;
   cancelReason?: OrderCancelReason;
   /** True while the customer may still cancel. */

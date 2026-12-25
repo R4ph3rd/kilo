@@ -20,6 +20,7 @@ import {
 import { registerSetupRoutes, type SetupController } from './setup.js';
 import { registerStaticStore, storeDirCandidates } from './static-store.js';
 import { registerStorefront } from './storefront.js';
+import { DEFAULT_RETENTION_MONTHS } from './erasure.js';
 import { registerOrdering } from './ordering.js';
 import { SERVER_DEVICE_ID } from './server-events.js';
 import { verifyDeviceChain } from './verify.js';
@@ -58,6 +59,11 @@ export interface AppOptions {
    * to `KILO_STOREFRONT_ORIGINS` (comma-separated). The server's own origin is always allowed.
    */
   storefrontOrigins?: string[];
+  /**
+   * Retention period published by `GET /v1/public/ordering`. `main.ts` passes the parsed
+   * `KILO_PII_RETENTION_MONTHS`, the value the purge uses.
+   */
+  retentionMonths?: number;
   /** Store served by `/v1/public/storefront`. Defaults to `KILO_STOREFRONT_STORE_ID`, else the only store. */
   storefrontStoreId?: string;
   /**
@@ -177,7 +183,13 @@ export function buildApp(options: AppOptions = {}) {
   });
   registerStaticStore(app, storeDirCandidates(options.storeDir));
   // M9 (K-PLT-132): accounts, public order API and the device routes for order contacts.
-  registerOrdering(app, { repo, now, identify, storefront });
+  registerOrdering(app, {
+    repo,
+    now,
+    identify,
+    storefront,
+    retentionMonths: options.retentionMonths ?? DEFAULT_RETENTION_MONTHS,
+  });
 
   /** The device identity of the bearer token, or undefined (no reply is sent). */
   async function identify(req: FastifyRequest): Promise<DeviceIdentity | undefined> {

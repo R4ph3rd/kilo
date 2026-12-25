@@ -84,6 +84,8 @@ export interface OrderingOptions {
   now: () => number;
   identify: (req: FastifyRequest) => Promise<DeviceIdentity | undefined>;
   storefront: StorefrontApi;
+  /** Published so that the store's privacy text follows the purge. */
+  retentionMonths: number;
 }
 
 type Body = Record<string, unknown>;
@@ -203,6 +205,14 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
       estimatedTotalMicros: o.estimatedTotalMicros,
       availableTotalMicros: o.availableTotalMicros,
       placedAt: o.placedAt,
+      times: {
+        placed: o.placedAt,
+        ...(o.acceptedAt ? { accepted: o.acceptedAt } : {}),
+        ...(o.readyAt ? { ready: o.readyAt } : {}),
+        ...(o.collectedAt ? { collected: o.collectedAt } : {}),
+        ...(o.cancelledAt ? { cancelled: o.cancelledAt } : {}),
+      },
+      guest: o.customer.customerId === guestCustomerId(o.id),
       ...(o.cancelledBy ? { cancelledBy: o.cancelledBy } : {}),
       ...(o.cancelReason ? { cancelReason: o.cancelReason } : {}),
       cancellable: orderStateMachine(o.status, 'cancel', 'customer').ok,
@@ -313,6 +323,7 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
       enabled,
       slots: enabled ? availableSlots(sf.ordering, openingHours, nowIso) : [],
       settings: { slotMinutes, minPrepMinutes, maxDaysAhead, openingHours },
+      retentionMonths: opts.retentionMonths,
     };
     return body;
   });
