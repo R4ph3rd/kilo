@@ -24,9 +24,9 @@ const exported = Object.entries(ds)
   .map(([k]) => k);
 
 describe('public API', () => {
-  it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur the layout primitives and the 15 storefront components (K-DSY-024) the 5 landing components (K-DSY-030) and the 12 order components (K-DSY-035)', () => {
+  it('exports the 43 hand-off components, the 3 checkout additions (DiscountDialog, HeldTicketList, RefundSelector), AuditCheckRow, AuditList, ProvisionalNotice, ProgressBar, KeyValueList, eur the layout primitives and the 15 storefront components (K-DSY-024) the 5 landing components (K-DSY-030) and the 12 order components (K-DSY-035) and TimeField (K-DSY-037)', () => {
     expect(exported).toHaveLength(
-      43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2 + 1 + 15 + 2 + 1 + 3 + 5 + 12,
+      43 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 5 + 2 + 1 + 15 + 2 + 1 + 3 + 5 + 12 + 1,
     );
     for (const n of [
       'Icon',
@@ -49,6 +49,7 @@ describe('public API', () => {
       'TextArea',
       'FileField',
       'DateTimeField',
+      'TimeField',
       'ProductDetail',
       'Text',
       'CategoryTile',

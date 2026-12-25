@@ -46,4 +46,30 @@ describe('OrderDetail', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText('Coordonnées indisponibles hors ligne')).toBeInTheDocument();
   });
+  it('disabled switch with its hint as a caption', async () => {
+    const onToggle = vi.fn();
+    render(
+      <OrderDetail
+        status="accepted"
+        slot="10:30"
+        lines={[
+          { ...lines[1]!, toggleDisabled: true, toggleHint: 'Déjà signalé au client' },
+          lines[0]!,
+        ]}
+        total={3_000_000}
+        onToggleUnavailable={onToggle}
+      />,
+    );
+    const [locked, free] = screen.getAllByRole('switch', { name: 'Indisponible' });
+    expect(locked).toBeDisabled();
+    expect(free).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Savon' })).toHaveAccessibleDescription(
+      'Déjà signalé au client',
+    );
+    expect(screen.getByRole('group', { name: 'Lentilles' })).not.toHaveAttribute(
+      'aria-describedby',
+    );
+    await userEvent.click(locked!);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
 });

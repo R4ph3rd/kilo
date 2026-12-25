@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Badge } from '../Badge/Badge';
 import { assertMicros, eur } from '../eur/eur';
@@ -16,6 +16,10 @@ export interface OrderDetailLine {
   /** Integer micro-euros. */
   total: number;
   unavailable?: boolean;
+  /** Locks the line's « Indisponible » switch. */
+  toggleDisabled?: boolean;
+  /** Caption under the switch, for example why it is locked. Already translated. */
+  toggleHint?: string;
 }
 
 export interface OrderDetailContact {
@@ -79,6 +83,7 @@ export function OrderDetail({
   'data-testid': testId,
 }: OrderDetailProps) {
   const l = { ...DEFAULT_LABELS, ...labels };
+  const hintId = useId();
   assertMicros(total, 'total');
   const estimated = lines.some((line) => line.estimated && !line.unavailable);
   return (
@@ -127,12 +132,23 @@ export function OrderDetail({
                 {eur(line.total)}
               </span>
               {onToggleUnavailable && (
-                <span role="group" aria-label={line.name}>
+                <span
+                  className="kl-oline__toggle"
+                  role="group"
+                  aria-label={line.name}
+                  aria-describedby={line.toggleHint ? `${hintId}-${line.id}` : undefined}
+                >
                   <Toggle
                     label={l.unavailable}
                     checked={!!line.unavailable}
+                    disabled={!!line.toggleDisabled}
                     onChange={(v) => onToggleUnavailable(line.id, v)}
                   />
+                  {line.toggleHint && (
+                    <small id={`${hintId}-${line.id}`} className="kl-oline__hint">
+                      {line.toggleHint}
+                    </small>
+                  )}
                 </span>
               )}
             </li>
