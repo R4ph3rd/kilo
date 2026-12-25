@@ -1,0 +1,126 @@
+# Plan: Boutique en ligne: AI product images and LLM-guided site customisation
+
+- Slug: storefront-ai
+- Date: 2026-12-25
+- Branch: kilo/storefront-ai, cut from kilo/ui-feedback. It needs the U6 image precedence and `imageRemoved` work, and it merges after it.
+- Status: DRAFT
+
+## Goal
+
+The human's request (2026-12-25), summarised:
+- Product images on the online shop must be photorealistic and must match the product sheet. For a basket (« panier »), the image must show what the basket contains.
+- When the manager has put no personal photo on a product, Kilo generates a photorealistic image with a generative AI API (Gemini or another). The API key is entered in Réglages.
+- A personal photo replaces the generated image automatically.
+- Novice users customise their own site with an LLM, outside the app. There is no LLM inside Kilo. Instead, the app guides them step by step through using a repository to install, deploy and change their site: add, change or remove sections, colours and fonts. Ready-made prompts help.
+- Changes are limited, so the user has visual freedom without being able to break the site.
+
+The two reference photos the human attached set the house style for generated images: real produce, a light wooden crate or planks, kraft paper bags for bulk goods, warm natural light. The style is copied, never the brand: no logo or text appears in a generated image.
+
+## Spec references
+
+- docs/specs/mvp-spec.md: catalogue and product sheet fields. Invariants 1 (append-only), 2 (offline sale), 10 (no deletion, no personal data).
+- docs/plans/m8-storefront.md, decisions D5 (public data), D6 (images) and D8 (no new dependency). Post-MVP checklist items M8-5, M8-6, M8-9, M8-13 and U-2.
+- docs/plans/ui-feedback.md, decision U6 (image precedence) and the `imageRemoved` marker (K-PLT-134).
+- This is a new surface that is not in the MVP spec; the human's request above is the source.
+
+## Modules involved
+
+- **core:** product image sources (personal or generated), the precedence rule, a pure prompt builder from the product sheet and basket contents, a « stale » rule (the sheet or basket changed after generation), the site config schema and validator, and a colour contrast check.
+- **db:** events for generated images and for the generation settings. The API key never enters the event log.
+- **server:** a generation service. It uses a provider adapter over plain `fetch` (no SDK) and a background queue with retries and a daily cap. Generated images are stored through the existing image path. The API key is stored encrypted, server-side only.
+- **design-system:**
+  - an « Image générée par IA » badge and caption;
+  - a secret field pattern;
+  - a guide stepper and a copyable prompt block;
+  - a safe subset of tokens that a site may override (theme).
+- **desktop:**
+  - Réglages › Boutique › « Images IA »: provider, key, on/off, daily cap, a key test, and « Générer les images manquantes »;
+  - a per-product image status in Gestion › Boutique;
+  - Réglages › Boutique › « Personnaliser mon site »: the guide and the prompts.
+- **store:**
+  - the AI label on generated images;
+  - sections, theme, fonts and texts rendered from one `site.config.json`.
+- **analytics:** golden vectors for the prompt builder, and a small offline review set of prompts for real catalogue items.
+- **build and CI:**
+  - a `site:check` validator (schema, contrast, allowed files, build);
+  - a template export: a standalone boutique repository with only its config folder editable, AGENTS.md / CLAUDE.md guardrails, a PR check and a Pages deployment.
+
+## Tasks
+
+| ID | Module | Owner | Model | Depends on | Acceptance (command or test) |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-139 | platform (core, db) | backend-builder | sonnet | none | `pnpm --filter @kilo/core test && pnpm --filter @kilo/db test`. Events `product.image_generated` and `offer.image_generated` carry `{targetId, imageId, provider, model, promptHash, sourceHash}`. Event `storefront.ai_settings_set` carries `{enabled, provider, model, dailyCap}` and no key. Precedence: a personal image always beats a generated one; a generated image shows only when there is no personal image, including after « Retirer la photo ». Pure `buildImagePrompt(sheet \| basket)` and `isGeneratedImageStale`. `effectiveImage` returns `{imageId, generated: boolean}`. Old logs replay unchanged |
+| K-DSY-038 | design-system | design-system-agent | sonnet | none | `pnpm --filter @kilo/design-system test && build-storybook`. `ProductImage` gets a `generated` prop (badge plus caption « Image générée par IA, non contractuelle »). `SecretField` (masked, « Clé enregistrée », Remplacer, Retirer; never shows the value). `GuideSteps` (numbered steps). `PromptBlock` (monospace text, « Copier » with feedback). INDEX and RULES updated |
+| K-DSY-039 | design-system | design-system-agent | sonnet | none | `pnpm --filter @kilo/design-system test`. A documented theme override contract: the CSS variables a site may override (brand colours, surface tint, radius scale, heading and body font from an allowlist). Everything else is locked. Fonts are bundled as OFL files (no npm dependency). A story shows three themes |
+| K-ANA-012 | analytics | analysis-agent | sonnet | K-PLT-139 contract (in brief) | `cd analytics && uv run pytest`. Golden vectors in `analytics/fixtures/image_prompts.json`: products (bulk, weighed produce, packaged) and baskets. The core prompt builder reproduces them. A review sheet of 30 prompts from the pilot catalogue for the human |
+| K-PLT-140 | platform (server) | backend-builder | sonnet | K-PLT-139 | `pnpm --filter @kilo/server test`, with PostgreSQL. A provider adapter interface plus a Gemini adapter over `fetch`; the default model is chosen by the human. A fake provider is used in tests: CI makes no real calls. A queue with retry and backoff and a daily cap. The result is stored as a storefront image with an append-only `*.image_generated` event. Manager-only routes save, test and remove the key. The key is encrypted at rest with a server secret and never returned or logged. Generation starts only from a manager request or a product publish |
+| K-PLT-141 | platform (desktop) | frontend-builder | sonnet | K-PLT-139, K-PLT-140, K-DSY-038 | `pnpm --filter @kilo/desktop test`, plus e2e `storefront-ai.spec.ts` with a fake provider. Réglages › Boutique › « Images IA ». Gestion › Boutique shows each product's image status (Photo perso / Image IA / En attente / Erreur / À régénérer), with « Régénérer ». A basket image is flagged « À régénérer » when its contents change. Everything works offline: requests wait for the server, and a sale never waits |
+| K-PLT-142 | platform (store) | frontend-builder | sonnet | K-PLT-139, K-DSY-038 | `pnpm --filter @kilo/store test`, plus store e2e. A generated image shows the AI caption on the product, basket and offer pages. The public API exposes `imageGenerated`. A personal photo replaces the generated one with no caption |
+| K-PLT-143 | platform (core, store) | frontend-builder | sonnet | K-DSY-039 | `pnpm --filter @kilo/store test`. `site.config.json`, with its JSON schema in `packages/core` and a hand-written validator (no ajv). It holds: sections from a fixed catalogue (hero, banners, offers and baskets, categories, featured products, text block, hours and access, footer), their order and options, the theme within the K-DSY-039 subset, texts and the logo. The store renders entirely from it, and the default config reproduces today's site. An invalid config makes the store fall back to the default and shows a clear error in dev |
+| K-PLT-144 | platform (scripts, CI) | build-agent | sonnet | K-PLT-143 | `node --test scripts/*.test.mjs`. `pnpm site:check` validates the schema, colour contrast (WCAG AA), image sizes, the allowed file list and the build. `scripts/export-boutique.mjs` writes a standalone template containing:<br>• the prebuilt store and `site/` (config, images, texts);<br>• `AGENTS.md` and `CLAUDE.md` with the guardrails « edit only `site/`; run `site:check` before committing »;<br>• `.github/workflows`: check on PR and push, deploy to GitHub Pages;<br>• a check that fails if files outside `site/` change.<br>A test exports the template, edits `site/`, and checks that an allowed change passes and a forbidden change fails |
+| K-PLT-145 | platform (desktop) | frontend-builder | sonnet | K-DSY-038, K-PLT-144 | `pnpm --filter @kilo/desktop test`. Réglages › Boutique › « Personnaliser mon site » has a French guide in steps: get the template, open it with an LLM tool, deploy, connect to the Kilo server. A prompt library uses `PromptBlock`: install, deploy, change colours, change fonts, add, move or remove a section, change texts and logo, preview, undo a change, and « vérifier avant de publier ». The prompts are versioned with the template (one source file) |
+| K-PLT-146 | platform (CI) | build-agent | haiku | K-PLT-144 | `node scripts/check-workflows.mjs`. A CI job runs `site:check` on the default config. The Pages test build (K-PLT-137) includes a sample customised theme at `/store/` |
+
+## Waves
+
+1. **Contracts and components:** K-PLT-139, K-DSY-038, K-DSY-039, K-ANA-012 (golden vectors from the brief's contract).
+2. **Implementation, in parallel:** K-PLT-140, K-PLT-142, K-PLT-143.
+3. **Integration:** K-PLT-141 (after K-PLT-140) and K-PLT-144 (after K-PLT-143).
+4. **Guide and CI:** K-PLT-145, K-PLT-146.
+5. `/test`, then the review loop until APPROVE, then the human review packet.
+
+The AI images track (waves 1–3) is usable on its own on the store LAN. The customisation track needs the hosting decision below before it is useful on the public internet.
+
+## Risks and assumptions
+
+- **Cost and abuse.** Image APIs are paid per image. A daily cap (default 50), manual generation or generation on publish only, and no regeneration loop keep cost bounded. The store pays and owns the key.
+- **Truthfulness of images.** A photorealistic image can mislead a customer about what they buy. Every generated image is labelled. Baskets are regenerated when their contents change. Prompts forbid text, logos, brands and people. The manager reviews and can replace any image.
+- **Data sent to the provider.** Only product sheet data (name, variety, category, origin, unit, basket contents) is sent. No customer data is sent (invariant 10).
+- **Secrets.** The key is stored on the server only, encrypted with a server secret from the environment. It is never in the event log (the log is synced and hash-chained), never sent back to a device, and never logged. This is a security placeholder to review before internet exposure.
+- **Offline.** Generation is asynchronous and server-side. The till and sales never wait for it (invariant 2).
+- **Append-only.** A generated image never deletes anything. Superseded images stay stored (M8-10, retention open).
+- **Provider drift.** Model names and APIs change. The adapter interface isolates them, and the model is a setting.
+- **Novice customisation.** An LLM can edit anything in a repository. The guardrails are layered:
+  1. Only `site/` is meant to be edited, and AGENTS.md says so.
+  2. CI fails on changes outside `site/`.
+  3. A schema and a closed section catalogue apply.
+  4. Theme tokens are a closed subset.
+  5. A contrast check runs.
+  6. Every change goes through a PR or a preview, and is undone by reverting the commit.
+  This limits damage. It does not stop someone determined to edit the template's own code, which is their own fork.
+- **Hosting.** A site deployed outside the shop (GitHub Pages) calls the Kilo server API over the internet. That needs public reachability, https, CORS origins and rate limits (M8-5, M8-9, M9). Until then, a customised site runs in demo mode or on the LAN.
+- **Reference photos.** The two attached photos show another store's brand (« Graines d'ici »). They are used as a style reference only and are not shipped.
+
+## Decisions needed from the human
+
+1. **Image provider and model.**
+   - Options: Google Gemini (image generation model), OpenAI (image model), or another.
+   - Default: Gemini, behind an adapter so the provider can change later.
+2. **Key storage.**
+   - Default: on the Kilo server, encrypted, write-only from Réglages (it can be replaced or removed, never shown back).
+   - Alternative: on each device (key copied everywhere, generation impossible from the mobile app).
+3. **AI label on the public site.**
+   - Default: always shown, « Image générée par IA, non contractuelle ».
+   - Why: consumer protection against misleading presentation, and the EU AI Act transparency rules for AI-generated images. Legal check to confirm. Placeholder item S-1.
+4. **Precedence.**
+   - Default: a personal photo (manager upload or phone photo) always wins over a generated image, whatever their dates. Removing the personal photo shows the generated image again. A new generated image never replaces a personal photo.
+   - This extends U6, which is still waiting for your confirmation (packet `docs/reviews/ui-feedback-human-packet.md`).
+5. **When to generate.**
+   - Default: when a product without a photo is published online, plus the manual buttons. Never for unpublished products. Cap of 50 images a day.
+6. **Template home.**
+   - Default: the template lives in this repository and is produced by `scripts/export-boutique.mjs`.
+   - Alternative: a separate public template repository that you create on GitHub (I can't create it without your request). Users then click « Use this template ».
+7. **Hosting of customised sites.** Opening the Kilo server to the internet is part of M9.
+   - Default order: build both tracks now. The customised site is usable in demo mode or on the LAN until M9 hosting lands.
+8. **Fonts.**
+   - Default: bundle a short allowlist of open-licence (OFL) font files in the design system, with no external font service and no npm dependency.
+9. **New dependencies.**
+   - None planned: `fetch` for the provider, a hand-written validator instead of ajv. Any exception comes back to you.
+
+## Definition of done
+
+- All tasks DONE and verified.
+- CI makes no real AI calls. A fake provider covers the flows end to end.
+- `/test` green, including the golden vectors and `site:check`.
+- `/review` APPROVE.
+- Human review packet written, with the prompt review sheet (K-ANA-012) and a sample customised theme to try.
