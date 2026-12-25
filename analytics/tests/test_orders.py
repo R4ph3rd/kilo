@@ -48,10 +48,10 @@ def test_slots_by_hand():
     assert _starts("2026-12-24T00:00:00.000Z", day) == ["08:00", "09:00"]  # UTC+1
     assert _starts("2026-07-02T00:00:00.000Z", day) == ["07:00", "08:00"]  # UTC+2
     night = {"6": ["00:00", "05:00"]}
-    # 29 March 2026: 02:00 does not exist, its instant is the one of 03:00 and is listed once
+    # 29 March 2026: one hour of the night is skipped
     assert _starts("2026-03-28T23:00:00.000Z", night) == ["23:00", "00:00", "01:00", "02:00"]
-    # 25 October 2026: 02:00 happens twice, only the first occurrence is a slot
-    assert _starts("2026-10-24T22:00:00.000Z", night) == ["22:00", "23:00", "00:00", "02:00", "03:00"]
+    # 25 October 2026: both instants of the repeated hour are slots
+    assert _starts("2026-10-24T22:00:00.000Z", night) == ["22:00", "23:00", "00:00", "01:00", "02:00", "03:00"]
 
 
 @pytest.fixture(scope="module", params=["bulk", "greengrocer"])
