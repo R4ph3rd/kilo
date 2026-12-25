@@ -39,7 +39,7 @@ import {
 import { WindowLimiter } from './rate-limit.js';
 import type { ServerEventRepository } from './repository.js';
 import { withServerChain } from './server-events.js';
-import { isStatusToken, signStatusToken, statusKeys, type StatusKeys } from './status-token.js';
+import { isStatusToken, signStatusToken, statusKey } from './status-token.js';
 import type { StorefrontApi } from './storefront.js';
 
 export const PUBLIC_BODY_LIMIT_BYTES = 16 * 1024;
@@ -155,24 +155,24 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
   }
 
   /** Cached per underlying repository (the installer may switch it while running). */
-  const secrets = new WeakMap<object, Promise<StatusKeys>>();
+  const secrets = new WeakMap<object, Promise<string | Buffer>>();
   /** Stateless tokens: no table of status tokens. */
-  function tokenKeys(): Promise<StatusKeys> {
+  function tokenKey(): Promise<string | Buffer> {
     const origin = (repo as { current?: ServerEventRepository }).current ?? repo;
-    let keys = secrets.get(origin);
-    if (!keys) {
-      keys = loadServerKey(repo, now).then((k) =>
-        statusKeys(String(k.privateKeyJwk.d), opts.orderTokenSecret),
+    let key = secrets.get(origin);
+    if (!key) {
+      key = loadServerKey(repo, now).then((k) =>
+        statusKey(String(k.privateKeyJwk.d), opts.orderTokenSecret),
       );
-      secrets.set(origin, keys);
-      keys.catch(() => secrets.delete(origin));
+      secrets.set(origin, key);
+      key.catch(() => secrets.delete(origin));
     }
-    return keys;
+    return key;
   }
   const statusToken = async (storeId: string, orderId: string): Promise<string> =>
-    signStatusToken(await tokenKeys(), storeId, orderId);
+    signStatusToken(await tokenKey(), storeId, orderId);
   const holdsToken = async (storeId: string, orderId: string, token: string): Promise<boolean> =>
-    isStatusToken(await tokenKeys(), storeId, orderId, token);
+    isStatusToken(await tokenKey(), storeId, orderId, token);
 
   async function publicOrder(storeId: string, o: Order): Promise<PublicOrder> {
     return {

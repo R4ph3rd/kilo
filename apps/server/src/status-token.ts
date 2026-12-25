@@ -19,34 +19,21 @@ export function parseOrderTokenSecret(raw: string | undefined): string | undefin
   return v;
 }
 
-export interface StatusKeys {
-  /** Signs new tokens. */
-  current: string | Buffer;
-  /** Also accepted: the key used before the dedicated one (only while no secret is set). */
-  previous?: string;
+/**
+ * The secret when set, else an HKDF subkey of `signingKey` (the private scalar of the server key,
+ * never used directly to sign or check a token).
+ */
+export function statusKey(signingKey: string, secret: string | undefined): string | Buffer {
+  if (secret) return secret;
+  return Buffer.from(hkdfSync('sha256', signingKey, '', HKDF_LABEL, 32));
 }
 
-/** `signingKey` is the private scalar of the server key. It is never used directly any more. */
-export function statusKeys(signingKey: string, secret: string | undefined): StatusKeys {
-  if (secret) return { current: secret };
-  return {
-    current: Buffer.from(hkdfSync('sha256', signingKey, '', HKDF_LABEL, 32)),
-    previous: signingKey,
-  };
-}
-
-const mac = (key: string | Buffer, storeId: string, orderId: string): string =>
+export const signStatusToken = (key: string | Buffer, storeId: string, orderId: string): string =>
   createHmac('sha256', key).update(`order-status:${storeId}:${orderId}`).digest('base64url');
 
-export const signStatusToken = (keys: StatusKeys, storeId: string, orderId: string): string =>
-  mac(keys.current, storeId, orderId);
-
-export function isStatusToken(
-  keys: StatusKeys,
+export const isStatusToken = (
+  key: string | Buffer,
   storeId: string,
   orderId: string,
   token: string,
-): boolean {
-  if (safeEqual(token, mac(keys.current, storeId, orderId))) return true;
-  return keys.previous !== undefined && safeEqual(token, mac(keys.previous, storeId, orderId));
-}
+): boolean => safeEqual(token, signStatusToken(key, storeId, orderId));

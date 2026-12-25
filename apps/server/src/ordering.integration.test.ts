@@ -858,25 +858,25 @@ describeRepos('account and privacy follow-ups', () => {
     expect((await change(PASSWORD!)).statusCode).toBe(429);
   });
 
-  it('signs status links with a dedicated key, keeping the older ones unless a secret is set', async () => {
+  it('signs status links with a dedicated key only, the secret replacing the derived one', async () => {
     const w = await world(await newRepo());
     const guest = await guestPlace(w.app);
     const key = await loadServerKey(w.repo, () => NOW);
-    const legacy = createHmac('sha256', String(key.privateKeyJwk.d))
+    const raw = createHmac('sha256', String(key.privateKeyJwk.d))
       .update(`order-status:${STORE}:${guest.orderId}`)
       .digest('base64url');
-    expect(guest.statusToken).not.toBe(legacy);
+    expect(guest.statusToken).not.toBe(raw);
     const status = (app: App, token: string) =>
       inject(app, 'GET', `/v1/public/orders/${guest.orderNumber}?token=${token}`);
     expect((await status(w.app, guest.statusToken)).statusCode).toBe(200);
-    expect((await status(w.app, legacy)).statusCode).toBe(200);
+    expect((await status(w.app, raw)).statusCode).toBe(404);
 
     const withSecret = buildApp({
       repository: w.repo,
       storeDir: null,
       orderTokenSecret: 'secret-de-test-tres-long-pour-les-jetons',
     });
-    expect((await status(withSecret, legacy)).statusCode).toBe(404);
+    expect((await status(withSecret, raw)).statusCode).toBe(404);
     expect((await status(withSecret, guest.statusToken)).statusCode).toBe(404);
   });
 
