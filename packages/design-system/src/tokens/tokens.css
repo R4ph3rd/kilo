@@ -133,6 +133,12 @@
   --size-hero-media-h: 440px; /* Height of the media side of `BrandHero` on desktop. */
   --size-story-media-h: 400px; /* Height of the media of a `StoryBlock` on desktop. */
   --size-ticker-h: 56px; /* Height of the `TickerBand`. */
+  --size-logo-h: 40px; /* Maximum height of the `StoreHeader` logo image. */
+  --size-logo-w: 160px; /* Maximum width of the `StoreHeader` logo image (a wide logo is scaled down, never cropped). */
+  --size-fluid-hero: 13vw; /* Fluid part of the `BrandHero` headline `clamp()` below lg. */
+  --size-fluid-hero-lg: 9vw; /* Fluid part of the `BrandHero` headline `clamp()` from lg. */
+  --size-fluid-intro: 11vw; /* Fluid part of the `SectionIntro` headline `clamp()` below md. */
+  --size-fluid-intro-lg: 8vw; /* Fluid part of the `SectionIntro` headline `clamp()` from md. */
   --size-dialog-w: 480px; /* Width of a `Dialog` (size md). */
   --size-dialog-lg-w: 720px; /* Width of a wide `Dialog` (size lg). */
   --size-form-w: 640px; /* Comfortable form width (`Stack maxWidth`). */

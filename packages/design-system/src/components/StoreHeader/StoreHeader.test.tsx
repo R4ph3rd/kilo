@@ -39,6 +39,19 @@ describe('StoreHeader', () => {
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.getByText('Compte')).toBeInTheDocument();
   });
+  it('logo {src, alt} renders a sized image inside the home link', () => {
+    const { container } = render(
+      <StoreHeader name="V" homeHref="#/" cartCount={0} logo={{ src: '/logo.png', alt: 'Logo' }} />,
+    );
+    const img = screen.getByRole('img', { name: 'Logo' });
+    expect(img).toHaveAttribute('src', '/logo.png');
+    expect(container.querySelector('a.kl-sh__brand .kl-sh__logo--img img')).toBe(img);
+  });
+  it('logo still accepts any node, without the image sizing', () => {
+    const { container } = render(<StoreHeader name="V" cartCount={0} logo={<span>L</span>} />);
+    expect(container.querySelector('.kl-sh__logo')).toHaveTextContent('L');
+    expect(container.querySelector('.kl-sh__logo--img')).toBeNull();
+  });
   it('menu button only when onMenuClick is given', () => {
     const onMenu = vi.fn();
     const { rerender } = render(<StoreHeader name="V" cartCount={0} />);

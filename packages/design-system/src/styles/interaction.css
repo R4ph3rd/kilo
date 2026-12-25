@@ -54,6 +54,7 @@
 
 /* Touch screens: no hover is ever shown, so a tap never leaves a stuck hover (R-G7). */
 @media (hover: none) {
+  .kl-iconbtn.kl-btn--primary:hover:not(:disabled),
   .kl-btn:hover:not(:disabled) {
     filter: none;
   }
@@ -65,6 +66,9 @@
 @media (hover: hover) {
   /* Buttons: primary, pay and danger lighten (kilo.css), secondary takes the hover surface and a darker border, ghost takes a sunken fill. */
   .kl-btn:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+  .kl-iconbtn.kl-btn--primary:hover:not(:disabled) {
     filter: brightness(1.12);
   }
   .kl-btn--danger-outline:hover:not(:disabled) {

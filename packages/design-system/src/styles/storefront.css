@@ -483,6 +483,30 @@
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+/* As the product cards (R-S2b): the offers of a row share the media, body and foot tracks, so titles
+   and buttons line up when only one picture carries the AI caption. */
+@media (min-width: 480px) {
+  @supports (grid-template-rows: subgrid) {
+    .kl-grid > .kl-offer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      grid-row: span 3;
+      row-gap: 0;
+      height: auto;
+    }
+    .kl-grid > .kl-offer > .kl-offer__media {
+      grid-row: 1;
+    }
+    .kl-grid > .kl-offer > .kl-offer__body {
+      grid-row: 2;
+    }
+    .kl-grid > .kl-offer > .kl-offer__foot {
+      grid-row: 3;
+      justify-content: flex-end;
+    }
+  }
+}
 
 /* ---------- HeroBanner ---------- */
 .kl-hero {
@@ -710,10 +734,26 @@
   display: inline-flex;
   flex: none;
 }
+/* `logo={{ src, alt }}`: any aspect ratio, scaled to fit, never cropped (K-DSY-041). */
+.kl-sh__logo--img {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(40%, var(--size-logo-w));
+}
+.kl-sh__logo--img img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--size-logo-h);
+  object-fit: contain;
+}
 .kl-sh__name {
   font: var(--text-body-lg);
   font-weight: 700;
   font-family: var(--font-display);
+  min-width: 0;
+  overflow-wrap: anywhere;
   /* Two lines at most: the wider theme fonts must not cut the shop name on a phone (K-DSY-039). */
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -779,8 +819,14 @@
   .kl-sh__menu {
     display: none;
   }
+  /* Never squeezed by the search field; only a long name is capped, then wraps. */
   .kl-sh__brand {
+    flex: 0 0 auto;
+    max-width: 40%;
+  }
+  .kl-sh__logo--img {
     flex: none;
+    max-width: var(--size-logo-w);
   }
   .kl-sh__name {
     font: var(--text-title);
@@ -1354,12 +1400,28 @@
 }
 .kl-bhero__title {
   margin: 0;
+  max-width: 100%;
   font: var(--text-display-hero);
+  font-size: clamp(var(--text-size-title), var(--size-fluid-hero), var(--text-size-display-hero));
+  line-height: 0.93;
   text-transform: uppercase;
   letter-spacing: -0.03em;
 }
 .kl-bhero__line {
   display: block;
+}
+/* Long words never leave the page (K-DSY-041): the size shrinks first, then a word is hyphenated or
+   cut as a last resort. */
+.kl-bhero__title,
+.kl-bhero__kicker li > span,
+.kl-bhero__note,
+.kl-intro__eyebrow,
+.kl-intro__headline,
+.kl-intro__lead {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .kl-bhero__line:nth-child(2) {
   font-style: italic;
@@ -1396,6 +1458,10 @@
   gap: var(--space-2);
 }
 .kl-bhero__cta {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-decoration: none;
   min-height: var(--size-touch-lg);
   padding-inline: var(--space-8);
@@ -1584,6 +1650,8 @@
 .kl-intro__headline {
   margin: 0;
   font: var(--text-display-lg);
+  font-size: clamp(var(--text-size-title), var(--size-fluid-intro), var(--text-size-display-lg));
+  line-height: 1.05;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -1680,11 +1748,23 @@
   }
   .kl-intro__headline {
     font: var(--text-display-xl);
+    font-size: clamp(
+      var(--text-size-display-lg),
+      var(--size-fluid-intro-lg),
+      var(--text-size-display-xl)
+    );
+    line-height: 1;
   }
 }
 @media (min-width: 1024px) {
   .kl-bhero__title {
     font: var(--text-display-hero-lg);
+    font-size: clamp(
+      var(--text-size-display-hero),
+      var(--size-fluid-hero-lg),
+      var(--text-size-display-hero-lg)
+    );
+    line-height: 0.9;
     letter-spacing: -0.04em;
   }
   .kl-plates {

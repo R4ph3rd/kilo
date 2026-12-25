@@ -37,6 +37,7 @@ New sizes (additive tokens): `size-card-w` 220, `size-offer-w` 300, `size-thumb`
 - Account: pass `accountLabel` to `StoreHeader`; it is icon-only below md so the store name is never truncated.
 - `ProductCard` below 480px is horizontal (picture left, text right, button underneath) so a single-column list stays short. From 480px it is the vertical card with a 4:3 picture.
 - Running text: `Text` (`variant` body or caption, `muted`, `as` p or span), never `<small className="body">`.
+- Logo: `<StoreHeader logo={{ src, alt: '' }} />`; the header sizes it, the app adds no wrapper (K-DSY-041).
 - `OfferCard ctaDisabled` for a basket that contains an out-of-stock product.
 
 ## Product page and phone compaction (K-DSY-026)

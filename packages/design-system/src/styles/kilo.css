@@ -27,6 +27,7 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-btn--danger-outline{background:transparent;color:var(--danger);border-color:var(--danger)}
 .kl-btn:disabled,.kl-iconbtn:disabled{background:var(--surface-sunken);color:var(--ink-muted);border-color:transparent}
 .kl-iconbtn{display:inline-grid;place-items:center;width:var(--size-touch);height:var(--size-touch);border:1.5px solid transparent;border-radius:var(--radius-pill);flex:none}
+.kl-iconbtn.kl-btn--primary:not(:disabled){background:var(--brand);color:var(--on-brand)}
 
 .kl-seg{position:relative;display:inline-flex;gap:var(--space-1);padding:var(--space-1);background:var(--surface-sunken);border-radius:var(--radius-pill)}
 .kl-seg button{flex:1;white-space:nowrap;display:inline-flex;gap:var(--space-2);align-items:center;justify-content:center;min-height:var(--size-touch);padding:0 var(--space-5);border:0;background:transparent;border-radius:var(--radius-pill);font-weight:600;font-size:var(--text-size-label)}
