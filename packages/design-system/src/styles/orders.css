@@ -188,6 +188,26 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.kl-oline__toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 100%;
+  margin-left: auto;
+}
+.kl-oline__hint {
+  max-width: calc(var(--space-16) * 3);
+  color: var(--ink-muted);
+  font: var(--text-caption);
+  text-align: right;
+}
+.kl-oline .kl-toggle:disabled {
+  color: var(--ink-muted);
+}
+.kl-oline .kl-toggle:disabled .kl-toggle__track {
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 .kl-oline.is-void b,
 .kl-oline.is-void .kl-oline__total {
   text-decoration: line-through;

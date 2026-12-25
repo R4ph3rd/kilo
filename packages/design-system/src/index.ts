@@ -23,6 +23,8 @@ export { FileField } from './components/FileField/FileField';
 export type { FileFieldProps } from './components/FileField/FileField';
 export { DateTimeField } from './components/DateTimeField/DateTimeField';
 export type { DateTimeFieldProps } from './components/DateTimeField/DateTimeField';
+export { TimeField } from './components/TimeField/TimeField';
+export type { TimeFieldProps } from './components/TimeField/TimeField';
 export { Select } from './components/Select/Select';
 export type { SelectProps, SelectOption } from './components/Select/Select';
 export { QuantityStepper } from './components/QuantityStepper/QuantityStepper';

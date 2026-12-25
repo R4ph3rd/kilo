@@ -38,4 +38,26 @@ type Story = StoryObj<typeof meta>;
 export const Desktop: Story = { parameters: desktop, render: () => <Demo /> };
 export const Mobile: Story = { parameters: mobile, render: () => <Demo /> };
 export const ReadOnly: Story = { render: () => <Demo editable={false} /> };
+export const LockedLine: Story = {
+  render: () => (
+    <Dialog inline info title="Commande K-4821">
+      <OrderDetail
+        status="accepted"
+        slot="aujourd'hui 10:30"
+        lines={detailLines.map((l, i) =>
+          i === 1
+            ? {
+                ...l,
+                unavailable: true,
+                toggleDisabled: true,
+                toggleHint: 'Déjà signalé au client',
+              }
+            : l,
+        )}
+        total={5_150_000}
+        onToggleUnavailable={() => {}}
+      />
+    </Dialog>
+  ),
+};
 export const Offline: Story = { render: () => <Demo offline /> };
