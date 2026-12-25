@@ -95,6 +95,15 @@ export interface CustomerSignInRequest {
 }
 
 /**
+ * Body of `POST /v1/public/me/password` (signed in). 204, other sessions are revoked; 403
+ * `invalid_credentials` for a wrong current password.
+ */
+export interface CustomerPasswordChangeRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/**
  * Sign-up and sign-in answer. Same origin (https or localhost): an httpOnly cookie is set and
  * `transport` is `cookie`; otherwise `token` is returned for `Authorization: Bearer`.
  */

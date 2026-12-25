@@ -27,6 +27,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest, RouteShorthandOptio
 import { loadServerKey } from './archive.js';
 import type { DeviceIdentity } from './auth.js';
 import type { CustomerRecord } from './customer-store.js';
+import { eraseAccount, eraseGuestOrder, guestCustomerId } from './erasure.js';
 import { FailureLimiter, generateToken, safeEqual, sha256Hex } from './pairing.js';
 import {
   hashPassword,
@@ -104,6 +105,8 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
     read: new WindowLimiter(RATE_LIMITS.read),
   };
   const emailFailures = new FailureLimiter(SIGNIN_MAX_FAILURES, SIGNIN_LOCKOUT_MS);
+  /** Wrong current password on a password change, per account. */
+  const passwordFailures = new FailureLimiter(SIGNIN_MAX_FAILURES, SIGNIN_LOCKOUT_MS);
 
   /* ------------------------------ helpers ------------------------------ */
 
@@ -414,16 +417,52 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
     return { orders: await Promise.all(own.map((o) => publicOrder(storeId, o))) };
   });
 
+  // A wrong current password answers 403, not 401: the session stays valid.
+  app.post<{ Body: unknown }>(
+    '/v1/public/me/password',
+    publicRoute('signin'),
+    async (req, reply) => {
+      const storeId = await storeOf(reply);
+      if (!storeId) return reply;
+      const s = await signedIn(req, reply, storeId);
+      if (!s) return reply;
+      const body = isObj(req.body) ? req.body : {};
+      const { currentPassword, newPassword } = body;
+      const fields = [
+        ...(typeof currentPassword === 'string' && currentPassword.length <= PASSWORD_MAX_LENGTH
+          ? []
+          : ['currentPassword']),
+        ...(typeof newPassword === 'string' &&
+        newPassword.length >= PASSWORD_MIN_LENGTH &&
+        newPassword.length <= PASSWORD_MAX_LENGTH
+          ? []
+          : ['newPassword']),
+      ];
+      if (fields.length > 0) return reply.code(400).send({ error: 'invalid_fields', fields });
+      const { customerId, passwordHash } = s.customer;
+      const key = sha256Hex(`${storeId}#${customerId}`);
+      const wait = passwordFailures.retryAfterMs(key, now());
+      if (wait > 0) return tooMany(reply, wait);
+      if (!(await verifyPassword(currentPassword as string, passwordHash))) {
+        passwordFailures.fail(key, now());
+        return reply.code(403).send({ error: 'invalid_credentials' });
+      }
+      passwordFailures.succeed(key);
+      await repo.setPasswordHash(storeId, customerId, await hashPassword(newPassword as string));
+      await repo.revokeSessions(storeId, customerId, now(), s.tokenHash);
+      return reply.code(204).send();
+    },
+  );
+
   app.post('/v1/public/me/erase', publicRoute(), async (req, reply) => {
     const storeId = await storeOf(reply);
     if (!storeId) return reply;
     const s = await signedIn(req, reply, storeId);
     if (!s) return reply;
     const { customerId } = s.customer;
-    await withServerChain(repo, storeId, now, async (append) => {
-      await append([{ type: 'customer.erased', actor: 'system', payload: { customerId } }]);
-      await repo.eraseCustomer(storeId, customerId, now());
-    });
+    await withServerChain(repo, storeId, now, (append) =>
+      eraseAccount(repo, append, storeId, customerId, now()),
+    );
     return reply.header('set-cookie', cookie('', 0)).code(204).send();
   });
 
@@ -514,7 +553,7 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
           payload: {
             orderId,
             number,
-            customerId: customerId ?? `guest-${orderId}`,
+            customerId: customerId ?? guestCustomerId(orderId),
             slot: checked.value.slot,
             lines: priced.value.lines,
             estimatedTotalMicros: priced.value.estimatedTotalMicros,
@@ -589,6 +628,34 @@ export function registerOrdering(app: FastifyInstance, opts: OrderingOptions): v
       if (result === 'not_cancellable') return reply.code(409).send({ error: 'not_cancellable' });
       const order = (await view(storeId)).orders.find((o) => o.id === orderId)!;
       return publicOrder(storeId, order);
+    },
+  );
+
+  // RGPD, guests: the holder of the status token erases the contact of a finished order.
+  app.post<{ Params: { orderNumber: string }; Querystring: { token?: unknown } }>(
+    '/v1/public/orders/:orderNumber/erase',
+    publicRoute('read'),
+    async (req, reply) => {
+      const storeId = await storeOf(reply);
+      if (!storeId) return reply;
+      const { token } = req.query;
+      const { orderNumber } = req.params;
+      const result = await withServerChain(repo, storeId, now, async (append) => {
+        if (typeof token !== 'string' || !isOrderNumber(orderNumber)) return 'order_not_found';
+        let order: Order | undefined;
+        for (const o of (await view(storeId)).orders.filter((x) => x.number === orderNumber))
+          if (safeEqual(token, await statusToken(storeId, o.id))) order = o;
+        if (!order) return 'order_not_found';
+        const [contact] = await repo.orderContacts(storeId, [order.id]);
+        // An account order is erased with the account (`/v1/public/me/erase`).
+        if (!contact || contact.customerId !== null) return 'not_guest_order';
+        if (contact.erasedAt !== null) return 'done';
+        if (order.status !== 'collected' && order.status !== 'cancelled') return 'order_open';
+        await eraseGuestOrder(repo, append, storeId, order.id, now());
+        return 'done';
+      });
+      if (result === 'done') return reply.code(204).send();
+      return reply.code(result === 'order_not_found' ? 404 : 409).send({ error: result });
     },
   );
 

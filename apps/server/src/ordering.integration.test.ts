@@ -12,6 +12,7 @@ import {
 import { catalogueEvents } from '../../../packages/db/src/kilo/test-util';
 import { buildApp } from './app';
 import { parseBackup, restoreMemory, serializeBackup, snapshotMemory } from './backup-format';
+import { purgeExpiredPersonalData } from './erasure';
 import { snapshotPostgres } from './backup';
 import { PostgresRepository } from './postgres-repository';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository';
@@ -659,5 +660,175 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data tables [postgres]', () => {
       await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
       await admin.end();
     }
+  });
+});
+
+/** Signs up from another origin, so the session is a bearer token. */
+async function bearerSignUp(app: App, payload: object, ip = '10.0.0.1') {
+  const res = await inject(app, 'POST', '/v1/public/customers', { payload, ip });
+  expect(res.statusCode).toBe(201);
+  const { customerId, token } = res.json() as { customerId: string; token: string };
+  return { customerId, headers: { authorization: `Bearer ${token}` } };
+}
+
+async function guestPlace(app: App) {
+  const res = await inject(app, 'POST', '/v1/public/orders', {
+    payload: guestOrder(await firstSlot(app)),
+  });
+  expect(res.statusCode).toBe(201);
+  return res.json() as { orderId: string; orderNumber: string; statusToken: string };
+}
+
+const erasedIds = async (repo: ServerEventRepository): Promise<string[]> =>
+  (await allEvents(repo)).flatMap((e) =>
+    e.type === 'customer.erased' ? [e.payload.customerId] : [],
+  );
+
+describeRepos('account and privacy follow-ups', () => {
+  it('changes the password and revokes the other sessions', async () => {
+    const w = await world(await newRepo());
+    const { app } = w;
+    const mine = await bearerSignUp(app, signUp);
+    const signIn = (password: string) =>
+      inject(app, 'POST', '/v1/public/sessions', {
+        payload: { email: ACCOUNT_EMAIL, password },
+      });
+    const other = (await signIn(PASSWORD!)).json() as { token: string };
+    const otherHeaders = { authorization: `Bearer ${other.token}` };
+    const change = (payload: object, headers: Record<string, string> = mine.headers) =>
+      inject(app, 'POST', '/v1/public/me/password', { payload, headers });
+    const next = 'nouveau-motdepasse-5678';
+    const valid = { currentPassword: PASSWORD, newPassword: next };
+
+    expect((await change(valid, {})).statusCode).toBe(401);
+    expect((await change(valid, { cookie: 'kilo_session=x' })).statusCode).toBe(403);
+    const short = await change({ currentPassword: PASSWORD, newPassword: 'court' });
+    expect(short.statusCode).toBe(400);
+    expect(short.json()).toEqual({ error: 'invalid_fields', fields: ['newPassword'] });
+    const wrong = await change({ currentPassword: 'mauvais-mot-de-passe', newPassword: next });
+    expect(wrong.statusCode).toBe(403);
+    expect(wrong.json()).toEqual({ error: 'invalid_credentials' });
+
+    expect((await change(valid)).statusCode).toBe(204);
+    const me = (headers: Record<string, string>) =>
+      inject(app, 'GET', '/v1/public/me', { headers });
+    expect((await me(mine.headers)).statusCode).toBe(200);
+    expect((await me(otherHeaders)).statusCode).toBe(401);
+    expect((await signIn(PASSWORD!)).statusCode).toBe(401);
+    expect((await signIn(next)).statusCode).toBe(200);
+    expectNoPersonalData(await allEvents(w.repo));
+  });
+
+  it('locks password change after repeated wrong current passwords', async () => {
+    const w = await world(await newRepo());
+    const mine = await bearerSignUp(w.app, signUp);
+    const change = (currentPassword: string) =>
+      inject(w.app, 'POST', '/v1/public/me/password', {
+        payload: { currentPassword, newPassword: 'nouveau-motdepasse-5678' },
+        headers: mine.headers,
+      });
+    for (let i = 0; i < 5; i++) expect((await change('mauvais-mot-de-passe')).statusCode).toBe(403);
+    expect((await change(PASSWORD!)).statusCode).toBe(429);
+  });
+
+  it('erases a finished guest order on request, once, and only a guest one', async () => {
+    const w = await world(await newRepo());
+    const { app } = w;
+    const guest = await guestPlace(app);
+    const erase = (number: string, token: string) =>
+      inject(app, 'POST', `/v1/public/orders/${number}/erase?token=${token}`);
+
+    const open = await erase(guest.orderNumber, guest.statusToken);
+    expect(open.statusCode).toBe(409);
+    expect(open.json()).toEqual({ error: 'order_open' });
+    expect((await erase(guest.orderNumber, 'nope')).statusCode).toBe(404);
+    expect((await inject(app, 'POST', `/v1/public/orders/K-0000/erase`)).statusCode).toBe(404);
+
+    await inject(app, 'POST', `/v1/public/orders/${guest.orderId}/cancel`, {
+      payload: { token: guest.statusToken },
+    });
+    expect((await erase(guest.orderNumber, guest.statusToken)).statusCode).toBe(204);
+    expect((await erase(guest.orderNumber, guest.statusToken)).statusCode).toBe(204);
+    expect(await erasedIds(w.repo)).toEqual([`guest-${guest.orderId}`]);
+    expect(await w.repo.orderContacts(STORE, [guest.orderId])).toMatchObject([
+      { guestName: null, guestPhone: null, erasedAt: NOW },
+    ]);
+
+    const account = await bearerSignUp(app, signUp);
+    const own = (
+      await inject(app, 'POST', '/v1/public/orders', {
+        payload: { lines: LINES, slot: await firstSlot(app) },
+        headers: account.headers,
+      })
+    ).json() as { orderNumber: string; statusToken: string };
+    const refused = await erase(own.orderNumber, own.statusToken);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ error: 'not_guest_order' });
+
+    expectNoPersonalData(await allEvents(w.repo));
+    await auditOk(w);
+  });
+
+  it('purges what is older than the retention period, once', async () => {
+    const w = await world(await newRepo());
+    const { app, repo, clock } = w;
+    const months = (n: number) => Date.UTC(2026, 2 + n, 10, 8, 0, 0);
+    const purge = () => purgeExpiredPersonalData(repo, () => clock.now, 24);
+    const account = (n: number) => ({ ...signUp, email: `compte${n}@example.org` });
+    const order = async (headers: Record<string, string>) => {
+      const res = await inject(app, 'POST', '/v1/public/orders', {
+        payload: { lines: LINES, slot: await firstSlot(app) },
+        headers,
+      });
+      expect(res.statusCode).toBe(201);
+      return (res.json() as { orderId: string }).orderId;
+    };
+    const signIn = async (n: number) => {
+      const res = await inject(app, 'POST', '/v1/public/sessions', {
+        payload: { email: account(n).email, password: PASSWORD },
+      });
+      return { authorization: `Bearer ${(res.json() as { token: string }).token}` };
+    };
+
+    const old = await bearerSignUp(app, account(1));
+    await order(old.headers);
+    const neverOrdered = await bearerSignUp(app, account(2));
+    const returning = await bearerSignUp(app, account(3));
+    await order(returning.headers);
+    const guest = await guestPlace(app);
+
+    clock.now = months(23);
+    expect(await purge()).toEqual({ customers: 0, guestOrders: 0 });
+    // The third customer orders again: the retention runs from the last order.
+    const recentOrder = await order(await signIn(3));
+    const recentGuest = await guestPlace(app);
+
+    clock.now = months(25);
+    expect(await purge()).toEqual({ customers: 2, guestOrders: 1 });
+    expect(await purge()).toEqual({ customers: 0, guestOrders: 0 });
+    expect((await erasedIds(repo)).sort()).toEqual(
+      [old.customerId, neverOrdered.customerId, `guest-${guest.orderId}`].sort(),
+    );
+    for (const id of [old.customerId, neverOrdered.customerId])
+      expect(await repo.findCustomer(STORE, id)).toMatchObject({
+        displayName: null,
+        phone: null,
+        email: null,
+        passwordHash: null,
+        erasedAt: months(25),
+      });
+    expect(await repo.findCustomer(STORE, returning.customerId)).toMatchObject({
+      displayName: ACCOUNT_NAME,
+      erasedAt: null,
+    });
+    expect(await repo.orderContacts(STORE, [guest.orderId])).toMatchObject([
+      { guestName: null, guestPhone: null },
+    ]);
+    expect(await repo.orderContacts(STORE, [recentGuest.orderId])).toMatchObject([
+      { guestName: GUEST_NAME, guestPhone: GUEST_PHONE },
+    ]);
+    expect(await repo.orderContacts(STORE, [recentOrder])).toMatchObject([{ erasedAt: null }]);
+    expectNoPersonalData(await allEvents(repo));
+    await auditOk(w);
   });
 });
