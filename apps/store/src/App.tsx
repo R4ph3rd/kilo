@@ -5,10 +5,8 @@ import {
   Button,
   CartDrawer,
   Container,
-  ProductImage,
   ProgressBar,
   SearchField,
-  Stack,
   StoreFooter,
   StoreHeader,
   Text,
@@ -274,14 +272,7 @@ function Shop({
     <StoreContext.Provider value={ctx}>
       <StoreHeader
         name={store.name}
-        logo={
-          site.logo && (
-            // StoreHeader has no logo sizing: the box is one touch target wide, the picture square.
-            <Stack maxWidth="size-touch">
-              <ProductImage src={siteAsset(site.logo)} alt="" eager />
-            </Stack>
-          )
-        }
+        logo={site.logo ? { src: siteAsset(site.logo), alt: '' } : undefined}
         homeHref={href.home()}
         labels={headerLabels}
         cartCount={totals.count}

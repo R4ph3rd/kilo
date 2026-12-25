@@ -8,6 +8,7 @@ import {
   Button,
   Text,
 } from '@kilo/design-system';
+import { categoryLabel } from '@kilo/core';
 import { PageTitle } from '../components/PageTitle';
 import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
@@ -29,11 +30,15 @@ export function Category({ id }: { id: string }) {
     { id: ALL_CATEGORIES, label: t('nav.all'), count: products.length },
     ...categories.map((c) => ({
       id: c.id,
-      label: c.name,
+      label: categoryLabel(c.name),
       count: products.filter((p) => p.categoryId === c.id).length,
     })),
   ];
-  const title = missing ? t('page.notFound') : (current?.name ?? t('page.category.all'));
+  const title = missing
+    ? t('page.notFound')
+    : current
+      ? categoryLabel(current.name)
+      : t('page.category.all');
   return (
     <Container gap={6}>
       <SidebarLayout

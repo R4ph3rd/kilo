@@ -92,18 +92,30 @@ describe('checkSiteConfig', () => {
     '//host/x.png',
     'images/.hidden.png',
     'images/x.exe',
+    'images/logo.svg',
+    'images/logo.SVG',
     'x.png',
     'images\\x.png',
   ])('refuses the image path %s', (logo) => {
     expect(checkSiteConfig(file({ logo })).errors[0]?.path).toBe('$.logo');
   });
 
+  it.each(['png', 'jpg', 'jpeg', 'webp', 'avif'])('accepts a %s image', (ext) => {
+    expect(checkSiteConfig(file({ logo: `images/logo.${ext}` })).errors).toEqual([]);
+  });
+
+  it('names the allowed formats when it refuses an svg', () => {
+    expect(checkSiteConfig(file({ logo: 'images/logo.svg' })).errors[0]?.message).toContain(
+      'png, jpg, webp ou avif ; pas de svg',
+    );
+  });
+
   it('accepts an image under images/ and checks it exists when asked', () => {
-    expect(checkSiteConfig(file({ logo: 'images/a/logo.svg' })).errors).toEqual([]);
+    expect(checkSiteConfig(file({ logo: 'images/a/logo.png' })).errors).toEqual([]);
     expect(
-      checkSiteConfig(file({ logo: 'images/logo.svg' }), { imageExists: () => false }).errors[0]
+      checkSiteConfig(file({ logo: 'images/logo.png' }), { imageExists: () => false }).errors[0]
         ?.message,
-    ).toBe('Fichier introuvable : site/images/logo.svg.');
+    ).toBe('Fichier introuvable : site/images/logo.png.');
   });
 
   it('merges a preset with its overrides and validates the result', () => {

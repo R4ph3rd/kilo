@@ -1,4 +1,4 @@
-import type { StorefrontBannerView } from '@kilo/core';
+import { categoryLabel, type StorefrontBannerView } from '@kilo/core';
 import { Fragment, useEffect, type ReactNode } from 'react';
 import {
   BrandHero,
@@ -228,7 +228,7 @@ function Section({ section }: { section: SiteSection }) {
               <CategoryTile
                 key={c.id}
                 data-testid={`category-tile-${c.id}`}
-                label={c.name}
+                label={categoryLabel(c.name)}
                 category={categoryOf(c.id)}
                 imageSrc={imageSrc(
                   products.find((p) => p.categoryId === c.id && personalImageId(p))?.imageId,

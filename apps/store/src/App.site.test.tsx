@@ -128,6 +128,11 @@ describe('site configuration', () => {
     const srcs = [...document.querySelectorAll('img')].map((i) => i.getAttribute('src'));
     for (const name of ['logo.png', 'a.jpg', 'b.jpg', 'c.jpg'])
       expect(srcs).toContain(`site/images/${name}`);
+    // The logo sits in the header's own logo slot, inside the home link, decorative.
+    const logo = document.querySelector('.kl-sh__logo--img img')!;
+    expect(logo).toHaveAttribute('src', 'site/images/logo.png');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo.closest('a')).not.toBeNull();
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.getByRole('heading', { name: 'Ouverture' })).toBeInTheDocument();
     expect(footer.queryByText('Retrait en magasin')).not.toBeInTheDocument();
@@ -169,5 +174,46 @@ describe('site configuration', () => {
     render(<App fetchImpl={mockFetch('<!doctype html><html></html>')} dev />);
     await ready();
     expect(screen.queryByTestId('site-errors')).not.toBeInTheDocument();
+  });
+});
+
+describe('category names', () => {
+  const slug = 'legumineuses_pk';
+  const pilot = {
+    ...DEMO_STOREFRONT,
+    categories: [{ id: slug, name: slug, illustration: 'vrac-sale' }],
+    products: DEMO_STOREFRONT.products.slice(0, 2).map((p) => ({ ...p, categoryId: slug })),
+  };
+  const fetchImpl = () => {
+    const base = mockFetch();
+    return vi.fn((url: string) =>
+      url === '/v1/public/storefront'
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(pilot),
+          } as Response)
+        : base(url),
+    ) as unknown as typeof fetch;
+  };
+
+  it('shows the French label on the home tile and keeps the id in the URL', async () => {
+    render(<App fetchImpl={fetchImpl()} />);
+    const tile = await screen.findByTestId(`category-tile-${slug}`);
+    expect(tile).toHaveTextContent('Légumineuses');
+    expect(tile).not.toHaveTextContent(slug);
+    expect(tile.closest('a') ?? tile.querySelector('a')).toHaveAttribute(
+      'href',
+      `#/categorie/${slug}`,
+    );
+  });
+
+  it('shows the French label on the category page title and filters', async () => {
+    window.location.hash = `#/categorie/${slug}`;
+    render(<App fetchImpl={fetchImpl()} />);
+    await ready();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Légumineuses');
+    expect(screen.getAllByText('Légumineuses').length).toBeGreaterThan(1);
+    expect(screen.queryByText(slug)).not.toBeInTheDocument();
   });
 });
