@@ -172,9 +172,9 @@ CASES: list[tuple[str, str, dict, str | None]] = [
         None,
     ),
     (
-        "bidi-isolate-kept",
-        "Current behaviour: U+2066, U+2069 and U+00AD are not in the separator class.",
-        P("Figues\u2066\u00ad\u2069", "bulk"),
+        "deleted-bidi-soft-hyphen",
+        "Bidi isolates (U+2066 to U+2069) and the soft hyphen are deleted: no word is split.",
+        P("\u2066\u2067Len\u00adtil\u2068les\u2069 vertes", "bulk"),
         None,
     ),
     ("name-80", "Name of exactly 80 characters is kept.", P("n" * 80, "bulk"), None),

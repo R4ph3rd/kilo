@@ -23,6 +23,8 @@ WORD_MAX = 40
 WORDS_MAX = 10
 MAX_SAFE_INTEGER = 2**53 - 1
 
+# Soft hyphen and bidi isolates sit inside words: they are deleted, not turned into a space.
+DELETED = re.compile("[\u00ad\u2066-\u2069]")
 # Controls, every kind of space, invisible format characters, lone surrogates, double quote.
 SEPARATORS = re.compile(
     "[\u0000-\u0020\"\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f"
@@ -63,10 +65,11 @@ BASKET_PRESENTATION = "Presentation: everything arranged together in one light w
 
 
 def clean_text(value: Any, maximum: int) -> str:
-    """NFC, separator runs to one space, trimmed, at most ``maximum`` code points."""
+    """NFC, deleted characters removed, separator runs to one space, trimmed, at most ``maximum`` code points."""
     if not isinstance(value, str):
         return ""
-    flat = SEPARATORS.sub(" ", unicodedata.normalize("NFC", value)).strip(" ")
+    kept = DELETED.sub("", unicodedata.normalize("NFC", value))
+    flat = SEPARATORS.sub(" ", kept).strip(" ")
     return flat[:maximum].strip(" ")
 
 
