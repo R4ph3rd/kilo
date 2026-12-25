@@ -50,11 +50,14 @@ import { PricingScreen } from './features/pricing/PricingScreen';
 import { ReturnsScreen } from './features/pos/ReturnsScreen';
 import { SaleScreen } from './features/pos/SaleScreen';
 import { TicketPrintView } from './features/pos/TicketPrintView';
+import { ArrivalsContext, useOrderArrivals } from './features/orders/arrivals';
+import { OrdersScreen } from './features/orders/OrdersScreen';
 import { StockScreen } from './features/stock/StockScreen';
 import { LabelsScreen } from './features/labels/LabelsScreen';
 
 const ICONS: Record<Route, IconName> = {
   sale: 'grid',
+  orders: 'cart',
   returns: 'return',
   closing: 'lock',
   reception: 'truck',
@@ -96,6 +99,7 @@ function Section({ route }: { route: Route }) {
   if (route === 'stock') return <StockScreen />;
   if (route === 'register') return <RegisterScreen />;
   if (route === 'sale') return <SaleScreen />;
+  if (route === 'orders') return <OrdersScreen />;
   if (route === 'returns') return <ReturnsScreen />;
   if (route === 'closing') return <ClosingScreen />;
   if (route === 'prices') return <PricingScreen />;
@@ -104,6 +108,16 @@ function Section({ route }: { route: Route }) {
     <EmptyState icon={ICONS[route]} title={t(`empty.${route}.title` as MessageKey)}>
       {t(`empty.${route}.body` as MessageKey)}
     </EmptyState>
+  );
+}
+
+/** A discreet notice in the top bar: it never moves the till's tiles. */
+function NewOrderNotice({ number }: { number: string }) {
+  const t = useT();
+  return (
+    <Button variant="secondary" icon="cart" onClick={() => navigate('orders')}>
+      {t('orders.notice', { number })}
+    </Button>
   );
 }
 
@@ -117,6 +131,7 @@ function Shell() {
   const { printing, ticket } = usePrint();
   useTheme();
   const trialStore = useKiloQuery(async (k) => (await k.state()).trialStore);
+  const arrivals = useOrderArrivals();
   const pendingPrices = useKiloQuery(async (k) => (await k.queries.pendingProposals()).length);
   // Once after sign-in: an open ticket left by a crash or a reload is recorded as abandoned.
   // The sections wait for it (a local read, never the network) so it cannot meet a new ticket.
@@ -183,80 +198,88 @@ function Shell() {
   return (
     <RecoveryContext.Provider value={ready}>
       <RecoveredLinesContext.Provider value={recoveredState}>
-        <PageLayout
-          nav={
-            <SideNav
-              items={items}
-              active={route}
-              badges={pendingPrices ? { prices: pendingPrices } : undefined}
-              onSelect={(id) => navigate(id as Route)}
-            />
-          }
-          aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
-          top={
-            <TopBar
-              title={t(`nav.${route}` as MessageKey)}
-              store={t('app.store')}
-              user={session.user?.name}
-              sync={sync.state}
-              pending={sync.pending}
-            >
-              {trialStore && (
-                <Badge tone="amber" icon="info" data-testid="trial-badge">
-                  {t('trial.badge')}
-                </Badge>
-              )}
-              <Button
-                variant="ghost"
-                icon="log-out"
-                onClick={() => {
-                  // A mobile device holds no PIN session: logging out also drops its device token.
-                  if (mobile) unpair();
-                  session.signOut();
-                }}
-              >
-                {t('auth.logout')}
-              </Button>
-            </TopBar>
-          }
-        >
-          <Stack gap={4}>
-            <StorageError />
-            {setup &&
-              setup.missing.length > 0 &&
-              route !== 'settings' &&
-              !(route === 'sale' && !setup.complete) &&
-              role !== undefined &&
-              canOpen(role, 'settings') && (
-                <Banner
-                  tone="warning"
-                  title={t('setup.banner.title')}
-                  action={
-                    <Button variant="secondary" onClick={() => navigate('settings')}>
-                      {t('setup.banner.action')}
-                    </Button>
-                  }
-                >
-                  {t('setup.banner.body')}
-                </Banner>
-              )}
-            {recoverable && (
-              <RecoverBanner
-                ticket={recoverable}
-                error={recoverError}
-                busy={recoverBusy}
-                onRecover={() => void recover()}
-                onDismiss={() => {
-                  setRecoverable(null);
-                  setRecoverError(null);
-                }}
+        <ArrivalsContext.Provider value={arrivals}>
+          <PageLayout
+            nav={
+              <SideNav
+                items={items}
+                active={route}
+                badges={{ prices: pendingPrices ?? 0, orders: arrivals.toAccept }}
+                onSelect={(id) => navigate(id as Route)}
               />
-            )}
-            <ErrorBoundary key={`${route}-${reopenKey}`} onError={(k, d) => void reportError(k, d)}>
-              <Section route={route} />
-            </ErrorBoundary>
-          </Stack>
-        </PageLayout>
+            }
+            aside={route === 'sale' ? <Stack id={ASIDE_ID} /> : undefined}
+            top={
+              <TopBar
+                title={t(`nav.${route}` as MessageKey)}
+                store={t('app.store')}
+                user={session.user?.name}
+                sync={sync.state}
+                pending={sync.pending}
+              >
+                {arrivals.latest && route !== 'orders' && role !== undefined && (
+                  <NewOrderNotice number={arrivals.latest} />
+                )}
+                {trialStore && (
+                  <Badge tone="amber" icon="info" data-testid="trial-badge">
+                    {t('trial.badge')}
+                  </Badge>
+                )}
+                <Button
+                  variant="ghost"
+                  icon="log-out"
+                  onClick={() => {
+                    // A mobile device holds no PIN session: logging out also drops its device token.
+                    if (mobile) unpair();
+                    session.signOut();
+                  }}
+                >
+                  {t('auth.logout')}
+                </Button>
+              </TopBar>
+            }
+          >
+            <Stack gap={4}>
+              <StorageError />
+              {setup &&
+                setup.missing.length > 0 &&
+                route !== 'settings' &&
+                !(route === 'sale' && !setup.complete) &&
+                role !== undefined &&
+                canOpen(role, 'settings') && (
+                  <Banner
+                    tone="warning"
+                    title={t('setup.banner.title')}
+                    action={
+                      <Button variant="secondary" onClick={() => navigate('settings')}>
+                        {t('setup.banner.action')}
+                      </Button>
+                    }
+                  >
+                    {t('setup.banner.body')}
+                  </Banner>
+                )}
+              {recoverable && (
+                <RecoverBanner
+                  ticket={recoverable}
+                  error={recoverError}
+                  busy={recoverBusy}
+                  onRecover={() => void recover()}
+                  onDismiss={() => {
+                    setRecoverable(null);
+                    setRecoverError(null);
+                  }}
+                />
+              )}
+              <ErrorBoundary
+                key={`${route}-${reopenKey}`}
+                onError={(k, d) => void reportError(k, d)}
+              >
+                <Section route={route} />
+              </ErrorBoundary>
+            </Stack>
+          </PageLayout>
+        </ArrivalsContext.Provider>
       </RecoveredLinesContext.Provider>
     </RecoveryContext.Provider>
   );

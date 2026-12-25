@@ -34,7 +34,11 @@ export type KiloErrorCode =
   | 'period_not_ended'
   | 'signer_required'
   | 'store_not_empty'
-  | 'manual_weight_refused';
+  | 'manual_weight_refused'
+  /** An order price refused on a ticket line (M9). */
+  | 'order_price_invalid'
+  /** The order is not in a state that allows the action (M9). */
+  | 'order_state';
 
 export class KiloError extends Error {
   constructor(

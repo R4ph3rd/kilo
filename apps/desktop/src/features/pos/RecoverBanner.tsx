@@ -36,6 +36,7 @@ export function RecoverBanner({
           </Inline>
         }
       >
+        {ticket.orderNumber && `${t('pos.recover.order', { number: ticket.orderNumber })} `}
         {t(ticket.lineCount <= 1 ? 'pos.recover.summaryOne' : 'pos.recover.summary', {
           count: ticket.lineCount,
           total: eur(ticket.totalMicros),

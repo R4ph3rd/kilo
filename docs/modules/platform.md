@@ -188,3 +188,116 @@ Code: `apps/desktop/src/features/settings/trialPhotos.ts` and `TrialPhotosSender
 - UI: after « Charger un jeu d'essai » (Réglages) the upload starts on its own when the device is paired, with `ProgressBar` « Photos envoyées : 34 / 85 » and « Annuler l'envoi »; the end is an `ActionFeedback`. Otherwise (and in Gestion › Boutique en ligne › Produits, trial store only) a banner says the photos will be sent later and « Envoyer les photos d'essai » starts the same run.
 - Tests: `trialPhotos.test.ts` (dedup, throttle, Retry-After, resume, errors, writes), `pilotDataset.test.tsx` (unpaired, paired, bulk), `e2e/trial-photos.spec.ts` (real server, full run about 4,6 min, public storefront and `image/webp`).
 - Strings: `trial.photos.*`.
+
+## Orders (M9)
+
+Click and collect domain, pure, in `packages/core/src/orders/` (K-PLT-131). No personal data anywhere in it (D1): a customer is an opaque `customerId`.
+
+- Lines: `unit` (quantity in milli-units, whole pieces, 1 to 50) or `weight` (requested grams, 100 g to 10 kg), 50 lines at most, one line per product. Limits are provisional.
+- Each line freezes `priceSnapshot { id, unitPriceTtcMicros, listPriceTtcMicros, vatBps, label }` (invariant 3). `unitPriceTtcMicros` is what the customer saw (the promo price when there is one); `listPriceTtcMicros` is the price of the till snapshot `id`. Estimates use the till line rounding (half up to the cent).
+- `buildOrderingStorefront(source, now)` is the public storefront plus `vatBps` and `priceSnapshotId` per product and `ordering` (settings). `validateOrderRequest` returns a clean copy of the request or error codes: `orders_disabled`, `invalid_request`, `empty_order`, `too_many_lines`, `duplicate_product`, `unknown_product`, `out_of_stock`, `wrong_kind`, `invalid_quantity`, `slot_unavailable`.
+- Settings: `settings.changed` with key `orders.settings` and a JSON value `{ enabled, slotMinutes, minPrepMinutes, maxDaysAhead, openingHours }`. `openingHours` days are `"0"` (Monday) to `"6"` (Sunday), `["HH:MM","HH:MM"]` in Europe/Paris or null. Defaults (provisional): off, 30 min, 120 min, 3 days, no hours.
+- Slots: from today to `maxDaysAhead` days later, every `slotMinutes` from opening, ending by closing, starting at least `minPrepMinutes` after now. Returned in UTC.
+- Numbers: `K-4821`; `randomOrderNumber(randomInt, isTaken)` or `formatOrderNumber(counter)`.
+
+### Events
+
+| Type | Payload | Written by |
+| --- | --- | --- |
+| `order.placed` | orderId, number, customerId, slot, lines, estimatedTotalMicros | server |
+| `order.accepted`, `order.ready` | orderId | till |
+| `order.line_unavailable` | orderId, lineIndex | till |
+| `order.collected` | orderId, ticketId | till |
+| `order.cancelled` | orderId, by (`store` or `customer`), reason (`customer_request`, `out_of_stock`, `store_closed`, `not_collected`, `other`) | till or server |
+| `customer.registered`, `customer.erased` | customerId | server |
+
+Their guards reject any unknown field, and ids must match `[A-Za-z0-9_-]{1,64}`.
+
+### State machine and projection
+
+`placed` (`accept`) `accepted` (`ready`) `ready` (`collect`) `collected`. `line_unavailable` only while `accepted`. `cancel`: from `placed` by either side, from `accepted` or `ready` by the store. `orderStateMachine` guards commands; `reduceOrders(events)` is independent of event order and repetitions, waits for `order.placed`, and settles concurrent events by rank: collected, cancelled, ready, accepted, placed.
+
+`orderToTillDraft(order, currentPrices)` skips unavailable lines, takes the lower of the frozen and current price (D3), and gives weight lines no weight (`toWeigh`, invariant 4). `priceOverride: true` marks a frozen promo price that pinning the snapshot alone would not charge.
+
+### Golden vectors
+
+`analytics/fixtures/golden/orders.json` (optional; also `src/orders/vectors.json` in core):
+
+`{ "cases": [ { "name", "storefront", "request": { "lines": [{ "productId", "kind", "quantity" }], "slot": { "start", "end" } }, "now", "expected": { "ok", "estimatedTotal", "errors", "slots" } } ] }`
+
+`storefront` is an `OrderingStorefront`: the public storefront shape, each product with `vatBps` and `priceSnapshotId`, plus `ordering` (the settings above). `estimatedTotal` is micro-euros, null when not ok; `errors` lists codes in line order, `slot_unavailable` last; `slots` is every slot available at `now`.
+
+### Server, accounts and sync (K-PLT-132)
+
+FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,customer-store,passwords}.ts`, `packages/db/src/kilo/order-{commands,queries}.ts`.
+
+**Server chain.** `order.placed`, `customer.registered`, `customer.erased` and a cancellation by the customer are written by the server under the reserved device id `kilo-server` (its own hash chain, appended under that device's lock and checked by the normal ingest rules, never signed: they are not tickets or closures). A push may not use that id or carry those events (400 `server only event type`), and no pairing code may be issued for it. The chain audit exempts exactly `customer.erased` from the destructive-name rule: it edits no event. The server chain is in the backup but in no register's monthly archive.
+
+**Routes.** Public routes take JSON only (415), at most 16 KiB (413), and are rate limited per client address (provisional, M9-8: orders 10 per 10 min, sign-up 5 per hour, sign-in 20 per 15 min, reads and cancel 120 per min; 5 failed sign-ins lock an email for 15 min). Set `KILO_TRUST_PROXY` behind a reverse proxy, else every client shares one address. CORS: `KILO_STOREFRONT_ORIGINS`. Contracts: `@kilo/core` `orders/api.ts`.
+
+**Status tokens (K-PLT-141).** Stateless HMAC of store and order id (`status-token.ts`), keyed with `KILO_ORDER_TOKEN_SECRET` (at least 32 characters, else the server refuses to start). Without it the key is derived from the server signing key (HKDF-SHA256, label `kilo-order-status`) and only that one key is accepted: a token signed with the signing key itself, or with a previous secret, is refused. Rotation: docs/pilot/hosting.md, section 6.
+
+**Sign-up (K-PLT-141).** `customer.registered` is written before the account row, under the server chain lock. A failed row write leaves an event that names no one; the retry uses a new id.
+
+**Order price on labels (K-PLT-141, D12, FISCAL).** `label_weight` and `label_price` draft lines accept `orderPrice` under the rules of a weighed line (ready order, frozen price and snapshot, one weighing per order line, not already charged); it applies only when lower than the current price. A price label not found in the print records is then recorded as `label_weight`, `quantityDerived`, with `labelAmountMicros`, grams derived from the current price and no `grossGrams`; it stays a `label_price` line at its amount when the order price would charge more than the label. Till helpers: `withOrderPrice`, `orderLabelCharge` (`@kilo/core`).
+
+| Route | Auth | Answers |
+| --- | --- | --- |
+| `GET /v1/public/ordering` | none | `{ enabled, slots, settings, retentionMonths }` |
+| `POST /v1/public/customers` `{email, password (10 to 200), displayName, phone?, consent: true}` | none | 201 session; 400 `invalid_fields`; 409 `signup_failed` |
+| `POST /v1/public/sessions` `{email, password}` | none | session; 401 `invalid_credentials`; 429 |
+| `DELETE /v1/public/sessions/current` | session | 204 |
+| `GET /v1/public/me`, `GET /v1/public/me/orders` | session | profile; `{ orders }` newest first |
+| `POST /v1/public/me/erase` | session | 204 |
+| `POST /v1/public/me/password` `{currentPassword, newPassword (10 to 200)}` | session | 204, other sessions revoked; 400 `invalid_fields`; 403 `invalid_credentials`; 429 |
+| `POST /v1/public/orders/:orderNumber/erase?token=` | status token | 204 (again on repeat); 404; 409 `order_open` or `not_guest_order` |
+| `POST /v1/public/orders` `{lines, slot}` plus `{name, phone, consent}` for a guest; optional `Idempotency-Key` (16 to 128 `[A-Za-z0-9_-]`) | session or none | 201 `{orderId, orderNumber, statusToken}` (200 on replay); 400 `invalid_order` with codes; 409 `idempotency_conflict` |
+| `GET /v1/public/orders/:orderNumber?token=` | status token | `PublicOrder`; 404 |
+| `POST /v1/public/orders/:id/cancel` `{token?}` | owner session or status token | `PublicOrder`; 409 `not_cancellable` (only while placed) |
+| `GET /v1/orders/contacts?ids=` (100 at most) | paired manager or register | `{ contacts }`, never stored on the device |
+| `POST /v1/customers/:id/password-reset` | paired manager (see « Password reset role ») | `{ temporaryPassword }` (shown once, M9-5) |
+
+**Customer view (K-PLT-138).** `PublicOrder` (status, cancel and `me/orders` answers) carries `times: { placed, accepted?, ready?, collected?, cancelled? }`, UTC ISO 8601 from the order events (`cancelled` only when the status is `cancelled`; a step whose event has not reached the server is absent), and `guest`, true for an order placed without an account. `placedAt` stays and equals `times.placed`.
+
+**Sessions.** 30 days, only the SHA-256 of the token is stored. From the store's own origin over https or localhost: `kilo_session` cookie (`HttpOnly; Secure; SameSite=Lax; Path=/v1/public`) and no token in the body; cookie writes require an `Origin` equal to the host (403 `csrf`). Elsewhere (other origin, plain http on the LAN): `token` for `Authorization: Bearer`. Passwords: scrypt (N 2^15, r 8, p 1), constant time, same answer for an unknown email.
+
+**Status token.** HMAC-SHA256 of store and order id with a key derived from the server key, or `KILO_ORDER_TOKEN_SECRET` (see K-PLT-141 above): nothing to store, kept by backup and restore.
+
+**Basket offers** are not orderable in M9: `offer_not_orderable` (an `offerId`/`offers` field, or an offer id as `productId`).
+
+**Data model** (migration 0008, additive). `customer_pii` (customer_id, store_id, display_name, phone, email unique per store, password_hash, consent_at, created_at, erased_at), `customer_sessions` (token_hash, customer_id, expires_at, revoked_at), `order_contacts` (order_id, customer_id or guest_name and guest_phone, consent_at, idempotency and request hashes). Rows are never deleted (triggers). A guest's `customerId` in events is `guest-<orderId>`.
+
+**Privacy notes (D1, D7; provisional M9-6).** Personal data is only in those three tables: not in events, logs, the desktop database or the status answers (a test scans the event log). Erasure by the customer appends `customer.erased` and blanks name, phone, email and password hash, revokes sessions, and keeps the anonymised orders; open orders are not cancelled. Password reset and password change are the other updates of personal data. Backups contain these tables: protect the file, and note that restoring an older backup brings erased data back (erasures must be replayed by hand). A guest erases their own order contact with the status token once the order is collected or cancelled.
+
+**Retention (K-PLT-137, D7, provisional M9-6).** `apps/server/src/erasure.ts`. At start and every 24 h the server erases the accounts whose last order (account creation when they never ordered) is older than `KILO_PII_RETENTION_MONTHS` (default 24; a whole number from 1 to 600, else the server refuses to start), and the guest contacts of orders older than that. `GET /v1/public/ordering` publishes the value in use as `retentionMonths`, for the store's privacy text (K-PLT-138). The customer's request, the guest's request and the purge share one path: a `customer.erased` event on the server chain (for a guest, `customerId` is `guest-<orderId>`), then the personal fields are blanked.
+
+**Till.** Orders arrive with the normal pull. `kilo.queries.orders({status})`, `order(id)`, `orderSettings()`, `orderTillDraft(id)`; commands `acceptOrder`, `markLineUnavailable`, `markOrderReady`, `cancelOrder`, `collectOrder(orderId, ticketId)` (role `sell`), `saveOrderSettings` (manager). All work offline. A customer's cancellation that has not reached an offline till wins over its acceptance.
+
+
+### Trial orders, pickup recovery, reset role (K-PLT-140)
+
+FISCAL (additive event field, ingest rule).
+
+**Password reset role.** Kept at `manager`. Every in-product pairing gives the till that role: the guided installer's first code, `pnpm --filter @kilo/server pair` and `POST /admin/pairing-codes` without `role` all default to `manager`. Only a code explicitly asked with `role: register` gives a `register` till, which gets 403. The server validates no staff session or PIN (PINs are local to the till), so there is nothing to widen it with. On the till the button is also shown to a signed-in manager only.
+
+**Sample orders of the trial data.** `loadPilotDataset` reads the `orders` section: it saves `orders.settings`, then writes the sample orders on the register's own chain (`placeTrialOrder`, `cancelTrialOrderByCustomer`: trial store and manager only), with `trial-` order and customer ids. Accept and ready use the normal commands. A slot moves to the first following day whose opening hours contain it. Events are dated at the load instant (`placed_day` and `placed_time` only order them). The `customer` placeholders are never read: these orders have no contact on the till (D1), and the store site cannot show them a status page. An order with a product that has no validated price is left out (only a cut-down dataset has one); a price that differs from the dataset stops the load. `PilotLoadResult.orders` counts the orders written.
+
+**Ingest exception.** A register push may carry `order.placed`, or a cancellation by the customer, only when `isTrialOrderEvent` (`trial-` ids) and the batch or the device's stored chain holds `store.trial = pilot:…`. Everything else server-only, `customer.*` included, is still refused.
+
+**Pickup recovery contract (till).**
+
+- `sale.abandoned.orderId?` comes from `TicketDraft.order.orderId`, else from a line's `orderPrice`. Older events have none and replay unchanged.
+- `TicketDraft.order?: PickupContext` (`@kilo/core`, `pickupContext(tillDraft)`): kept by the draft store with open and held drafts, never in an event.
+- `queries.recoverableAbandonedTicket()` adds `orderId?` and `orderNumber?` (to name the order in the recovery prompt).
+- `recoverAbandonedTicket()` adds `orderId?`, and while the order is still `ready` sets `draft.order` (also in the saved open slot), so the sale screen shows the pickup panel and collects the order as usual. Weighed products left out before the interruption are listed again (skip them again). An order cancelled or collected meanwhile gives no `draft.order`.
+- A pickup ticket with no line yet (only products still to weigh) records nothing, as any empty ticket: collect the order again from « Commandes ».
+
+### Store site: ordering and accounts (K-PLT-133)
+
+Code: `apps/store/src/` (`lib/orders.ts` API client, `lib/checkout.ts` rules, `screens/{Checkout,Order,Account,Privacy}.tsx`).
+
+- **When.** The store asks `GET /v1/public/ordering` with the storefront. `enabled` opens « Commander » (`#/commande`) and the « Commandez en ligne » wording; otherwise, and in demo mode, the M8 wording and the « Bientôt » notice stay. Accounts (`#/compte`) work whenever the server answers that route, ordering on or off, so that customers can still erase their data.
+- **Routes.** `#/commande`, `#/commande/<number>?token=…` (status, cancel, guest erasure once collected or cancelled; polled every 30 s while open), `#/compte` (profile, orders, password change, erasure), `#/confidentialite` (placeholder notice, M9-6).
+- **Device storage.** Cart; order links `{number, token}` (`kilo.store.orders.v1`, localStorage); the bearer token when the store is on another origin (`kilo.store.session`, sessionStorage). Never a name, phone, e-mail or password.
+- **Baskets** are not orderable (D11): shown with « Panier à composer en magasin » and left out of the request.
+- **Retry.** One `Idempotency-Key` per order content, kept in memory until the content changes.

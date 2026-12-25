@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import type { Storefront, StorefrontProduct } from '@kilo/core';
+import type { PublicOrderingResponse, Storefront, StorefrontProduct } from '@kilo/core';
 import {
   Banner,
   Button,
@@ -29,12 +29,18 @@ import {
 import { cartReducer, cartTotals, lineKey, loadCart, resolveCart, saveCart } from './lib/cart';
 import { demoPhotoSrc } from './lib/demoPhotos';
 import { parseHours, splitAddress } from './lib/footer';
+import type { Account } from './lib/account';
 import { toStoreCategory } from './lib/illustration';
+import { createOrderApi, type OrderApi } from './lib/orders';
 import { href, navigate, parseRoute, type Route } from './lib/route';
+import { AccountPage } from './screens/Account';
 import { CartPage } from './screens/CartPage';
 import { Category } from './screens/Category';
+import { Checkout } from './screens/Checkout';
 import { Home } from './screens/Home';
 import { Offer } from './screens/Offer';
+import { OrderPage } from './screens/Order';
+import { Privacy } from './screens/Privacy';
 import { Product } from './screens/Product';
 import { Search } from './screens/Search';
 
@@ -43,7 +49,14 @@ const REFRESH_MS = 60_000;
 type Load =
   | { state: 'loading' }
   | { state: 'error'; reason: LoadFailure }
-  | { state: 'ready'; config: StoreConfig; snapshot: StorefrontSnapshot };
+  | {
+      state: 'ready';
+      config: StoreConfig;
+      snapshot: StorefrontSnapshot;
+      /** Null: demo, or the server cannot take orders. */
+      api: OrderApi | null;
+      ordering: PublicOrderingResponse | null;
+    };
 
 function useHashRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
@@ -64,8 +77,13 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
     (async () => {
       try {
         const config = await loadConfig(window.location.search, fetchImpl);
-        const snapshot = await fetchStorefront(config, fetchImpl);
-        if (!cancelled) setLoad({ state: 'ready', config, snapshot });
+        const api = config.demo ? null : createOrderApi(config.apiBaseUrl, fetchImpl);
+        const [snapshot, ordering] = await Promise.all([
+          fetchStorefront(config, fetchImpl),
+          // Without an answer the store stays a catalogue (« Bientôt »).
+          api ? api.ordering().catch(() => null) : null,
+        ]);
+        if (!cancelled) setLoad({ state: 'ready', config, snapshot, api, ordering });
       } catch (e) {
         const reason = e instanceof StoreLoadError ? e.reason : 'network';
         if (!cancelled) setLoad({ state: 'error', reason });
@@ -89,7 +107,7 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
         const next = await fetchStorefront(ready.config, fetchImpl, snapshot);
         if (next !== snapshot) {
           snapshot = next;
-          setLoad({ state: 'ready', config: ready.config, snapshot: next });
+          setLoad({ ...ready, snapshot: next });
         }
       } catch {
         // Keep showing the last storefront; the next visit tries again.
@@ -100,7 +118,14 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
   }, [ready, fetchImpl]);
 
   if (load.state === 'ready')
-    return <Shop config={load.config} storefront={load.snapshot.storefront} />;
+    return (
+      <Shop
+        config={load.config}
+        storefront={load.snapshot.storefront}
+        api={load.api}
+        initialOrdering={load.ordering}
+      />
+    );
   return (
     <main>
       <Container gap={6}>
@@ -131,8 +156,47 @@ export function App({ fetchImpl }: { fetchImpl?: typeof fetch } = {}) {
   );
 }
 
-function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefront }) {
+function Shop({
+  config,
+  storefront,
+  api,
+  initialOrdering,
+}: {
+  config: StoreConfig;
+  storefront: Storefront;
+  api: OrderApi | null;
+  initialOrdering: PublicOrderingResponse | null;
+}) {
   const route = useHashRoute();
+  const [ordering, setOrdering] = useState(initialOrdering);
+  // Accounts need a server that answers the order API.
+  const accounts = api && initialOrdering ? api : null;
+  const [account, setAccount] = useState<Account>(
+    accounts ? { state: 'loading' } : { state: 'anonymous' },
+  );
+  const [justPlaced, setJustPlaced] = useState<string | null>(null);
+
+  const refreshOrdering = useCallback(async () => {
+    if (!api) return;
+    try {
+      setOrdering(await api.ordering());
+    } catch {
+      // Keep the last answer; the order call reports the failure.
+    }
+  }, [api]);
+  const refreshAccount = useCallback(
+    (): Promise<void> =>
+      accounts
+        ? accounts.me().then(
+            (profile) => setAccount({ state: 'signedIn', profile }),
+            () => setAccount({ state: 'anonymous' }),
+          )
+        : Promise.resolve(),
+    [accounts],
+  );
+  useEffect(() => {
+    void refreshAccount();
+  }, [refreshAccount]);
   const [lines, dispatch] = useReducer(cartReducer, undefined, () => loadCart());
   const [drawer, setDrawer] = useState(false);
   const [notice, setNotice] = useState(false);
@@ -191,8 +255,10 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
         setDrawer(false);
         setNotice(true);
       },
+      orderingOpen: ordering?.enabled === true,
+      retentionMonths: ordering?.retentionMonths,
     }),
-    [storefront, config, categoryMap, cart],
+    [storefront, config, categoryMap, cart, ordering],
   );
 
   const onSearch = useCallback((value: string) => {
@@ -224,6 +290,47 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
     case 'cart':
       page = <CartPage key="cart" />;
       break;
+    case 'checkout':
+      page = (
+        <Checkout
+          key="checkout"
+          api={api}
+          ordering={ordering}
+          account={account}
+          refreshOrdering={refreshOrdering}
+          refreshAccount={refreshAccount}
+          onPlaced={(number, token) => {
+            setJustPlaced(number);
+            navigate(href.order(number, token));
+            dispatch({ type: 'replace', lines: [] });
+          }}
+        />
+      );
+      break;
+    case 'order':
+      page = (
+        <OrderPage
+          key={`n:${route.number}`}
+          api={api}
+          number={route.number}
+          token={route.token}
+          justPlaced={justPlaced === route.number}
+        />
+      );
+      break;
+    case 'account':
+      page = (
+        <AccountPage
+          key="account"
+          api={accounts}
+          account={account}
+          refreshAccount={refreshAccount}
+        />
+      );
+      break;
+    case 'privacy':
+      page = <Privacy key="privacy" />;
+      break;
     default:
       page = <Home key="home" />;
   }
@@ -244,8 +351,8 @@ function Shop({ config, storefront }: { config: StoreConfig; storefront: Storefr
             onChange={(e) => onSearch(e.target.value)}
           />
         }
-        accountLabel={t('header.signIn')}
-        onAccountClick={() => setNotice(true)}
+        accountLabel={t(account.state === 'signedIn' ? 'account.signedIn' : 'header.signIn')}
+        onAccountClick={() => (accounts ? navigate(href.account()) : setNotice(true))}
       />
       <main>{page}</main>
       <StoreFooter

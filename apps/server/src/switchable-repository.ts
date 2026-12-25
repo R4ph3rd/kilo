@@ -1,7 +1,14 @@
 import type { ServerEventRepository } from './repository.js';
 
 /** Methods that make the in-memory repository hold something worth keeping. */
-const DIRTYING = new Set(['addAll', 'saveToken', 'savePairingCode']);
+const DIRTYING = new Set([
+  'addAll',
+  'saveToken',
+  'savePairingCode',
+  'createCustomer',
+  'saveSession',
+  'saveOrderContact',
+]);
 
 export interface SwitchableRepository extends ServerEventRepository {
   /** True once events, devices or pairing codes were written to the current repository. */

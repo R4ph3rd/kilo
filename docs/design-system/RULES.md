@@ -88,7 +88,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 The shop is read on phones (from 360 px) and desktops, by customers, not by staff under queue pressure. Rules A (app code), D (colour), E (type), F (shape), G (states), H (icons), I (numbers) and N (feedback) still apply. Details and examples: `STOREFRONT.md`.
 
 - **R-S1** Responsive layout is done with the design system only: `Container` for the page column, `Grid min="size-card-w"` or `min="size-offer-w"` for fluid grids, `Show above|below="md"` to swap blocks, and components that adapt by themselves. App code writes no media query, no container query and no px (R-A3). Breakpoints are tokens `bp-sm` 480, `bp-md` 768, `bp-lg` 1024, `bp-xl` 1280.
-- **R-S2** Nothing scrolls horizontally at 360 px except `CategoryNav` chips. Touch targets stay at least `size-touch` (48px) on every viewport.
+- **R-S2** Nothing scrolls horizontally at 360 px except `CategoryNav` chips and the `SlotPicker` day chips. Touch targets stay at least `size-touch` (48px) on every viewport.
 - **R-S3** Prices are TTC, shown with `PriceTag` or `eur()` (R-A7): « 6,30 €/kg », « 1,25 €/pièce ». A weighed (vrac) product shows the chosen weight, an estimated total with « ≈ » and the note « Prix au poids réel ». A promo shows the new price, the struck original and « −X % » (rounded down). Never a float (R-I4).
 - **R-S4** Availability uses the three words « En stock », « Bientôt épuisé », « Épuisé » with an icon, never a quantity and never colour alone (R-P3). An « Épuisé » product stays visible, dimmed, with a disabled button.
 - **R-S5** Pictures go through `ProductImage`: `alt` is the product name, lazy loading except on the first screen, no layout shift, no picture and no illustration when there is no image or it fails: a calm tinted placeholder (optional category label in small caps) that keeps the grid aligned. No text is baked into a photo, and the text of a banner never sits on a photo (it sits on a tone ground beside or below it).
@@ -97,6 +97,12 @@ The shop is read on phones (from 360 px) and desktops, by customers, not by staf
 - **R-S8** A carousel never starts on its own unless the app sets `autoplayMs` of at least 5000, never moves under `prefers-reduced-motion`, pauses on hover and focus, and always offers arrows and dots with accessible names. A single banner has no controls.
 - **R-S9** Cut-outs first (K-DSY-031): produce (fruit, vegetables, herbs) is shown as a simple transparent cut-out through `ProductImage fit="contain"` (inner padding, soft category tint, CSS ground shadow, never cropped). Specific products (épicerie, vrac, boissons, crèmerie) have no image: no picture, no illustration, the tinted text placeholder. The same applies to aisle tiles (`CategoryTile`, human rule 2026-12-23): without a produce cut-out they show the tint and label only. `CategoryIllustration` is not a product or aisle fallback; it stays only for `cover` hero slides.
 - **R-S10** The landing page opens with ONE `BrandHero` (full-bleed, outside `Container`) followed by a `TickerBand`. Its call to action is the single primary action of the first screen (R-S7 exception stays for product cards). Marquee and floating plates never move under `prefers-reduced-motion`, and the marquee pauses on hover. Hero text sits on the flat `hero` ground, never on a photo (R-S5).
+
+## O. Orders (click and collect, K-DSY-035)
+
+- **R-O1** In the order queue each `OrderCard` carries its own single primary action (Accepter, Marquer prête, Encaisser): the queue is a list of equal choices, an exception to R-P1 like R-S7.
+- **R-O2** The queue never reorders while the cashier is working on it; a new order is signalled by the « Nouveau » mark and the nav count, not by motion.
+- **R-O3** An order amount that depends on a weight still to be read shows « ≈ » and « estimé » (R-S3, invariant 4). Customer contact details are shown from the server only and never stored by the till.
 
 ## J. Maintaining the system (design-system-agent)
 

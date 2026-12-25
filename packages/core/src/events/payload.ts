@@ -1,5 +1,8 @@
+import { isOrderNumber } from '../orders/number.js';
+import { ORDER_CANCEL_REASONS } from '../orders/types.js';
 import { validateDynamicParams } from '../pos/score.js';
 import {
+  isIsoUtc,
   validateBanner,
   validateOffer,
   validatePickup,
@@ -162,9 +165,12 @@ const saleLine = obj({
   discountMicros: optional(int),
   categoryId: optional(anyStr),
   quantityDerived: optional(bool),
+  labelAmountMicros: optional(nonNegInt),
   ean13: optional(anyStr),
   labelPriceOutdated: optional(bool),
   stockFlag: optional(oneOf('no_price_snapshot')),
+  // `strictOrderPrice` is declared below: called at validation time only.
+  orderPrice: optional((v) => strictOrderPrice(v)),
 });
 const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
 const vatLine = obj({ vatBps: nonNegInt, baseHtMicros: int, vatMicros: int, ttcMicros: int });
@@ -295,6 +301,36 @@ const labelDocument = obj({
   binQr: nullable(anyStr),
 });
 
+// Order and customer payloads are closed: an unknown field is rejected and ids are opaque
+// tokens, so personal data cannot enter the log (D1).
+const strict =
+  (s: Shape): Check =>
+  (v) => {
+    if (!isObj(v)) return 'object';
+    const unknown = Object.keys(v).find((k) => !Object.prototype.hasOwnProperty.call(s, k));
+    return unknown === undefined ? obj(s)(v) : `${unknown}: unknown field`;
+  };
+const opaqueId: Check = (v) =>
+  typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? undefined : 'opaque id';
+const isoUtc: Check = (v) => (isIsoUtc(v) ? undefined : 'UTC ISO 8601');
+const strictOrderPrice = strict({
+  orderId: opaqueId,
+  unitPriceTtcMicros: nonNegInt,
+  snapshotId: str,
+});
+const orderLine = strict({
+  productId: str,
+  kind: oneOf('unit', 'weight'),
+  quantity: posInt,
+  priceSnapshot: strict({
+    id: str,
+    unitPriceTtcMicros: nonNegInt,
+    listPriceTtcMicros: nonNegInt,
+    vatBps: nonNegInt,
+    label: str,
+  }),
+});
+
 const GUARDS: { [T in KiloEventType]: Check } = {
   'supplier.created': obj({ supplier }),
   'product.created': obj({ product: obj(productFields) }),
@@ -402,6 +438,8 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     cancelledLineIndexes: optional(arrayOf(nonNegInt)),
     lineDiscounts: optional(arrayOf(obj({ lineIndex: nonNegInt, discount: discountSpec }))),
     ticketDiscount: optional(discountSpec),
+    // `opaqueId` is declared below: called at validation time only.
+    orderId: optional((v) => opaqueId(v)),
   }),
   'sale.recovered': obj({
     abandonedTicketId: str,
@@ -522,6 +560,25 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   'storefront.banner_set': obj({ banner: validateBanner }),
   'storefront.offer_set': obj({ offer: validateOffer }),
   'storefront.pickup_set': obj({ pickup: validatePickup }),
+  'order.placed': strict({
+    orderId: opaqueId,
+    number: (v) => (isOrderNumber(v) ? undefined : 'order number K-0000'),
+    customerId: opaqueId,
+    slot: strict({ start: isoUtc, end: isoUtc }),
+    lines: (v) => (Array.isArray(v) && v.length === 0 ? 'non-empty array' : arrayOf(orderLine)(v)),
+    estimatedTotalMicros: nonNegInt,
+  }),
+  'order.accepted': strict({ orderId: opaqueId }),
+  'order.line_unavailable': strict({ orderId: opaqueId, lineIndex: nonNegInt }),
+  'order.ready': strict({ orderId: opaqueId }),
+  'order.collected': strict({ orderId: opaqueId, ticketId: str }),
+  'order.cancelled': strict({
+    orderId: opaqueId,
+    by: oneOf('store', 'customer'),
+    reason: oneOf(...ORDER_CANCEL_REASONS),
+  }),
+  'customer.registered': strict({ customerId: opaqueId }),
+  'customer.erased': strict({ customerId: opaqueId }),
 };
 
 /** Validate the payload of an event of the given type. Returns the problem, or undefined. */

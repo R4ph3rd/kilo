@@ -1,4 +1,5 @@
-import type { PaymentMethod } from '../types/entities.js';
+import type { OrderPriceRef, PaymentMethod } from '../types/entities.js';
+import type { PickupContext } from '../orders/till.js';
 import type { DiscountSpec } from './line.js';
 
 interface DraftLineBase {
@@ -17,6 +18,8 @@ export type DraftLine =
       productId: string;
       quantityMilli: number;
       snapshotId?: string;
+      /** Line of a ready online order: charged when lower than the current price. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & {
       kind: 'weight';
@@ -32,6 +35,8 @@ export type DraftLine =
       tareGrams?: number;
       containerId?: string;
       snapshotId?: string;
+      /** Line of a ready online order: charged when lower than the current price. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & { kind: 'free'; categoryId: string; amountMicros: number; vatBps: number })
   | (DraftLineBase & {
@@ -40,6 +45,8 @@ export type DraftLine =
       amountMicros: number;
       /** EAN-13 as scanned: lets the till find the print record of the label. */
       ean13?: string;
+      /** D12: label of a ready order's bulk line, charged at this price when lower. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & {
       kind: 'label_weight';
@@ -48,6 +55,8 @@ export type DraftLine =
       snapshotId?: string;
       /** EAN-13 as scanned: lets the till find the print record of the label. */
       ean13?: string;
+      /** D12: label of a ready order's bulk line, charged at this price when lower. */
+      orderPrice?: OrderPriceRef;
     });
 
 export interface DraftPayment {
@@ -71,4 +80,6 @@ export interface TicketDraft {
   discount?: DiscountSpec;
   payments?: DraftPayment[];
   cashierId?: string;
+  /** Online order being collected on this ticket (kept with held and open drafts). */
+  order?: PickupContext;
 }

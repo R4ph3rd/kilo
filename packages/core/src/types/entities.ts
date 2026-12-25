@@ -178,6 +178,18 @@ export interface SaleDiscount {
   amountMicros: Micros;
 }
 
+/**
+ * FISCAL (placeholder M9-9): the frozen price of an online order charged on a till line because
+ * it was lower than the current price (D3, D11). Recorded on the line, never changed (invariant 3).
+ */
+export interface OrderPriceRef {
+  orderId: Id;
+  /** Frozen unit price of the order line: per piece or per kg, TTC. */
+  unitPriceTtcMicros: number;
+  /** Till price snapshot frozen on the order line. */
+  snapshotId: Id;
+}
+
 export interface SaleLine {
   id: Id;
   productId: Id;
@@ -203,16 +215,24 @@ export interface SaleLine {
   /** Free-amount lines: the category sold on (productId is then `category:<id>`). */
   categoryId?: string;
   /**
-   * Label-price line on a kg product: `quantity` (grams) is a stock estimate derived from the label
-   * amount and the price per kg, NOT a scale reading (invariant 4).
+   * Price label on a kg product: `quantity` (grams) is derived from the label amount and the price
+   * per kg, NOT a scale reading (invariant 4). On a `label_price` line it is a stock estimate; on a
+   * `label_weight` line (order price, D12) it is also what was charged.
    */
   quantityDerived?: boolean;
+  /**
+   * FISCAL (M9-9): set only on a price label charged at an order price (D12): the amount printed on
+   * the label. Lets a recovered ticket rebuild the scanned line.
+   */
+  labelAmountMicros?: number;
   /** Label lines: the EAN-13 scanned (a label with this code counts as sold). */
   ean13?: string;
   /** Label lines: the label showed another price than the current one, which was charged. */
   labelPriceOutdated?: boolean;
   /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
   stockFlag?: 'no_price_snapshot';
+  /** Online order price charged on this line. Absent on older events and normal lines. */
+  orderPrice?: OrderPriceRef;
 }
 
 export interface Sale {

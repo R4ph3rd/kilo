@@ -1,3 +1,4 @@
+import { decodeOrderSettings, ORDER_SETTINGS_KEY } from '../orders/settings.js';
 // Folds events into the minimal `StorefrontSource`. Pure and order tolerant: last-write-wins
 // records are ordered by (event time, event id), prices by validity start, stock by sum.
 import { LOW_STOCK_PREFIX } from '../pos/settings.js';
@@ -32,8 +33,14 @@ function resolve(src: StorefrontSource, proposalId: string): void {
   const v = src.validations[proposalId];
   if (!p || !v) return;
   const list = (src.prices[p.productId] ??= []);
-  if (list.some((x) => x.at === v.validFrom && x.unitPriceMicros === p.unitPriceMicros)) return;
-  list.push({ at: v.validFrom, unitPriceMicros: p.unitPriceMicros });
+  const same = list.find((x) => x.at === v.validFrom && x.unitPriceMicros === p.unitPriceMicros);
+  if (same) {
+    // two snapshots, same price and start: keep the smallest id whatever the arrival order
+    if (v.snapshotId && (!same.snapshotId || v.snapshotId < same.snapshotId))
+      same.snapshotId = v.snapshotId;
+    return;
+  }
+  list.push({ at: v.validFrom, unitPriceMicros: p.unitPriceMicros, snapshotId: v.snapshotId });
   list.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
@@ -54,6 +61,7 @@ export function reduceStorefrontSource(
         name: p.name,
         category: p.category,
         saleUnit: p.saleUnit,
+        vatBps: p.vatBps,
         ...(p.lowStockThreshold !== undefined ? { lowStockThreshold: p.lowStockThreshold } : {}),
       };
       break;
@@ -64,6 +72,7 @@ export function reduceStorefrontSource(
       const c = event.payload.changes;
       const next = { ...cur };
       if (c.name !== undefined) next.name = c.name;
+      if (c.vatBps !== undefined) next.vatBps = c.vatBps;
       if (c.category !== undefined) next.category = c.category;
       if (c.saleUnit !== undefined) next.saleUnit = c.saleUnit;
       if (c.lowStockThreshold === null) delete next.lowStockThreshold;
@@ -84,7 +93,11 @@ export function reduceStorefrontSource(
     }
     case 'price.validated': {
       const p = event.payload;
-      s.validations[p.proposalId] = { productId: p.productId, validFrom: p.validFrom };
+      s.validations[p.proposalId] = {
+        productId: p.productId,
+        validFrom: p.validFrom,
+        snapshotId: p.snapshotId,
+      };
       resolve(s, p.proposalId);
       break;
     }
@@ -100,7 +113,9 @@ export function reduceStorefrontSource(
         s.settings.storeName = typeof value === 'string' ? value : null;
       else if (key === STORE_SETTING_KEYS.address)
         s.settings.storeAddress = typeof value === 'string' ? value : null;
-      else if (key.startsWith(LOW_STOCK_PREFIX) && typeof value === 'number')
+      else if (key === ORDER_SETTINGS_KEY) {
+        if (newer(s.ordering ?? null, event)) s.ordering = stamp(decodeOrderSettings(value), event);
+      } else if (key.startsWith(LOW_STOCK_PREFIX) && typeof value === 'number')
         s.lowStockSettings[key.slice(LOW_STOCK_PREFIX.length)] = value;
       break;
     }

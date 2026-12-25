@@ -1,4 +1,10 @@
 import type {
+  AccountOrdersListLabels,
+  AuthCardLabels,
+  CheckoutContactLabels,
+  CheckoutFormLabels,
+  OrderSummaryLabels,
+  SlotPickerLabels,
   CartLineLabels,
   CartSummaryLabels,
   HeroBannerLabels,
@@ -55,4 +61,57 @@ export const footerLabels: StoreFooterLabels = {
   address: t('footer.address'),
   hours: t('footer.hours'),
   pickup: t('footer.pickup'),
+};
+
+export const checkoutFormLabels: CheckoutFormLabels = {
+  payNote: t('checkout.payNote'),
+  submitting: t('checkout.submitting'),
+  errorTitle: t('checkout.errorTitle'),
+};
+
+export const contactLabels: Partial<CheckoutContactLabels> = {
+  legend: t('contact.legend'),
+  name: t('contact.name'),
+  phone: t('contact.phone'),
+  phoneHint: t('contact.phoneHint'),
+};
+
+export const slotLabels: SlotPickerLabels = {
+  legend: t('slot.legend'),
+  days: t('slot.days'),
+  slots: t('slot.slots'),
+  noDays: t('slot.noDays'),
+  noSlots: t('slot.noSlots'),
+};
+
+export const summaryLabels: OrderSummaryLabels = {
+  title: t('summary.title'),
+  estimated: t('summary.estimated'),
+  total: t('summary.total'),
+  estimatedTotal: t('summary.estimatedTotal'),
+  estimateNote: t('summary.estimateNote'),
+  slot: t('summary.slot'),
+};
+
+export const authLabels: AuthCardLabels = {
+  modes: t('auth.modes'),
+  signIn: t('auth.signIn'),
+  signUp: t('auth.signUp'),
+  email: t('auth.email'),
+  password: t('auth.password'),
+  passwordHint: t('auth.passwordHint'),
+  submitSignIn: t('auth.submitSignIn'),
+  submitSignUp: t('auth.submitSignUp'),
+  submitting: t('auth.submitting'),
+  guest: t('auth.guest'),
+  errorSignIn: t('auth.errorSignIn'),
+  errorSignUp: t('auth.errorSignUp'),
+};
+
+export const accountOrdersLabels: AccountOrdersListLabels = {
+  list: t('orders.list'),
+  emptyTitle: t('orders.emptyTitle'),
+  emptyText: t('orders.emptyText'),
+  placedOn: (date) => t('orders.placedOn', { date }),
+  pickup: (slot) => t('orders.pickup', { slot }),
 };

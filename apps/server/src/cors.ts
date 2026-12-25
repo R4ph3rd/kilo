@@ -15,6 +15,10 @@ export const CORS_ALLOWED_METHODS = 'GET, POST, OPTIONS';
 export const CORS_ALLOWED_HEADERS = 'authorization, content-type, x-kilo-setup-token';
 export const CORS_EXPOSED_HEADERS = 'retry-after, content-disposition';
 export const CORS_MAX_AGE_SECONDS = 600;
+/** The public store routes (`/v1/public/*`) also take DELETE and an idempotency key. */
+export const PUBLIC_PREFIX = '/v1/public/';
+export const PUBLIC_CORS_METHODS = 'GET, HEAD, POST, DELETE, OPTIONS';
+export const PUBLIC_CORS_HEADERS = 'authorization, content-type, idempotency-key, if-none-match';
 
 /** Comma-separated list to origins; blanks dropped, trailing slashes removed. */
 export function parseAllowedOrigins(raw: string | undefined): string[] {
@@ -48,9 +52,16 @@ export function registerCors(app: FastifyInstance, extraOrigins: readonly string
     reply.header('vary', 'Origin');
     reply.header('access-control-expose-headers', CORS_EXPOSED_HEADERS);
     if (req.method === 'OPTIONS') {
+      const isPublic = req.url.startsWith(PUBLIC_PREFIX);
       reply
-        .header('access-control-allow-methods', CORS_ALLOWED_METHODS)
-        .header('access-control-allow-headers', CORS_ALLOWED_HEADERS)
+        .header(
+          'access-control-allow-methods',
+          isPublic ? PUBLIC_CORS_METHODS : CORS_ALLOWED_METHODS,
+        )
+        .header(
+          'access-control-allow-headers',
+          isPublic ? PUBLIC_CORS_HEADERS : CORS_ALLOWED_HEADERS,
+        )
         .header('access-control-max-age', String(CORS_MAX_AGE_SECONDS))
         .code(204)
         .send();

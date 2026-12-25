@@ -11,6 +11,7 @@ const json = (body: unknown, ok = true, status = 200) =>
 function mockFetch(storefrontOk = true) {
   return vi.fn((url: string) => {
     if (url === 'config.json') return json({ apiBaseUrl: 'http://shop.test' });
+    if (url === 'http://shop.test/v1/public/ordering') return json({}, false, 404);
     if (url === 'http://shop.test/v1/public/storefront')
       return storefrontOk ? json(DEMO_STOREFRONT) : json({}, false, 503);
     return Promise.reject(new Error('unexpected ' + url));
@@ -48,7 +49,7 @@ describe('store app', () => {
     render(<App fetchImpl={f} />);
     expect(await screen.findByTestId('load-error')).toHaveTextContent('momentanément injoignable');
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
-    await waitFor(() => expect(f).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(6));
   });
 
   it('shows a friendly state when the server has no storefront yet', async () => {
@@ -84,7 +85,8 @@ describe('store app', () => {
       await screen.findByText(/Bientôt disponible : la commande en ligne/),
     ).toBeInTheDocument();
     expect(screen.getByText('Décision provisoire')).toBeInTheDocument();
-    expect(f).toHaveBeenCalledTimes(2);
+    // config, storefront and the ordering question: nothing is sent.
+    expect(f).toHaveBeenCalledTimes(3);
     expect(window.localStorage.getItem('kilo.store.cart.v1')).not.toMatch(/Micros/);
   });
 });

@@ -5,6 +5,7 @@ import type { Route } from './router';
 /** The action a role needs to open each section. */
 const SECTION_ACTION: Record<Route, Action> = {
   sale: 'sell',
+  orders: 'sell',
   returns: 'refund',
   closing: 'day.close',
   reception: 'receive',

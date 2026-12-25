@@ -196,6 +196,7 @@ describe('roles', () => {
     const nav = await open('Bob', '567890');
     expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual([
       t('nav.sale'),
+      t('nav.orders'),
       t('nav.returns'),
       t('nav.labels'),
     ]);

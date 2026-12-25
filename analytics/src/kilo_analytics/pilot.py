@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import gs1
 from .pricing import compute_price
+from .orders_trial import build_orders
 from .storefront import build_storefront
 from .ticket import draw_order, price_ticket, refund_ticket
 
@@ -541,6 +542,7 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
     for p in products:
         p.pop("median_line")
         p.pop("shelf_days")
+    storefront = build_storefront(kind, seed, products, cur_price, store)
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
@@ -569,7 +571,8 @@ def build(kind: str, seed: int = DEFAULT_SEED) -> dict:
         "refunds": refunds,
         "closes": closes,
         "pending_price_reviews": pending_reviews,
-        "storefront": build_storefront(kind, seed, products, cur_price, store),
+        "storefront": storefront,
+        "orders": build_orders(kind, seed, products, cur_price, store, storefront),
     }
 
 

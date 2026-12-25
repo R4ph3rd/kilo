@@ -5,6 +5,39 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## [0.1.0] - 2026-12-25 - Click & collect : commandes en ligne
+
+- Boutique : commande en ligne avec ou sans compte, choix d'un créneau de retrait, paiement au retrait en magasin
+  (**Décision provisoire** : aucun paiement en ligne, M9-2). Le récapitulatif affiche une estimation pour les produits
+  en vrac, pesés au retrait.
+- Boutique : page de suivi avec le numéro de commande (par exemple « K-4821 »). La commande peut être annulée tant
+  qu'elle n'est pas acceptée par le magasin.
+- Boutique : compte client avec historique des commandes, changement de mot de passe et suppression des données. Les
+  coordonnées d'une commande sans compte sont effacées une fois la commande terminée.
+- Boutique : page confidentialité provisoire (**Décision provisoire**, M9-6 : texte juridique, responsable de
+  traitement et durée de conservation à valider).
+- Caisse : nouvel écran « Commandes » avec les colonnes « À accepter », « En préparation » et « Prêtes », et un badge.
+  On peut accepter une commande, marquer une ligne indisponible (**Décision provisoire**, M9-4 : pas de réservation de
+  stock), marquer la commande prête, l'encaisser ou l'annuler.
+- Caisse : au retrait, les lignes de vrac sont pesées sur la balance ou par étiquette. Le prix de la commande est
+  appliqué s'il est plus bas que le prix du jour (**Décision provisoire**, M9-3 et M9-9 : traitement fiscal à confirmer).
+- Caisse : un ticket de retrait interrompu peut être repris.
+- Caisse : nouvel écran Gestion › « Commandes en ligne » pour l'activation, les créneaux de retrait, le délai de
+  préparation et les horaires sur 24 h.
+- Caisse : un responsable peut réinitialiser le mot de passe d'un client. Il n'y a pas d'envoi de courriel : la
+  réinitialisation se fait au magasin (**Décision provisoire**, M9-5).
+- Serveur : comptes clients avec mots de passe hachés en scrypt. Les données personnelles sont dans des tables séparées,
+  hors du journal d'événements. L'effacement RGPD et la purge des données des clients sans commande depuis 24 mois sont
+  réglables (**Décision provisoire**, M9-1 et M9-6).
+- Serveur : les événements de commande sont chaînés et synchronisés vers la caisse. Limites de requêtes, protection
+  CSRF et CORS sont en place, avec des valeurs provisoires (**Décision provisoire**, M9-8).
+- Hébergement : kit `deploy/` avec l'image du serveur, un fichier compose avec PostgreSQL et HTTPS automatique (Caddy),
+  et le guide `docs/pilot/hosting.md`. Le kit n'est pas encore déployé : le domaine est choisi par le magasin
+  (**Décision provisoire**, M9-7).
+- Release : publication avec tag, sans brouillon.
+- Décisions provisoires : les décisions provisoires (fiscalité, sécurité, RGPD) sont listées dans
+  `docs/plans/post-mvp-checklist.md`, lignes M9-1 à M9-21.
+
 ## [0.0.3] - 2026-12-23 - Boutique en ligne (click & collect), phase 1
 
 - Nouveau site web « Boutique » (le paquet web `kilo-0.0.3-web.zip`, aussi servi par le serveur Kilo à l'adresse

@@ -83,3 +83,24 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-16 | Default bag tares « Sac kraft » and « Sac plastique » are placeholders until weighed by the store | Set in Gestion | PLACEHOLDER |
 | M8-17 | « Ouvrir » on the shop link uses window.open; in the Tauri desktop app opening the system browser may need the opener plugin (new dependency, human gate); « Copier le lien » works everywhere | Copy link | OPEN |
 | M8-18 | Deleting the database from the installer destroys tickets and fiscal records that French law may require keeping (6 years, NF525 archives); the dialog warns and suggests exporting the archives first, but nothing enforces it | Warning in the confirm dialog, « Décision provisoire » hint | OPEN (fiscal) |
+| M9-1 | Invariant 10 amended for click & collect: customer personal data on the server only, in `customer_pii` outside the event log; RGPD erasure blanks it (D1). CLAUDE.md invariant text to update by the human | Amended in the M9 plan | PLACEHOLDER (human gate) |
+| M9-2 | No online payment; pay at pickup (D2). Payment provider is a new dependency and contract | Pay at pickup | OPEN |
+| M9-3 | Frozen web price vs current till price at pickup: the customer pays the lower (D3) | Lower price | PLACEHOLDER |
+| M9-4 | Orders do not reserve stock; unavailable lines marked by the cashier (D4) | No reservation | PLACEHOLDER |
+| M9-5 | No email sending: password reset done at the till (D6) | Reset at the till | PLACEHOLDER |
+| M9-6 | Privacy notice, legal text, data controller, retention (24 months after last order) (D7) | Placeholder notice, « Décision provisoire » | PLACEHOLDER (legal) |
+| M9-7 | Hosting kit uses container images (PostgreSQL, reverse proxy) and a domain chosen by the store (D8) | Kit and guide, not deployed | OPEN |
+| M9-8 | Rate limits, body limits, CSRF and CORS values for public routes (D9) | Provisional values | PLACEHOLDER (security) |
+| M9-9 | A till line converted from an order may charge the order's frozen unit price when lower than the current price (additive `orderPrice` field on the sale line, D3, D11): fiscal treatment to confirm | Frozen order price honoured | PLACEHOLDER (fiscal) |
+| M9-10 | The chain audit accepts `customer.erased` (payload: customer id only) although its name matches the destructive-event rule (K-PLT-132) | Exempted for this exact type | PLACEHOLDER (fiscal) |
+| M9-11 | Server-written events (`kilo-server` chain: orders placed, customers registered or erased) are hash-chained but unsigned, kept in the server backup and in no register's monthly archive | Unsigned server chain | PLACEHOLDER (fiscal) |
+| M9-12 | Restoring a backup taken before an erasure brings the erased personal data back; erasures must be replayed by hand | Manual replay | OPEN (RGPD) |
+| M9-13 | Sign-up with an existing email returns 409, which reveals that the account exists (rate limited); five failed sign-ins lock an email 15 minutes | Provisional | PLACEHOLDER (security) |
+| M9-14 | Pickup slots on DST change days: opening uses the first occurrence of a repeated hour, closing the last; a time in the spring gap moves forward (K-PLT-136) | Convention | OPEN |
+| M9-15 | Trial registers push sample orders (`order.placed`, customer cancellations) that are normally server-only; the server accepts them only with `trial-` ids and a `store.trial` setting, which a paired device could set itself (K-PLT-140) | Ingest exception | PLACEHOLDER (security) |
+| M9-16 | `DateTimeField` (offer and banner periods) and native date inputs follow the browser locale (AM/PM possible); a fr-FR 24 h date-time field is to build | Native inputs | OPEN |
+| M9-17 | A recovered or held pickup ticket whose order stopped being ready loses its order prices and is charged at the current price with a warning; the M8-15 recovery notice (« prix d'origine conservés ») is then not exact (K-POS-040) | Current price + warning | PLACEHOLDER (fiscal) |
+| M9-18 | Pre-weighed label scanned at pickup for an ordered bulk product keeps the frozen order unit price when lower (D12, option a) rather than requiring the till scale (option b) | Option a | PLACEHOLDER (fiscal) |
+| M9-19 | A price label charged at the order price is recorded as `label_weight` with grams derived from the current price per kg and `labelAmountMicros` (no `grossGrams`); the receipt shows the weight as « poids d'après l'étiquette » (D13) | Derived weight, labelled | PLACEHOLDER (fiscal) |
+| M9-20 | Status-token secret `KILO_ORDER_TOKEN_SECRET`: setting or rotating it invalidates earlier guest links; to add to `deploy/.env.example` by the human (agents cannot read `.env*` files) | Compose variable only | OPEN |
+| M9-21 | Sign-in failure limiter (`FailureLimiter`) has no size cap | Not capped | OPEN (security) |

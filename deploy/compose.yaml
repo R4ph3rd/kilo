@@ -1,0 +1,73 @@
+# Kilo hébergé : serveur, PostgreSQL 16 et proxy https (Caddy). Voir docs/pilot/hosting.md.
+# Réglages : copier .env.example en .env (dans ce dossier), puis :
+#   docker compose -f deploy/compose.yaml up -d --build
+name: kilo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à renseigner dans deploy/.env}
+      KILO_OWNER_PASSWORD: ${KILO_OWNER_PASSWORD:?à renseigner dans deploy/.env}
+      KILO_APP_PASSWORD: ${KILO_APP_PASSWORD:?à renseigner dans deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Exécuté au premier démarrage seulement (volume vide) : comptes et base de Kilo.
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP : le serveur temporaire de l'initialisation n'écoute que sur la socket locale.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'kilo']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: kilo-server:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Compte applicatif (ajout et lecture seulement sur les événements).
+      KILO_DATABASE_URL: postgres://kilo_app:${KILO_APP_PASSWORD}@postgres:5432/kilo
+      # Compte propriétaire : migrations, sauvegarde, restauration.
+      KILO_MIGRATION_DATABASE_URL: postgres://kilo_owner:${KILO_OWNER_PASSWORD}@postgres:5432/kilo
+      KILO_ADMIN_TOKEN: ${KILO_ADMIN_TOKEN:?à renseigner dans deploy/.env}
+      # Clé des liens de suivi de commande (32 caractères au moins). Vide : dérivée de la clé du
+      # serveur. La changer invalide les liens déjà envoyés (docs/pilot/hosting.md).
+      KILO_ORDER_TOKEN_SECRET: ${KILO_ORDER_TOKEN_SECRET:-}
+      # Un seul proxy (Caddy) devant le serveur.
+      KILO_TRUST_PROXY: '1'
+      KILO_STOREFRONT_ORIGINS: ${KILO_STOREFRONT_ORIGINS:-}
+      KILO_STOREFRONT_STORE_ID: ${KILO_STOREFRONT_STORE_ID:-}
+      # Effacement des données personnelles après ce délai sans commande (provisoire, M9-6).
+      KILO_PII_RETENTION_MONTHS: ${KILO_PII_RETENTION_MONTHS:-24}
+    volumes:
+      - backups:/backups
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      KILO_DOMAIN: ${KILO_DOMAIN:?à renseigner dans deploy/.env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  backups:
+  caddy_data:
+  caddy_config:

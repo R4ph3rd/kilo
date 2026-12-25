@@ -23,6 +23,8 @@ export { FileField } from './components/FileField/FileField';
 export type { FileFieldProps } from './components/FileField/FileField';
 export { DateTimeField } from './components/DateTimeField/DateTimeField';
 export type { DateTimeFieldProps } from './components/DateTimeField/DateTimeField';
+export { TimeField } from './components/TimeField/TimeField';
+export type { TimeFieldProps } from './components/TimeField/TimeField';
 export { Select } from './components/Select/Select';
 export type { SelectProps, SelectOption } from './components/Select/Select';
 export { QuantityStepper } from './components/QuantityStepper/QuantityStepper';
@@ -241,6 +243,67 @@ export type {
   StoreFooterLabels,
   StoreFooterProps,
 } from './components/StoreFooter/StoreFooter';
+
+// Checkout, account and orders (K-DSY-035)
+export { CheckoutForm } from './components/CheckoutForm/CheckoutForm';
+export type { CheckoutFormLabels, CheckoutFormProps } from './components/CheckoutForm/CheckoutForm';
+export { CheckoutContact } from './components/CheckoutContact/CheckoutContact';
+export type {
+  CheckoutContactLabels,
+  CheckoutContactProps,
+  CheckoutContactValues,
+} from './components/CheckoutContact/CheckoutContact';
+export { ConsentField } from './components/ConsentField/ConsentField';
+export type { ConsentFieldProps } from './components/ConsentField/ConsentField';
+export { SlotPicker } from './components/SlotPicker/SlotPicker';
+export type {
+  PickupDayOption,
+  PickupSlotOption,
+  SlotPickerLabels,
+  SlotPickerProps,
+} from './components/SlotPicker/SlotPicker';
+export { OrderSummary } from './components/OrderSummary/OrderSummary';
+export type {
+  OrderSummaryLabels,
+  OrderSummaryLine,
+  OrderSummaryProps,
+} from './components/OrderSummary/OrderSummary';
+export { OrderStatusBadge } from './components/OrderStatusBadge/OrderStatusBadge';
+export type { OrderStatusBadgeProps } from './components/OrderStatusBadge/OrderStatusBadge';
+export type { OrderStatus, OrderStatusLabels } from './components/OrderStatusBadge/orderStatus';
+export { OrderStatusTimeline } from './components/OrderStatusTimeline/OrderStatusTimeline';
+export type {
+  OrderStatusTimelineLabels,
+  OrderStatusTimelineProps,
+} from './components/OrderStatusTimeline/OrderStatusTimeline';
+export { AuthCard } from './components/AuthCard/AuthCard';
+export type {
+  AuthCardLabels,
+  AuthCardProps,
+  AuthMode,
+  AuthValues,
+} from './components/AuthCard/AuthCard';
+export { AccountOrdersList } from './components/AccountOrdersList/AccountOrdersList';
+export type {
+  AccountOrder,
+  AccountOrdersListLabels,
+  AccountOrdersListProps,
+} from './components/AccountOrdersList/AccountOrdersList';
+export { OrderCard } from './components/OrderCard/OrderCard';
+export type { OrderCardLabels, OrderCardProps } from './components/OrderCard/OrderCard';
+export { OrderQueue } from './components/OrderQueue/OrderQueue';
+export type {
+  OrderQueueColumnId,
+  OrderQueueLabels,
+  OrderQueueProps,
+} from './components/OrderQueue/OrderQueue';
+export { OrderDetail } from './components/OrderDetail/OrderDetail';
+export type {
+  OrderDetailContact,
+  OrderDetailLabels,
+  OrderDetailLine,
+  OrderDetailProps,
+} from './components/OrderDetail/OrderDetail';
 
 export {
   eur,

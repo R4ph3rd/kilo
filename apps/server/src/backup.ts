@@ -27,6 +27,9 @@ const ORDER: Record<BackupTable, string> = {
   month_archives: 'store_id, month',
   device_month_archives: 'store_id, device_id, month',
   storefront_images: 'id',
+  customer_pii: 'customer_id',
+  customer_sessions: 'token_hash',
+  order_contacts: 'store_id, order_id',
 };
 
 /** One REPEATABLE READ read-only transaction: a consistent snapshot of every Kilo table. */

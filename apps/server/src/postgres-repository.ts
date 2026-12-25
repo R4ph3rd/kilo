@@ -11,6 +11,15 @@ import {
   type StoredEvent,
   type TokenRecord,
 } from './repository.js';
+import {
+  contactFromRow,
+  contactRow,
+  customerFromRow,
+  customerRow,
+  type CustomerRecord,
+  type OrderContactRecord,
+  type SessionRecord,
+} from './customer-store.js';
 
 // pg returns bigint as string; our values stay far below 2^53.
 pg.types.setTypeParser(20, (v) => Number(v));
@@ -388,6 +397,191 @@ export class PostgresRepository implements ServerEventRepository {
       createdAt: row.created_at,
       createdBy: row.created_by,
     };
+  }
+
+  /* ---- personal data (M9, D1): the only tables with UPDATE besides device provisioning ---- */
+
+  private async insertIgnore(table: string, row: Record<string, unknown>): Promise<boolean> {
+    const cols = Object.keys(row);
+    const res = await this.pool.query(
+      `INSERT INTO ${table} (${cols.join(', ')})
+       VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) ON CONFLICT DO NOTHING`,
+      cols.map((c) => row[c]),
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  createCustomer(record: CustomerRecord): Promise<boolean> {
+    return this.insertIgnore('customer_pii', customerRow(record));
+  }
+
+  async findCustomer(storeId: string, customerId: string): Promise<CustomerRecord | undefined> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM customer_pii WHERE store_id = $1 AND customer_id = $2',
+      [storeId, customerId],
+    );
+    return rows[0] ? customerFromRow(rows[0]) : undefined;
+  }
+
+  async findCustomerByEmail(storeId: string, email: string): Promise<CustomerRecord | undefined> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM customer_pii WHERE store_id = $1 AND email = $2',
+      [storeId, email],
+    );
+    return rows[0] ? customerFromRow(rows[0]) : undefined;
+  }
+
+  async setPasswordHash(storeId: string, customerId: string, passwordHash: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE customer_pii SET password_hash = $3
+       WHERE store_id = $1 AND customer_id = $2 AND erased_at IS NULL`,
+      [storeId, customerId, passwordHash],
+    );
+  }
+
+  async eraseCustomer(storeId: string, customerId: string, now: number): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE customer_pii
+         SET display_name = NULL, phone = NULL, email = NULL, password_hash = NULL,
+             erased_at = COALESCE(erased_at, $3)
+         WHERE store_id = $1 AND customer_id = $2`,
+        [storeId, customerId, now],
+      );
+      await client.query(
+        `UPDATE order_contacts
+         SET guest_name = NULL, guest_phone = NULL, erased_at = COALESCE(erased_at, $3)
+         WHERE store_id = $1 AND customer_id = $2`,
+        [storeId, customerId, now],
+      );
+      await client.query(
+        `UPDATE customer_sessions SET revoked_at = COALESCE(revoked_at, $3)
+         WHERE store_id = $1 AND customer_id = $2`,
+        [storeId, customerId, now],
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async saveSession(r: SessionRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO customer_sessions (token_hash, store_id, customer_id, created_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [r.tokenHash, r.storeId, r.customerId, r.createdAt, r.expiresAt],
+    );
+  }
+
+  async findSession(tokenHash: string, now: number): Promise<SessionRecord | undefined> {
+    const { rows } = await this.pool.query<{
+      store_id: string;
+      customer_id: string;
+      created_at: number;
+      expires_at: number;
+    }>(
+      `SELECT store_id, customer_id, created_at, expires_at FROM customer_sessions
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2`,
+      [tokenHash, now],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    return {
+      tokenHash,
+      storeId: row.store_id,
+      customerId: row.customer_id,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  async revokeSession(tokenHash: string, now: number): Promise<void> {
+    await this.pool.query(
+      'UPDATE customer_sessions SET revoked_at = COALESCE(revoked_at, $2) WHERE token_hash = $1',
+      [tokenHash, now],
+    );
+  }
+
+  async revokeSessions(
+    storeId: string,
+    customerId: string,
+    now: number,
+    keepTokenHash?: string,
+  ): Promise<void> {
+    await this.pool.query(
+      `UPDATE customer_sessions SET revoked_at = COALESCE(revoked_at, $3)
+       WHERE store_id = $1 AND customer_id = $2 AND token_hash IS DISTINCT FROM $4`,
+      [storeId, customerId, now, keepTokenHash ?? null],
+    );
+  }
+
+  async expiredCustomers(storeId: string, before: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ customer_id: string }>(
+      `SELECT c.customer_id FROM customer_pii c
+       WHERE c.store_id = $1 AND c.erased_at IS NULL
+         AND COALESCE(
+           (SELECT max(o.created_at) FROM order_contacts o
+            WHERE o.store_id = c.store_id AND o.customer_id = c.customer_id),
+           c.created_at) < $2
+       ORDER BY c.created_at, c.customer_id`,
+      [storeId, before],
+    );
+    return rows.map((r) => r.customer_id);
+  }
+
+  async expiredGuestOrders(storeId: string, before: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ order_id: string }>(
+      `SELECT order_id FROM order_contacts
+       WHERE store_id = $1 AND customer_id IS NULL AND erased_at IS NULL AND created_at < $2
+       ORDER BY created_at, order_id`,
+      [storeId, before],
+    );
+    return rows.map((r) => r.order_id);
+  }
+
+  async eraseOrderContact(storeId: string, orderId: string, now: number): Promise<void> {
+    await this.pool.query(
+      `UPDATE order_contacts
+       SET guest_name = NULL, guest_phone = NULL, erased_at = COALESCE(erased_at, $3)
+       WHERE store_id = $1 AND order_id = $2 AND customer_id IS NULL`,
+      [storeId, orderId, now],
+    );
+  }
+
+  saveOrderContact(record: OrderContactRecord): Promise<boolean> {
+    return this.insertIgnore('order_contacts', contactRow(record));
+  }
+
+  async findOrderContactByKey(
+    storeId: string,
+    idemHash: string,
+  ): Promise<OrderContactRecord | undefined> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM order_contacts WHERE store_id = $1 AND idem_hash = $2',
+      [storeId, idemHash],
+    );
+    return rows[0] ? contactFromRow(rows[0]) : undefined;
+  }
+
+  async orderContacts(storeId: string, orderIds: string[]): Promise<OrderContactRecord[]> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM order_contacts WHERE store_id = $1 AND order_id = ANY($2::text[])',
+      [storeId, orderIds],
+    );
+    return rows.map(contactFromRow);
+  }
+
+  async lastOfDevice(storeId: string, deviceId: string): Promise<KiloEvent | undefined> {
+    const { rows } = await this.pool.query<{ event: KiloEvent }>(
+      'SELECT event FROM events WHERE store_id = $1 AND device_id = $2 ORDER BY seq DESC LIMIT 1',
+      [storeId, deviceId],
+    );
+    return rows[0]?.event;
   }
 
   async monthClosures(storeId: string): Promise<KiloEvent[]> {

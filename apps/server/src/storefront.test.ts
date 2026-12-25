@@ -301,7 +301,7 @@ describeRepos('public CORS', () => {
     const ok = await get('/v1/public/storefront', { origin: 'https://boutique.example' });
     expect(ok.headers['access-control-allow-origin']).toBe('https://boutique.example');
     expect(ok.headers.vary).toContain('Origin');
-    expect(ok.headers['access-control-expose-headers']).toBe('etag');
+    expect(ok.headers['access-control-expose-headers']).toBe('etag, retry-after');
 
     const same = await get('/v1/public/storefront', {
       origin: 'http://localhost:80',
@@ -329,8 +329,11 @@ describeRepos('public CORS', () => {
       headers: { origin: 'https://boutique.example', 'access-control-request-method': 'GET' },
     });
     expect(pre.statusCode).toBe(204);
-    expect(pre.headers['access-control-allow-methods']).toBe('GET, HEAD, OPTIONS');
-    expect(pre.headers['access-control-allow-headers']).toBe('if-none-match');
+    // M9: the public routes also take writes (accounts, orders).
+    expect(pre.headers['access-control-allow-methods']).toBe('GET, HEAD, POST, DELETE, OPTIONS');
+    expect(pre.headers['access-control-allow-headers']).toBe(
+      'authorization, content-type, idempotency-key, if-none-match',
+    );
     const denied = await app.inject({
       method: 'OPTIONS',
       url: '/v1/public/storefront',

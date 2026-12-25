@@ -8,11 +8,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   buildStorefront,
   emptyStorefrontSource,
+  reduceOrderSource,
   reduceStorefrontSource,
+  type OrderSource,
   type StorefrontSource,
 } from '@kilo/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { parseAllowedOrigins } from './cors.js';
+import { parseAllowedOrigins, PUBLIC_CORS_HEADERS, PUBLIC_CORS_METHODS } from './cors.js';
 import type { DeviceIdentity } from './auth.js';
 import { detectImage, IMAGE_CONTENT_TYPES } from './image-meta.js';
 import type { ServerEventRepository } from './repository.js';
@@ -35,6 +37,8 @@ interface StoreProjection {
   /** The repository the source was folded from (the switchable proxy exposes `current`). */
   origin: unknown;
   source: StorefrontSource;
+  /** Click and collect orders (M9), folded from the same pass. */
+  orders: OrderSource;
   /** Highest serverSeq folded in. Every event is applied exactly once. */
   cursor: number;
   checkedAt: number;
@@ -73,6 +77,7 @@ export class StorefrontProjections {
       p = {
         origin: undefined,
         source: emptyStorefrontSource(),
+        orders: {},
         cursor: 0,
         checkedAt: -Infinity,
         dirty: true,
@@ -97,6 +102,7 @@ export class StorefrontProjections {
     if (p.origin !== origin || head < p.cursor) {
       // The repository was replaced (installer switch, restore): start again from its log.
       p.source = emptyStorefrontSource();
+      p.orders = {};
       p.cursor = 0;
       p.origin = origin;
       delete p.fingerprint;
@@ -105,6 +111,7 @@ export class StorefrontProjections {
       const { items, more } = await this.repo.page(storeId, p.cursor, PAGE);
       for (const it of items) {
         reduceStorefrontSource(p.source, it.event);
+        reduceOrderSource(p.orders, it.event);
         p.cursor = it.serverSeq;
       }
       if (!more || items.length === 0) break;
@@ -155,6 +162,8 @@ export interface StorefrontOptions {
 
 export interface StorefrontApi {
   projections: StorefrontProjections;
+  /** The store the public routes serve, or why none can be chosen. */
+  defaultStoreId: () => Promise<string | { error: string; status: number }>;
 }
 
 export function registerStorefront(app: FastifyInstance, opts: StorefrontOptions): StorefrontApi {
@@ -180,11 +189,11 @@ export function registerStorefront(app: FastifyInstance, opts: StorefrontOptions
     if (!anyOrigin && !sameOrigin && !origins.has(origin)) return;
     reply.header('access-control-allow-origin', origin);
     reply.header('vary', 'Origin');
-    reply.header('access-control-expose-headers', 'etag');
+    reply.header('access-control-expose-headers', 'etag, retry-after');
     if (req.method === 'OPTIONS') {
       reply
-        .header('access-control-allow-methods', 'GET, HEAD, OPTIONS')
-        .header('access-control-allow-headers', 'if-none-match')
+        .header('access-control-allow-methods', PUBLIC_CORS_METHODS)
+        .header('access-control-allow-headers', PUBLIC_CORS_HEADERS)
         .header('access-control-max-age', '600')
         .code(204)
         .send();
@@ -327,5 +336,5 @@ export function registerStorefront(app: FastifyInstance, opts: StorefrontOptions
     return reply.header('content-type', img.contentType).send(Buffer.from(img.bytes));
   });
 
-  return { projections };
+  return { projections, defaultStoreId };
 }

@@ -55,7 +55,47 @@ export const BACKUP_TABLES = {
     'created_at',
     'created_by',
   ],
+  // K-PLT-132: personal data (M9). The backup holds it: protect the file like the database.
+  customer_pii: [
+    'customer_id',
+    'store_id',
+    'display_name',
+    'phone',
+    'email',
+    'password_hash',
+    'consent_at',
+    'created_at',
+    'erased_at',
+  ],
+  customer_sessions: [
+    'token_hash',
+    'store_id',
+    'customer_id',
+    'created_at',
+    'expires_at',
+    'revoked_at',
+  ],
+  order_contacts: [
+    'store_id',
+    'order_id',
+    'customer_id',
+    'guest_name',
+    'guest_phone',
+    'consent_at',
+    'created_at',
+    'erased_at',
+    'idem_hash',
+    'request_hash',
+  ],
 } as const;
+
+/** Tables added after format version 1 shipped: absent from older backups means no row. */
+const LATER_TABLES = new Set<string>([
+  'storefront_images',
+  'customer_pii',
+  'customer_sessions',
+  'order_contacts',
+]);
 
 /** Columns whose database type is bytea: base64 text in the backup file. */
 export const BYTEA_COLUMNS = new Set(['bytes']);
@@ -173,8 +213,8 @@ export function parseBackup(text: string): { manifest: BackupManifest; snapshot:
     tables[t].push(row);
   }
   for (const t of TABLE_NAMES) {
-    // Backups made before migration 0007 have no `storefront_images` count: none were stored.
-    const expected = manifest.counts?.[t] ?? (t === 'storefront_images' ? 0 : undefined);
+    // Backups made before migrations 0007 and 0008 have no count for the newer tables.
+    const expected = manifest.counts?.[t] ?? (LATER_TABLES.has(t) ? 0 : undefined);
     if (expected !== tables[t].length) {
       throw new InvalidBackupError(`row count mismatch for ${t}`);
     }

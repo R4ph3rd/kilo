@@ -1,4 +1,5 @@
 import type { DeviceRole, KiloEvent } from '@kilo/core';
+import { MemoryCustomerStore, type CustomerStore } from './customer-store.js';
 
 export interface StoredEvent {
   /** Global, strictly increasing position, used as the pull cursor. */
@@ -102,7 +103,10 @@ export interface ImageStore {
   findImage(id: string): Promise<ImageRecord | undefined>;
 }
 
-export interface ServerEventRepository extends DeviceRegistry, ArchiveStore, ImageStore {
+export interface ServerEventRepository
+  extends DeviceRegistry, ArchiveStore, ImageStore, CustomerStore {
+  /** Last event (highest seq) of one device chain. */
+  lastOfDevice(storeId: string, deviceId: string): Promise<KiloEvent | undefined>;
   byId(storeId: string, id: string): Promise<KiloEvent | undefined>;
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
@@ -147,7 +151,10 @@ export class KeyedMutex {
   }
 }
 
-export class MemoryServerEventRepository implements ServerEventRepository {
+export class MemoryServerEventRepository
+  extends MemoryCustomerStore
+  implements ServerEventRepository
+{
   private readonly log: { storeId: string; serverSeq: number; event: KiloEvent }[] = [];
   private readonly ids = new Map<string, KiloEvent>();
   private readonly slots = new Map<string, KiloEvent>();
@@ -156,6 +163,10 @@ export class MemoryServerEventRepository implements ServerEventRepository {
   private readonly revoked = new Set<string>();
   private readonly heads = new Map<string, number>();
   private readonly mutex = new KeyedMutex();
+
+  async lastOfDevice(storeId: string, deviceId: string): Promise<KiloEvent | undefined> {
+    return (await this.deviceEvents(storeId, deviceId)).at(-1);
+  }
 
   withDeviceLock<T>(storeId: string, deviceId: string, task: () => Promise<T>): Promise<T> {
     return this.mutex.run(`${storeId}#${deviceId}`, task);
@@ -374,6 +385,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
           ]
         : [],
       month_archives: [],
+      ...this.exportCustomerRows(),
       storefront_images: [...this.images.values()].map((i) => ({
         id: i.id,
         sha256: i.sha256,
@@ -403,7 +415,8 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       this.tokenRecords.size === 0 &&
       this.serverKey === undefined &&
       this.archives.size === 0 &&
-      this.images.size === 0
+      this.images.size === 0 &&
+      !this.hasCustomerData
     );
   }
 
@@ -465,6 +478,7 @@ export class MemoryServerEventRepository implements ServerEventRepository {
       this.images.set(rec.id, rec);
       this.imageBySha.set(rec.sha256, rec.id);
     }
+    this.importCustomerRows(t);
     for (const r of t.device_month_archives ?? []) {
       const rec: ArchiveRecord = {
         storeId: r.store_id as string,

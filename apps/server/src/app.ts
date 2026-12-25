@@ -1,4 +1,4 @@
-import { DEVICE_ROLES, auditEvents, type DeviceRole } from '@kilo/core';
+import { DEVICE_ROLES, auditEvents, type DeviceRole, isTrialOrderEvent } from '@kilo/core';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
@@ -20,6 +20,10 @@ import {
 import { registerSetupRoutes, type SetupController } from './setup.js';
 import { registerStaticStore, storeDirCandidates } from './static-store.js';
 import { registerStorefront } from './storefront.js';
+import { DEFAULT_RETENTION_MONTHS } from './erasure.js';
+import { registerOrdering } from './ordering.js';
+import { parseOrderTokenSecret } from './status-token.js';
+import { SERVER_DEVICE_ID } from './server-events.js';
 import { verifyDeviceChain } from './verify.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
@@ -56,6 +60,16 @@ export interface AppOptions {
    * to `KILO_STOREFRONT_ORIGINS` (comma-separated). The server's own origin is always allowed.
    */
   storefrontOrigins?: string[];
+  /**
+   * Retention period published by `GET /v1/public/ordering`. `main.ts` passes the parsed
+   * `KILO_PII_RETENTION_MONTHS`, the value the purge uses.
+   */
+  retentionMonths?: number;
+  /**
+   * Key of the order status tokens (at least 32 characters). Defaults to
+   * `KILO_ORDER_TOKEN_SECRET`, else a key derived from the server key.
+   */
+  orderTokenSecret?: string;
   /** Store served by `/v1/public/storefront`. Defaults to `KILO_STOREFRONT_STORE_ID`, else the only store. */
   storefrontStoreId?: string;
   /**
@@ -174,6 +188,17 @@ export function buildApp(options: AppOptions = {}) {
     ...(options.storefrontStoreId ? { storeId: options.storefrontStoreId } : {}),
   });
   registerStaticStore(app, storeDirCandidates(options.storeDir));
+  // M9 (K-PLT-132): accounts, public order API and the device routes for order contacts.
+  registerOrdering(app, {
+    repo,
+    now,
+    identify,
+    storefront,
+    retentionMonths: options.retentionMonths ?? DEFAULT_RETENTION_MONTHS,
+    orderTokenSecret: parseOrderTokenSecret(
+      options.orderTokenSecret ?? process.env.KILO_ORDER_TOKEN_SECRET,
+    ),
+  });
 
   /** The device identity of the bearer token, or undefined (no reply is sent). */
   async function identify(req: FastifyRequest): Promise<DeviceIdentity | undefined> {
@@ -274,7 +299,9 @@ export function buildApp(options: AppOptions = {}) {
     }
     if (
       body.deviceId !== undefined &&
-      (typeof body.deviceId !== 'string' || !ident.test(body.deviceId))
+      (typeof body.deviceId !== 'string' ||
+        !ident.test(body.deviceId) ||
+        body.deviceId === SERVER_DEVICE_ID)
     ) {
       return reply.code(400).send({ error: 'invalid_body', reason: 'invalid deviceId' });
     }
@@ -467,6 +494,9 @@ export function buildApp(options: AppOptions = {}) {
           .code(400)
           .send({ error: 'invalid_body', reason: 'need deviceId and events[]' });
       }
+      if (identity.deviceId === SERVER_DEVICE_ID) {
+        return reply.code(403).send({ error: 'forbidden', reason: 'reserved device id' });
+      }
       if (body.deviceId !== identity.deviceId) {
         return reply
           .code(403)
@@ -478,6 +508,23 @@ export function buildApp(options: AppOptions = {}) {
           .send({ error: 'batch_too_large', reason: `at most ${MAX_PUSH_EVENTS} events` });
       }
       const events = body.events as unknown[];
+      // FISCAL: what only the server may write (M9) is refused from a register's chain.
+      // Exception: the sample orders of a trial store, written by its trial data loader.
+      let forged = events.findIndex((e) => isServerOnly(e) && !isTrialOrderEvent(e));
+      if (forged < 0) {
+        const sample = events.findIndex(isServerOnly);
+        if (
+          sample >= 0 &&
+          !events.some(isTrialStoreSetting) &&
+          !(await repo.deviceEvents(identity.storeId, identity.deviceId)).some(isTrialStoreSetting)
+        )
+          forged = sample;
+      }
+      if (forged >= 0) {
+        return reply
+          .code(400)
+          .send({ error: 'invalid_event', index: forged, reason: 'server only event type' });
+      }
       const result = await repo.withDeviceLock(identity.storeId, identity.deviceId, () =>
         ingestEvents(repo, identity.storeId, identity.deviceId, events),
       );
@@ -536,6 +583,25 @@ export function buildApp(options: AppOptions = {}) {
   });
 
   return app;
+}
+
+/** `order.placed`, `customer.*` and a cancellation in the customer's name. */
+function isServerOnly(raw: unknown): boolean {
+  const e = raw as { type?: unknown; payload?: { by?: unknown } } | null;
+  if (typeof e?.type !== 'string') return false;
+  if (e.type === 'order.placed' || e.type.startsWith('customer.')) return true;
+  return e.type === 'order.cancelled' && e.payload?.by === 'customer';
+}
+
+/** The `store.trial` setting written by the trial data loader before any data (K-PLT-057). */
+function isTrialStoreSetting(raw: unknown): boolean {
+  const e = raw as { type?: unknown; payload?: { key?: unknown; value?: unknown } } | null;
+  return (
+    e?.type === 'settings.changed' &&
+    e.payload?.key === 'store.trial' &&
+    typeof e.payload.value === 'string' &&
+    e.payload.value.startsWith('pilot:')
+  );
 }
 
 function parseIntParam(
