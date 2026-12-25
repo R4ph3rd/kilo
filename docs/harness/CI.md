@@ -6,7 +6,7 @@ Workflow: `.github/workflows/ci.yml` (also callable with `workflow_call`, input 
 
 | Job | Runs on | When | What |
 | --- | --- | --- | --- |
-| `checks` | ubuntu | every push and PR | `pnpm install --frozen-lockfile`, lint, typecheck, test (with a `public.ecr.aws/docker/library/postgres:17` service container), `uv run pytest` in `analytics/` |
+| `checks` | ubuntu | every push and PR | `pnpm install --frozen-lockfile`, lint, typecheck, test (with a `public.ecr.aws/docker/library/postgres:17` service container), `node --test scripts/*.test.mjs`, `pnpm site:check` (default shop `site/`, then the store build), `uv run pytest` in `analytics/` |
 | `e2e` | ubuntu | after `checks` | Playwright (chromium) installed once, then `pnpm e2e` runs the desktop suite and the store suite (`@kilo/store e2e`, port 4310, desktop and mobile projects); each webServer builds its own app first; reports uploaded on failure (`playwright-report`, `playwright-report-store`); runs the same PostgreSQL service so M5 tests B (backup and restore) and C (guided install, trial dataset, sale) run instead of skipping |
 | `build-web` | ubuntu | push to `main` (or `force_builds`), after `checks` and `e2e` | storefront (`pnpm --filter @kilo/store build:web:full`) plus Storybook at `storybook/` -> artifact `kilo-web` (`index.html`, `config.json`, `storybook/`; checked in the job). The desktop web build is no longer an artifact: it stays the Capacitor and Tauri payload and the desktop e2e target |
 | `build-windows` | windows | same | Tauri `msi` and `nsis` -> artifact `kilo-windows` |
@@ -29,13 +29,24 @@ Temporary test deployment for the human to check and try the app. It is not a re
 
 - URL: `https://r4ph3rd.github.io/kilo/`. The repository and the site are public.
 - Workflow: `.github/workflows/pages.yml`, on push to `kilo/ui-feedback`, `claude/eager-keller-1pi265` and `main`, or by hand (`workflow_dispatch`, available once the file is on `main`). There is one site: the latest run wins, whatever the branch. It does not wait for CI, so a deployed build may have failing tests.
-- Contents: `/` is the desktop web build in simulator mode; `/storybook/` is the design system; `/store/` is the storefront in demo mode (built-in catalogue, no server).
+- Contents: `/` is the desktop web build in simulator mode, with a closable link pill (bottom left) to the two shop demonstrations; `/storybook/` is the design system; `/store/` is the storefront in demo mode (built-in catalogue, no server); `/store-theme/` is the same storefront with the sample customised `site/` of `scripts/pages/sample-site` (a « primeur » look). `scripts/build-pages.mjs` runs `site:check` on the published `store-theme/site`, so an invalid sample fails the build.
 - The app has no server here. `scripts/pages/pages-boot.js` (Pages build only) adds `?sim=1` and gives a fresh browser a local identity, so it skips pairing and opens on the manager account creation. Then: enter the store name in Réglages, and load a trial dataset there. Data stays in the browser; clearing the site data resets it. Never enter real store or personal data.
 - Not available without a server: pairing, sync, the server installer, restore, the mobile app and storefront publication.
 - Local build: `node scripts/build-pages.mjs` writes `dist/pages/` (base `PAGES_BASE`, default `/kilo/`). Serve that folder under the same prefix.
 - Publishing: plain `git` with `GITHUB_TOKEN` (`contents: write`), one commit force-pushed to `gh-pages`.
 
 One-time human step, after the first successful run has created the branch: Settings > Pages > Build and deployment > Source « Deploy from a branch », branch `gh-pages`, folder `/ (root)`, Save.
+
+## Shop template export (K-PLT-144, K-PLT-151)
+
+`node scripts/export-boutique.mjs <outDir>` writes the standalone template of a shop into a new or empty folder (it never overwrites a folder with content). Sources: `scripts/boutique-template/` (guide, README, prompt library, GitHub workflows, `tools/`), plus the built store and the editable `site/`.
+
+- `dist/`: prebuilt store in demo mode (`config.json` with `demo: true`). The deployment copies the shop's own `site/` in.
+- `site/`: `site.config.json`, `site.config.schema.json`, `images/`. The only folder the shop edits.
+- `tools/`: `site-check.mjs` (bundled, no dependency), `assemble.mjs`, `preview.mjs`, `site-guard.mjs`.
+- `AGENTS.md` and `CLAUDE.md` (same guide; the limits table is generated from the section catalogue), `README.md`, `prompts.fr.json` and the generated `PROMPTS.md`, `.github/workflows/check.yml` and `pages.yml`.
+
+The checker enforces the image rules: png, jpg, webp or avif, never svg, 1 Mo and 2400 px on the long side at most. The logo may have any ratio; the guide recommends no wider than 3 to 1.
 
 ## Environment variables
 

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "prompts": [
     {
       "id": "install",
@@ -47,7 +47,7 @@
       "id": "texts-logo",
       "title": "Changer les textes et le logo",
       "when": "Pour mettre vos mots et votre logo.",
-      "text": "Je veux changer des textes du site : [ANCIEN TEXTE -> NOUVEAU TEXTE]. Respecte les longueurs maximales et la longueur maximale des mots indiquées dans AGENTS.md : si mon texte est trop long, propose-moi une version plus courte. Texte simple sur une ligne, sans HTML. Si je te donne un logo ([CHEMIN DU FICHIER]), il doit être carré (même largeur et hauteur), en png, jpg ou webp, de 1 Mo au plus. Copie-le dans site/images/ et indique « logo »: \"images/nom-du-fichier.png\" dans site/site.config.json. Ne supprime pas l'ancienne image.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+      "text": "Je veux changer des textes du site : [ANCIEN TEXTE -> NOUVEAU TEXTE]. Respecte les longueurs maximales et la longueur maximale des mots indiquées dans AGENTS.md : si mon texte est trop long, propose-moi une version plus courte. Texte simple sur une ligne, sans HTML. Si je te donne un logo ([CHEMIN DU FICHIER]), en png, jpg, webp ou avif (pas de SVG), de 1 Mo au plus, et pas plus de 3 fois plus large que haut. Copie-le dans site/images/ et indique « logo »: \"images/nom-du-fichier.png\" dans site/site.config.json. Ne supprime pas l'ancienne image.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
     },
     {
       "id": "preview",

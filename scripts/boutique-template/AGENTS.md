@@ -23,8 +23,9 @@ français, simplement, et expliquez ce que vous changez.
 ## Limites
 
 - Images : png, jpg, webp ou avif. Pas de SVG. 1 Mo et 2400 pixels sur le grand côté au plus. Tout
-  `site/` pèse moins de 15 Mo. Dans le fichier de configuration, utilisez png, jpg ou webp.
-- Logo : une image carrée (même largeur et hauteur), sinon elle s'affiche mal dans l'en-tête.
+  `site/` pèse moins de 15 Mo. Dans le fichier de configuration, utilisez le même format.
+- Logo : png, jpg, webp ou avif, dans n'importe quelles proportions. Conseil : pas plus de 3 fois
+  plus large que haut, pour rester lisible sur téléphone.
 - Couleurs : au format `#rrggbb`, avec un contraste suffisant (l'outil le vérifie).
 - Textes : simples, sur une ligne, sans HTML. Les longueurs maximales sont ci-dessous. Un mot trop
   long déborde sur un téléphone.
