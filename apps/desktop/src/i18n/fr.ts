@@ -1898,7 +1898,10 @@ export const fr = {
   'customise.can.content': 'Les textes, les photos et le logo.',
   'customise.rules.title': 'Les règles',
   'customise.rules.folder': 'Seul le dossier site/ se modifie.',
-  'customise.rules.logo': 'Le logo doit être carré (même largeur et hauteur).',
+  'customise.rules.logo':
+    'Le logo peut avoir n’importe quelle proportion. Idéalement, pas plus de 3 fois plus large que haut, pour rester lisible sur téléphone.',
+  'customise.rules.image':
+    'Images : png, jpg, webp ou avif, jamais de svg, 1 Mo et 2400 px au plus par image.',
   'customise.rules.words':
     'Longueurs : grand titre, trois lignes de {heroChars} caractères au plus, mots de {heroWord} lettres au plus. Titres de texte libre : mots de {headlineWord} lettres au plus. Titres de section : mots de {titleWord} lettres au plus. Ailleurs : {word} lettres par mot au plus.',
   'customise.rules.locked':

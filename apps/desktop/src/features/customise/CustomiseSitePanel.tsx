@@ -92,6 +92,7 @@ function Limits() {
       <b className="heading">{t('customise.rules.title')}</b>
       <Text>{t('customise.rules.folder')}</Text>
       <Text>{t('customise.rules.logo')}</Text>
+      <Text>{t('customise.rules.image')}</Text>
       <Text>
         {t('customise.rules.words', {
           heroChars: hero.headline.max,
