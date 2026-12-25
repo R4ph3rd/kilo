@@ -2,7 +2,13 @@
 // public API takes guest and account orders, the till handles them and sells the pickup ticket;
 // then erasure, the chain audit and a scan proving no personal value ever reached the event log.
 import { describe, expect, it } from 'vitest';
-import { ORDER_SETTINGS_KEY, WebCryptoSigner, type KiloEvent } from '@kilo/core';
+import {
+  ORDER_SETTINGS_KEY,
+  WebCryptoSigner,
+  type KiloEvent,
+  type PublicOrder,
+  type PublicOrderList,
+} from '@kilo/core';
 import {
   createKilo,
   InProcessTransport,
@@ -217,6 +223,7 @@ describeRepos('click and collect', () => {
     };
     expect(info.enabled).toBe(true);
     expect(info.settings.slotMinutes).toBe(30);
+    expect(info).toMatchObject({ retentionMonths: 24 });
     // 09:00 Paris + 2 h of preparation.
     expect(info.slots[0]!.start).toBe('2026-03-10T10:00:00.000Z');
     const slot = await firstSlot(app);
@@ -257,6 +264,9 @@ describeRepos('click and collect', () => {
       estimatedTotalMicros: 5_600_000,
     });
     expect(status.body).not.toContain(GUEST_NAME);
+    const placedOnly = status.json() as PublicOrder;
+    expect(placedOnly.guest).toBe(true);
+    expect(placedOnly.times).toEqual({ placed: placedOnly.placedAt });
     for (const url of [
       `/v1/public/orders/${guest.orderNumber}?token=nope`,
       `/v1/public/orders/${guest.orderNumber}`,
@@ -414,6 +424,33 @@ describeRepos('click and collect', () => {
       )!.status,
     ).toBe('collected');
 
+    // Times come from the order events; the account orders are not guest orders.
+    const eventAt = async (type: KiloEvent['type'], orderId: string) =>
+      (await allEvents(w.repo)).find(
+        (e) => e.type === type && (e.payload as { orderId: string }).orderId === orderId,
+      )!.at;
+    const listed = (done.json() as PublicOrderList).orders;
+    expect(listed.map((o) => o.guest)).toEqual([false, false]);
+    expect(listed.find((o) => o.orderId === mine.orderId)!.times).toEqual({
+      placed: await eventAt('order.placed', mine.orderId),
+      accepted: await eventAt('order.accepted', mine.orderId),
+      ready: await eventAt('order.ready', mine.orderId),
+      collected: await eventAt('order.collected', mine.orderId),
+    });
+    expect(listed.find((o) => o.orderId === second.orderId)!.times).toEqual({
+      placed: await eventAt('order.placed', second.orderId),
+      cancelled: await eventAt('order.cancelled', second.orderId),
+    });
+    const guestDone = (
+      await inject(app, 'GET', `/v1/public/orders/${guest.orderNumber}?token=${guest.statusToken}`)
+    ).json() as PublicOrder;
+    expect(guestDone.guest).toBe(true);
+    expect(guestDone.times).toEqual({
+      placed: await eventAt('order.placed', guest.orderId),
+      accepted: await eventAt('order.accepted', guest.orderId),
+      cancelled: await eventAt('order.cancelled', guest.orderId),
+    });
+
     // Password reset at the till (manager only), old sessions revoked.
     const register = await deviceToken(app, 'R', 'register');
     const refused = await inject(app, 'POST', `/v1/customers/${customerId}/password-reset`, {
@@ -570,6 +607,14 @@ describeRepos('click and collect', () => {
     });
     expect(reserved.statusCode).toBe(400);
     await auditOk(w);
+  });
+
+  it('publishes the configured retention period', async () => {
+    const w = await world(await newRepo());
+    const app = buildApp({ repository: w.repo, storeDir: null, retentionMonths: 6 });
+    expect((await inject(app, 'GET', '/v1/public/ordering')).json()).toMatchObject({
+      retentionMonths: 6,
+    });
   });
 
   it('takes no order while online orders are off', async () => {

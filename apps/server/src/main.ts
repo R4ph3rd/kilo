@@ -98,6 +98,7 @@ try {
   const app = buildApp({
     repository,
     setup,
+    retentionMonths,
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
   });

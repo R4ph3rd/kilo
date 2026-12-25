@@ -237,7 +237,7 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 | Route | Auth | Answers |
 | --- | --- | --- |
-| `GET /v1/public/ordering` | none | `{ enabled, slots, settings }` |
+| `GET /v1/public/ordering` | none | `{ enabled, slots, settings, retentionMonths }` |
 | `POST /v1/public/customers` `{email, password (10 to 200), displayName, phone?, consent: true}` | none | 201 session; 400 `invalid_fields`; 409 `signup_failed` |
 | `POST /v1/public/sessions` `{email, password}` | none | session; 401 `invalid_credentials`; 429 |
 | `DELETE /v1/public/sessions/current` | session | 204 |
@@ -251,6 +251,8 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 | `GET /v1/orders/contacts?ids=` (100 at most) | paired manager or register | `{ contacts }`, never stored on the device |
 | `POST /v1/customers/:id/password-reset` | paired manager | `{ temporaryPassword }` (shown once, M9-5) |
 
+**Customer view (K-PLT-138).** `PublicOrder` (status, cancel and `me/orders` answers) carries `times: { placed, accepted?, ready?, collected?, cancelled? }`, UTC ISO 8601 from the order events (`cancelled` only when the status is `cancelled`; a step whose event has not reached the server is absent), and `guest`, true for an order placed without an account. `placedAt` stays and equals `times.placed`.
+
 **Sessions.** 30 days, only the SHA-256 of the token is stored. From the store's own origin over https or localhost: `kilo_session` cookie (`HttpOnly; Secure; SameSite=Lax; Path=/v1/public`) and no token in the body; cookie writes require an `Origin` equal to the host (403 `csrf`). Elsewhere (other origin, plain http on the LAN): `token` for `Authorization: Bearer`. Passwords: scrypt (N 2^15, r 8, p 1), constant time, same answer for an unknown email.
 
 **Status token.** HMAC-SHA256 of store and order id with the server private key: nothing to store, kept by backup and restore.
@@ -261,7 +263,7 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Privacy notes (D1, D7; provisional M9-6).** Personal data is only in those three tables: not in events, logs, the desktop database or the status answers (a test scans the event log). Erasure by the customer appends `customer.erased` and blanks name, phone, email and password hash, revokes sessions, and keeps the anonymised orders; open orders are not cancelled. Password reset and password change are the other updates of personal data. Backups contain these tables: protect the file, and note that restoring an older backup brings erased data back (erasures must be replayed by hand). A guest erases their own order contact with the status token once the order is collected or cancelled.
 
-**Retention (K-PLT-137, D7, provisional M9-6).** `apps/server/src/erasure.ts`. At start and every 24 h the server erases the accounts whose last order (account creation when they never ordered) is older than `KILO_PII_RETENTION_MONTHS` (default 24; a whole number from 1 to 600, else the server refuses to start), and the guest contacts of orders older than that. The customer's request, the guest's request and the purge share one path: a `customer.erased` event on the server chain (for a guest, `customerId` is `guest-<orderId>`), then the personal fields are blanked.
+**Retention (K-PLT-137, D7, provisional M9-6).** `apps/server/src/erasure.ts`. At start and every 24 h the server erases the accounts whose last order (account creation when they never ordered) is older than `KILO_PII_RETENTION_MONTHS` (default 24; a whole number from 1 to 600, else the server refuses to start), and the guest contacts of orders older than that. `GET /v1/public/ordering` publishes the value in use as `retentionMonths`, for the store's privacy text (K-PLT-138). The customer's request, the guest's request and the purge share one path: a `customer.erased` event on the server chain (for a guest, `customerId` is `guest-<orderId>`), then the personal fields are blanked.
 
 **Till.** Orders arrive with the normal pull. `kilo.queries.orders({status})`, `order(id)`, `orderSettings()`, `orderTillDraft(id)`; commands `acceptOrder`, `markLineUnavailable`, `markOrderReady`, `cancelOrder`, `collectOrder(orderId, ticketId)` (role `sell`), `saveOrderSettings` (manager). All work offline. A customer's cancellation that has not reached an offline till wins over its acceptance.
 
