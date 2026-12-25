@@ -29,6 +29,10 @@ const MONEY = [
   'PriceReviewCard',
   'ShelfLabel',
   'RepackLabel',
+  'OrderSummary',
+  'AccountOrdersList',
+  'OrderCard',
+  'OrderDetail',
 ];
 
 const BANNED = [

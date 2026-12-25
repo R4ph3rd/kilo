@@ -9,6 +9,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   /** Icon rendered after the label (e.g. `external` for links that leave the app). */
   iconEnd?: IconName;
   block?: boolean;
+  /** Request in flight: disabled, `aria-busy`, spinning icon in place of `icon`. Pass the busy words as `children`. */
+  loading?: boolean;
   children: ReactNode;
 }
 
@@ -20,6 +22,8 @@ export function Button({
   block,
   children,
   className,
+  loading,
+  disabled,
   ...p
 }: ButtonProps) {
   return (
@@ -30,11 +34,18 @@ export function Button({
         'kl-btn--' + variant,
         'kl-btn--' + size,
         block && 'kl-block',
+        loading && 'is-loading',
         className,
       )}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...p}
     >
-      {icon && <Icon name={icon} size={size === 'xl' ? 26 : 20} />}
+      {loading ? (
+        <Icon name="sync" size={size === 'xl' ? 26 : 20} />
+      ) : (
+        icon && <Icon name={icon} size={size === 'xl' ? 26 : 20} />
+      )}
       <span>{children}</span>
       {iconEnd && <Icon name={iconEnd} size={size === 'xl' ? 26 : 20} />}
     </button>

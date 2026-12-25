@@ -44,3 +44,19 @@ describe('Button', () => {
     expect(b.firstElementChild?.tagName).toBe('SPAN');
   });
 });
+
+describe('Button loading (K-DSY-035)', () => {
+  it('is busy and disabled, and cannot be pressed', async () => {
+    const onClick = vi.fn();
+    render(
+      <Button loading onClick={onClick}>
+        Envoi…
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Envoi…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
