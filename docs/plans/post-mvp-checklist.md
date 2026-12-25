@@ -88,3 +88,11 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - U-1 Remboursement par chèque retiré de l'écran Retours (espèces et carte seulement, demande du 2026-12-23). Décider si le remboursement par chèque revient après le MVP.
 - U-2 `POST /v1/storefront/images` ouvert aux jetons d'appareil `mobile` (photos des fiches produits depuis le téléphone, 30 images/min de 2 Mo max). À revoir : portée `photo` dédiée sur le jeton, quota par magasin, modération avant publication, nettoyage des images orphelines.
 - U-3 Le QR code de commande n'a pas de format défini : l'app mobile envoie tout code scanné au même `kilo.scan` que la caisse.
+
+## Storefront AI (2026-12-25)
+
+- **S-1** AI caption « Image générée par IA, non contractuelle » and badge « Image IA »: legal check (consumer law, EU AI Act transparency).
+- **S-2** `aiModel` « Décision provisoire »: the default image model `gemini-2.5-flash-image` was never run against the real API. Set the model and run one real generation with a key (JPEG output, 2 MB limit).
+- **S-3** `KILO_SECRET_KEY` is env-only: the installer could generate it. The AI key is not in backups.
+- **S-4** Server-side AI event chain (`kilo-server`, unsigned): fiscal confirmation.
+- **S-5** Stale basket image (P1) still reachable by direct image id; retention of superseded generated images (M8-10); rate limit on `/key/test` before internet exposure.
