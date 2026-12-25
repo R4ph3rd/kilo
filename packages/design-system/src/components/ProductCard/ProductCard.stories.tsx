@@ -95,6 +95,27 @@ export const AlignedRow: Story = {
   ),
 };
 
+// K-DSY-042: personal and AI photos in one row. The caption adds no height, so every card keeps the
+// same picture-to-name gap.
+export const MixedPhotoRow: Story = {
+  render: (args) => (
+    <Grid min="size-card-w" gap={4}>
+      <ProductCard {...args} name="Pommes Gala" imageSrc={lentils} />
+      <ProductCard
+        {...args}
+        name="Lentilles vertes"
+        imageSrc={lentils}
+        imageGenerated
+        price={6_300_000}
+        weightOptions={weights}
+        weight={500}
+        estimatedTotal={3_150_000}
+      />
+      <ProductCard {...args} name="Lentilles corail" imageSrc={lentils} stock="low" />
+    </Grid>
+  ),
+};
+
 export const AiGeneratedPhoto: Story = {
   args: { name: 'Lentilles vertes', price: 6_300_000, unit: 'kg' },
   render: (args) => (

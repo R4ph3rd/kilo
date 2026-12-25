@@ -272,8 +272,6 @@ export function Dialog({
       <div
         ref={scrimRef}
         className="kl-scrim"
-        // Radix turns pointer events off on the page: the scrim keeps them to receive its own click.
-        style={{ pointerEvents: 'auto' }}
         onMouseDown={(e) => {
           if (blocking) e.preventDefault();
           else if (e.target === e.currentTarget && (dismissOnScrim ?? !danger)) cancel();
