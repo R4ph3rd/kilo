@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { MANAGER_NAME, MANAGER_PIN, pressPin, setStoreName, signInAsManager } from './helpers';
+import { setLayout } from './register';
+import { labelCode } from './sales-day';
 import {
   ADMIN_URL,
   TEST_URL,
@@ -32,6 +34,7 @@ interface HookKilo {
   validateDelivery(id: string): Promise<{ ok: boolean }>;
   setManualPrice(productId: string, micros: number): Promise<unknown>;
   saveProductOnline(i: Record<string, unknown>): Promise<unknown>;
+  assignItemCode(productId: string, itemCode: string): Promise<unknown>;
 }
 type HookWindow = Window & { __kiloTest?: { kilo: HookKilo | null } };
 
@@ -313,6 +316,33 @@ test.describe('K-POS-039: an online order from the server to the ticket', () => 
     await nav(page, 'Commandes');
     await expect(card(second)).toBeVisible();
     await expect(card(main)).toHaveCount(0);
+
+    // A second pickup: the apples were weighed on the label scale; the label is the weighing and
+    // keeps the frozen price (D12).
+    await page.evaluate(async (id) => {
+      await (window as HookWindow).__kiloTest!.kilo!.assignItemCode(id, '12345');
+    }, ids['pom']!);
+    await card(third).getByRole('button', { name: 'Encaisser' }).click();
+    await expect(pickup).toContainText('Pommes Gala : 500 g commandés');
+    await setLayout(page, 'weight');
+    await page.keyboard.type(labelCode('12345', 512));
+    await page.keyboard.press('Enter');
+    await expect(pickup).toContainText('Sur le ticket');
+    await expect(ticket).toContainText('Prix commande');
+    // 512 g x 3,00 = 1,54 (not 2,05 at the current 4,00) + 8,00 of honey.
+    await expect(ticket.getByRole('button', { name: /Encaisser/ })).toContainText('9,54');
+    await page.screenshot({ path: `${SHOTS}/retrait-etiquette-1280.png` });
+    await ticket.getByRole('button', { name: /Encaisser/ }).click();
+    await page.getByRole('button', { name: 'Carte', exact: true }).click();
+    await page.getByRole('button', { name: /Paiement accepté/ }).click();
+    await expect(pickup).toBeHidden();
+    await expect
+      .poll(
+        async () =>
+          (await storeLog(server, STORE)).filter((e) => e.type === 'order.collected').length,
+        { timeout: SYNC_MS, intervals: [2000] },
+      )
+      .toBe(2);
     await context.close();
   });
 

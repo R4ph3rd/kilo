@@ -5,8 +5,16 @@ import { App } from '../../App';
 import { t } from '../../i18n';
 import { orderLine, placeOrder } from '../../test/orders';
 import { CASHIER, makeRig, renderPos, weigh, type Rig } from '../../test/pos';
-import { CLOCK, MANAGER } from '../../test/helpers';
+import { burst, CLOCK, MANAGER } from '../../test/helpers';
+import {
+  encodeEmbeddedEan13,
+  POS_WEIGHED_LAYOUT_KEY,
+  WEIGHT_LAYOUT,
+  type WeighedLayout,
+} from '@kilo/core';
 import { pickupDraft } from './model';
+import { buildTicketDocument, patternOf } from '../pos/model';
+import { storeProfile } from '../pos/receipt';
 
 const URL_OK = 'https://sync.example.test';
 const GRANT = { url: URL_OK, storeId: 's', deviceId: 'd', token: 'secret-token' };
@@ -267,6 +275,74 @@ describe('Commandes: pickup at the till', () => {
     await userEvent.click((await card('K-1000')).getByRole('button', { name: 'Encaisser' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ne pas servir Tomates grappe' }));
     expect(await screen.findByText(t('orders.pickup.skipped'))).toBeInTheDocument();
+  });
+});
+
+describe('Commandes: a label scanned at pickup (D12, D13)', () => {
+  const barcode = (value: number, layout?: WeighedLayout): string => {
+    const r = encodeEmbeddedEan13({ itemCode: '12345', value, ...(layout ? { layout } : {}) });
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  };
+  /** Tomatoes frozen at 4,00 EUR/kg, raised to 5,00 at the till before pickup. */
+  async function pickupWithLabel(code: string) {
+    await placeOrder(rig, {
+      id: 'o1',
+      number: 'K-1000',
+      start: LATER,
+      lines: [orderLine(rig.seed.tomates, 'weight', 500, 4_000_000, 'Tomates grappe')],
+    });
+    await rig.kilo.acceptOrder('o1');
+    await rig.kilo.markOrderReady('o1');
+    await rig.kilo.setManualPrice(rig.seed.tomates, 5_000_000);
+    await rig.kilo.assignItemCode(rig.seed.tomates, '12345');
+    renderPos(rig, 'orders');
+    await userEvent.click((await card('K-1000')).getByRole('button', { name: 'Encaisser' }));
+    await screen.findByTestId('pickup-panel');
+    await screen.findByRole('button', { name: 'Peser Tomates grappe' });
+    burst(code);
+  }
+  const panel = () => within(screen.getByTestId('ticket-panel'));
+  const pay = async () => {
+    await userEvent.click(panel().getByRole('button', { name: /Encaisser/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte' }));
+    await userEvent.click(screen.getByRole('button', { name: /Paiement accepté/ }));
+    await waitFor(async () =>
+      expect((await rig.kilo.queries.order('o1'))!.status).toBe('collected'),
+    );
+    return (await rig.store.all()).flatMap((e) =>
+      e.type === 'sale.completed' ? [e.payload.sale] : [],
+    )[0]!;
+  };
+
+  it('a weight label is the weighing and is charged at the order price', async () => {
+    await rig.kilo.setSetting(POS_WEIGHED_LAYOUT_KEY, patternOf('weight'));
+    await pickupWithLabel(barcode(512, WEIGHT_LAYOUT));
+    await waitFor(() => expect(panel().getByText('Prix commande')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Peser Tomates grappe' })).toBeDisabled();
+    expect(panel().getByRole('button', { name: /Encaisser/ })).toHaveTextContent('2,05');
+    const sale = await pay();
+    expect(sale.lines[0]).toMatchObject({ kind: 'label_weight', totalMicros: 2_050_000 });
+    expect(sale.lines[0]!.orderPrice).toMatchObject({ orderId: 'o1' });
+  });
+
+  it('a price label gives the weight « d’après l’étiquette », also on the receipt', async () => {
+    await pickupWithLabel(barcode(2_560_000));
+    await waitFor(() => expect(panel().getByText(/Poids d’après l’étiquette/)).toBeInTheDocument());
+    expect(panel().getByRole('button', { name: /Encaisser/ })).toHaveTextContent('2,05');
+    const sale = await pay();
+    expect(sale.totalMicros).toBe(2_050_000);
+    expect(sale.lines[0]!.labelAmountMicros).toBe(2_560_000);
+    const doc = buildTicketDocument(
+      sale,
+      new Map([[rig.seed.tomates, 'Tomates grappe']]),
+      storeProfile({}),
+      (x) => x,
+    );
+    expect(doc.lines[0]).toMatchObject({
+      label: 'Tomates grappe (d’après l’étiquette)',
+      grams: 512,
+    });
   });
 });
 

@@ -7,6 +7,7 @@ import {
   decodeScan,
   decodeWeighedLayout,
   labelPriceGrams,
+  orderLabelCharge,
   discountAmount,
   computeTicket,
   priceLine,
@@ -25,6 +26,7 @@ import {
 } from '@kilo/core';
 import { type CatalogueItem, type GridResult, type Kilo } from '@kilo/db';
 import { type ReceiptDocument, type StoreProfile } from './receipt';
+import { t } from '../../i18n';
 
 export interface PosContainer {
   id: string;
@@ -176,6 +178,10 @@ export interface PreviewLine {
   stockCheck: boolean;
   /** The scanned label showed another price than the current one, which is charged. */
   labelOutdated: boolean;
+  /** The frozen price of an online order is the one charged. */
+  orderPriced: boolean;
+  /** Weight derived from a price label (D12, D13): not a weighing. */
+  weightFromLabel: boolean;
 }
 
 /** What the print records say about a printed weighed label (looked up by its EAN-13). */
@@ -210,6 +216,10 @@ export function previewDraft(
     let origin: string | null = null;
     let stockCheck = false;
     let shown: number | null = null;
+    let orderPriced = false;
+    let weightFromLabel = false;
+    // Current price per kg of an order line, to tell an outdated label from an order price.
+    let currentKg: number | null = null;
     let r: ReturnType<typeof priceLine> | null = null;
     if (l.kind === 'free') {
       name = l.categoryId;
@@ -225,7 +235,9 @@ export function previewDraft(
       if (item) {
         name = item.product.name;
         origin = item.product.defaultOrigin;
-        const ordered = (l.kind === 'unit' || l.kind === 'weight') && l.orderPrice;
+        const ordered = l.orderPrice;
+        const current = item.price?.unitPriceMicros;
+        if (ordered) orderPriced = current === undefined || current > ordered.unitPriceTtcMicros;
         const unit = ordered
           ? orderUnitPrice(ordered.unitPriceTtcMicros, item.price?.unitPriceMicros)
           : (l.kind === 'unit' || l.kind === 'weight' || l.kind === 'label_weight') && l.snapshotId
@@ -236,7 +248,34 @@ export function previewDraft(
           (l.kind === 'label_price' || l.kind === 'label_weight') && l.ean13
             ? printed[l.ean13]
             : undefined;
-        if (l.kind === 'label_price' && rec && item.product.saleUnit === 'kg' && item.price) {
+        const charge =
+          l.kind === 'label_price' && ordered && item.product.saleUnit === 'kg'
+            ? orderLabelCharge(
+                rec && item.price ? { grams: rec.netGrams } : { amountMicros: l.amountMicros },
+                ordered.unitPriceTtcMicros,
+                current ?? null,
+              )
+            : null;
+        // A price label is charged at the order price only through a weight.
+        if (l.kind === 'label_price') orderPriced = charge !== null;
+        if (l.kind === 'label_price' && ordered && charge) {
+          if (!charge.derived) shown = l.amountMicros;
+          weightFromLabel = charge.derived;
+          currentKg = current ?? null;
+          r = priceLine({
+            kind: 'label_weight',
+            productId: l.productId,
+            grams: charge.grams,
+            pricePerKgMicros: ordered.unitPriceTtcMicros,
+            vatBps: vat,
+            ...disc,
+          });
+        } else if (
+          l.kind === 'label_price' &&
+          rec &&
+          item.product.saleUnit === 'kg' &&
+          item.price
+        ) {
           // Found in the print records: charged at the current price for the printed net weight.
           shown = l.amountMicros;
           r = priceLine({
@@ -280,7 +319,8 @@ export function previewDraft(
               vatBps: vat,
               ...disc,
             });
-          } else
+          } else {
+            if (orderPriced) currentKg = current ?? null;
             r = priceLine({
               kind: 'label_weight',
               productId: l.productId,
@@ -289,6 +329,7 @@ export function previewDraft(
               vatBps: vat,
               ...disc,
             });
+          }
         }
       }
     }
@@ -296,7 +337,19 @@ export function previewDraft(
     if (!pl) failed = true;
     if (shown === null && l.kind === 'label_weight' && l.ean13 && printed[l.ean13])
       shown = printed[l.ean13]!.priceToPayMicros;
-    const labelOutdated = shown !== null && pl !== null && shown !== Number(pl.grossTotalMicros);
+    // An order price is not a label price change: compare with the current price.
+    let expected = pl ? Number(pl.grossTotalMicros) : 0;
+    if (pl && currentKg !== null && pl.netGrams !== null) {
+      const atCurrent = priceLine({
+        kind: 'label_weight',
+        productId: '',
+        grams: pl.netGrams,
+        pricePerKgMicros: currentKg,
+        vatBps: pl.vatBps,
+      });
+      if (atCurrent.ok) expected = atCurrent.value.grossTotalMicros;
+    }
+    const labelOutdated = shown !== null && pl !== null && shown !== expected;
     lines.push({
       index: i,
       name,
@@ -305,6 +358,8 @@ export function previewDraft(
       origin,
       stockCheck,
       labelOutdated,
+      orderPriced,
+      weightFromLabel,
     });
     priced.push(pl as PricedLine);
   });
@@ -407,8 +462,11 @@ export function buildTicketDocument(
       // A price-embedded label on a kg product has no measured weight (the grams are a stock
       // estimate): print the label amount only, never a weight.
       const labelOnly = l.kind === 'label_price' && (l.quantityDerived || l.stockFlag);
+      const name = names.get(l.productId) ?? l.productId.replace(/^category:/, '');
+      // D13: a weight derived from a price label is never presented as a till weighing.
+      const fromLabel = l.kind === 'label_weight' && l.labelAmountMicros !== undefined;
       return {
-        label: names.get(l.productId) ?? l.productId.replace(/^category:/, ''),
+        label: fromLabel ? t('receipt.weightFromLabel', { name }) : name,
         ...(labelOnly
           ? { milliUnits: milliUnits(1000) }
           : l.unit === 'kg'
