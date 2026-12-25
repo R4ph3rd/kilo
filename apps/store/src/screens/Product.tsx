@@ -79,6 +79,9 @@ export function Product({ id }: { id: string }) {
         media={
           <ProductImage
             src={imageSrc(product.imageId)}
+            generated={product.imageGenerated}
+            caption={t('image.aiCaption')}
+            badgeLabel={t('image.aiBadge')}
             alt={product.name}
             category={categoryOf(product.categoryId)}
             ratio="square"

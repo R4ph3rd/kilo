@@ -15,6 +15,7 @@ import { StoreProductCard } from '../components/StoreProductCard';
 import { useStore } from '../components/context';
 import { basketItemLabels, percentBadge, productNames, validity } from '../components/offers';
 import { t } from '../i18n';
+import { aiImageLabels } from '../i18n/labels';
 import { href, navigate } from '../lib/route';
 
 export function Offer({ id }: { id: string }) {
@@ -48,6 +49,8 @@ export function Offer({ id }: { id: string }) {
     description: offer.description || undefined,
     validity: validity(offer),
     imageSrc: imageSrc(offer.imageId),
+    imageGenerated: offer.imageGenerated,
+    ...aiImageLabels,
   };
   const products = storefront.products.filter(
     (p) => offer.kind === 'percent' && offer.productIds.includes(p.id),

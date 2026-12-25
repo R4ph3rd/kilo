@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const SHOTS = 'test-results/k-plt-122';
+const AI_CAPTION = 'Image générée par IA, non contractuelle';
 const DEMO = '/?demo=1';
 
 test.use({ reducedMotion: 'reduce' });
@@ -170,4 +171,29 @@ test('landing screenshots at 1280 and product page at both sizes', async ({ page
     await expect(page.locator('main img').first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/product-${w}.png`, fullPage: true });
   }
+});
+
+test('AI-generated pictures are labelled, personal photos are not', async ({ page }) => {
+  await page.goto(DEMO);
+  for (const id of ['product-card-p-lentilles', 'offer-card-o-panier-legumes']) {
+    await expect(page.getByTestId(id).getByText(AI_CAPTION)).toBeVisible();
+  }
+  await expect(page.getByTestId('product-card-p-miel').getByText(AI_CAPTION)).toHaveCount(0);
+  await noHorizontalOverflow(page);
+
+  await page.goto(`${DEMO}#/produit/p-lentilles`);
+  await expect(page.getByText(AI_CAPTION)).toBeVisible();
+  await expect(page.getByText('Image IA')).toBeVisible();
+  await noHorizontalOverflow(page);
+
+  await page.goto(`${DEMO}#/offre/o-panier-legumes`);
+  await expect(
+    page.getByTestId('offer-detail-o-panier-legumes').getByText(AI_CAPTION),
+  ).toBeVisible();
+  await noHorizontalOverflow(page);
+
+  await page.goto(`${DEMO}#/produit/p-pommes`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pommes Gala');
+  await expect(page.locator('main img').first()).toBeVisible();
+  await expect(page.getByText(AI_CAPTION)).toHaveCount(0);
 });

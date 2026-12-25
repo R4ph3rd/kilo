@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { StorefrontProduct } from '@kilo/core';
 import { ProductCard } from '@kilo/design-system';
 import { t } from '../i18n';
-import { productCardLabels } from '../i18n/labels';
+import { aiImageLabels, productCardLabels } from '../i18n/labels';
 import { DEFAULT_WEIGHT_G, currentPrice, weightOptions, weightPrice } from '../lib/money';
 import { href } from '../lib/route';
 import { useStore } from './context';
@@ -29,6 +29,8 @@ export function StoreProductCard({ product }: { product: StorefrontProduct }) {
       name={product.name}
       description={product.description || undefined}
       imageSrc={imageSrc(product.imageId)}
+      imageGenerated={product.imageGenerated}
+      {...aiImageLabels}
       category={categoryOf(product.categoryId)}
       price={product.priceTtcMicros}
       promoPrice={product.promo?.priceTtcMicros}

@@ -143,7 +143,8 @@ export const DEMO_STOREFRONT: Storefront = {
       'kg',
       6_300_000,
       'En vrac, à la pesée.',
-      { featured: true, sortRank: 4 },
+      // Shows the AI label in demo mode.
+      { featured: true, sortRank: 4, imageGenerated: true },
     ),
     product(
       'p-amandes',
@@ -251,6 +252,7 @@ export const DEMO_STOREFRONT: Storefront = {
     {
       id: 'o-panier-legumes',
       imageId: 'demo:tomates',
+      imageGenerated: true,
       kind: 'basket',
       title: 'Panier de légumes de saison',
       description: 'Une sélection de légumes frais pour toute la semaine.',
