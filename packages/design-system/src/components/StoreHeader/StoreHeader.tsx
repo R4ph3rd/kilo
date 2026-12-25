@@ -104,7 +104,7 @@ export function StoreHeader({
           <Button
             variant="primary"
             icon="cart"
-            className="kl-sh__cart"
+            className={cx('kl-sh__cart', cartCount <= 0 && 'kl-sh__cart--empty')}
             onClick={onCartClick}
             aria-label={l.cartWithCount(cartCount)}
           >

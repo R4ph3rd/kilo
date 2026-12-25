@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { cx, type CommonProps } from '../../internal/cx';
+import type { CommonProps } from '../../internal/cx';
+import { Badge as UiBadge } from '../../ui/badge';
 import { Icon, type IconName } from '../Icon/Icon';
 
 export type Tone = 'neutral' | 'leaf' | 'blush' | 'lilac' | 'citrus' | 'amber' | 'info' | 'danger';
@@ -19,9 +20,9 @@ export function Badge({
   'data-testid': testId,
 }: BadgeProps) {
   return (
-    <span className={cx('kl-badge', 'kl-tone-' + tone, className)} id={id} data-testid={testId}>
+    <UiBadge tone={tone} className={className} id={id} data-testid={testId}>
       {icon && <Icon name={icon} size={14} />}
       {children}
-    </span>
+    </UiBadge>
   );
 }

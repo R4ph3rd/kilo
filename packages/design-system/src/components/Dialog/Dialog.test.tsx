@@ -368,4 +368,76 @@ describe('Dialog origin', () => {
     );
     expect(screen.getByRole('dialog')).toHaveClass('kl-dialog--lg');
   });
+  it('returns focus to the opener after switching to blocking and back', async () => {
+    function Host() {
+      const [state, setState] = useState<'closed' | 'ask' | 'busy'>('closed');
+      return (
+        <>
+          <button onClick={() => setState('ask')}>Ouvrir</button>
+          {state !== 'closed' && (
+            <Dialog
+              title="T"
+              blocking={state === 'busy'}
+              confirmLabel="Lancer"
+              onConfirm={() => setState('busy')}
+              onCancel={() => setState('closed')}
+            >
+              <button onClick={() => setState('closed')}>Fin</button>
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const opener = screen.getByRole('button', { name: 'Ouvrir' });
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole('button', { name: 'Lancer' }));
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Fin' }));
+    expect(opener).toHaveFocus();
+  });
+  it('a second dialog takes the focus and gives it back to the first one', async () => {
+    function Host() {
+      const [second, setSecond] = useState(false);
+      return (
+        <>
+          <Dialog title="Premier" confirmLabel="Suite" onConfirm={() => setSecond(true)}>
+            x
+          </Dialog>
+          {second && (
+            <Dialog title="Second" confirmLabel="Ok" onCancel={() => setSecond(false)}>
+              y
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const next = screen.getByRole('button', { name: 'Suite' });
+    await userEvent.click(next);
+    const second = screen.getByRole('dialog', { name: 'Second' });
+    expect(second).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Second' })).toBeNull();
+    expect(next).toHaveFocus();
+  });
+  it('focuses the first body control even when another child has autoFocus', () => {
+    render(
+      <Dialog title="T" confirmLabel="Ok">
+        <input aria-label="A" />
+        <input aria-label="B" autoFocus />
+      </Dialog>,
+    );
+    expect(screen.getByLabelText('A')).toHaveFocus();
+  });
+  it('Escape kept by an inner control does not close the dialog', async () => {
+    const onCancel = vi.fn();
+    render(
+      <Dialog title="T" confirmLabel="Ok" onCancel={onCancel}>
+        <input aria-label="A" onKeyDown={(e) => e.stopPropagation()} />
+      </Dialog>,
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).not.toHaveBeenCalled();
+  });
 });

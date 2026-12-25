@@ -278,17 +278,14 @@
   align-self: center;
 }
 
-/* ---------- ProductCard ---------- */
+/* ---------- ProductCard (on the ui Card) ---------- */
+/* One inset (--kl-card-pad) for every part; the space above a part is its margin, so a part that is
+   absent leaves none. The footer sticks to the bottom. */
 .kl-pcard {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  gap: 0;
   height: 100%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  padding-top: 0;
   overflow: hidden;
   transition: box-shadow 0.15s;
 }
@@ -303,16 +300,10 @@
   top: var(--space-2);
   left: var(--space-2);
 }
-.kl-pcard__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex: 1;
-  padding: var(--space-4) var(--space-4) var(--space-3);
+.kl-pcard__head {
+  margin-top: var(--kl-card-pad);
 }
 .kl-pcard__name {
-  font: var(--text-body-lg);
-  font-weight: 700;
   color: var(--ink);
 }
 .kl-pcard__link {
@@ -332,13 +323,14 @@
   outline-offset: 2px;
 }
 .kl-pcard__desc {
-  font: var(--text-caption);
-  color: var(--ink-muted);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+}
+.kl-pcard__body {
+  margin-top: var(--space-2);
 }
 .kl-pcard__weight {
   display: flex;
@@ -346,7 +338,7 @@
   gap: var(--space-2);
   position: relative;
   z-index: 1;
-  padding: 0 var(--space-4) var(--space-3);
+  margin-top: var(--space-3);
 }
 .kl-pcard__weight .kl-seg {
   display: grid;
@@ -367,17 +359,55 @@
 .kl-pcard__action {
   position: relative;
   z-index: 1;
-  display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-end;
   gap: var(--space-1);
-  padding: 0 var(--space-4) var(--space-4);
+  margin-top: auto;
+  padding-top: var(--space-3);
 }
 .kl-pcard__action .kl-qty {
   align-self: flex-start;
 }
+/* The confirmation fits in the card's bottom padding, which the card would otherwise clip. */
+.kl-pcard__action .kl-feedback--overlay {
+  left: var(--kl-card-pad);
+  min-height: 0;
+  margin-top: 0;
+  line-height: var(--kl-card-pad);
+}
 .kl-pcard--out .kl-pcard__name {
   color: var(--ink-muted);
+}
+/* In a Grid, the cards of a row share their row tracks (media, header, price, weight, action), so
+   prices and buttons line up whatever the length of a name or a description. */
+@media (min-width: 480px) {
+  @supports (grid-template-rows: subgrid) {
+    .kl-grid > .kl-pcard {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      grid-row: span 5;
+      row-gap: 0;
+    }
+    .kl-grid > .kl-pcard > .kl-pcard__media {
+      grid-row: 1;
+    }
+    .kl-grid > .kl-pcard > .kl-pcard__head {
+      grid-row: 2;
+    }
+    .kl-grid > .kl-pcard > .kl-pcard__body {
+      grid-row: 3;
+    }
+    .kl-grid > .kl-pcard > .kl-pcard__weight {
+      grid-row: 4;
+      align-self: start;
+    }
+    .kl-grid > .kl-pcard > .kl-pcard__action {
+      grid-row: 5;
+      margin-top: 0;
+    }
+  }
 }
 
 /* ---------- OfferCard ---------- */
@@ -713,6 +743,17 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+/* Empty cart below md: the label is hidden and there is no badge, so the empty wrapper must not take
+   a flex gap, or the icon sits off centre. The button is then a round 48px target. */
+@media (max-width: 767px) {
+  .kl-sh__cart--empty {
+    width: var(--size-touch);
+    padding: 0;
+  }
+  .kl-sh__cart--empty > span {
+    display: none;
+  }
 }
 .kl-sh__acc-full {
   display: none;
@@ -1071,35 +1112,41 @@
 /* ---------- ProductCard compact layout on narrow phones (below sm) ---------- */
 @media (max-width: 479px) {
   .kl-pcard {
+    --kl-card-pad: var(--space-3);
     display: grid;
     grid-template-columns: calc(var(--size-thumb) * 2) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
     grid-template-areas:
+      'media head'
       'media body'
       'weight weight'
       'action action';
     align-content: start;
+    padding-bottom: var(--space-4);
   }
   .kl-pcard__media {
     grid-area: media;
     align-self: start;
-    padding: var(--space-2) 0 0 var(--space-2);
+    padding: var(--kl-card-pad) 0 0 var(--kl-card-pad);
   }
   .kl-pcard__media .kl-pimg {
     aspect-ratio: 4 / 3;
     border-radius: var(--radius-sm);
   }
-  .kl-pcard__body {
-    grid-area: body;
-    padding: var(--space-3);
+  .kl-pcard__head {
+    grid-area: head;
     gap: var(--space-1);
   }
   .kl-pcard__desc {
     -webkit-line-clamp: 1;
     line-clamp: 1;
   }
+  .kl-pcard__body {
+    grid-area: body;
+    margin-top: var(--space-1);
+  }
   .kl-pcard__weight {
     grid-area: weight;
-    padding: 0 var(--space-3) var(--space-2);
     gap: var(--space-1);
   }
   .kl-pcard__weight .kl-seg {
@@ -1107,12 +1154,14 @@
   }
   .kl-pcard__action {
     grid-area: action;
-    padding: 0 var(--space-3) var(--space-3);
+  }
+  .kl-pcard__action .kl-feedback--overlay {
+    line-height: var(--space-4);
   }
   .kl-pcard__stock {
     top: auto;
     bottom: var(--space-1);
-    left: var(--space-3);
+    left: calc(var(--kl-card-pad) + var(--space-1));
   }
   .kl-pcard__stock .kl-badge {
     font-size: var(--text-size-overline);
