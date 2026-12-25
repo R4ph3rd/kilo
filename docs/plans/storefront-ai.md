@@ -131,7 +131,7 @@ The AI images track (waves 1–3) is usable on its own on the store LAN. The cus
    - Default: bundle a short allowlist of open-licence (OFL) font files in the design system, with no external font service and no npm dependency.
 9. **New dependencies.**
    - `fetch` for the provider, a hand-written validator instead of ajv.
-   - Amended on 2026-12-25 by the human request « réutilise des composants shadcn ui autant que possible »: `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `class-variance-authority` and `clsx` in `packages/design-system` (K-PLT-147). No Tailwind, no `tailwind-merge`. Any other dependency comes back to you.
+   - Amended on 2026-12-25 by the human request « réutilise des composants shadcn ui autant que possible »: `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `class-variance-authority` (Apache-2.0) and `clsx` in `packages/design-system` (K-PLT-147, DONE: Radix and clsx MIT, 14 transitive Radix packages, all MIT). No Tailwind, no `tailwind-merge`. Any other dependency comes back to you.
 
 ## Definition of done
 
