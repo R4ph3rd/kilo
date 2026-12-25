@@ -92,7 +92,10 @@ test('offer basket adds one line, drawer updates and removes, Commander shows th
   const drawer = page.getByRole('dialog');
   await expect(drawer.getByTestId('cart-line-o:o-panier-legumes')).toBeVisible();
   await drawer.getByRole('button', { name: 'Augmenter' }).first().click();
-  await expect(page.getByRole('button', { name: /^Panier, 2 articles/ })).toBeVisible();
+  // The modal drawer hides the rest of the page from role queries.
+  await expect(
+    page.getByRole('button', { name: /^Panier, 2 articles/, includeHidden: true }),
+  ).toBeVisible();
   await noHorizontalOverflow(page);
   await shot(page, 'cart', testInfo);
   await drawer.getByRole('button', { name: 'Commander' }).click();
@@ -127,7 +130,7 @@ test('footer lists the hours from Lundi', async ({ page }) => {
   expect(days[0]).toBe('Lun');
 });
 
-test('landing: hero with CTA above the fold, ticker, sections', async ({ page }) => {
+test('landing: hero with CTA above the fold, sections', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(DEMO);
   const cta = page.getByRole('button', { name: 'Découvrir la boutique' });
@@ -135,7 +138,7 @@ test('landing: hero with CTA above the fold, ticker, sections', async ({ page })
   const box = await cta.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeLessThanOrEqual(812);
-  await expect(page.getByText('Vrac, Local, De saison')).toBeAttached();
+  await expect(page.getByText('Vrac, Local, De saison')).toHaveCount(0);
   await expect(page.getByText('Nouveau : préparez votre panier en ligne')).toBeVisible();
   await expect(page.getByText(/commandez en ligne/i)).toHaveCount(0);
   await expect(page.getByText('Nos rayons')).toBeVisible();

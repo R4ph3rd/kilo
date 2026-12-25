@@ -33,6 +33,12 @@ describe('store app', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
+  it('shows the home without the « Vrac · Local · De saison » ticker band', async () => {
+    render(<App fetchImpl={mockFetch()} />);
+    expect(await screen.findByText('Offres et paniers en cours')).toBeInTheDocument();
+    expect(screen.queryByText('Vrac, Local, De saison')).not.toBeInTheDocument();
+  });
+
   it('shows a French error with retry, never a blank page', async () => {
     const f = mockFetch(false);
     render(<App fetchImpl={f} />);

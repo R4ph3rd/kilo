@@ -12,7 +12,6 @@ import {
   Stack,
   StoryBlock,
   Text,
-  TickerBand,
   type HeroSlide,
 } from '@kilo/design-system';
 import { StoreOfferCard } from '../components/OfferCards';
@@ -111,7 +110,6 @@ export function Home() {
         stampWord={t('home.hero.stamp')}
         media={plates.length >= 2 ? <PlateCluster plates={plates} /> : undefined}
       />
-      <TickerBand items={[t('home.ticker.1'), t('home.ticker.2'), t('home.ticker.3')]} />
       <Container gap={12}>
         <Stack gap={12} id="home-start">
           {slides.length > 0 && (
