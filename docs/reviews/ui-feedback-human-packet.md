@@ -147,5 +147,8 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 3. **U1, cheque refunds removed from Retours.** Confirm (checklist U-1).
 4. **U-2, mobile tokens can upload storefront images.** Quota, scope and moderation are still to be defined. Security placeholder in `docs/plans/post-mvp-checklist.md`.
 5. **U-3, the order QR code has no defined payload yet.** The mobile Réception reads GTIN and GS1-128 today.
-6. **Fiscal.** Nothing in the fiscal chain changed. The Z screen only changed in layout and in resetting the count: the `day.closed` payload is unchanged.
+6. **Fiscal.** The Z screen only changed in layout and in resetting the count: the `day.closed` payload is unchanged.
+   - **K-PLT-138 (storage only, to confirm).** The trial dataset is now written in a few grouped IndexedDB writes instead of one per command, and IndexedDB `addMany` (used by every grouped append, real sales included) queues its adds in one transaction. Signing, hashing and the chain are unchanged. A test proves the event log is identical, field by field, to the old path. Load time in the web build: about 6 s instead of 24 to 28 min.
+   - Side effect: closing the tab during a trial load loses the last unflushed events (fewer than about 2,000); what is stored stays a valid prefix of the chain.
+   - Not reviewed by the reviewer yet. Confirm, or ask for a review round on it.
 7. **Dependencies.** None added.

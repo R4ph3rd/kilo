@@ -98,3 +98,7 @@ U6 is refined: only an explicit removal marker removes an image. A settings save
 | K-POS-039 | frontend-builder | sonnet | R2-a | F12, F14 |
 | K-DSY-037 | design-system-agent | sonnet | R2-a | F13 |
 | K-PLT-135 | frontend-builder | sonnet | R2-b | F11 (UI) |
+
+## Follow-up from K-PLT-138 (not scheduled)
+
+- **Till slowdown after a trial load.** With no server, `SyncEngine.countPending` reads the whole unpushed log (about 15k events) after every append. Proposed fix in `packages/db/src/sync/engine.ts`: count as `head().seq - pushedSeq`. It needs a first change to the timing-dependent test `apps/desktop/src/features/auth/auth.test.tsx` « shows offline with the pending count » (wait for « Hors ligne · 2 en attente » before creating the second supplier, then expect 3). Two tasks: K-POS (frontend-builder, test), then K-PLT (backend-builder, engine).
