@@ -1,0 +1,80 @@
+{
+  "$schema": "../src/site/site.config.schema.json",
+  "version": 1,
+  "theme": {},
+  "sections": [
+    {
+      "id": "accueil",
+      "type": "hero",
+      "visible": true,
+      "headline": ["Frais", "Local", "En vrac"],
+      "kicker": [
+        "Nouveau : préparez votre panier en ligne",
+        "Retrait en magasin",
+        "Du vrac à la pesée"
+      ],
+      "ctaLabel": "Découvrir la boutique",
+      "note": "Sans compte. Retrait en magasin.",
+      "stamp": "Miam"
+    },
+    {
+      "id": "bannieres",
+      "type": "banners",
+      "visible": true,
+      "autoplaySeconds": 7
+    },
+    {
+      "id": "offres",
+      "type": "offers",
+      "visible": true,
+      "title": "Offres et paniers en cours"
+    },
+    {
+      "id": "coups-de-coeur",
+      "type": "featured",
+      "visible": true,
+      "title": "Nos coups de cœur"
+    },
+    {
+      "id": "rayons",
+      "type": "categories",
+      "visible": true,
+      "title": "Nos rayons"
+    },
+    {
+      "id": "presentation",
+      "type": "text",
+      "visible": true,
+      "headline": "Quelle que soit votre semaine, on a de quoi la remplir",
+      "text": "Du vrac à la pesée, des produits frais et du quotidien : choisissez ici, retirez en magasin."
+    },
+    {
+      "id": "horaires",
+      "type": "hours",
+      "visible": false,
+      "title": "Horaires d’ouverture",
+      "showAddress": true,
+      "showPickup": true
+    },
+    {
+      "id": "histoire",
+      "type": "story",
+      "visible": true,
+      "bulkTitle": "Le vrac, c’est moins d’emballages et plus de goût",
+      "bulkText": "Servez-vous la quantité exacte et repartez avec votre contenant. Le prix affiché est au kilo, le prix réel est celui de la pesée.",
+      "bulkStat": "produits en vrac, vendus à la pesée",
+      "pickupTitle": "Préparez ici, retirez en magasin",
+      "pickupText": "Composez votre panier sans créer de compte. Nous vous attendons à la caisse, avec vos contenants.",
+      "pickupStat": "produits à retrouver en rayon"
+    },
+    {
+      "id": "pied-de-page",
+      "type": "footer",
+      "visible": true,
+      "addressTitle": "Adresse",
+      "hoursTitle": "Horaires d’ouverture",
+      "pickupTitle": "Retrait en magasin",
+      "showPickup": true
+    }
+  ]
+}

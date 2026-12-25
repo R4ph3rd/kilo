@@ -1,0 +1,10 @@
+import{t as e}from"./cx-Bi0ZEjD9.js";import{t}from"./jsx-runtime-2GNJ6dy-.js";var n=t();function r({items:t,density:r=`default`,className:i,id:a,"data-testid":o}){return(0,n.jsx)(`dl`,{className:e(`kl-kv`,r===`compact`&&`kl-kv--compact`,i),id:a,"data-testid":o,children:t.map(({key:t,label:r,value:i,emphasis:a})=>(0,n.jsxs)(`div`,{className:e(a&&`is-total`),children:[(0,n.jsx)(`dt`,{children:r}),(0,n.jsx)(`dd`,{children:i})]},t))})}r.__docgenInfo={description:`Label and value pairs as a semantic description list. Presentational.`,methods:[],displayName:`KeyValueList`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},items:{required:!0,tsType:{name:`Array`,elements:[{name:`KeyValueItem`}],raw:`KeyValueItem[]`},description:``},density:{required:!1,tsType:{name:`union`,raw:`'default' | 'compact'`,elements:[{name:`literal`,value:`'default'`},{name:`literal`,value:`'compact'`}]},description:`Tighter row spacing for dense panels.`,defaultValue:{value:`'default'`,computed:!1}}}};var i={title:`Pricing and labels/KeyValueList`,component:r,tags:[`autodocs`]},a=[{key:`lot`,label:`Lot`,value:`L-2412-07`},{key:`origin`,label:`Origine`,value:`Italie`},{key:`dlc`,label:`DLC`,value:`12/01/2027`},{key:`qty`,label:`Quantité`,value:`12,500 kg`,emphasis:!0}],o={args:{items:a}},s={args:{items:a,density:`compact`}};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  args: {
+    items
+  }
+}`,...o.parameters?.docs?.source}}},s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
+  args: {
+    items,
+    density: 'compact'
+  }
+}`,...s.parameters?.docs?.source}}};var c=[`Default`,`Compact`];export{s as Compact,o as Default,c as __namedExportsOrder,i as default};

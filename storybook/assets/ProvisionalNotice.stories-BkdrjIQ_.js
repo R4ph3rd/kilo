@@ -1,0 +1,15 @@
+import{s as e}from"./iframe-CetmJtRb.js";import{t}from"./react-D7NsdKVP.js";import{t as n}from"./cx-Bi0ZEjD9.js";import{t as r}from"./Badge-Cp196b4x.js";import{t as i}from"./Icon-BxICEHc0.js";import{t as a}from"./jsx-runtime-2GNJ6dy-.js";var o=e(t(),1),s=a();function c({title:e,children:t,compact:a=!1,tag:c,className:l,id:u,"data-testid":d}){let f=(0,o.useId)();return(0,s.jsxs)(`div`,{className:n(`kl-banner`,`kl-tone-amber`,`kl-provisional`,a&&`kl-provisional--compact`,l),id:u,"data-testid":d,"data-compact":a?`true`:void 0,role:`note`,"aria-labelledby":f,children:[(0,s.jsx)(i,{name:`alert`,size:a?18:22}),a?(0,s.jsxs)(`div`,{className:`kl-provisional__line`,children:[(0,s.jsx)(`strong`,{id:f,children:e}),(0,s.jsx)(`span`,{children:t}),c&&(0,s.jsx)(r,{tone:`amber`,children:c})]}):(0,s.jsxs)(`div`,{children:[(0,s.jsx)(`strong`,{id:f,children:e}),(0,s.jsx)(`p`,{children:t}),c&&(0,s.jsx)(r,{tone:`amber`,children:c})]})]})}c.__docgenInfo={description:`Flags behaviour that rests on a placeholder (fiscal, security) decision. Same amber ground as a warning Banner.`,methods:[],displayName:`ProvisionalNotice`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},title:{required:!0,tsType:{name:`string`},description:`Heading, already translated by the app (« Décision provisoire »).`},children:{required:!0,tsType:{name:`ReactNode`},description:`One sentence describing the placeholder behaviour in force.`},compact:{required:!1,tsType:{name:`boolean`},description:`One line inline form for tight places (till warning, wizard step).`,defaultValue:{value:`false`,computed:!1}},tag:{required:!1,tsType:{name:`string`},description:`Optional status tag text, already translated (« en cours de validation »).`}}};var l={title:`Feedback/ProvisionalNotice`,component:c,tags:[`autodocs`],args:{title:`Décision provisoire`,children:`Les tickets sont émis sans certification fiscale en attendant la décision.`}},u={},d={args:{tag:`en cours de validation`}},f={args:{compact:!0,children:`Code de remise provisoire.`,tag:`en cours de validation`}},p={args:{compact:!0}};u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`{}`,...u.parameters?.docs?.source}}},d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`{
+  args: {
+    tag: 'en cours de validation'
+  }
+}`,...d.parameters?.docs?.source}}},f.parameters={...f.parameters,docs:{...f.parameters?.docs,source:{originalSource:`{
+  args: {
+    compact: true,
+    children: 'Code de remise provisoire.',
+    tag: 'en cours de validation'
+  }
+}`,...f.parameters?.docs?.source}}},p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{
+  args: {
+    compact: true
+  }
+}`,...p.parameters?.docs?.source}}};var m=[`Default`,`WithTag`,`Compact`,`CompactNoTag`];export{f as Compact,p as CompactNoTag,u as Default,d as WithTag,m as __namedExportsOrder,l as default};

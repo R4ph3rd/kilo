@@ -1,0 +1,21 @@
+import{t as e}from"./cx-Bi0ZEjD9.js";import{n as t,t as n}from"./label-CQH5OjMO.js";import{o as r}from"./eur-CMeyYFEg.js";import{t as i}from"./jsx-runtime-2GNJ6dy-.js";var a=i();function o({name:i,weight:o,price:s,pricePerKg:c,dlc:l,lot:u,ingredients:d,allergens:f,fields:p,labels:m,widthMm:h,heightMm:g,fontScale:_,logoSrc:v,logoAlt:y,className:b,id:x,"data-testid":S}){let C={weight:!0,pricePerKg:!0,dlc:!0,lot:!0,ingredients:!0,allergens:!0,...p},w=[C.dlc&&`${m?.dlc??`DLC / DDM`} ${l}`,C.lot&&`${m?.lot??`Lot`} ${u}`].filter(Boolean);return(0,a.jsxs)(`div`,{className:e(`kl-label kl-label--repack`,b),id:x,"data-testid":S,style:t({widthMm:h,heightMm:g,fontScale:_},74),children:[(0,a.jsx)(n,{src:v,alt:y}),(0,a.jsx)(`b`,{className:`kl-label__name`,children:i}),(0,a.jsxs)(`dl`,{children:[C.weight&&(0,a.jsxs)(`div`,{children:[(0,a.jsx)(`dt`,{children:m?.weight??`Poids net`}),(0,a.jsxs)(`dd`,{children:[o,` kg`]})]}),C.pricePerKg&&(0,a.jsxs)(`div`,{children:[(0,a.jsx)(`dt`,{children:m?.pricePerKg??`Prix au kilo`}),(0,a.jsx)(`dd`,{children:r(c)})]}),(0,a.jsxs)(`div`,{className:`is-total`,children:[(0,a.jsx)(`dt`,{children:m?.price??`Prix`}),(0,a.jsx)(`dd`,{children:r(s)})]})]}),C.ingredients&&(0,a.jsxs)(`span`,{children:[m?.ingredients??`Ingrédients :`,` `,d]}),C.allergens&&(0,a.jsxs)(`span`,{children:[m?.allergens??`Allergènes :`,` `,(0,a.jsx)(`strong`,{children:f})]}),w.length>0&&(0,a.jsx)(`span`,{children:w.join(` · `)})]})}o.__docgenInfo={description:``,methods:[],displayName:`RepackLabel`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},widthMm:{required:!1,tsType:{name:`number`},description:`Paper width in millimetres. Default depends on the label type.`},heightMm:{required:!1,tsType:{name:`number`},description:`Paper height in millimetres. Default: grows with content.`},fontScale:{required:!1,tsType:{name:`number`},description:`Multiplier applied to every font size of the label. Default 1.`},logoSrc:{required:!1,tsType:{name:`string`},description:`Store logo printed above the name. Absent: nothing printed.`},logoAlt:{required:!1,tsType:{name:`string`},description:`Accessible text of the logo. Default empty (decorative).`},name:{required:!0,tsType:{name:`string`},description:``},weight:{required:!0,tsType:{name:`string`},description:``},price:{required:!0,tsType:{name:`number`},description:`Integer micro-euros.`},pricePerKg:{required:!0,tsType:{name:`number`},description:`Integer micro-euros.`},dlc:{required:!0,tsType:{name:`string`},description:``},lot:{required:!0,tsType:{name:`string`},description:``},ingredients:{required:!0,tsType:{name:`string`},description:``},allergens:{required:!0,tsType:{name:`string`},description:``},fields:{required:!1,tsType:{name:`RepackLabelFields`},description:`Visible fields. Everything shows by default. Name and price always print.`},labels:{required:!1,tsType:{name:`RepackLabelTexts`},description:`Visible text overrides (French defaults).`}}};var s={title:`Pricing and labels/RepackLabel`,component:o,tags:[`autodocs`]},c={args:{name:`Muesli maison`,weight:`0,500`,price:49e5,pricePerKg:98e5,dlc:`15/03/2027`,lot:`INT-1215`,ingredients:`flocons d’avoine, raisins secs, noisettes`,allergens:`gluten, fruits à coque`}},l={args:{...c.args,widthMm:90,fontScale:1.1,fields:{ingredients:!1}}};c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`{
+  args: {
+    name: 'Muesli maison',
+    weight: '0,500',
+    price: 4_900_000,
+    pricePerKg: 9_800_000,
+    dlc: '15/03/2027',
+    lot: 'INT-1215',
+    ingredients: 'flocons d’avoine, raisins secs, noisettes',
+    allergens: 'gluten, fruits à coque'
+  }
+}`,...c.parameters?.docs?.source}}},l.parameters={...l.parameters,docs:{...l.parameters?.docs,source:{originalSource:`{
+  args: {
+    ...Default.args,
+    widthMm: 90,
+    fontScale: 1.1,
+    fields: {
+      ingredients: false
+    }
+  }
+}`,...l.parameters?.docs?.source}}};var u=[`Default`,`WideWithFewFields`];export{c as Default,l as WideWithFewFields,u as __namedExportsOrder,s as default};

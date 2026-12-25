@@ -1,0 +1,6 @@
+import{t as e}from"./cx-Bi0ZEjD9.js";import{t}from"./Icon-BxICEHc0.js";import{t as n}from"./jsx-runtime-2GNJ6dy-.js";var r=n();function i({steps:n,current:i=0,className:a,id:o,"data-testid":s}){return(0,r.jsx)(`ol`,{className:e(`kl-steps`,a),id:o,"data-testid":s,children:n.map((e,n)=>(0,r.jsxs)(`li`,{className:n<i?`is-done`:n===i?`is-current`:``,"aria-current":n===i?`step`:void 0,children:[(0,r.jsx)(`span`,{children:n<i?(0,r.jsx)(t,{name:`check`,size:16}):n+1}),e]},e))})}i.__docgenInfo={description:``,methods:[],displayName:`StepIndicator`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},steps:{required:!0,tsType:{name:`Array`,elements:[{name:`string`}],raw:`string[]`},description:``},current:{required:!1,tsType:{name:`number`},description:``,defaultValue:{value:`0`,computed:!1}}}};var a={title:`Navigation/StepIndicator`,component:i,tags:[`autodocs`]},o={args:{current:1,steps:[`Fournisseur`,`Scan des colis`,`Validation`]}};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  args: {
+    current: 1,
+    steps: ['Fournisseur', 'Scan des colis', 'Validation']
+  }
+}`,...o.parameters?.docs?.source}}};var s=[`Receiving`];export{o as Receiving,s as __namedExportsOrder,a as default};

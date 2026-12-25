@@ -1,0 +1,28 @@
+import{s as e}from"./iframe-CetmJtRb.js";import{t}from"./react-D7NsdKVP.js";import{t as n}from"./cx-Bi0ZEjD9.js";import{t as r}from"./Banner-Dm3IlKVE.js";import{t as i}from"./Button-NgOCMO6N.js";import{a,c as o,i as s,l as c,o as l,r as u}from"./eur-CMeyYFEg.js";import{t as d}from"./Numpad-azpz5V9b.js";import{t as f}from"./SegmentedControl-CKtyI1VT.js";import{t as p}from"./jsx-runtime-2GNJ6dy-.js";var m=e(t(),1),h=p(),g=[`cash`,`card`,`cheque`],_={cash:{label:`Espèces`,icon:`cash`},card:{label:`Carte`,icon:`card`},cheque:{label:`Chèque`,icon:`file-text`}};function v({total:e,methods:t=g,onValidate:p,defaultMethod:v,defaultReceived:y=``,className:b,id:x,"data-testid":S}){let C=t.length?t:g,w=C[0]??`cash`,[T,E]=(0,m.useState)(v&&C.includes(v)?v:w),[D,O]=(0,m.useState)(()=>a(y)),k=c(D),A=o(e),j=A-k;return(0,h.jsxs)(`section`,{className:n(`kl-pay`,b),id:x,"data-testid":S,children:[(0,h.jsxs)(`div`,{className:`kl-pay__due`,children:[(0,h.jsx)(`span`,{className:`heading`,children:`À encaisser`}),(0,h.jsx)(`output`,{className:`display-lg`,children:l(e)})]}),C.length>1&&(0,h.jsx)(f,{block:!0,label:`Mode de paiement`,value:T,onChange:e=>E(e),options:C.map(e=>({value:e,..._[e]}))}),T===`cash`&&(0,h.jsxs)(h.Fragment,{children:[(0,h.jsx)(`div`,{className:`kl-pay__quick`,children:[e,2e7,5e7].map((e,t)=>(0,h.jsx)(i,{variant:`secondary`,size:`lg`,onClick:()=>O(u(o(e))),children:t?l(e):`Compte juste`},t))}),(0,h.jsx)(d,{label:`Reçu`,value:D,onChange:O}),(0,h.jsxs)(`div`,{className:n(`kl-pay__change`,j>0&&`is-short`),children:[(0,h.jsx)(`span`,{children:j>0?`Reste à payer`:`À rendre`}),(0,h.jsx)(`output`,{className:`title`,children:l(Math.abs(j)*1e4)})]})]}),T===`card`&&(0,h.jsx)(r,{tone:`info`,title:`Saisissez ${l(e)} sur le TPE`,children:`Le terminal n’est pas relié à la caisse : validez ici après l’accord affiché.`}),T===`cheque`&&(0,h.jsx)(r,{tone:`info`,title:`Chèque de ${l(e)}`,children:`Vérifiez le montant, la date et la signature avant de valider.`}),(0,h.jsx)(i,{variant:`pay`,size:`xl`,block:!0,disabled:T===`cash`&&j>0,onClick:()=>p?.(T,s(T===`cash`?k:A)),children:T===`card`?`Paiement accepté`:T===`cheque`?`Chèque reçu`:`Valider le ticket`})]})}v.__docgenInfo={description:``,methods:[],displayName:`PaymentPanel`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},total:{required:!0,tsType:{name:`number`},description:`Amount due, integer micro-euros, displayed rounded to the cent.`},methods:{required:!1,tsType:{name:`Array`,elements:[{name:`union`,raw:`'cash' | 'card' | 'cheque'`,elements:[{name:`literal`,value:`'cash'`},{name:`literal`,value:`'card'`},{name:`literal`,value:`'cheque'`}]}],raw:`PaymentMethod[]`},description:`Methods offered, in order (default: cash, card, cheque). One method hides the selector.`,defaultValue:{value:`['cash', 'card', 'cheque']`,computed:!1}},defaultMethod:{required:!1,tsType:{name:`union`,raw:`'cash' | 'card' | 'cheque'`,elements:[{name:`literal`,value:`'cash'`},{name:`literal`,value:`'card'`},{name:`literal`,value:`'cheque'`}]},description:``},defaultReceived:{required:!1,tsType:{name:`string`},description:`Numpad string. It is bounded like the keypad (9 integer digits, 2 decimals).`,defaultValue:{value:`''`,computed:!1}},onValidate:{required:!1,tsType:{name:`signature`,type:`function`,raw:`(m: PaymentMethod, receivedMicros: number) => void`,signature:{arguments:[{type:{name:`union`,raw:`'cash' | 'card' | 'cheque'`,elements:[{name:`literal`,value:`'cash'`},{name:`literal`,value:`'card'`},{name:`literal`,value:`'cheque'`}]},name:`m`},{type:{name:`number`},name:`receivedMicros`}],return:{name:`void`}}},description:`Called with the method and the amount received, integer micro-euros. For cash it is what
+was keyed (it may exceed the amount due, the change is received minus due); for card and
+cheque it is the amount due. Handlers that take only the method keep working.`}}};var y={title:`Checkout/PaymentPanel`,component:v,tags:[`autodocs`]},b={args:{total:1927e4,defaultReceived:`20`}},x={args:{total:1927e4,defaultReceived:`10`}},S={args:{total:1927e4,defaultMethod:`card`}},C={args:{total:1927e4,defaultMethod:`cheque`}},w={args:{total:1927e4,methods:[`card`,`cheque`]}};b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`{
+  args: {
+    total: 19_270_000,
+    defaultReceived: '20'
+  }
+}`,...b.parameters?.docs?.source}}},x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`{
+  args: {
+    total: 19_270_000,
+    defaultReceived: '10'
+  }
+}`,...x.parameters?.docs?.source}}},S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`{
+  args: {
+    total: 19_270_000,
+    defaultMethod: 'card'
+  }
+}`,...S.parameters?.docs?.source}}},C.parameters={...C.parameters,docs:{...C.parameters?.docs,source:{originalSource:`{
+  args: {
+    total: 19_270_000,
+    defaultMethod: 'cheque'
+  }
+}`,...C.parameters?.docs?.source}}},w.parameters={...w.parameters,docs:{...w.parameters?.docs,source:{originalSource:`{
+  args: {
+    total: 19_270_000,
+    methods: ['card', 'cheque']
+  }
+}`,...w.parameters?.docs?.source}}};var T=[`CashChange`,`CashShort`,`Card`,`Cheque`,`CardAndChequeOnly`];export{S as Card,w as CardAndChequeOnly,b as CashChange,x as CashShort,C as Cheque,T as __namedExportsOrder,y as default};

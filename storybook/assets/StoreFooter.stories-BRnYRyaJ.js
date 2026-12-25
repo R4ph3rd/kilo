@@ -1,0 +1,5 @@
+import{t as e}from"./StoreFooter-Axq-6PVC.js";import{t}from"./jsx-runtime-2GNJ6dy-.js";var n=t(),r={title:`Storefront/StoreFooter`,component:e,tags:[`autodocs`],parameters:{layout:`fullscreen`},args:{name:`Vrac et Primeur`,address:[`12 rue des Halles`,`75001 Paris`],hours:[{days:`Lundi au samedi`,hours:`8 h 30 - 19 h 30`},{days:`Dimanche`,hours:`9 h - 13 h`}],pickupInfo:`Retirez votre commande en magasin, à la caisse, avec votre nom.`,links:(0,n.jsx)(`a`,{href:`#/mentions`,children:`Mentions légales`})}},i={},a={args:{pickupInfo:void 0}};i.parameters={...i.parameters,docs:{...i.parameters?.docs,source:{originalSource:`{}`,...i.parameters?.docs?.source}}},a.parameters={...a.parameters,docs:{...a.parameters?.docs,source:{originalSource:`{
+  args: {
+    pickupInfo: undefined
+  }
+}`,...a.parameters?.docs?.source}}};var o=[`Default`,`WithoutPickup`];export{i as Default,a as WithoutPickup,o as __namedExportsOrder,r as default};

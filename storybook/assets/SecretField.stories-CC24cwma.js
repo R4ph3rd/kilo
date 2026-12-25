@@ -1,0 +1,36 @@
+import{s as e}from"./iframe-CetmJtRb.js";import{t}from"./react-D7NsdKVP.js";import{t as n}from"./cx-Bi0ZEjD9.js";import{t as r}from"./ActionFeedback-B-X_yRed.js";import{t as i}from"./Button-NgOCMO6N.js";import{t as a}from"./Icon-BxICEHc0.js";import{t as o}from"./TextField-u6p-VPy3.js";import{t as s}from"./jsx-runtime-2GNJ6dy-.js";var c=e(t(),1),l=s(),u={label:`Clé API`,saved:`Clé enregistrée`,save:`Enregistrer`,cancel:`Annuler`,replace:`Remplacer`,remove:`Retirer`,test:`Tester la clé`,testing:`Test en cours`};function d({saved:e,onSave:t,onRemove:s,onTest:d,testing:f,disabled:p,hint:m,error:h,feedback:g,feedbackTone:_,feedbackKey:v,labels:y,className:b,id:x,"data-testid":S}){let C={...u,...y},[w,T]=(0,c.useState)(``),[E,D]=(0,c.useState)(!1),[O,k]=(0,c.useState)(e);O!==e&&(k(e),T(``),D(!1));let A=!e||E,j=(0,c.useRef)(null),M=(0,c.useRef)(!1),N=(0,c.useId)(),P=(0,c.useId)();(0,c.useEffect)(()=>{!A&&M.current&&(M.current=!1,j.current?.querySelector(`[data-kl-replace]`)?.focus())},[A]);let F=w.trim(),I=()=>{F&&!p&&(T(``),M.current=!0,D(!1),t(F))};return(0,l.jsxs)(`div`,{ref:j,className:n(`kl-secret`,b),id:x,"data-testid":S,role:A?void 0:`group`,"aria-label":A?void 0:C.label,children:[A?(0,l.jsx)(o,{label:C.label,type:`password`,autoComplete:`new-password`,autoCapitalize:`off`,autoCorrect:`off`,spellCheck:!1,autoFocus:E,hint:m,error:h,disabled:p,value:w,onChange:e=>T(e.target.value),onKeyDown:e=>{e.key===`Enter`&&(e.preventDefault(),I())}}):(0,l.jsxs)(`div`,{className:`kl-secret__stored`,children:[(0,l.jsx)(`span`,{className:`kl-field__label`,children:C.label}),(0,l.jsxs)(`p`,{className:`kl-secret__state`,id:N,children:[(0,l.jsx)(a,{name:`lock`,size:20}),(0,l.jsx)(`span`,{children:C.saved}),(0,l.jsx)(`span`,{className:`kl-secret__mask`,"aria-hidden":`true`,children:`••••••••`})]}),m&&(0,l.jsx)(`p`,{className:`kl-field__hint`,children:m}),h&&(0,l.jsxs)(`p`,{className:`kl-secret__error`,id:P,role:`alert`,children:[(0,l.jsx)(a,{name:`alert`,size:16}),h]})]}),(0,l.jsxs)(`div`,{className:`kl-secret__actions`,children:[A?(0,l.jsxs)(l.Fragment,{children:[(0,l.jsx)(i,{variant:`secondary`,icon:`check`,disabled:p||!F,onClick:I,children:C.save}),e&&(0,l.jsx)(i,{variant:`ghost`,disabled:p,onClick:()=>{T(``),M.current=!0,D(!1)},children:C.cancel})]}):(0,l.jsxs)(l.Fragment,{children:[d&&(0,l.jsx)(i,{variant:`secondary`,disabled:p||f,onClick:d,"aria-describedby":h?P:N,children:f?C.testing:C.test}),(0,l.jsx)(i,{variant:`secondary`,icon:`edit`,disabled:p,onClick:()=>D(!0),"data-kl-replace":``,"aria-describedby":N,children:C.replace}),(0,l.jsx)(i,{variant:`danger-outline`,disabled:p,onClick:s,"aria-describedby":N,children:C.remove})]}),(0,l.jsx)(r,{message:g,tone:_,triggerKey:v})]})]})}d.__docgenInfo={description:"Write-only secret (API key). Empty: a masked input and « Enregistrer ». Saved: « Clé enregistrée »\nwith « Remplacer » and « Retirer ». There is no `value` prop and no reveal control, so the stored\nsecret can never be rendered. The typed draft is dropped as soon as it is handed to `onSave`.",methods:[],displayName:`SecretField`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},saved:{required:!0,tsType:{name:`boolean`},description:`A secret is stored. The component never receives the value itself.`},onSave:{required:!0,tsType:{name:`signature`,type:`function`,raw:`(value: string) => void`,signature:{arguments:[{type:{name:`string`},name:`value`}],return:{name:`void`}}},description:`Receives the typed value (trimmed), once. The field is emptied right after.`},onRemove:{required:!0,tsType:{name:`signature`,type:`function`,raw:`() => void`,signature:{arguments:[],return:{name:`void`}}},description:"« Retirer ». Ask for confirmation in the app (`Dialog`) if needed."},onTest:{required:!1,tsType:{name:`signature`,type:`function`,raw:`() => void`,signature:{arguments:[],return:{name:`void`}}},description:`« Tester la clé », offered only when a secret is saved. Absent: no button.`},testing:{required:!1,tsType:{name:`boolean`},description:`A test is running: the test button is disabled and says so.`},disabled:{required:!1,tsType:{name:`boolean`},description:`Save or removal in progress, or field not available: every control is disabled.`},hint:{required:!1,tsType:{name:`string`},description:``},error:{required:!1,tsType:{name:`string`},description:`Error of the last save or test, stating the way out (R-C3).`},feedback:{required:!1,tsType:{name:`string`},description:`Short confirmation shown next to the buttons (R-N1), for example « Clé valide ».`},feedbackTone:{required:!1,tsType:{name:`union`,raw:`'success' | 'error'`,elements:[{name:`literal`,value:`'success'`},{name:`literal`,value:`'error'`}]},description:``},feedbackKey:{required:!1,tsType:{name:`union`,raw:`string | number`,elements:[{name:`string`},{name:`number`}]},description:``},labels:{required:!1,tsType:{name:`Partial`,elements:[{name:`SecretFieldLabels`}],raw:`Partial<SecretFieldLabels>`},description:``}}};var f={title:`Forms/SecretField`,component:d,tags:[`autodocs`],args:{saved:!1,onSave:()=>{},onRemove:()=>{}}},p={args:{hint:`La clé est envoyée au serveur et n’est plus jamais affichée.`}},m={args:{saved:!0,onTest:()=>{}}},h={args:{saved:!0,onTest:()=>{},testing:!0}},g={args:{saved:!0,onTest:()=>{},feedback:`Clé valide`}},_={args:{saved:!0,onTest:()=>{},error:`Clé refusée : remplacez la clé.`}},v={args:{saved:!0,onTest:()=>{},disabled:!0}};function y(e){let[t,n]=(0,c.useState)(e.saved);return(0,l.jsx)(d,{...e,saved:t,onSave:()=>n(!0),onRemove:()=>n(!1)})}var b={render:e=>(0,l.jsx)(y,{...e})};p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{
+  args: {
+    hint: 'La clé est envoyée au serveur et n’est plus jamais affichée.'
+  }
+}`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{
+  args: {
+    saved: true,
+    onTest: () => {}
+  }
+}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  args: {
+    saved: true,
+    onTest: () => {},
+    testing: true
+  }
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`{
+  args: {
+    saved: true,
+    onTest: () => {},
+    feedback: 'Clé valide'
+  }
+}`,...g.parameters?.docs?.source}}},_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{
+  args: {
+    saved: true,
+    onTest: () => {},
+    error: 'Clé refusée : remplacez la clé.'
+  }
+}`,..._.parameters?.docs?.source}}},v.parameters={...v.parameters,docs:{...v.parameters?.docs,source:{originalSource:`{
+  args: {
+    saved: true,
+    onTest: () => {},
+    disabled: true
+  }
+}`,...v.parameters?.docs?.source}}},b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`{
+  render: args => <Controlled {...args} />
+}`,...b.parameters?.docs?.source}}};var x=[`Empty`,`Saved`,`Testing`,`TestPassed`,`Refused`,`Disabled`,`Interactive`];export{v as Disabled,p as Empty,b as Interactive,_ as Refused,m as Saved,g as TestPassed,h as Testing,x as __namedExportsOrder,f as default};

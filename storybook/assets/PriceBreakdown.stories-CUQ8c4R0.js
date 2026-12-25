@@ -1,0 +1,14 @@
+import{t as e}from"./cx-Bi0ZEjD9.js";import{t}from"./Banner-Dm3IlKVE.js";import{o as n}from"./eur-CMeyYFEg.js";import{t as r}from"./jsx-runtime-2GNJ6dy-.js";var i=r();function a({rows:r,rounded:a,unit:o=`kg`,realMargin:s,targetMargin:c,floorPrice:l,className:u,id:d,"data-testid":f}){let p=l!=null&&a<l;return(0,i.jsxs)(`section`,{className:e(`kl-card`,u),id:d,"data-testid":f,children:[(0,i.jsx)(`h3`,{className:`heading`,children:`Calcul du prix`}),(0,i.jsx)(`dl`,{className:`kl-kv`,children:r.map(([e,t])=>(0,i.jsxs)(`div`,{children:[(0,i.jsx)(`dt`,{children:e}),(0,i.jsx)(`dd`,{children:t})]},e))}),(0,i.jsxs)(`div`,{className:`kl-price__result`,children:[(0,i.jsx)(`span`,{children:`Prix arrondi TTC`}),(0,i.jsxs)(`output`,{className:`display-lg`,children:[n(a),(0,i.jsxs)(`small`,{children:[`/`,o]})]})]}),p?(0,i.jsxs)(t,{tone:`danger`,title:`Prix sous la marge plancher`,children:[`Prix minimal : `,n(l??0),`/`,o]}):(0,i.jsxs)(t,{tone:`success`,title:`Marque réelle ${s}`,children:[`Cible `,c]})]})}a.__docgenInfo={description:``,methods:[],displayName:`PriceBreakdown`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},rows:{required:!0,tsType:{name:`Array`,elements:[{name:`tuple`,raw:`[string, string]`,elements:[{name:`string`},{name:`string`}]}],raw:`[string, string][]`},description:``},rounded:{required:!0,tsType:{name:`number`},description:`Rounded price, integer micro-euros.`},unit:{required:!1,tsType:{name:`string`},description:``,defaultValue:{value:`'kg'`,computed:!1}},realMargin:{required:!0,tsType:{name:`string`},description:``},targetMargin:{required:!0,tsType:{name:`string`},description:``},floorPrice:{required:!1,tsType:{name:`number`},description:`Minimum allowed price; a rounded price below it is refused.`}}};var o={title:`Pricing and labels/PriceBreakdown`,component:a,tags:[`autodocs`]},s={args:{rows:[[`Colis`,`10 kg · 38,00 € HT`],[`Freinte`,`2 %`],[`Coût de revient`,`3,88 €/kg`],[`Marque cible`,`35 %`],[`TVA`,`5,5 %`],[`Prix calculé TTC`,`6,29 €/kg`]],rounded:63e5,realMargin:`35,1 %`,targetMargin:`35 %`,floorPrice:57e5}},c={args:{...s.args,rounded:55e5}};s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
+  args: {
+    rows: [['Colis', '10 kg · 38,00 € HT'], ['Freinte', '2 %'], ['Coût de revient', '3,88 €/kg'], ['Marque cible', '35 %'], ['TVA', '5,5 %'], ['Prix calculé TTC', '6,29 €/kg']],
+    rounded: 6_300_000,
+    realMargin: '35,1 %',
+    targetMargin: '35 %',
+    floorPrice: 5_700_000
+  }
+}`,...s.parameters?.docs?.source}}},c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`{
+  args: {
+    ...Accepted.args,
+    rounded: 5_500_000
+  }
+}`,...c.parameters?.docs?.source}}};var l=[`Accepted`,`BelowFloor`];export{s as Accepted,c as BelowFloor,l as __namedExportsOrder,o as default};

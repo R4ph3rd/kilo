@@ -1,0 +1,10 @@
+import{s as e}from"./iframe-CetmJtRb.js";import{t}from"./react-D7NsdKVP.js";import{t as n}from"./cx-Bi0ZEjD9.js";import{t as r}from"./useSlidingPill-Cg_1xlci.js";import{t as i}from"./jsx-runtime-2GNJ6dy-.js";var a=e(t(),1),o=i();function s({categories:e,active:t,onSelect:i,className:s,id:c,"data-testid":l}){let[u,d]=(0,a.useState)(t??e[0]),[f,p]=(0,a.useState)(t);t!==f&&(p(t),t!==void 0&&d(t));let m=(0,a.useRef)(null);return r(m,`button[aria-selected=true]`,[u,e.length]),(0,o.jsxs)(`div`,{ref:m,className:n(`kl-tabs kl-slide`,s),id:c,"data-testid":l,role:`tablist`,children:[(0,o.jsx)(`span`,{className:`kl-slide__pill`,"aria-hidden":`true`}),e.map(e=>(0,o.jsx)(`button`,{type:`button`,role:`tab`,"aria-selected":u===e,onClick:()=>{d(e),i?.(e)},children:e},e))]})}s.__docgenInfo={description:``,methods:[],displayName:`CategoryTabs`,props:{className:{required:!1,tsType:{name:`string`},description:``},id:{required:!1,tsType:{name:`string`},description:``},"data-testid":{required:!1,tsType:{name:`string`},description:``},categories:{required:!0,tsType:{name:`Array`,elements:[{name:`string`}],raw:`string[]`},description:``},active:{required:!1,tsType:{name:`string`},description:``},onSelect:{required:!1,tsType:{name:`signature`,type:`function`,raw:`(c: string) => void`,signature:{arguments:[{type:{name:`string`},name:`c`}],return:{name:`void`}}},description:``}}};var c={title:`Navigation/CategoryTabs`,component:s,tags:[`autodocs`]},l={args:{categories:[`Tout`,`Vrac sec`,`Légumes`,`Fruits`,`Épices`,`Boissons`]}},u={args:{...l.args,active:`Fruits`}};l.parameters={...l.parameters,docs:{...l.parameters?.docs,source:{originalSource:`{
+  args: {
+    categories: ['Tout', 'Vrac sec', 'Légumes', 'Fruits', 'Épices', 'Boissons']
+  }
+}`,...l.parameters?.docs?.source}}},u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`{
+  args: {
+    ...Default.args,
+    active: 'Fruits'
+  }
+}`,...u.parameters?.docs?.source}}};var d=[`Default`,`Controlled`];export{u as Controlled,l as Default,d as __namedExportsOrder,c as default};

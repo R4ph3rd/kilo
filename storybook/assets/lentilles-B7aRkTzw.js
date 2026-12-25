@@ -1,0 +1,1 @@
+var e=`/kilo/storybook/assets/lentilles-DqHgibx5.jpg`;export{e as t};
