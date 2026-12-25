@@ -191,3 +191,12 @@ backend-builder, sonnet. From the K-ANA-012 report:
 - Follow-ups from K-PLT-149 (not scheduled yet): the public storefront and the desktop category lists show raw category slugs (`legumineuses_pk`); `categoryLabel` in core can fix both. The K-ANA-012 review sheet still shows slugs: regenerate it with the labels.
 - K-DSY-041 (design-system-agent, sonnet) added after K-PLT-143: long words in BrandHero and SectionIntro, StoreHeader logo slot, OfferCard row tracks, IconButton primary, Home story spacing.
 - K-PLT-150 (frontend-builder, after K-DSY-041): store image paths allow avif and refuse svg (catalogue IMAGE_PATTERN, validate.ts message, schema), adopt the StoreHeader logo slot, store category names through `categoryLabel` where the store renders them.
+
+## Review round 1 fixes (docs/reviews/storefront-ai-round-1.md)
+
+| Task | Owner | Model | Closes | Acceptance |
+| --- | --- | --- | --- | --- |
+| K-DSY-042 | design-system-agent | sonnet | F1 (MAJOR), F6 (NIT) | `pnpm --filter @kilo/design-system test && build-storybook`: in a row mixing generated and personal images, every card has the same picture-to-name gap as a row without captions (AI caption still visible, rows still aligned); a story for the mixed row; R-T4 no longer mentions portals; no inline style on the Dialog scrim |
+| K-PLT-153 | frontend-builder | sonnet | F1 (regression test), after K-DSY-042 | `pnpm --filter @kilo/store e2e`: at 1280 px on `/?demo=1`, the picture-to-name gap is equal (±2 px) across the featured row |
+
+F2, F3, F4 and F5 go to the human packet.
