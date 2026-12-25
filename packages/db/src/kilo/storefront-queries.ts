@@ -1,8 +1,16 @@
 // Storefront (« Boutique en ligne », M8) read model: the editor lists and the public projection.
 import {
+  basketImageInput,
   buildStorefront,
-  effectiveImageId,
+  effectiveImage,
+  effectiveOfferImage,
   emptyStorefrontSource,
+  isGeneratedImageStale,
+  personalImageId,
+  productImageInput,
+  type AiImageSettings,
+  type EffectiveImage,
+  type GeneratedImage,
   type Storefront,
   type StorefrontBanner,
   type StorefrontOffer,
@@ -24,6 +32,8 @@ export function storefrontSourceOf(state: KiloState): StorefrontSource {
       name: p.name,
       category: p.category,
       saleUnit: p.saleUnit,
+      kind: p.kind,
+      ...(p.defaultOrigin ? { origin: p.defaultOrigin } : {}),
       ...(p.lowStockThreshold !== undefined ? { lowStockThreshold: p.lowStockThreshold } : {}),
     };
   for (const [pid, list] of state.snapshotsByProduct)
@@ -43,6 +53,10 @@ export function storefrontSourceOf(state: KiloState): StorefrontSource {
   src.banners = state.storefront.banners;
   src.offers = state.storefront.offers;
   src.pickup = state.storefront.pickup;
+  const { generatedImages, generatedOfferImages, aiSettings } = state.storefront;
+  if (generatedImages) src.generatedImages = generatedImages;
+  if (generatedOfferImages) src.generatedOfferImages = generatedOfferImages;
+  if (aiSettings) src.aiSettings = aiSettings;
   return src;
 }
 
@@ -51,8 +65,15 @@ export interface StorefrontProductRow {
   name: string;
   category: string;
   saleUnit: 'kg' | 'piece';
-  /** Online settings; `published: false` and no other field when never configured. */
+  /**
+   * Online settings; `published: false` and no other field when never configured. `imageId` is the
+   * personal image only, so that saving these settings never turns a generated image personal.
+   */
   settings: StorefrontProductSettings;
+  /** Image the shop shows (personal, else generated). */
+  image?: EffectiveImage;
+  /** Latest generation, kept even when a personal image hides it. */
+  generated?: GeneratedImage;
 }
 
 function withImage(
@@ -69,24 +90,59 @@ export function createStorefrontQueries(state: KiloState, ctx: { now: () => stri
   return {
     /** Every product with its online settings (never configured: unpublished). Sorted by name. */
     storefrontProducts(): StorefrontProductRow[] {
+      const s = state.storefront;
       return [...state.products.values()]
-        .map((p) => ({
-          productId: p.id,
-          name: p.name,
-          category: p.category,
-          saleUnit: p.saleUnit,
-          settings: withImage(
-            state.storefront.online[p.id]?.value ?? { productId: p.id, published: false },
-            effectiveImageId(state.storefront, p.id),
-          ),
-        }))
+        .map((p) => {
+          const image = effectiveImage(s, p.id);
+          const generated = s.generatedImages?.[p.id]?.value;
+          return {
+            productId: p.id,
+            name: p.name,
+            category: p.category,
+            saleUnit: p.saleUnit,
+            settings: withImage(
+              s.online[p.id]?.value ?? { productId: p.id, published: false },
+              personalImageId(s, p.id),
+            ),
+            ...(image ? { image } : {}),
+            ...(generated ? { generated } : {}),
+          };
+        })
         .sort((a, b) =>
           a.name < b.name ? -1 : a.name > b.name ? 1 : a.productId < b.productId ? -1 : 1,
         );
     },
-    /** Photo (image id) of a product: the latest of its photo events and its online settings. */
+    /** Personal photo (image id) of a product: never a generated image. */
     productPhoto(productId: string): string | undefined {
-      return effectiveImageId(state.storefront, productId);
+      return personalImageId(state.storefront, productId);
+    },
+    /** Image the shop shows for a basket offer or an offer with its own image. */
+    storefrontOfferImage(offerId: string): EffectiveImage | undefined {
+      return effectiveOfferImage(state.storefront, offerId);
+    },
+    /** Image generation settings (null before the first save). The API key is not here. */
+    storefrontAiSettings(): AiImageSettings | null {
+      return state.storefront.aiSettings?.value ?? null;
+    },
+    /**
+     * Products and baskets whose shown generated image no longer matches the sheet or the basket
+     * contents (« À régénérer »). A target with a personal image is never listed. Ids sorted.
+     */
+    async staleGeneratedImages(): Promise<{ productIds: string[]; offerIds: string[] }> {
+      const src = storefrontSourceOf(state);
+      const productIds: string[] = [];
+      for (const [id, g] of Object.entries(src.generatedImages ?? {})) {
+        const input = productImageInput(src, id);
+        if (!input || !effectiveImage(src, id)?.generated) continue;
+        if (await isGeneratedImageStale(g.value.sourceHash, input)) productIds.push(id);
+      }
+      const offerIds: string[] = [];
+      for (const [id, g] of Object.entries(src.generatedOfferImages ?? {})) {
+        const input = basketImageInput(src, id);
+        if (!input || !effectiveOfferImage(src, id)?.generated) continue;
+        if (await isGeneratedImageStale(g.value.sourceHash, input)) offerIds.push(id);
+      }
+      return { productIds: productIds.sort(), offerIds: offerIds.sort() };
     },
     /** Banners ordered by `order` then id; retired ones only with `includeRemoved`. */
     storefrontBanners(opts: { includeRemoved?: boolean } = {}): StorefrontBanner[] {

@@ -6,6 +6,8 @@ import type { ZTotals } from '../pos/closing.js';
 import type { DynamicParams, TileReason } from '../pos/score.js';
 import type { Bps, Grams, MilliUnits } from '../quantity.js';
 import type {
+  AiImageSettings,
+  GeneratedImage,
   StorefrontBanner,
   StorefrontOffer,
   StorefrontPickup,
@@ -276,6 +278,12 @@ export interface EventPayloads {
   'storefront.offer_set': { offer: StorefrontOffer };
   /** Public business info of the store for click and collect. Latest write wins. */
   'storefront.pickup_set': { pickup: StorefrontPickup };
+  /** An AI image made for a product. Latest per product wins; a personal image still beats it. */
+  'product.image_generated': GeneratedImage;
+  /** Same for a basket offer (`targetId` is the offer id). */
+  'offer.image_generated': GeneratedImage;
+  /** Image generation settings. Latest write wins. Never the API key. */
+  'storefront.ai_settings_set': AiImageSettings;
 }
 
 export type KiloEventType = keyof EventPayloads;
@@ -324,6 +332,9 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'storefront.banner_set': true,
   'storefront.offer_set': true,
   'storefront.pickup_set': true,
+  'product.image_generated': true,
+  'offer.image_generated': true,
+  'storefront.ai_settings_set': true,
 };
 
 /** Runtime list of every known event type (compile-time exhaustive). */

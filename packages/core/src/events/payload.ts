@@ -1,6 +1,8 @@
 import { validateDynamicParams } from '../pos/score.js';
 import {
+  validateAiImageSettings,
   validateBanner,
+  validateGeneratedImage,
   validateOffer,
   validatePickup,
   validateProductSettings,
@@ -514,6 +516,9 @@ const GUARDS: { [T in KiloEventType]: Check } = {
   'storefront.banner_set': obj({ banner: validateBanner }),
   'storefront.offer_set': obj({ offer: validateOffer }),
   'storefront.pickup_set': obj({ pickup: validatePickup }),
+  'product.image_generated': validateGeneratedImage,
+  'offer.image_generated': validateGeneratedImage,
+  'storefront.ai_settings_set': validateAiImageSettings,
 };
 
 /** Validate the payload of an event of the given type. Returns the problem, or undefined. */
