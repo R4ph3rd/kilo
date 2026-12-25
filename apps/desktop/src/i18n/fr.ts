@@ -1855,6 +1855,63 @@ export const fr = {
   'ai.error.rejected': 'Le fournisseur a refusé cette image. Modifiez la fiche puis réessayez.',
   'ai.error.invalid_image': 'Image reçue inutilisable. Réessayez.',
   'ai.error.internal': 'Erreur du serveur. Réessayez.',
+  // K-PLT-145: Réglages > Personnaliser mon site
+  'provisional.siteHosting':
+    'L’hébergement du serveur Kilo sur Internet n’est pas encore prêt : il est prévu à l’étape M9. En attendant, un site publié reste en démonstration.',
+  'customise.title': 'Boutique en ligne : Personnaliser mon site',
+  'customise.intro':
+    'Un guide pas à pas pour changer l’apparence de votre site avec un assistant capable de modifier des fichiers. Kilo ne contient pas d’assistant et n’envoie rien.',
+  'customise.open': 'Ouvrir le guide',
+  'customise.close': 'Fermer le guide',
+  'customise.copy': 'Copier',
+  'customise.copied': 'Copié',
+  'customise.copyFailed': 'Copie impossible : le texte est sélectionné, copiez-le.',
+  'customise.steps.label': 'Étapes pour personnaliser le site',
+  'customise.step.get.title': 'Récupérer le modèle du site',
+  'customise.step.get.body':
+    'Le modèle est un dossier qui contient votre site. Pour l’instant, il se fabrique depuis le dossier du code de Kilo, sur un ordinateur avec Node.js 20 ou plus, après « pnpm install ». Si ce n’est pas votre métier, demandez à la personne qui a installé Kilo. Remplacez <dossier> par un dossier vide, hors du code de Kilo.',
+  'customise.step.get.command': 'Commande à lancer',
+  'customise.step.get.later': 'Un modèle à télécharger directement viendra plus tard.',
+  'customise.step.open.title': 'Le mettre sur GitHub et l’ouvrir avec un assistant',
+  'customise.step.open.body':
+    'Créez un compte sur github.com, puis un dépôt (l’espace en ligne de votre site), et envoyez-y le dossier sur la branche main. Ouvrez ensuite ce dépôt avec l’assistant de votre choix : n’importe lequel qui sait modifier des fichiers et lancer des commandes convient. Envoyez-lui la demande ci-dessous en remplaçant les mots entre crochets.',
+  'customise.step.deploy.title': 'Publier le site une première fois',
+  'customise.step.deploy.body':
+    'GitHub Pages héberge le site. Sans serveur Kilo, il s’affiche en mode démonstration, avec un catalogue d’exemple.',
+  'customise.step.connect.title': 'Relier le site au serveur Kilo',
+  'customise.step.connect.body':
+    'Dans le dépôt, ouvrez Settings, Secrets and variables, Actions, onglet Variables, et créez KILO_API_URL avec l’adresse de votre serveur. Relancez ensuite « Pages » dans l’onglet Actions.',
+  'customise.step.connect.https':
+    'L’adresse doit commencer par https://. Le serveur doit être accessible depuis Internet et autoriser l’adresse de votre site.',
+  'customise.step.change.title': 'Changer l’apparence avec les demandes toutes prêtes',
+  'customise.step.change.body':
+    'Faites un changement à la fois. Copiez une demande, remplacez les mots entre crochets, puis envoyez-la à l’assistant.',
+  'customise.step.check.title': 'Toujours vérifier avant de publier',
+  'customise.step.check.body':
+    'Regardez le site sur votre ordinateur, lancez la vérification, puis publiez. N’envoyez rien tant que la vérification signale une erreur. Un changement qui ne vous plaît pas s’annule.',
+  'customise.can.title': 'Ce que vous pouvez changer',
+  'customise.can.sections':
+    'Sections de l’accueil : {list}. Au plus {max} sections ; seule la section {repeat} peut être répétée.',
+  'customise.can.presets': 'Couleurs et arrondis. Préréglages prêts : {list}.',
+  'customise.can.headingFonts': 'Polices des titres : {list}.',
+  'customise.can.bodyFonts': 'Polices du texte : {list}.',
+  'customise.can.content': 'Les textes, les photos et le logo.',
+  'customise.rules.title': 'Les règles',
+  'customise.rules.folder': 'Seul le dossier site/ se modifie.',
+  'customise.rules.logo': 'Le logo doit être carré (même largeur et hauteur).',
+  'customise.rules.words':
+    'Longueurs : grand titre, trois lignes de {heroChars} caractères au plus, mots de {heroWord} lettres au plus. Titres de texte libre : mots de {headlineWord} lettres au plus. Titres de section : mots de {titleWord} lettres au plus. Ailleurs : {word} lettres par mot au plus.',
+  'customise.rules.locked':
+    'Les prix, les produits et le stock viennent de Kilo. Les tailles, les espacements et les couleurs du texte ne se changent pas.',
+  'customise.section.hero': 'grand titre',
+  'customise.section.banners': 'bannières',
+  'customise.section.offers': 'offres et paniers',
+  'customise.section.categories': 'catégories',
+  'customise.section.featured': 'coups de cœur',
+  'customise.section.text': 'texte libre',
+  'customise.section.hours': 'horaires et accès',
+  'customise.section.story': 'vrac et retrait',
+  'customise.section.footer': 'pied de page',
 } as const;
 
 export type MessageKey = keyof typeof fr;
