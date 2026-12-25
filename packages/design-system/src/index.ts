@@ -233,7 +233,11 @@ export type {
 export { CategoryNav } from './components/CategoryNav/CategoryNav';
 export type { CategoryNavItem, CategoryNavProps } from './components/CategoryNav/CategoryNav';
 export { StoreHeader } from './components/StoreHeader/StoreHeader';
-export type { StoreHeaderLabels, StoreHeaderProps } from './components/StoreHeader/StoreHeader';
+export type {
+  StoreHeaderLabels,
+  StoreHeaderProps,
+  StoreLogo,
+} from './components/StoreHeader/StoreHeader';
 export { CartDrawer } from './components/CartDrawer/CartDrawer';
 export type { CartDrawerProps } from './components/CartDrawer/CartDrawer';
 export { CartLine } from './components/CartLine/CartLine';

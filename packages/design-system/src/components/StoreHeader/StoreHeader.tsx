@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -17,11 +17,22 @@ const DEFAULT_LABELS: StoreHeaderLabels = {
   cartWithCount: (n) => `Panier, ${n} ${n > 1 ? 'articles' : 'article'}`,
 };
 
+/** A logo picture sized by the header (any aspect ratio, never cropped). */
+export interface StoreLogo {
+  src: string;
+  /** Use an empty string when the name beside it says the same thing. */
+  alt: string;
+}
+
+function isStoreLogo(logo: unknown): logo is StoreLogo {
+  return typeof logo === 'object' && logo !== null && !isValidElement(logo) && 'src' in logo;
+}
+
 export interface StoreHeaderProps extends CommonProps {
   /** Store name, set in the display face. */
   name: string;
-  /** Logo slot, before the name (an image). The name stays as text. */
-  logo?: ReactNode;
+  /** Logo before the name: `{ src, alt }` (sized by the header) or any node. The name stays as text. */
+  logo?: StoreLogo | ReactNode;
   /** Link of the name and logo (home). */
   homeHref?: string;
   /** Search slot, usually a `SearchField`. Wide row on phones, in the bar from md. */
@@ -62,7 +73,13 @@ export function StoreHeader({
   const l = { ...DEFAULT_LABELS, ...labels };
   const brand = (
     <>
-      {logo && <span className="kl-sh__logo">{logo}</span>}
+      {isStoreLogo(logo) ? (
+        <span className="kl-sh__logo kl-sh__logo--img">
+          <img src={logo.src} alt={logo.alt} />
+        </span>
+      ) : (
+        logo && <span className="kl-sh__logo">{logo}</span>
+      )}
       <span className="kl-sh__name">{name}</span>
     </>
   );

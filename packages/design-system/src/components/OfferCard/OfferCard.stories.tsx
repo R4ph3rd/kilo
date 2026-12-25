@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import photo from '../../storefront/photos/pommes.jpg';
 import { Grid } from '../Grid/Grid';
 import { OfferCard } from './OfferCard';
 
@@ -51,6 +52,21 @@ export const Row: Story = {
         validity="Jusqu'au 15/01/2027"
         ctaLabel="Voir les produits"
       />
+    </Grid>
+  ),
+};
+/** Only the first picture carries the AI caption: titles and buttons still line up (K-DSY-041). */
+export const RowWithOneAiPhoto: Story = {
+  render: () => (
+    <Grid min="size-offer-w" gap={4}>
+      <OfferCard
+        title="Panier de saison"
+        imageSrc={photo}
+        imageGenerated
+        price={12_000_000}
+        ctaLabel="Ajouter"
+      />
+      <OfferCard title="Fruits secs" badge="−20 %" ctaLabel="Voir les produits" />
     </Grid>
   ),
 };

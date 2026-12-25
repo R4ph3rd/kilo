@@ -25,6 +25,7 @@ import type { HeroSlide } from '../components/HeroBanner/HeroBanner';
 import { OfferCard } from '../components/OfferCard/OfferCard';
 import { ProductCard, type Availability } from '../components/ProductCard/ProductCard';
 import { SearchField } from '../components/SearchField/SearchField';
+import { Stack } from '../components/Stack/Stack';
 import { SidebarLayout } from '../components/SidebarLayout/SidebarLayout';
 import { StoreFooter } from '../components/StoreFooter/StoreFooter';
 import { StoreHeader } from '../components/StoreHeader/StoreHeader';
@@ -225,77 +226,83 @@ function Home({ cartOpen = false }: { cartOpen?: boolean }) {
       />
       <Container gap={12}>
         <section aria-labelledby="home-offers">
-          <h2 className="heading" id="home-offers">
-            Offres et paniers en cours
-          </h2>
-          <Grid min="size-offer-w" gap={4}>
-            <OfferCard
-              title="Panier de saison"
-              category="legumes"
-              validity="Jusqu'au 31/12/2026"
-              items={['2 kg de pommes Gala', '1 kg de carottes', '500 g de lentilles']}
-              price={12_000_000}
-              originalPrice={15_000_000}
-              ctaLabel="Ajouter le panier"
-            />
-            <OfferCard
-              title="Fruits secs en vrac"
-              category="vrac-sale"
-              badge="−20 %"
-              validity="Jusqu'au 15/01/2027"
-              description="Amandes, noix et abricots secs, à la pesée."
-              ctaLabel="Voir les produits"
-            />
-          </Grid>
+          <Stack gap={4}>
+            <h2 className="heading" id="home-offers">
+              Offres et paniers en cours
+            </h2>
+            <Grid min="size-offer-w" gap={4}>
+              <OfferCard
+                title="Panier de saison"
+                category="legumes"
+                validity="Jusqu'au 31/12/2026"
+                items={['2 kg de pommes Gala', '1 kg de carottes', '500 g de lentilles']}
+                price={12_000_000}
+                originalPrice={15_000_000}
+                ctaLabel="Ajouter le panier"
+              />
+              <OfferCard
+                title="Fruits secs en vrac"
+                category="vrac-sale"
+                badge="−20 %"
+                validity="Jusqu'au 15/01/2027"
+                description="Amandes, noix et abricots secs, à la pesée."
+                ctaLabel="Voir les produits"
+              />
+            </Grid>
+          </Stack>
         </section>
         <section aria-labelledby="home-fav">
-          <h2 className="heading" id="home-fav">
-            Les favoris de la semaine
-          </h2>
-          <Grid min="size-card-w" gap={4}>
-            {PRODUCTS.filter((p) => p.image)
-              .slice(0, 4)
-              .map((p) => (
-                <ProductCard
-                  key={p.id}
-                  name={p.name}
-                  description={p.description}
-                  category={p.category}
-                  imageSrc={p.image}
-                  price={p.price}
-                  promoPrice={p.promoPrice}
-                  unit={p.unit}
-                  stock={p.stock}
-                  quantity={p.weighed ? 0 : (qty[p.id] ?? 0)}
-                  onAdd={() => add(p)}
-                  onQuantityChange={(n) => setQty({ ...qty, [p.id]: n })}
-                  weightOptions={p.weighed ? weights : undefined}
-                  weight={grams[p.id] ?? 500}
-                  onWeightChange={(g) => setGrams({ ...grams, [p.id]: g })}
-                  estimatedTotal={p.weighed ? weighedTotal(p) : undefined}
-                  inCart={p.weighed && !!qty[p.id]}
-                  feedback={added?.id === p.id ? 'Ajouté au panier' : undefined}
-                  feedbackKey={added?.n}
-                />
-              ))}
-          </Grid>
+          <Stack gap={4}>
+            <h2 className="heading" id="home-fav">
+              Les favoris de la semaine
+            </h2>
+            <Grid min="size-card-w" gap={4}>
+              {PRODUCTS.filter((p) => p.image)
+                .slice(0, 4)
+                .map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    name={p.name}
+                    description={p.description}
+                    category={p.category}
+                    imageSrc={p.image}
+                    price={p.price}
+                    promoPrice={p.promoPrice}
+                    unit={p.unit}
+                    stock={p.stock}
+                    quantity={p.weighed ? 0 : (qty[p.id] ?? 0)}
+                    onAdd={() => add(p)}
+                    onQuantityChange={(n) => setQty({ ...qty, [p.id]: n })}
+                    weightOptions={p.weighed ? weights : undefined}
+                    weight={grams[p.id] ?? 500}
+                    onWeightChange={(g) => setGrams({ ...grams, [p.id]: g })}
+                    estimatedTotal={p.weighed ? weighedTotal(p) : undefined}
+                    inCart={p.weighed && !!qty[p.id]}
+                    feedback={added?.id === p.id ? 'Ajouté au panier' : undefined}
+                    feedbackKey={added?.n}
+                  />
+                ))}
+            </Grid>
+          </Stack>
         </section>
         <section aria-labelledby="home-rayons">
-          <h2 className="heading" id="home-rayons">
-            Nos rayons
-          </h2>
-          <Grid min="size-card-w" gap={4}>
-            {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
-              <CategoryTile
-                key={c.id}
-                label={c.label}
-                category={c.id as StoreCategory}
-                imageSrc={RAYON_PHOTOS[c.id]}
-                href={'#/rayon/' + c.id}
-                count={c.count}
-              />
-            ))}
-          </Grid>
+          <Stack gap={4}>
+            <h2 className="heading" id="home-rayons">
+              Nos rayons
+            </h2>
+            <Grid min="size-card-w" gap={4}>
+              {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+                <CategoryTile
+                  key={c.id}
+                  label={c.label}
+                  category={c.id as StoreCategory}
+                  imageSrc={RAYON_PHOTOS[c.id]}
+                  href={'#/rayon/' + c.id}
+                  count={c.count}
+                />
+              ))}
+            </Grid>
+          </Stack>
         </section>
         <SectionIntro
           headline="Quelle que soit votre semaine, on a de quoi la remplir"

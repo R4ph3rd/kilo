@@ -45,3 +45,21 @@ describe('storefront styles', () => {
     expect(css.replace(/\s+/g, '')).toMatch(/\.kl-hero__slide,\.kl-drawer\{animation:none;?\}/);
   });
 });
+
+describe('K-DSY-041 follow-ups', () => {
+  const flat = css.replace(/\s+/g, '');
+  it('hero and intro headlines are fluid and break long words', () => {
+    for (const size of ['display-hero', 'display-lg']) {
+      expect(flat).toContain('font-size:clamp(var(--text-size-title),');
+      expect(flat).toContain(`var(--text-size-${size}))`);
+    }
+    expect(flat).toMatch(/\.kl-intro__lead\{[^}]*overflow-wrap:anywhere;hyphens:auto/);
+  });
+  it('the logo is bounded by tokens and never cropped', () => {
+    expect(flat).toMatch(/\.kl-sh__logo--imgimg\{[^}]*max-height:var\(--size-logo-h\)/);
+    expect(flat).toMatch(/\.kl-sh__logo--imgimg\{[^}]*object-fit:contain/);
+  });
+  it('offers in a grid share their row tracks', () => {
+    expect(flat).toMatch(/\.kl-grid>\.kl-offer\{[^}]*grid-template-rows:subgrid;grid-row:span3/);
+  });
+});
