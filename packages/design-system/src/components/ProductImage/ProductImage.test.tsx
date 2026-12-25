@@ -45,3 +45,34 @@ describe('ProductImage', () => {
     expect(container.firstChild).not.toHaveClass('kl-pimg--loading');
   });
 });
+
+describe('ProductImage, AI-generated photo', () => {
+  const caption = 'Image générée par IA, non contractuelle';
+  it('shows the badge and the default caption, keeping the alt text', () => {
+    render(<ProductImage src="/p.jpg" alt="Panier" generated data-testid="f" />);
+    expect(screen.getByText(caption).tagName).toBe('FIGCAPTION');
+    expect(screen.getByText('Image IA')).toHaveClass('kl-badge');
+    expect(screen.getByRole('img', { name: 'Panier' }).tagName).toBe('IMG');
+    expect(screen.getByTestId('f').tagName).toBe('FIGURE');
+  });
+  it('takes a caption and a badge label', () => {
+    render(<ProductImage src="/p.jpg" alt="x" generated caption="Visuel IA" badgeLabel="IA" />);
+    expect(screen.getByText('Visuel IA')).toBeInTheDocument();
+    expect(screen.getByText('IA')).toBeInTheDocument();
+    expect(screen.queryByText(caption)).toBeNull();
+  });
+  it('labels nothing for a personal photo, a missing photo or a failed one', () => {
+    const { rerender, container } = render(<ProductImage src="/p.jpg" alt="x" />);
+    expect(screen.queryByText(caption)).toBeNull();
+    rerender(<ProductImage alt="x" generated />);
+    expect(screen.queryByText(caption)).toBeNull();
+    rerender(<ProductImage src="/broken.jpg" alt="x" generated />);
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    expect(screen.queryByText(caption)).toBeNull();
+    expect(screen.queryByText('Image IA')).toBeNull();
+  });
+  it('fills its parent with `fill`', () => {
+    render(<ProductImage src="/p.jpg" alt="x" generated fill data-testid="f" />);
+    expect(screen.getByTestId('f')).toHaveClass('kl-aiimg--fill');
+  });
+});

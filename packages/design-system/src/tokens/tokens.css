@@ -140,6 +140,7 @@
   --bp-xl: 1280px; /* Desktops. */
   --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
   --font-sans: "Figtree", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; /* Text to copy as is (`PromptBlock`). System faces, nothing to ship. */
   --text-display-xl: 800 64px/64px var(--font-display); /* Weighed total on the checkout screen. */
   --text-display-hero: 800 60px/56px var(--font-display); /* Storefront hero headline on phones. */
   --text-display-hero-lg: 800 112px/100px var(--font-display); /* Storefront hero headline from md. */

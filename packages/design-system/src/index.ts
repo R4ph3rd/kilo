@@ -247,6 +247,14 @@ export type {
   StoreFooterProps,
 } from './components/StoreFooter/StoreFooter';
 
+// AI images and site customisation (K-DSY-038)
+export { SecretField } from './components/SecretField/SecretField';
+export type { SecretFieldLabels, SecretFieldProps } from './components/SecretField/SecretField';
+export { GuideSteps } from './components/GuideSteps/GuideSteps';
+export type { GuideStep, GuideStepsProps } from './components/GuideSteps/GuideSteps';
+export { PromptBlock } from './components/PromptBlock/PromptBlock';
+export type { PromptBlockLabels, PromptBlockProps } from './components/PromptBlock/PromptBlock';
+
 export {
   eur,
   eurPrecise,

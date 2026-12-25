@@ -1,0 +1,170 @@
+/* K-DSY-038: AI image label, SecretField, GuideSteps, PromptBlock. Tokens only. */
+
+/* ---------- AI-generated picture (ProductImage generated) ---------- */
+.kl-aiimg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+.kl-aiimg--fill {
+  height: 100%;
+}
+.kl-aiimg__frame {
+  position: relative;
+}
+.kl-aiimg--fill .kl-aiimg__frame {
+  flex: 1;
+  min-height: 0;
+}
+.kl-aiimg__badge {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+.kl-aiimg__caption {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+.kl-pcard .kl-aiimg__caption,
+.kl-offer .kl-aiimg__caption {
+  padding-inline: var(--kl-card-pad, var(--space-4));
+}
+
+/* Narrow phone card: the picture is a thumbnail column. The stock badge takes its top, the AI badge
+   its bottom, and the caption goes under the picture. */
+@media (max-width: 479px) {
+  .kl-pcard .kl-aiimg__caption {
+    padding-inline: 0;
+  }
+  .kl-pcard .kl-aiimg__badge {
+    top: auto;
+    right: var(--space-1);
+    bottom: var(--space-1);
+  }
+  .kl-pcard__media:has(.kl-aiimg) .kl-pcard__stock {
+    top: calc(var(--kl-card-pad) + var(--space-1));
+    bottom: auto;
+  }
+}
+
+/* ---------- SecretField ---------- */
+.kl-secret,
+.kl-secret__stored {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.kl-secret__state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  margin: 0;
+  padding: 0 var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font: var(--text-label);
+}
+.kl-secret__mask {
+  color: var(--ink-muted);
+}
+.kl-secret__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--text-caption);
+  color: var(--danger);
+}
+.kl-secret__actions,
+.kl-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---------- GuideSteps ---------- */
+.kl-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kl-guide__step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.kl-guide__num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.kl-guide__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.kl-guide__title {
+  margin: 0;
+  font: var(--text-heading);
+}
+.kl-guide__body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* ---------- PromptBlock ---------- */
+.kl-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.kl-prompt__title {
+  margin: 0;
+  font: var(--text-body-lg);
+  font-weight: 700;
+}
+.kl-prompt__desc {
+  margin: 0;
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+.kl-prompt__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-size-caption);
+  line-height: var(--space-5);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
