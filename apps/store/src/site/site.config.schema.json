@@ -1,0 +1,422 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Configuration de la boutique Kilo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "sections"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "logo": {
+      "description": "Logo dans l’en-tête",
+      "type": "string",
+      "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "enum": ["epicerie-vrac", "primeur", "bio-nature"]
+        },
+        "brand": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "onBrand": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "surfaceTint": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "radius": {
+          "enum": ["default", "soft", "square"]
+        },
+        "headingFont": {
+          "enum": ["bricolage", "figtree", "literata", "nunito", "karla"]
+        },
+        "bodyFont": {
+          "enum": ["figtree", "literata", "nunito", "karla"]
+        }
+      }
+    },
+    "sections": {
+      "description": "Sections de la page d’accueil, dans l’ordre d’affichage",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "hero"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "headline": {
+                "description": "Les trois lignes du grand titre (mots de 8 lettres au plus)",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 14,
+                  "minLength": 1
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "kicker": {
+                "description": "Lignes cochées sous le titre",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 48,
+                  "minLength": 1
+                },
+                "minItems": 0,
+                "maxItems": 3
+              },
+              "ctaLabel": {
+                "description": "Texte du bouton",
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              "note": {
+                "description": "Petite ligne sous le bouton",
+                "type": "string",
+                "maxLength": 80
+              },
+              "stamp": {
+                "description": "Mot décoratif sur les photos",
+                "type": "string",
+                "maxLength": 8
+              },
+              "images": {
+                "description": "Photos rondes (sinon les photos des produits mis en avant)",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+                },
+                "minItems": 2,
+                "maxItems": 4
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "banners"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "limit": {
+                "description": "Nombre maximal affiché (tous si absent)",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "autoplaySeconds": {
+                "description": "Défilement automatique en secondes (0 : aucun)",
+                "anyOf": [
+                  {
+                    "const": 0
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 30
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "offers"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "title": {
+                "description": "Titre de la section",
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              "limit": {
+                "description": "Nombre maximal affiché (tous si absent)",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "categories"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "title": {
+                "description": "Titre de la section",
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              "limit": {
+                "description": "Nombre maximal affiché (tous si absent)",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 24
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "featured"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "title": {
+                "description": "Titre de la section",
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              "limit": {
+                "description": "Nombre maximal affiché (tous si absent)",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 24
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "text"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "eyebrow": {
+                "description": "Surtitre",
+                "type": "string",
+                "maxLength": 32
+              },
+              "headline": {
+                "description": "Grand titre",
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              "text": {
+                "description": "Paragraphe",
+                "type": "string",
+                "maxLength": 240
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "hours"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "title": {
+                "description": "Titre de la section",
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              "note": {
+                "description": "Indications d’accès",
+                "type": "string",
+                "maxLength": 240
+              },
+              "showAddress": {
+                "description": "Afficher l’adresse et le téléphone",
+                "type": "boolean"
+              },
+              "showPickup": {
+                "description": "Afficher les informations de retrait",
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "story"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "bulkTitle": {
+                "description": "Titre du bloc vrac",
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              "bulkText": {
+                "description": "Texte du bloc vrac",
+                "type": "string",
+                "maxLength": 240,
+                "minLength": 1
+              },
+              "bulkStat": {
+                "description": "Légende du nombre de produits en vrac",
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              "bulkImage": {
+                "description": "Photo du bloc vrac",
+                "type": "string",
+                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+              },
+              "pickupTitle": {
+                "description": "Titre du bloc retrait",
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              "pickupText": {
+                "description": "Texte du bloc retrait",
+                "type": "string",
+                "maxLength": 240,
+                "minLength": 1
+              },
+              "pickupStat": {
+                "description": "Légende du nombre de produits",
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              "pickupImage": {
+                "description": "Photo du bloc retrait",
+                "type": "string",
+                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "visible"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              },
+              "type": {
+                "const": "footer"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "addressTitle": {
+                "description": "Titre de la colonne adresse",
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              "hoursTitle": {
+                "description": "Titre de la colonne horaires",
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              "pickupTitle": {
+                "description": "Titre de la colonne retrait",
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              "showPickup": {
+                "description": "Afficher la colonne retrait",
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
