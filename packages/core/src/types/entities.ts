@@ -215,10 +215,16 @@ export interface SaleLine {
   /** Free-amount lines: the category sold on (productId is then `category:<id>`). */
   categoryId?: string;
   /**
-   * Label-price line on a kg product: `quantity` (grams) is a stock estimate derived from the label
-   * amount and the price per kg, NOT a scale reading (invariant 4).
+   * Price label on a kg product: `quantity` (grams) is derived from the label amount and the price
+   * per kg, NOT a scale reading (invariant 4). On a `label_price` line it is a stock estimate; on a
+   * `label_weight` line (order price, D12) it is also what was charged.
    */
   quantityDerived?: boolean;
+  /**
+   * FISCAL (M9-9): set only on a price label charged at an order price (D12): the amount printed on
+   * the label. Lets a recovered ticket rebuild the scanned line.
+   */
+  labelAmountMicros?: number;
   /** Label lines: the EAN-13 scanned (a label with this code counts as sold). */
   ean13?: string;
   /** Label lines: the label showed another price than the current one, which was charged. */

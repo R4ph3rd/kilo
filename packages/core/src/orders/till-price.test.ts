@@ -2,7 +2,12 @@
 // one erasure event.
 import { describe, expect, it } from 'vitest';
 import { validateEventPayload } from '../events/payload.js';
-import { orderToTillDraft } from './till.js';
+import {
+  orderLabelCharge,
+  orderToTillDraft,
+  withOrderPrice,
+  type PickupWeighLine,
+} from './till.js';
 import type { Order } from './types.js';
 
 const order: Order = {
@@ -79,5 +84,63 @@ describe('till draft order price', () => {
       { orderId: 'o1' },
     ])
       expect(validateEventPayload('sale.completed', sale(bad))).toBeDefined();
+  });
+});
+
+describe('order price on a scanned label (D12)', () => {
+  const orderPrice = { orderId: 'o1', unitPriceTtcMicros: 4_000_000, snapshotId: 's1' };
+  const pending: PickupWeighLine[] = [
+    {
+      productId: 'tom',
+      label: 'Tomates',
+      requestedGrams: 500,
+      unitPriceMicros: 4_000_000,
+      priceSnapshotId: 's1',
+      orderPrice,
+    },
+  ];
+
+  it('is put on a weighing or a label of a product still to weigh, never touching the weight', () => {
+    expect(withOrderPrice({ kind: 'weight', productId: 'tom', grossGrams: 512 }, pending)).toEqual({
+      kind: 'weight',
+      productId: 'tom',
+      grossGrams: 512,
+      snapshotId: 's1',
+      orderPrice,
+    });
+    expect(
+      withOrderPrice(
+        { kind: 'label_weight', productId: 'tom', grams: 512, snapshotId: 's9' },
+        pending,
+      ),
+    ).toEqual({ kind: 'label_weight', productId: 'tom', grams: 512, snapshotId: 's9', orderPrice });
+    expect(
+      withOrderPrice({ kind: 'label_price', productId: 'tom', amountMicros: 2_560_000 }, pending),
+    ).toMatchObject({ orderPrice });
+    const other = { kind: 'label_weight', productId: 'len', grams: 100 } as const;
+    expect(withOrderPrice(other, pending)).toBe(other);
+    const unit = { kind: 'unit', productId: 'tom', quantityMilli: 1000 } as const;
+    expect(withOrderPrice(unit, pending)).toBe(unit);
+  });
+
+  it('applies only when lower than the current price per kg', () => {
+    expect(orderLabelCharge({ grams: 512 }, 4_000_000, 5_000_000)).toEqual({
+      grams: 512,
+      derived: false,
+    });
+    expect(orderLabelCharge({ grams: 512 }, 4_000_000, 4_000_000)).toBeNull();
+    expect(orderLabelCharge({ grams: 512 }, 4_000_000, 3_000_000)).toBeNull();
+    expect(orderLabelCharge({ amountMicros: 2_560_000 }, 4_000_000, 5_000_000)).toEqual({
+      grams: 512,
+      derived: true,
+    });
+  });
+
+  it('never charges a price label more than the amount printed on it', () => {
+    // 2.01 at 20.00/kg derives 101 g; at 19.99/kg that would be 2.02.
+    expect(orderLabelCharge({ amountMicros: 2_010_000 }, 19_990_000, 20_000_000)).toBeNull();
+    for (const amountMicros of [-10_000, 5, 0])
+      expect(orderLabelCharge({ amountMicros }, 4_000_000, 5_000_000)).toBeNull();
+    expect(orderLabelCharge({ amountMicros: 2_560_000 }, 4_000_000, null)).toBeNull();
   });
 });

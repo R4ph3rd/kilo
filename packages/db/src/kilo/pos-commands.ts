@@ -7,6 +7,7 @@ import {
   fromBigInt,
   micros,
   labelPriceGrams,
+  orderLabelCharge,
   paidLineTotals,
   priceLine,
   refundUnits,
@@ -231,22 +232,19 @@ export function priceDraft(
    * is strictly lower than the current one (D3); otherwise the current price is charged and no
    * order price is recorded.
    */
-  const linePrice = (
-    l: Extract<TicketDraft['lines'][number], { kind: 'unit' | 'weight' }>,
+  /** The checked reference of a line's `orderPrice`. A label counts as the order's weighing. */
+  const orderRef = (
+    l: Exclude<TicketDraft['lines'][number], { kind: 'free' }>,
     productId: string,
     i: number,
-  ): { unitPriceMicros: number; snapshotId: string; orderPrice?: OrderPriceRef } => {
-    if (l.orderPrice === undefined) {
-      const snap = snapshotFor(productId, l.snapshotId);
-      return { unitPriceMicros: snap.unitPriceMicros, snapshotId: snap.id };
-    }
+  ): OrderPriceRef => {
     const ref = orderPriceOf(l.orderPrice, i);
     if (checkOrders && !cancelled.has(i)) {
       assertOrderLine(
         state,
         ref,
         {
-          kind: l.kind,
+          kind: l.kind === 'unit' ? 'unit' : 'weight',
           productId,
           ...(l.kind === 'unit' ? { quantityMilli: l.quantityMilli } : {}),
         },
@@ -254,6 +252,18 @@ export function priceDraft(
         i,
       );
     }
+    return ref;
+  };
+  const linePrice = (
+    l: Extract<TicketDraft['lines'][number], { kind: 'unit' | 'weight' | 'label_weight' }>,
+    productId: string,
+    i: number,
+  ): { unitPriceMicros: number; snapshotId: string; orderPrice?: OrderPriceRef } => {
+    if (l.orderPrice === undefined) {
+      const snap = snapshotFor(productId, l.snapshotId);
+      return { unitPriceMicros: snap.unitPriceMicros, snapshotId: snap.id };
+    }
+    const ref = orderRef(l, productId, i);
     const current = state.currentSnapshot(productId, nowIso);
     if (current && current.unitPriceMicros <= ref.unitPriceTtcMicros)
       return { unitPriceMicros: current.unitPriceMicros, snapshotId: current.id };
@@ -277,6 +287,10 @@ export function priceDraft(
     let printedPrice: number | null = null;
     let amountOnLabel: number | null = null;
     let orderPrice: OrderPriceRef | undefined;
+    // Price label charged per kg at the order price: grams derived from this amount.
+    let derivedFrom: number | null = null;
+    // Current price per kg of a label line, to tell an outdated label from an order price.
+    let currentKg: number | null = null;
     switch (l.kind) {
       case 'unit': {
         const p = product(l.productId);
@@ -331,18 +345,20 @@ export function priceDraft(
       }
       case 'label_weight': {
         const p = product(l.productId);
-        const snap = snapshotFor(p.id, l.snapshotId);
+        const price = linePrice(l, p.id, i);
+        orderPrice = price.orderPrice;
+        currentKg = state.currentSnapshot(p.id, nowIso)?.unitPriceMicros ?? null;
         labelEan = scannedEan(l.ean13, i);
         if (labelEan) printedPrice = printedLabel(state, labelEan, p.id)?.priceToPayMicros ?? null;
         input = {
           kind: 'label_weight',
           productId: p.id,
           grams: l.grams,
-          pricePerKgMicros: snap.unitPriceMicros,
+          pricePerKgMicros: price.unitPriceMicros,
           vatBps: p.vatBps,
           ...disc,
         };
-        snapshotId = snap.id;
+        snapshotId = price.snapshotId;
         productId = p.id;
         break;
       }
@@ -351,6 +367,32 @@ export function priceDraft(
         const snap = state.currentSnapshot(p.id, nowIso);
         labelEan = scannedEan(l.ean13, i);
         const printed = labelEan ? printedLabel(state, labelEan, p.id) : null;
+        const ref = l.orderPrice === undefined ? null : orderRef(l, p.id, i);
+        currentKg = snap?.unitPriceMicros ?? null;
+        const charge =
+          ref && p.saleUnit === 'kg'
+            ? orderLabelCharge(
+                printed && snap ? { grams: printed.netGrams } : { amountMicros: l.amountMicros },
+                ref.unitPriceTtcMicros,
+                currentKg,
+              )
+            : null;
+        if (ref && charge) {
+          orderPrice = ref;
+          if (charge.derived) derivedFrom = l.amountMicros;
+          else amountOnLabel = l.amountMicros;
+          input = {
+            kind: 'label_weight',
+            productId: p.id,
+            grams: charge.grams,
+            pricePerKgMicros: ref.unitPriceTtcMicros,
+            vatBps: p.vatBps,
+            ...disc,
+          };
+          snapshotId = ref.snapshotId;
+          productId = p.id;
+          break;
+        }
         if (printed && snap && p.saleUnit === 'kg') {
           // Found in the print records: charged at the current price for the printed net weight.
           amountOnLabel = l.amountMicros;
@@ -419,7 +461,10 @@ export function priceDraft(
       allocations: [],
       kind: pl.kind,
     };
-    if (weighed) {
+    if (derivedFrom !== null) {
+      line.quantityDerived = true;
+      line.labelAmountMicros = derivedFrom;
+    } else if (weighed) {
       line.grossGrams = pl.grossGrams as never;
       line.tareGrams = pl.tareGrams as never;
       if (pl.kind === 'weight') line.weightSource = manualWeight ? 'manual' : 'scale';
@@ -428,7 +473,13 @@ export function priceDraft(
     if (labelEan) {
       line.ean13 = labelEan;
       const shown = amountOnLabel ?? printedPrice;
-      if (shown !== null && shown !== pl.grossTotalMicros) line.labelPriceOutdated = true;
+      // An order price is not a label price change: compare with the current price.
+      let expected: number = pl.grossTotalMicros;
+      if (orderPrice && currentKg !== null) {
+        const r2 = priceLine({ ...input, pricePerKgMicros: currentKg } as LineInput);
+        if (r2.ok) expected = r2.value.grossTotalMicros;
+      }
+      if (shown !== null && shown !== expected) line.labelPriceOutdated = true;
     }
     if (labelKg) {
       if (labelKg.grams === null) line.stockFlag = 'no_price_snapshot';
@@ -508,7 +559,7 @@ function draftOrderId(draft: TicketDraft): Id | undefined {
   let id: unknown = draft.order?.orderId;
   if (id === undefined)
     for (const l of draft.lines)
-      if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) {
+      if (l.kind !== 'free' && l.orderPrice) {
         id = l.orderPrice.orderId;
         break;
       }
@@ -791,6 +842,15 @@ export function createPosCommands(deps: PosDeps) {
           );
         const lines: DraftLine[] = p.lines.map((l): DraftLine => {
           const snapshotId = l.priceSnapshotId;
+          // A price label charged at an order price was recorded per kg: rebuild what was scanned.
+          if (l.labelAmountMicros !== undefined)
+            return {
+              kind: 'label_price',
+              productId: l.productId,
+              amountMicros: l.labelAmountMicros,
+              ...(l.ean13 ? { ean13: l.ean13 } : {}),
+              ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
+            };
           switch (l.kind) {
             case 'weight':
               return {
@@ -809,6 +869,7 @@ export function createPosCommands(deps: PosDeps) {
                 grams: l.grossGrams ?? l.quantity,
                 snapshotId,
                 ...(l.ean13 ? { ean13: l.ean13 } : {}),
+                ...(l.orderPrice ? { orderPrice: l.orderPrice } : {}),
               };
             case 'label_price':
               return {

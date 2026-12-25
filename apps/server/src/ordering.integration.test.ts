@@ -1,7 +1,8 @@
 // K-PLT-132: click and collect end to end. A real till (`@kilo/db`) publishes and syncs, the
 // public API takes guest and account orders, the till handles them and sells the pickup ticket;
 // then erasure, the chain audit and a scan proving no personal value ever reached the event log.
-import { describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ORDER_SETTINGS_KEY,
   WebCryptoSigner,
@@ -17,6 +18,7 @@ import {
 } from '../../../packages/db/src/index';
 import { catalogueEvents } from '../../../packages/db/src/kilo/test-util';
 import { buildApp } from './app';
+import { loadServerKey } from './archive';
 import { parseBackup, restoreMemory, serializeBackup, snapshotMemory } from './backup-format';
 import { purgeExpiredPersonalData } from './erasure';
 import { snapshotPostgres } from './backup';
@@ -779,6 +781,37 @@ const erasedIds = async (repo: ServerEventRepository): Promise<string[]> =>
   );
 
 describeRepos('account and privacy follow-ups', () => {
+  it('never leaves an account without its registration event, and a retry succeeds', async () => {
+    const repo = await newRepo();
+    const w = await world(repo);
+    const post = () => inject(w.app, 'POST', '/v1/public/customers', { payload: signUp });
+    const registered = async () =>
+      (await allEvents(repo)).filter((e) => e.type === 'customer.registered');
+
+    // The append fails: no account.
+    const append = vi.spyOn(repo, 'addAll').mockRejectedValueOnce(new Error('disk'));
+    expect((await post()).statusCode).toBe(500);
+    append.mockRestore();
+    expect(await repo.findCustomerByEmail(STORE, ACCOUNT_EMAIL!)).toBeUndefined();
+
+    // The row fails after the event: still no account, and the retry completes.
+    const row = vi.spyOn(repo, 'createCustomer').mockRejectedValueOnce(new Error('disk'));
+    expect((await post()).statusCode).toBe(500);
+    row.mockRestore();
+    expect(await repo.findCustomerByEmail(STORE, ACCOUNT_EMAIL!)).toBeUndefined();
+    const ok = await post();
+    expect(ok.statusCode).toBe(201);
+    const { customerId } = ok.json() as { customerId: string };
+    expect((await registered()).map((e) => e.payload)).toContainEqual({ customerId });
+
+    // An address already used writes nothing more.
+    const count = (await registered()).length;
+    expect((await post()).statusCode).toBe(409);
+    expect((await registered()).length).toBe(count);
+    expectNoPersonalData(await allEvents(repo));
+    await auditOk(w);
+  });
+
   it('changes the password and revokes the other sessions', async () => {
     const w = await world(await newRepo());
     const { app } = w;
@@ -823,6 +856,28 @@ describeRepos('account and privacy follow-ups', () => {
       });
     for (let i = 0; i < 5; i++) expect((await change('mauvais-mot-de-passe')).statusCode).toBe(403);
     expect((await change(PASSWORD!)).statusCode).toBe(429);
+  });
+
+  it('signs status links with a dedicated key, keeping the older ones unless a secret is set', async () => {
+    const w = await world(await newRepo());
+    const guest = await guestPlace(w.app);
+    const key = await loadServerKey(w.repo, () => NOW);
+    const legacy = createHmac('sha256', String(key.privateKeyJwk.d))
+      .update(`order-status:${STORE}:${guest.orderId}`)
+      .digest('base64url');
+    expect(guest.statusToken).not.toBe(legacy);
+    const status = (app: App, token: string) =>
+      inject(app, 'GET', `/v1/public/orders/${guest.orderNumber}?token=${token}`);
+    expect((await status(w.app, guest.statusToken)).statusCode).toBe(200);
+    expect((await status(w.app, legacy)).statusCode).toBe(200);
+
+    const withSecret = buildApp({
+      repository: w.repo,
+      storeDir: null,
+      orderTokenSecret: 'secret-de-test-tres-long-pour-les-jetons',
+    });
+    expect((await status(withSecret, legacy)).statusCode).toBe(404);
+    expect((await status(withSecret, guest.statusToken)).statusCode).toBe(404);
   });
 
   it('erases a finished guest order on request, once, and only a guest one', async () => {

@@ -165,6 +165,7 @@ const saleLine = obj({
   discountMicros: optional(int),
   categoryId: optional(anyStr),
   quantityDerived: optional(bool),
+  labelAmountMicros: optional(nonNegInt),
   ean13: optional(anyStr),
   labelPriceOutdated: optional(bool),
   stockFlag: optional(oneOf('no_price_snapshot')),

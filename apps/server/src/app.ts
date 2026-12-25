@@ -22,6 +22,7 @@ import { registerStaticStore, storeDirCandidates } from './static-store.js';
 import { registerStorefront } from './storefront.js';
 import { DEFAULT_RETENTION_MONTHS } from './erasure.js';
 import { registerOrdering } from './ordering.js';
+import { parseOrderTokenSecret } from './status-token.js';
 import { SERVER_DEVICE_ID } from './server-events.js';
 import { verifyDeviceChain } from './verify.js';
 
@@ -64,6 +65,11 @@ export interface AppOptions {
    * `KILO_PII_RETENTION_MONTHS`, the value the purge uses.
    */
   retentionMonths?: number;
+  /**
+   * Key of the order status tokens (at least 32 characters). Defaults to
+   * `KILO_ORDER_TOKEN_SECRET`, else a key derived from the server key.
+   */
+  orderTokenSecret?: string;
   /** Store served by `/v1/public/storefront`. Defaults to `KILO_STOREFRONT_STORE_ID`, else the only store. */
   storefrontStoreId?: string;
   /**
@@ -189,6 +195,9 @@ export function buildApp(options: AppOptions = {}) {
     identify,
     storefront,
     retentionMonths: options.retentionMonths ?? DEFAULT_RETENTION_MONTHS,
+    orderTokenSecret: parseOrderTokenSecret(
+      options.orderTokenSecret ?? process.env.KILO_ORDER_TOKEN_SECRET,
+    ),
   });
 
   /** The device identity of the bearer token, or undefined (no reply is sent). */
