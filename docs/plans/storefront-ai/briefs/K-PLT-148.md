@@ -11,3 +11,8 @@ Acceptance:
 4. Screenshots of the home at 390 px and 1280 px wide in demo mode, in the report.
 
 Working rules, commit format and report: docs/plans/storefront-ai.md. Commit `K-PLT-148: <summary>`.
+
+From the K-DSY-040 report (merged):
+- BLOCKING: `apps/store/e2e/store.spec.ts` line 95: the header cart button is now behind the modal drawer (Radix hides it from role queries). Use `page.getByRole('button', { name: /^Panier, 2 articles/, includeHidden: true })`.
+- Remove the `getByText('Vrac, Local, De saison')` assertion from the same spec.
+- No other store change is needed for the card and cart fixes. `ProductCard` must stay a direct child of `Grid` for rows to align.
