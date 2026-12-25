@@ -74,6 +74,7 @@ M9 makes the storefront take real orders: a customer orders in one click without
 - D10 Release: the release workflow gains a `publish` input (default true from M9 on) that creates the tag `v<version>` on the dispatched commit and publishes the GitHub Release (not a draft), using the workflow's own token. Version 0.1.0.
 - D11 (after K-PLT-131) The frozen order price is the price the customer saw, promo included. Unlike M8 D7 (online percentage offers are display only at the till), a till line converted from an order honours that frozen price when it is lower (M9-9). Basket offers (« paniers ») are not orderable in M9: the store explains « Panier à composer en magasin ».
 - D12 (review round 1, F1, provisional, fiscal M9-9) At pickup, a pre-weighed weight or price label scanned for an ordered bulk product counts as the weighing and the line still gets the frozen order unit price when it is lower (option a): the customer always pays the lower price, whatever way the weight is captured. The weight on the label is read, never modified (invariant 4).
+- D13 (after K-PLT-141, provisional, M9-19) A price label charged at the order price becomes a `label_weight` line with grams derived from the current price per kg; the receipt prints that weight with « d'après l'étiquette » so it is never presented as a till weighing.
 
 ## Risks and assumptions
 
