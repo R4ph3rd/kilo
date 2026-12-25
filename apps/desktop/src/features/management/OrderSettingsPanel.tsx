@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   TextField,
+  TimeField,
   Toggle,
 } from '@kilo/design-system';
 import { useState } from 'react';
@@ -17,7 +18,7 @@ import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { Provisional } from '../Provisional';
-import { DAYS, problemMessage, toForm, toSettings, type OrderForm } from './orderForm';
+import { badTimeDay, DAYS, problemMessage, toForm, toSettings, type OrderForm } from './orderForm';
 
 /** Gestion > « Commandes en ligne » (manager): switch, pickup slots and opening hours. */
 export function OrderSettingsPanel() {
@@ -45,6 +46,12 @@ export function OrderSettingsPanel() {
     }
   };
   const submit = async () => {
+    const untimed = badTimeDay(form);
+    if (untimed !== null) {
+      setDone(null);
+      setProblem(t('orders.settings.err.time', { day: t(`orders.settings.day.${untimed}`) }));
+      return;
+    }
     const next = toSettings(form, saved.enabled);
     const bad = validateOrderSettings(next);
     if (bad) {
@@ -108,19 +115,19 @@ export function OrderSettingsPanel() {
                 checked={h!.open}
                 onChange={(e) => setDay({ open: e.target.checked })}
               />
-              <TextField
-                type="time"
+              <TimeField
                 label={t('orders.settings.opens', { day: name })}
                 disabled={!h!.open}
                 value={h!.from}
-                onChange={(e) => setDay({ from: e.target.value })}
+                invalidLabel={t('orders.settings.err.timeField')}
+                onChange={(v) => setDay({ from: v })}
               />
-              <TextField
-                type="time"
+              <TimeField
                 label={t('orders.settings.closes', { day: name })}
                 disabled={!h!.open}
                 value={h!.to}
-                onChange={(e) => setDay({ to: e.target.value })}
+                invalidLabel={t('orders.settings.err.timeField')}
+                onChange={(v) => setDay({ to: v })}
               />
             </Grid>
           );

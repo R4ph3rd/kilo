@@ -5,7 +5,7 @@ import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { Provisional } from '../Provisional';
 import { resetCustomerPassword, type ApiFailure } from './api';
-import { detailLines, slotLabel, telHref } from './model';
+import { detailLines, isTrialOrder, slotLabel, telHref } from './model';
 
 type Reset = null | { step: 'confirm' } | { step: 'shown'; password: string };
 
@@ -30,9 +30,11 @@ export function OrderDetailDialog({
     ? contact.erased
       ? t('orders.contact.erased')
       : undefined
-    : failure === 'forbidden'
-      ? t('orders.contact.forbidden')
-      : t('orders.contact.offline');
+    : isTrialOrder(order.id)
+      ? t('orders.contact.trial')
+      : failure === 'forbidden'
+        ? t('orders.contact.forbidden')
+        : t('orders.contact.offline');
   const canReset =
     session.user?.role === 'manager' && !!contact?.customerId && contact.erased === false;
   const runReset = async () => {
@@ -94,19 +96,11 @@ export function OrderDetailDialog({
           {...(notice ? { contactNotice: notice } : {})}
           {...(order.status === 'accepted'
             ? {
-                onToggleUnavailable: (lineId: string, unavailable: boolean) => {
-                  // Append-only: a line marked unavailable stays so.
-                  if (unavailable) onUnavailable(Number(lineId));
-                },
+                onToggleUnavailable: (lineId: string) => onUnavailable(Number(lineId)),
               }
             : {})}
           data-testid="order-detail"
         />
-        {order.status === 'accepted' && (
-          <Text variant="caption" muted>
-            {t('orders.detail.unavailableHint')}
-          </Text>
-        )}
         {error && <Banner tone="danger" title={error} />}
         {canReset && (
           <Button variant="ghost" icon="lock" onClick={() => setReset({ step: 'confirm' })}>

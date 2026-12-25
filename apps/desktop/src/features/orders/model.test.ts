@@ -7,7 +7,9 @@ import {
   gramsLabel,
   pendingWeigh,
   pickupDraft,
+  referencedOrderId,
   slotLabel,
+  withoutOrder,
   telHref,
 } from './model';
 
@@ -64,6 +66,16 @@ describe('pickup of an order', () => {
     // A cancelled weighed line is to weigh again.
     expect(pendingWeigh({ ...weighed, cancelledLineIndexes: [1] })).toHaveLength(1);
     expect(pendingWeigh({ ...d, order: { ...d.order!, skipped: ['tom'] } })).toEqual([]);
+  });
+
+  it('drops the order prices and pins of a ticket whose order is gone', () => {
+    const d = pickupDraft(till);
+    expect(referencedOrderId(d)).toBe('o1');
+    expect(referencedOrderId({ lines: d.lines })).toBe('o1');
+    const free = withoutOrder(d);
+    expect(free.order).toBeUndefined();
+    expect(free.lines).toEqual([{ kind: 'unit', productId: 'len', quantityMilli: 2000 }]);
+    expect(referencedOrderId(free)).toBeNull();
   });
 
   it('collects the order only when the ticket sold one of its products', () => {
