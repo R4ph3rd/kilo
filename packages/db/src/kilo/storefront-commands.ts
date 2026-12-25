@@ -1,15 +1,11 @@
 // Storefront (« Boutique en ligne », M8) manager commands. Every write appends a `storefront.*`
 // event; edits and removals are new events (invariants 1 and 10). Manager only (`settings`).
 import {
-  validateAiImageSettings,
   validateBanner,
-  validateGeneratedImage,
   validateOffer,
   validatePickup,
   validateProductSettings,
   personalImageId,
-  type AiImageSettings,
-  type GeneratedImage,
   type BasketItem,
   type Id,
   type StorefrontBanner,
@@ -273,77 +269,6 @@ export function createStorefrontCommands(deps: PosDeps) {
         if (cur && same(cur, pickup)) return cur;
         await emit([{ type: 'storefront.pickup_set', actor, payload: { pickup } }]);
         return pickup;
-      });
-    },
-
-    /**
-     * Manager only. Saves the image generation settings (`storefront.ai_settings_set`). The API
-     * key is never accepted here: it goes to the server only (K-PLT-140).
-     *
-     * Server only since K-PLT-140: the server refuses a pushed event of this type, which would
-     * block this device's sync. An app must call the server's `ai-images` routes instead.
-     */
-    saveAiImageSettings(input: AiImageSettings): Promise<AiImageSettings> {
-      return command(async (s) => {
-        needManager(s);
-        // Named fields only: whatever else the caller passes never reaches the log.
-        const settings: AiImageSettings = {
-          enabled: input.enabled,
-          provider: input.provider,
-          model: input.model,
-          dailyCap: input.dailyCap,
-        };
-        const problem = validateAiImageSettings(settings);
-        if (problem) bad(problem);
-        const cur = s.storefront.aiSettings?.value;
-        if (cur && same(cur, settings)) return cur;
-        await emit([{ type: 'storefront.ai_settings_set', actor, payload: settings }]);
-        return settings;
-      });
-    },
-
-    /**
-     * Manager only. Records a generated image of a product or a basket offer
-     * (`product.image_generated`, `offer.image_generated`). It never replaces a personal image
-     * (see `effectiveImage`). Recording the current generation again is skipped.
-     *
-     * Server only since K-PLT-140: the server refuses a pushed event of this type, which would
-     * block this device's sync. An app must call the server's `ai-images` routes instead.
-     */
-    recordGeneratedImage(
-      target: 'product' | 'offer',
-      input: GeneratedImage,
-    ): Promise<GeneratedImage> {
-      return command(async (s) => {
-        needManager(s);
-        const image: GeneratedImage = {
-          targetId: input.targetId,
-          imageId: input.imageId,
-          provider: input.provider,
-          model: input.model,
-          promptHash: input.promptHash,
-          sourceHash: input.sourceHash,
-        };
-        const problem = validateGeneratedImage(image);
-        if (problem) bad(problem);
-        let map = s.storefront.generatedImages;
-        if (target === 'product') needProduct(s, image.targetId);
-        else {
-          const offer = s.storefront.offers[image.targetId]?.value;
-          if (!offer || offer.removed || offer.kind !== 'basket')
-            throw new KiloError('not_found', `basket offer ${image.targetId}`);
-          map = s.storefront.generatedOfferImages;
-        }
-        const cur = map?.[image.targetId]?.value;
-        if (cur && same(cur, image)) return cur;
-        await emit([
-          {
-            type: target === 'product' ? 'product.image_generated' : 'offer.image_generated',
-            actor,
-            payload: image,
-          },
-        ]);
-        return image;
       });
     },
   };
