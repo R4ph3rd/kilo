@@ -1,13 +1,11 @@
 // Storefront (« Boutique en ligne », M8) read model: the editor lists and the public projection.
 import {
-  basketImageInput,
   buildStorefront,
   effectiveImage,
   effectiveOfferImage,
   emptyStorefrontSource,
-  isGeneratedImageStale,
   personalImageId,
-  productImageInput,
+  staleGeneratedTargets,
   type AiImageSettings,
   type EffectiveImage,
   type GeneratedImage,
@@ -128,21 +126,8 @@ export function createStorefrontQueries(state: KiloState, ctx: { now: () => stri
      * Products and baskets whose shown generated image no longer matches the sheet or the basket
      * contents (« À régénérer »). A target with a personal image is never listed. Ids sorted.
      */
-    async staleGeneratedImages(): Promise<{ productIds: string[]; offerIds: string[] }> {
-      const src = storefrontSourceOf(state);
-      const productIds: string[] = [];
-      for (const [id, g] of Object.entries(src.generatedImages ?? {})) {
-        const input = productImageInput(src, id);
-        if (!input || !effectiveImage(src, id)?.generated) continue;
-        if (await isGeneratedImageStale(g.value.sourceHash, input)) productIds.push(id);
-      }
-      const offerIds: string[] = [];
-      for (const [id, g] of Object.entries(src.generatedOfferImages ?? {})) {
-        const input = basketImageInput(src, id);
-        if (!input || !effectiveOfferImage(src, id)?.generated) continue;
-        if (await isGeneratedImageStale(g.value.sourceHash, input)) offerIds.push(id);
-      }
-      return { productIds: productIds.sort(), offerIds: offerIds.sort() };
+    staleGeneratedImages(): Promise<{ productIds: string[]; offerIds: string[] }> {
+      return staleGeneratedTargets(storefrontSourceOf(state));
     },
     /** Banners ordered by `order` then id; retired ones only with `includeRemoved`. */
     storefrontBanners(opts: { includeRemoved?: boolean } = {}): StorefrontBanner[] {

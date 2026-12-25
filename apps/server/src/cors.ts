@@ -11,7 +11,7 @@ const DEFAULT_ORIGINS = new Set([
 ]);
 const LOCAL_ANY_PORT = /^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}$/;
 
-export const CORS_ALLOWED_METHODS = 'GET, POST, OPTIONS';
+export const CORS_ALLOWED_METHODS = 'GET, POST, PUT, DELETE, OPTIONS';
 export const CORS_ALLOWED_HEADERS = 'authorization, content-type, x-kilo-setup-token';
 export const CORS_EXPOSED_HEADERS = 'retry-after, content-disposition';
 export const CORS_MAX_AGE_SECONDS = 600;

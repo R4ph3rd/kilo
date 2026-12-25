@@ -125,6 +125,65 @@ export interface AiImageSettings {
   dailyCap: number;
 }
 
+// ---- server-side generation (K-PLT-140) ----
+
+/**
+ * Device id of the chain the server writes (`product.image_generated`, `offer.image_generated`,
+ * `storefront.ai_settings_set`). Reserved: no device may pair or push with it.
+ */
+export const SERVER_DEVICE_ID = 'kilo-server';
+
+export type AiImageTarget = 'product' | 'offer';
+
+export type AiImageError =
+  | 'ai_disabled'
+  | 'no_key'
+  | 'key_unreadable'
+  | 'secret_unset'
+  | 'unknown_provider'
+  | 'daily_cap_reached'
+  | 'not_found'
+  | 'not_published'
+  | 'has_personal_image'
+  | 'auth'
+  | 'model'
+  | 'rate_limited'
+  | 'provider_error'
+  | 'rejected'
+  | 'invalid_image'
+  | 'internal';
+
+/** A generation the server holds in memory: lost on restart. */
+export interface AiImageJob {
+  target: AiImageTarget;
+  id: Id;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  error?: AiImageError;
+}
+
+/** `GET /v1/stores/:storeId/ai-images`. The API key itself is never part of it. */
+export interface AiImagesStatus {
+  settings: AiImageSettings;
+  providers: string[];
+  /** False when the server has no `KILO_SECRET_KEY`: a key cannot be saved. */
+  secretConfigured: boolean;
+  keySaved: boolean;
+  /** Generations counted today (Europe/Paris), against `settings.dailyCap`. */
+  usedToday: number;
+  stale: { productIds: Id[]; offerIds: Id[] };
+  jobs: AiImageJob[];
+}
+
+/** Body of `POST /v1/stores/:storeId/ai-images/generate`. */
+export type AiImageRequest = { target: AiImageTarget; id: Id } | { all: 'missing' };
+
+/** Answer of the generate route (202). */
+export interface AiImageRequestResult {
+  queued: number;
+  /** Targets left out because the daily cap would be exceeded. */
+  skippedForCap: number;
+}
+
 // ---- public projection ----
 
 export type Availability = 'in_stock' | 'low' | 'out';

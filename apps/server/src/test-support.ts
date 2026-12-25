@@ -31,7 +31,13 @@ export async function newPostgresRepository(): Promise<PostgresRepository> {
     await admin.end();
   }
   schemas.push(schema);
-  const config = { connectionString: TEST_DATABASE_URL, options: `-c search_path=${schema}` };
+  // Small, short-lived pools: test files run in parallel against one server (100 connections).
+  const config = {
+    connectionString: TEST_DATABASE_URL,
+    options: `-c search_path=${schema}`,
+    max: 4,
+    idleTimeoutMillis: 500,
+  };
   const repo = new PostgresRepository(config);
   repos.push(repo);
   await runMigrations(repo.rawPool);

@@ -1,5 +1,11 @@
-import { DEVICE_ROLES, auditEvents, type DeviceRole } from '@kilo/core';
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { DEVICE_ROLES, SERVER_DEVICE_ID, auditEvents, type DeviceRole } from '@kilo/core';
+import Fastify, {
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify';
+import { registerAiImageRoutes } from './ai/routes.js';
+import { AiImageService, type AiImageOptions } from './ai/service.js';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
@@ -63,6 +69,16 @@ export interface AppOptions {
    * `store/` next to the packaged `dist/`, else `apps/store/dist`. `null` turns the store off.
    */
   storeDir?: string | null;
+  /** AI image generation: providers, server secret, backoff wait. */
+  ai?: AiImageOptions;
+  /** Fastify logger. Off by default. */
+  logger?: FastifyServerOptions['logger'];
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    aiImages: AiImageService;
+  }
 }
 
 /**
@@ -85,6 +101,7 @@ const MOBILE_DEVICE_ID = /^mobile-[A-Za-z0-9-]{1,64}$/;
 export function buildApp(options: AppOptions = {}) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT_BYTES,
+    logger: options.logger ?? false,
     // Fastify accepts a hop count at runtime (via proxy-addr) though its typings omit it.
     trustProxy: (options.trustProxy ?? parseTrustProxy(process.env.KILO_TRUST_PROXY)) as
       boolean | string | string[],
@@ -174,6 +191,12 @@ export function buildApp(options: AppOptions = {}) {
     ...(options.storefrontStoreId ? { storeId: options.storefrontStoreId } : {}),
   });
   registerStaticStore(app, storeDirCandidates(options.storeDir));
+
+  // K-PLT-140: AI product and basket images.
+  const aiImages = new AiImageService(repo, storefront.projections, now, app.log, options.ai);
+  app.decorate('aiImages', aiImages);
+  app.addHook('onClose', () => aiImages.close());
+  registerAiImageRoutes(app, { service: aiImages, authenticate });
 
   /** The device identity of the bearer token, or undefined (no reply is sent). */
   async function identify(req: FastifyRequest): Promise<DeviceIdentity | undefined> {
@@ -277,6 +300,9 @@ export function buildApp(options: AppOptions = {}) {
       (typeof body.deviceId !== 'string' || !ident.test(body.deviceId))
     ) {
       return reply.code(400).send({ error: 'invalid_body', reason: 'invalid deviceId' });
+    }
+    if (body.deviceId === SERVER_DEVICE_ID) {
+      return reply.code(400).send({ error: 'invalid_body', reason: 'reserved deviceId' });
     }
     if (body.label !== undefined && (typeof body.label !== 'string' || body.label.length > 100)) {
       return reply.code(400).send({ error: 'invalid_body', reason: 'invalid label' });
@@ -486,7 +512,11 @@ export function buildApp(options: AppOptions = {}) {
         return reply.code(status).send(rest);
       }
       // M8: the public storefront sees the new events on its next request.
-      if (result.accepted > 0) storefront.projections.markDirty(identity.storeId);
+      if (result.accepted > 0) {
+        storefront.projections.markDirty(identity.storeId);
+        // Queues images in the background: the push never waits for it.
+        aiImages.notify(identity.storeId, result.added);
+      }
       // FISCAL: every month closure the server holds gets its signed archive (per register and
       // month). Checked on each accepted push, duplicates included, so an archive whose build
       // failed is rebuilt at the next push. The events are already stored: a failure here must

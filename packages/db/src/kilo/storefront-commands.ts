@@ -279,6 +279,9 @@ export function createStorefrontCommands(deps: PosDeps) {
     /**
      * Manager only. Saves the image generation settings (`storefront.ai_settings_set`). The API
      * key is never accepted here: it goes to the server only (K-PLT-140).
+     *
+     * Server only since K-PLT-140: the server refuses a pushed event of this type, which would
+     * block this device's sync. An app must call the server's `ai-images` routes instead.
      */
     saveAiImageSettings(input: AiImageSettings): Promise<AiImageSettings> {
       return command(async (s) => {
@@ -303,6 +306,9 @@ export function createStorefrontCommands(deps: PosDeps) {
      * Manager only. Records a generated image of a product or a basket offer
      * (`product.image_generated`, `offer.image_generated`). It never replaces a personal image
      * (see `effectiveImage`). Recording the current generation again is skipped.
+     *
+     * Server only since K-PLT-140: the server refuses a pushed event of this type, which would
+     * block this device's sync. An app must call the server's `ai-images` routes instead.
      */
     recordGeneratedImage(
       target: 'product' | 'offer',
