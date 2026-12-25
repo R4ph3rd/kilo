@@ -28,15 +28,18 @@ export interface CheckoutContactProps extends CommonProps {
   onChange: (values: CheckoutContactValues) => void;
   errors?: Partial<Record<keyof CheckoutContactValues, string>>;
   disabled?: boolean;
+  /** false = no e-mail field; `values.email` is ignored. Default true. */
+  showEmail?: boolean;
   labels?: Partial<CheckoutContactLabels>;
 }
 
-/** Contact block of the checkout: name and phone (required), e-mail (optional). */
+/** Contact block of the checkout: name and phone (required), optional e-mail (`showEmail`). */
 export function CheckoutContact({
   values,
   onChange,
   errors,
   disabled,
+  showEmail = true,
   labels,
   className,
   id,
@@ -74,15 +77,17 @@ export function CheckoutContact({
         hint={l.phoneHint}
         error={errors?.phone}
       />
-      <TextField
-        label={l.email}
-        name="email"
-        type="email"
-        autoComplete="email"
-        value={values.email}
-        onChange={set('email')}
-        error={errors?.email}
-      />
+      {showEmail && (
+        <TextField
+          label={l.email}
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          onChange={set('email')}
+          error={errors?.email}
+        />
+      )}
     </fieldset>
   );
 }

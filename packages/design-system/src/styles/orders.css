@@ -137,6 +137,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
+/* A sliding pill measured before a resize must not widen the page until it is measured again.
+   The focus ring offset keeps the 3px ring inside the space-1 padding of the clipped track. */
+.kl-auth .kl-seg {
+  overflow: hidden;
+}
+.kl-auth .kl-seg button:focus-visible {
+  outline-offset: 1px;
+}
 .kl-olines,
 .kl-orders {
   list-style: none;
