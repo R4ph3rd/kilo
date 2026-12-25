@@ -185,6 +185,7 @@ export function Checkout({
       ) : (
         <>
           <CheckoutContact
+            showEmail={false}
             values={contact}
             onChange={setContact}
             errors={errors}

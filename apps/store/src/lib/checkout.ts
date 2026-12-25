@@ -1,5 +1,12 @@
 // Pure checkout rules of the store: what can be ordered, how slots and errors read.
-import type { OrderRequestLine, PickupSlot, PublicOrderLine, PublicOrderRequest } from '@kilo/core';
+import type {
+  OrderStatus,
+  PublicOrderTimes,
+  OrderRequestLine,
+  PickupSlot,
+  PublicOrderLine,
+  PublicOrderRequest,
+} from '@kilo/core';
 import type { OrderSummaryLine, PickupDayOption } from '@kilo/design-system';
 import { t } from '../i18n';
 import type { ResolvedLine } from './cart';
@@ -19,6 +26,22 @@ const date = fmt({ day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export const formatTime = (iso: string): string => time.format(new Date(iso));
 export const formatDate = (iso: string): string => date.format(new Date(iso));
+
+const dayMonth = fmt({ day: '2-digit', month: '2-digit' });
+
+/** Paris time of each step; the date too for a step on another day than the order was placed. */
+export function stepTimes(times: PublicOrderTimes): Partial<Record<OrderStatus, string>> {
+  const first = dayKey.format(new Date(times.placed));
+  return Object.fromEntries(
+    Object.entries(times).map(([step, iso]) => {
+      const at = new Date(iso);
+      return [
+        step,
+        dayKey.format(at) === first ? time.format(at) : `${dayMonth.format(at)} ${time.format(at)}`,
+      ];
+    }),
+  );
+}
 
 /** « mardi 29/12 à 10:30 » */
 export function formatSlot(slot: PickupSlot): string {

@@ -69,13 +69,11 @@ export const checkoutFormLabels: CheckoutFormLabels = {
   errorTitle: t('checkout.errorTitle'),
 };
 
-export const contactLabels: CheckoutContactLabels = {
+export const contactLabels: Partial<CheckoutContactLabels> = {
   legend: t('contact.legend'),
   name: t('contact.name'),
   phone: t('contact.phone'),
   phoneHint: t('contact.phoneHint'),
-  // The server takes no e-mail for a guest order (component request: hide this field).
-  email: t('checkout.emailUnused'),
 };
 
 export const slotLabels: SlotPickerLabels = {

@@ -94,6 +94,8 @@ test('guest order end to end, link kept, then cancelled', async ({ page }, testI
   await expect(page.getByTestId('order-summary')).toContainText('Total estimé TTC');
   await pickSlot(page);
   await page.getByRole('button', { name: 'Commander sans compte' }).click();
+  await expect(page.getByLabel(/E-mail/)).toHaveCount(0);
+  await expect(page.getByText('conservées 24 mois')).toBeVisible();
   await page.getByLabel('Nom').fill(NAME);
   await page.getByLabel('Téléphone').fill(PHONE);
   await page.getByRole('checkbox').check();
@@ -125,6 +127,12 @@ test('guest order end to end, link kept, then cancelled', async ({ page }, testI
   await dialog.getByRole('button', { name: 'Annuler la commande' }).click();
   await expect(page.getByText('Vous avez annulé cette commande.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Annuler la commande' })).toHaveCount(0);
+
+  // Placed and cancelled both carry their time.
+  await expect(page.getByTestId('order-timeline').getByRole('listitem')).toHaveText([
+    /Commande passée.*\d{2}:\d{2}/,
+    /Annulée.*\d{2}:\d{2}/,
+  ]);
 
   // The finished guest order: its contact can be erased.
   await page.getByRole('button', { name: 'Effacer mes coordonnées' }).click();
@@ -158,6 +166,11 @@ test('account sign-up, order, history, sign out, sign in, erasure', async ({ pag
   await shots(page, 'account', testInfo.project.name);
   await list.getByRole('button').first().click();
   await expect(page.getByTestId('order-timeline')).toContainText(number);
+  // An account order, once finished, offers no guest erasure.
+  await page.getByRole('button', { name: 'Annuler la commande' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
+  await expect(page.getByText('Vous avez annulé cette commande.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Effacer mes coordonnées' })).toHaveCount(0);
 
   await page.goto(at('#/compte'));
   const form = page.getByTestId('password-form');
@@ -190,6 +203,7 @@ test('account sign-up, order, history, sign out, sign in, erasure', async ({ pag
 test('privacy notice is a placeholder marked provisional', async ({ page }, testInfo) => {
   await page.goto(at('#/confidentialite'));
   await expect(page.getByText('Décision provisoire')).toBeVisible();
+  await expect(page.getByText(/effacées 24 mois après/)).toBeVisible();
   await shots(page, 'privacy', testInfo.project.name);
 });
 

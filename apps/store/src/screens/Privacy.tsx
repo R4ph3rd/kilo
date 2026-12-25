@@ -6,7 +6,7 @@ import { href, navigate } from '../lib/route';
 
 /** Placeholder text (M9-6): the legal notice is for the store owner to validate. */
 export function Privacy() {
-  const { storefront } = useStore();
+  const { storefront, retentionMonths: months } = useStore();
   return (
     <Container gap={6}>
       <PageTitle title={t('page.privacy')} storeName={storefront.store.name} />
@@ -17,7 +17,7 @@ export function Privacy() {
         <h2 className="title">{t('privacy.title')}</h2>
         <Text>{t('privacy.what')}</Text>
         <Text>{t('privacy.why')}</Text>
-        <Text>{t('privacy.keep')}</Text>
+        <Text>{months ? t('privacy.keepMonths', { months }) : t('privacy.keep')}</Text>
         <Button variant="secondary" onClick={() => navigate(href.home())}>
           {t('privacy.back')}
         </Button>
