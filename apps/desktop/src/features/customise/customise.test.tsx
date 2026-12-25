@@ -70,7 +70,19 @@ describe('Personnaliser mon site', () => {
     for (const { label } of Object.values(THEME_PRESETS)) expect(limits).toHaveTextContent(label);
     expect(limits).toHaveTextContent(t('customise.rules.folder'));
     expect(limits).toHaveTextContent(t('customise.rules.logo'));
+    expect(limits).toHaveTextContent(t('customise.rules.image'));
     expect(limits).toHaveTextContent('mots de 8 lettres au plus');
+  });
+
+  it('states the logo and image rules without the old square-logo rule', async () => {
+    await openGuide();
+    const limits = screen.getByTestId('customise-limits');
+    expect(limits).toHaveTextContent('n’importe quelle proportion');
+    expect(limits).toHaveTextContent('3 fois plus large que haut');
+    expect(limits).toHaveTextContent(
+      'Images : png, jpg, webp ou avif, jamais de svg, 1 Mo et 2400 px au plus par image.',
+    );
+    expect(limits).not.toHaveTextContent('carré');
   });
 
   it('is hidden from a cashier', async () => {
