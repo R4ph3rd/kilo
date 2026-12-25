@@ -97,3 +97,5 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M9-12 | Restoring a backup taken before an erasure brings the erased personal data back; erasures must be replayed by hand | Manual replay | OPEN (RGPD) |
 | M9-13 | Sign-up with an existing email returns 409, which reveals that the account exists (rate limited); five failed sign-ins lock an email 15 minutes | Provisional | PLACEHOLDER (security) |
 | M9-14 | Pickup slots on DST change days: opening uses the first occurrence of a repeated hour, closing the last; a time in the spring gap moves forward (K-PLT-136) | Convention | OPEN |
+| M9-15 | Trial registers push sample orders (`order.placed`, customer cancellations) that are normally server-only; the server accepts them only with `trial-` ids and a `store.trial` setting, which a paired device could set itself (K-PLT-140) | Ingest exception | PLACEHOLDER (security) |
+| M9-16 | `DateTimeField` (offer and banner periods) and native date inputs follow the browser locale (AM/PM possible); a fr-FR 24 h date-time field is to build | Native inputs | OPEN |
