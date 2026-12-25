@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { Grid } from '../Grid/Grid';
 import { ProductCard } from './ProductCard';
 
 const base = { name: 'Pommes Gala', price: 3_200_000, unit: 'kg', category: 'fruits' as const };
@@ -122,5 +123,25 @@ describe('ProductCard, AI-generated photo', () => {
     rerender(<ProductCard name="Noix" price={1_000_000} imageSrc="/n.jpg" imageGenerated />);
     expect(screen.getByText('Image IA')).toBeInTheDocument();
     expect(screen.getByText('Image générée par IA, non contractuelle')).toBeInTheDocument();
+  });
+});
+
+describe('ProductCard, mixed row of personal and AI photos', () => {
+  it('keeps the same parts in every card, the caption inside the picture row', () => {
+    const { container } = render(
+      <Grid min="size-card-w">
+        <ProductCard name="Noix" price={1_000_000} imageSrc="/n.jpg" />
+        <ProductCard name="Riz" price={1_000_000} imageSrc="/r.jpg" imageGenerated />
+      </Grid>,
+    );
+    const cards = [...container.querySelectorAll('.kl-grid > .kl-pcard')];
+    const parts = (c: Element) => [...c.children].map((e) => e.className);
+    expect(cards).toHaveLength(2);
+    // No extra row for the caption: the grid tracks are those of an uncaptioned card (R-S2b).
+    expect(parts(cards[1]!)).toEqual(parts(cards[0]!));
+    const caption = screen.getByText('Image générée par IA, non contractuelle');
+    expect(caption).toBeVisible();
+    expect(caption.closest('.kl-pcard__media')).not.toBeNull();
+    expect(screen.getAllByText('Image IA')).toHaveLength(1);
   });
 });

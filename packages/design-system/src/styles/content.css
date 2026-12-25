@@ -33,6 +33,20 @@
   padding-inline: var(--kl-card-pad, var(--space-4));
 }
 
+/* K-DSY-042: from sm the cards of a row share their picture track (R-S2b), so a caption in the flow
+   would open the same blank band under every picture of the row. It takes no height instead: a solid
+   strip along the bottom of the photo. */
+@media (min-width: 480px) {
+  .kl-pcard .kl-aiimg__caption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding-block: var(--space-1);
+    background: var(--surface);
+  }
+}
+
 /* Narrow phone card: the picture is a thumbnail column. The stock badge takes its top, the AI badge
    its bottom, and the caption goes under the picture. */
 @media (max-width: 479px) {

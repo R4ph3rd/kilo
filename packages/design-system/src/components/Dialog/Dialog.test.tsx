@@ -1,8 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog';
+
+// jsdom loads no stylesheet: inject the real scrim rule, which gives the scrim its pointer events
+// back while Radix turns them off on the page.
+beforeAll(() => {
+  const css = readFileSync(resolve(import.meta.dirname, '../../styles/kilo.css'), 'utf8');
+  const style = document.createElement('style');
+  style.textContent = css.match(/\.kl-scrim\{[^}]*\}/)![0];
+  document.head.append(style);
+});
 
 describe('Dialog', () => {
   it('is a labelled modal dialog inside a scrim', () => {
@@ -12,6 +23,7 @@ describe('Dialog', () => {
       </Dialog>,
     );
     const d = screen.getByRole('dialog', { name: 'Vendre ?' });
+    expect(container.querySelector('.kl-scrim')).not.toHaveAttribute('style');
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(container.querySelector('.kl-scrim')).toBeInTheDocument();
   });
