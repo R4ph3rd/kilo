@@ -69,6 +69,14 @@ jobs:
             echo "::error::Tag $TAG already exists on $sha, not on the dispatched commit $GITHUB_SHA"
             exit 1
           fi
+      # A publishing run fails before the long builds when vX.Y.Z is already published or its
+      # CHANGELOG section is a placeholder. A tag without a published release can be re-run.
+      - name: Release is publishable
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: node scripts/release-check.mjs "$VERSION"
 
   # checks, e2e and the four builds (web, windows, android, ios), builds forced on.
   ci:
