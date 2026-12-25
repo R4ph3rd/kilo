@@ -91,3 +91,4 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M9-6 | Privacy notice, legal text, data controller, retention (24 months after last order) (D7) | Placeholder notice, « Décision provisoire » | PLACEHOLDER (legal) |
 | M9-7 | Hosting kit uses container images (PostgreSQL, reverse proxy) and a domain chosen by the store (D8) | Kit and guide, not deployed | OPEN |
 | M9-8 | Rate limits, body limits, CSRF and CORS values for public routes (D9) | Provisional values | PLACEHOLDER (security) |
+| M9-9 | A till line converted from an order may charge the order's frozen unit price when lower than the current price (additive `orderPrice` field on the sale line, D3, D11): fiscal treatment to confirm | Frozen order price honoured | PLACEHOLDER (fiscal) |

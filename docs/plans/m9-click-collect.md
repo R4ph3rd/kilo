@@ -59,6 +59,7 @@ M9 makes the storefront take real orders: a customer orders in one click without
 - D8 Hosting: a container image of the server (it already serves `/boutique/`), a compose file with PostgreSQL and an https reverse proxy, and a guide. Images used by compose are infrastructure, not code dependencies; they are listed in the checklist (M9-7) for the human. Nothing is deployed by this session.
 - D9 Security: rate limits on public POST routes (orders, sign-up, sign-in), body size limits, CSRF protection for cookie sessions, CORS restricted to `KILO_STOREFRONT_ORIGINS`. Provisional values (M9-8).
 - D10 Release: the release workflow gains a `publish` input (default true from M9 on) that creates the tag `v<version>` on the dispatched commit and publishes the GitHub Release (not a draft), using the workflow's own token. Version 0.1.0.
+- D11 (after K-PLT-131) The frozen order price is the price the customer saw, promo included. Unlike M8 D7 (online percentage offers are display only at the till), a till line converted from an order honours that frozen price when it is lower (M9-9). Basket offers (« paniers ») are not orderable in M9: the store explains « Panier à composer en magasin ».
 
 ## Risks and assumptions
 
