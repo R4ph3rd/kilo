@@ -129,7 +129,8 @@ un changement de version majeure demande une sauvegarde puis une restauration.
   `docker compose -f deploy/compose.yaml up -d server`. Tous les liens déjà envoyés cessent de fonctionner, y compris
   ceux qui permettent à un client sans compte d'annuler ou d'effacer sa commande (le faire alors à la main sur
   demande) ; les commandes ne sont pas touchées et les clients avec compte retrouvent les leurs en se reconnectant.
-  Définir ce secret pour la première fois a le même effet. Le retirer revient à la clé dérivée.
+  Définir ce secret pour la première fois a le même effet. Le retirer revient à la clé dérivée : les liens signés
+  avec le secret cessent alors de fonctionner.
 - `deploy/.env` reste sur la machine (droits `0600`) et n'est jamais versionné.
 - Tenir la machine à jour (correctifs du système et de Docker), connexion SSH par clé.
 - Paiement au retrait en magasin uniquement : aucune donnée bancaire ne passe par ce serveur.

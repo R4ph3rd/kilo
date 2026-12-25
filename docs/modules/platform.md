@@ -235,7 +235,7 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Routes.** Public routes take JSON only (415), at most 16 KiB (413), and are rate limited per client address (provisional, M9-8: orders 10 per 10 min, sign-up 5 per hour, sign-in 20 per 15 min, reads and cancel 120 per min; 5 failed sign-ins lock an email for 15 min). Set `KILO_TRUST_PROXY` behind a reverse proxy, else every client shares one address. CORS: `KILO_STOREFRONT_ORIGINS`. Contracts: `@kilo/core` `orders/api.ts`.
 
-**Status tokens (K-PLT-141).** Stateless HMAC of store and order id (`status-token.ts`), keyed with `KILO_ORDER_TOKEN_SECRET` (at least 32 characters, else the server refuses to start). Without it the key is derived from the server signing key (HKDF-SHA256, label `kilo-order-status`) and tokens signed directly with the signing key are still accepted. Rotation: docs/pilot/hosting.md, section 6.
+**Status tokens (K-PLT-141).** Stateless HMAC of store and order id (`status-token.ts`), keyed with `KILO_ORDER_TOKEN_SECRET` (at least 32 characters, else the server refuses to start). Without it the key is derived from the server signing key (HKDF-SHA256, label `kilo-order-status`) and only that one key is accepted: a token signed with the signing key itself, or with a previous secret, is refused. Rotation: docs/pilot/hosting.md, section 6.
 
 **Sign-up (K-PLT-141).** `customer.registered` is written before the account row, under the server chain lock. A failed row write leaves an event that names no one; the retry uses a new id.
 
@@ -261,7 +261,7 @@ FISCAL (events and audit). Code: `apps/server/src/{ordering,server-events,custom
 
 **Sessions.** 30 days, only the SHA-256 of the token is stored. From the store's own origin over https or localhost: `kilo_session` cookie (`HttpOnly; Secure; SameSite=Lax; Path=/v1/public`) and no token in the body; cookie writes require an `Origin` equal to the host (403 `csrf`). Elsewhere (other origin, plain http on the LAN): `token` for `Authorization: Bearer`. Passwords: scrypt (N 2^15, r 8, p 1), constant time, same answer for an unknown email.
 
-**Status token.** HMAC-SHA256 of store and order id with the server private key: nothing to store, kept by backup and restore.
+**Status token.** HMAC-SHA256 of store and order id with a key derived from the server key, or `KILO_ORDER_TOKEN_SECRET` (see K-PLT-141 above): nothing to store, kept by backup and restore.
 
 **Basket offers** are not orderable in M9: `offer_not_orderable` (an `offerId`/`offers` field, or an offer id as `productId`).
 

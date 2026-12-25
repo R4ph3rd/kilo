@@ -1,30 +1,30 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { isStatusToken, parseOrderTokenSecret, signStatusToken, statusKeys } from './status-token';
+import { isStatusToken, parseOrderTokenSecret, signStatusToken, statusKey } from './status-token';
 
 const SCALAR = 'scalaire-de-test-pour-la-cle-serveur';
 const SECRET = 'secret-de-test-tres-long-pour-les-jetons';
-/** How tokens were signed before the dedicated key. */
-const legacy = createHmac('sha256', SCALAR).update('order-status:S:o1').digest('base64url');
+/** A token signed with the server key itself: never accepted. */
+const raw = createHmac('sha256', SCALAR).update('order-status:S:o1').digest('base64url');
 
 describe('order status tokens', () => {
-  it('derive a stable dedicated key when no secret is set, and keep old links working', () => {
-    const keys = statusKeys(SCALAR, undefined);
-    const token = signStatusToken(keys, 'S', 'o1');
-    expect(token).toBe(signStatusToken(statusKeys(SCALAR, undefined), 'S', 'o1'));
-    expect(token).not.toBe(legacy);
-    expect(isStatusToken(keys, 'S', 'o1', token)).toBe(true);
-    expect(isStatusToken(keys, 'S', 'o1', legacy)).toBe(true);
-    expect(isStatusToken(keys, 'S', 'o2', token)).toBe(false);
-    expect(isStatusToken(keys, 'T', 'o1', legacy)).toBe(false);
+  it('derive a stable dedicated key when no secret is set', () => {
+    const key = statusKey(SCALAR, undefined);
+    const token = signStatusToken(key, 'S', 'o1');
+    expect(token).toBe(signStatusToken(statusKey(SCALAR, undefined), 'S', 'o1'));
+    expect(token).not.toBe(raw);
+    expect(isStatusToken(key, 'S', 'o1', token)).toBe(true);
+    expect(isStatusToken(key, 'S', 'o1', raw)).toBe(false);
+    expect(isStatusToken(key, 'S', 'o2', token)).toBe(false);
+    expect(isStatusToken(key, 'T', 'o1', token)).toBe(false);
   });
 
   it('use only the secret when set, whatever the server key', () => {
-    const keys = statusKeys(SCALAR, SECRET);
-    const token = signStatusToken(keys, 'S', 'o1');
-    expect(signStatusToken(statusKeys('autre', SECRET), 'S', 'o1')).toBe(token);
-    expect(isStatusToken(keys, 'S', 'o1', legacy)).toBe(false);
-    expect(isStatusToken(statusKeys(SCALAR, `${SECRET}-2`), 'S', 'o1', token)).toBe(false);
+    const key = statusKey(SCALAR, SECRET);
+    const token = signStatusToken(key, 'S', 'o1');
+    expect(signStatusToken(statusKey('autre', SECRET), 'S', 'o1')).toBe(token);
+    expect(isStatusToken(key, 'S', 'o1', raw)).toBe(false);
+    expect(isStatusToken(statusKey(SCALAR, `${SECRET}-2`), 'S', 'o1', token)).toBe(false);
   });
 
   it('refuses a short secret', () => {
