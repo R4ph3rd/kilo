@@ -6,13 +6,17 @@ import { DynamicSettings } from '../settings/DynamicSettings';
 import { StorefrontScreen } from '../storefront/StorefrontScreen';
 import { BagTares } from './BagTares';
 import { DiscountPresets } from './DiscountPresets';
+import { OrderSettingsPanel } from './OrderSettingsPanel';
 
-type Section = 'rules' | 'storefront';
+type Section = 'rules' | 'storefront' | 'orders';
+
+const sectionOf = (sub: string | null): Section =>
+  sub === 'storefront' || sub === 'orders' ? sub : 'rules';
 
 /** « Gestion » (manager): store rules that shape the till, and the online store, apart from the technical Réglages. */
 export function ManagementScreen() {
   const [section, setSection] = useState<Section>(() =>
-    parseSubRoute(window.location.hash) === 'storefront' ? 'storefront' : 'rules',
+    sectionOf(parseSubRoute(window.location.hash)),
   );
   return (
     <Stack gap={6}>
@@ -22,18 +26,19 @@ export function ManagementScreen() {
         options={[
           { value: 'rules', label: t('management.section.rules') },
           { value: 'storefront', label: t('management.section.storefront') },
+          { value: 'orders', label: t('management.section.orders') },
         ]}
         onChange={(v) => setSection(v as Section)}
       />
-      {section === 'rules' ? (
+      {section === 'rules' && (
         <>
           <DynamicSettings />
           <DiscountPresets />
           <BagTares />
         </>
-      ) : (
-        <StorefrontScreen />
       )}
+      {section === 'storefront' && <StorefrontScreen />}
+      {section === 'orders' && <OrderSettingsPanel />}
     </Stack>
   );
 }

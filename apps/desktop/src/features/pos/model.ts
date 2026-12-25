@@ -135,6 +135,9 @@ export function addLine(d0: TicketDraft, line: DraftLine): TicketDraft {
     last.productId === line.productId &&
     last.snapshotId === line.snapshotId &&
     !last.discount &&
+    // A line of an order keeps the ordered quantity: extra pieces go on their own line.
+    !last.orderPrice &&
+    !line.orderPrice &&
     !cancelled.includes(lastIdx)
   ) {
     const lines = [...d.lines];
@@ -186,6 +189,10 @@ export interface Preview {
   totals: TicketTotals | null;
 }
 
+/** The frozen order price, unless the current price is lower or equal (the till rule, D3). */
+export const orderUnitPrice = (ordered: number, current: number | undefined): number =>
+  current !== undefined && current <= ordered ? current : ordered;
+
 /** Live pricing of an open ticket with core rules; prices come from the pinned snapshots. */
 export function previewDraft(
   draft: TicketDraft,
@@ -218,8 +225,10 @@ export function previewDraft(
       if (item) {
         name = item.product.name;
         origin = item.product.defaultOrigin;
-        const unit =
-          (l.kind === 'unit' || l.kind === 'weight' || l.kind === 'label_weight') && l.snapshotId
+        const ordered = (l.kind === 'unit' || l.kind === 'weight') && l.orderPrice;
+        const unit = ordered
+          ? orderUnitPrice(ordered.unitPriceTtcMicros, item.price?.unitPriceMicros)
+          : (l.kind === 'unit' || l.kind === 'weight' || l.kind === 'label_weight') && l.snapshotId
             ? (data.snapshotPrice[l.snapshotId] ?? item.price?.unitPriceMicros)
             : item.price?.unitPriceMicros;
         const vat = item.product.vatBps;
