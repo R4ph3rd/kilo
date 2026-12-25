@@ -31,6 +31,32 @@
     // Storage refused: the app shows its usual pairing screen.
   }
 
+  // Links from the index to the two shop demonstrations. Closable: it sits over the till.
+  document.addEventListener('DOMContentLoaded', function () {
+    var nav = document.createElement('nav');
+    nav.setAttribute('aria-label', 'Démonstrations de la boutique');
+    nav.style.cssText =
+      'position:fixed;left:8px;bottom:8px;z-index:9999;display:flex;gap:12px;align-items:center;' +
+      'padding:0 12px;border:1px solid var(--line, #ccc);border-radius:999px;' +
+      'background:var(--surface, #fff);color:var(--ink, #222);font-size:14px';
+    var add = function (node, label) {
+      node.textContent = label;
+      node.style.cssText =
+        'display:inline-flex;align-items:center;justify-content:center;min-height:48px;' +
+        'min-width:48px;color:inherit;background:none;border:0;cursor:pointer;font:inherit';
+      nav.appendChild(node);
+      return node;
+    };
+    add(document.createElement('a'), 'Boutique').href = base + 'store/';
+    add(document.createElement('a'), 'Boutique primeur').href = base + 'store-theme/';
+    var close = add(document.createElement('button'), '×');
+    close.setAttribute('aria-label', 'Masquer ces liens');
+    close.addEventListener('click', function () {
+      nav.remove();
+    });
+    document.body.appendChild(nav);
+  });
+
   // Réglages opens the design system at /storybook/, which is under the sub-path here.
   var open = window.open;
   window.open = function (target) {

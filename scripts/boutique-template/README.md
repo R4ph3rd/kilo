@@ -29,6 +29,15 @@ Ouvrez ce dossier avec un assistant capable de modifier des fichiers. Il lit `AG
 `CLAUDE.md`) qui contient les règles. Demandez par exemple : « Mets les coups de cœur en haut de la
 page » ou « Passe au thème primeur ».
 
+Des demandes toutes prêtes, pas à pas, sont dans `PROMPTS.md`.
+
+## Voir le site sur votre ordinateur
+
+    node tools/assemble.mjs
+    node tools/preview.mjs
+
+Ouvrez ensuite l'adresse affichée. Arrêtez avec Ctrl+C.
+
 ## Vérifier avant d'envoyer
 
 Avec Node.js 20 ou plus, sans rien installer :

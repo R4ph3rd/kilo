@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "prompts": [
+    {
+      "id": "install",
+      "title": "Installer le projet",
+      "when": "Une seule fois, au tout début.",
+      "text": "Je ne suis pas développeur. Voici mon dépôt de boutique : [ADRESSE DU DÉPÔT GITHUB]. Clone-le dans un dossier de mon ordinateur (s'il y est déjà, ouvre ce dossier), puis lis AGENTS.md et README.md. Vérifie que Node.js 20 ou plus est installé ; sinon, explique-moi comment l'installer. Lance la vérification et résume-moi en quelques lignes ce que je peux changer. Ne change aucun fichier pour l'instant.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "deploy",
+      "title": "Mettre le site en ligne sur GitHub Pages",
+      "when": "La première fois que vous publiez votre site.",
+      "text": "Aide-moi à mettre mon site en ligne avec GitHub Pages, une étape à la fois, en attendant ma confirmation entre deux étapes.\n1. Le dépôt doit exister sur GitHub, avec ce dossier sur la branche main.\n2. Dans le dépôt, ouvrir Settings › Pages, puis choisir « GitHub Actions » comme source.\n3. Si j'ai un serveur Kilo accessible depuis Internet, ouvrir Settings › Secrets and variables › Actions, onglet Variables, et créer KILO_API_URL avec son adresse en https://. Sans cette variable, le site s'affiche en mode démonstration.\n4. Ouvrir l'onglet Actions, choisir « Pages », puis « Run workflow ».\n5. Me donner l'adresse du site et vérifier qu'il répond.\nNe me demande jamais de mot de passe ni de clé, et n'en écris aucun dans le dépôt.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "colors",
+      "title": "Changer les couleurs",
+      "when": "Pour donner au site les couleurs de votre boutique.",
+      "text": "Je veux changer les couleurs du site : [DÉCRIVEZ, par exemple « vert foncé et crème »]. Dans site/site.config.json, commence par choisir le préréglage le plus proche dans theme.preset (epicerie-vrac, primeur ou bio-nature), puis ajuste seulement si nécessaire brand (boutons), accent (grands fonds) et surfaceTint (fond de page, très clair), au format #rrggbb. Le contraste doit rester suffisant pour la lecture : si la vérification le refuse, fonce ou éclaircis la couleur et explique-moi.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "fonts",
+      "title": "Changer les polices",
+      "when": "Pour changer le style des titres ou du texte.",
+      "text": "Je veux changer les polices du site : [DÉCRIVEZ, par exemple « des titres plus élégants »]. Utilise theme.headingFont et theme.bodyFont dans site/site.config.json, uniquement avec les polices autorisées. Titres : bricolage, figtree, literata, nunito ou karla. Texte : figtree, literata, nunito ou karla. N'ajoute aucune autre police et aucun lien vers un service extérieur. Propose-moi deux choix avant d'en appliquer un.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "section-add",
+      "title": "Ajouter une section",
+      "when": "Pour ajouter un bloc à la page d'accueil, par exemple un message.",
+      "text": "Je veux ajouter une section à la page d'accueil : [DÉCRIVEZ]. La liste des sections est fermée : hero, banners, offers, categories, featured, text, hours, story, footer (voir site/site.config.schema.json). Seule la section text peut apparaître plusieurs fois. Si la section existe déjà mais qu'elle est masquée, passe simplement visible à true. Donne à chaque section un id différent, garde footer en dernier et respecte les longueurs de AGENTS.md. Si ma demande ne correspond à aucune section, dis-le-moi au lieu d'inventer.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "section-move",
+      "title": "Déplacer une section",
+      "when": "Pour changer l'ordre des blocs de la page d'accueil.",
+      "text": "Je veux changer l'ordre des sections de la page d'accueil : [DÉCRIVEZ, par exemple « les coups de cœur juste sous le grand titre »]. Déplace les éléments de la liste sections dans site/site.config.json, sans modifier leur contenu. Le pied de page (footer) reste en dernier. Donne-moi ensuite le nouvel ordre.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "section-remove",
+      "title": "Retirer une section",
+      "when": "Pour masquer un bloc que vous ne voulez plus.",
+      "text": "Je veux retirer une section de la page d'accueil : [NOM DE LA SECTION]. Mets « visible » à false dans site/site.config.json plutôt que de la supprimer, pour pouvoir la remettre plus tard.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "texts-logo",
+      "title": "Changer les textes et le logo",
+      "when": "Pour mettre vos mots et votre logo.",
+      "text": "Je veux changer des textes du site : [ANCIEN TEXTE -> NOUVEAU TEXTE]. Respecte les longueurs maximales et la longueur maximale des mots indiquées dans AGENTS.md : si mon texte est trop long, propose-moi une version plus courte. Texte simple sur une ligne, sans HTML. Si je te donne un logo ([CHEMIN DU FICHIER]), il doit être carré (même largeur et hauteur), en png, jpg ou webp, de 1 Mo au plus. Copie-le dans site/images/ et indique « logo »: \"images/nom-du-fichier.png\" dans site/site.config.json. Ne supprime pas l'ancienne image.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "preview",
+      "title": "Voir le site avant de publier",
+      "when": "Après un changement, pour le regarder sur votre ordinateur.",
+      "text": "Je veux voir le site sur mon ordinateur avant de publier. Lance la vérification, puis « node tools/assemble.mjs », puis « node tools/preview.mjs », et donne-moi l'adresse à ouvrir dans mon navigateur (http://localhost:4173). L'aperçu utilise un catalogue d'exemple. N'envoie rien sur GitHub. Quand je te le demande, arrête l'aperçu.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "undo",
+      "title": "Annuler le dernier changement",
+      "when": "Quand le dernier changement ne vous plaît pas.",
+      "text": "Je veux annuler mon dernier changement. Montre-moi les derniers commits avec « git log --oneline -5 » et demande-moi lequel annuler. Utilise ensuite « git revert <identifiant> » : ne réécris pas l'historique, n'utilise ni reset ni push forcé, n'efface rien. Lance la vérification, puis demande-moi avant d'envoyer.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    },
+    {
+      "id": "check",
+      "title": "Vérifier avant de publier",
+      "when": "Juste avant d'envoyer vos changements.",
+      "text": "Vérifie mon site avant publication. Lance « node tools/site-check.mjs ». S'il signale des erreurs, explique-les-moi en français simple et corrige-les dans site/. Contrôle avec « git status » que seuls des fichiers de site/ ont changé ; sinon, dis-le-moi. Puis fais un commit avec un message clair et demande-moi confirmation avant d'envoyer.\n\nRègles : ne modifie que le dossier site/. Avant de valider, lance « node tools/site-check.mjs » et corrige jusqu'à ce qu'il réussisse. Réponds en français, simplement, et dis-moi ce que tu as changé."
+    }
+  ]
+}

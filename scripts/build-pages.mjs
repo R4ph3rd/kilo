@@ -3,10 +3,11 @@
 //   /            apps/desktop web build, simulator mode, no server
 //   /storybook/  design-system Storybook
 //   /store/      storefront in demo mode (built-in catalogue, no server)
+//   /store-theme/  the same with the sample customised site/ of scripts/pages/sample-site
 // The sub-path is PAGES_BASE (default /kilo/). Only this build uses it: the default `vite build`
 // keeps base '/' for Tauri and Capacitor. Usage: node scripts/build-pages.mjs
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +55,14 @@ function main() {
   const store = resolve(out, 'store');
   vite('@kilo/store', ['--outDir', store]);
   writeFileSync(resolve(store, 'config.json'), '{ "apiBaseUrl": "", "demo": true }\n');
+
+  // Same build, other site/: the store reads it at run time.
+  const themed = resolve(out, 'store-theme');
+  cpSync(store, themed, { recursive: true });
+  rmSync(resolve(themed, 'site'), { recursive: true, force: true });
+  cpSync(resolve(root, 'scripts/pages/sample-site'), resolve(themed, 'site'), { recursive: true });
+  // An invalid file would silently show the default look: check the published copy.
+  run('node', ['scripts/site-check.mjs', resolve(themed, 'site')]);
 
   // Without it, GitHub Pages runs Jekyll, which drops files starting with an underscore.
   writeFileSync(resolve(out, '.nojekyll'), '');
