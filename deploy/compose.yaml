@@ -41,6 +41,8 @@ services:
       KILO_TRUST_PROXY: '1'
       KILO_STOREFRONT_ORIGINS: ${KILO_STOREFRONT_ORIGINS:-}
       KILO_STOREFRONT_STORE_ID: ${KILO_STOREFRONT_STORE_ID:-}
+      # Effacement des données personnelles après ce délai sans commande (provisoire, M9-6).
+      KILO_PII_RETENTION_MONTHS: ${KILO_PII_RETENTION_MONTHS:-24}
     volumes:
       - backups:/backups
 

@@ -111,12 +111,22 @@ un changement de version majeure demande une sauvegarde puis une restauration.
 - Seul Caddy est exposé. `/admin/*` et `/setup/*` sont refusés depuis internet (404) : les commandes d'administration
   s'exécutent dans le conteneur. L'audit se lance avec
   `docker compose -f deploy/compose.yaml exec server node -e "fetch('http://127.0.0.1:3000/admin/stores/store-1/audit',{headers:{authorization:'Bearer '+process.env.KILO_ADMIN_TOKEN}}).then(r=>r.text()).then(console.log)"`.
-- **Limites de débit** (provisoires, M9-8) : les envois publics (commandes, création de compte, connexion) sont limités
-  par adresse. `KILO_TRUST_PROXY=1` (réglé dans `compose.yaml`) permet au serveur de voir l'adresse réelle du client
-  derrière Caddy. Ne pas publier le port 3000 : un client pourrait alors falsifier cette adresse.
+- **Limites de débit** (provisoires, M9-8), par adresse de client : commandes 10 par 10 min, créations de compte 5 par
+  heure, connexions et changements de mot de passe 20 par 15 min (compteur commun), lectures, annulations et
+  effacements d'une commande 120 par min. Cinq mots de passe faux bloquent le compte 15 min (connexion ou changement,
+  comptés à part). Ces compteurs sont en mémoire : un redémarrage les remet à zéro.
+- **Adresse réelle du client** : `KILO_TRUST_PROXY=1` (réglé dans `compose.yaml`, un seul proxy de confiance) permet
+  au serveur de la voir derrière Caddy ; sans ce réglage tous les clients partagent les mêmes limites. Ne pas publier
+  le port 3000 : un client pourrait alors falsifier cette adresse.
 - **Origines autorisées** : par défaut, seules les pages du même domaine lisent l'API publique. Si la boutique est
   hébergée ailleurs, renseigner `KILO_STOREFRONT_ORIGINS=https://www.exemple.fr` (plusieurs séparées par des virgules,
   jamais `*`).
 - `deploy/.env` reste sur la machine (droits `0600`) et n'est jamais versionné.
 - Tenir la machine à jour (correctifs du système et de Docker), connexion SSH par clé.
 - Paiement au retrait en magasin uniquement : aucune donnée bancaire ne passe par ce serveur.
+- **Conservation des données des clients** (provisoire, M9-6) : au démarrage puis chaque jour, le serveur efface le
+  nom, le téléphone, l'e-mail et le mot de passe des comptes sans commande depuis 24 mois, et les coordonnées des
+  commandes sans compte de plus de 24 mois. Les commandes restent, anonymes. Pour une autre durée, ajouter
+  `KILO_PII_RETENTION_MONTHS=36` (entier de 1 à 600) dans `deploy/.env`. Un effacement est définitif. Après la
+  restauration d'une ancienne sauvegarde, la purge du démarrage efface de nouveau ce qui a dépassé la durée ; les
+  effacements demandés par des clients sont à refaire à la main.

@@ -2,6 +2,7 @@ import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
+import { parseRetentionMonths, retentionJob } from './erasure.js';
 import {
   buildStatus,
   hasResetConfigFlag,
@@ -44,6 +45,8 @@ try {
   );
   const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
   const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
+  // Read before anything starts: a wrong value stops the server.
+  const retentionMonths = parseRetentionMonths(process.env.KILO_PII_RETENTION_MONTHS);
 
   let initial: ServerEventRepository;
   if (url) {
@@ -98,7 +101,11 @@ try {
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
   });
+  // RGPD (D7): purge expired personal data at start, then daily.
+  const retention = retentionJob(repository, retentionMonths);
+  app.addHook('onClose', async () => retention.stop());
   await app.listen({ port, host: '0.0.0.0' });
+  void retention.run();
   if (launcher) {
     // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
     // R2-F1: only when stdin is a pipe open at start; /dev/null, a TTY or a closed stdin never stop.

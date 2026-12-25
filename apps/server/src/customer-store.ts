@@ -51,7 +51,22 @@ export interface CustomerStore {
   /** The session unless revoked or expired at `now`. */
   findSession(tokenHash: string, now: number): Promise<SessionRecord | undefined>;
   revokeSession(tokenHash: string, now: number): Promise<void>;
-  revokeSessions(storeId: string, customerId: string, now: number): Promise<void>;
+  /** Revokes every session of the account, except `keepTokenHash` when given. */
+  revokeSessions(
+    storeId: string,
+    customerId: string,
+    now: number,
+    keepTokenHash?: string,
+  ): Promise<void>;
+  /**
+   * Retention (D7): accounts not yet erased whose last order (account creation when they never
+   * ordered) is before `before`.
+   */
+  expiredCustomers(storeId: string, before: number): Promise<string[]>;
+  /** Retention (D7): guest order contacts not yet erased and created before `before`. */
+  expiredGuestOrders(storeId: string, before: number): Promise<string[]>;
+  /** RGPD: blanks the name and phone of one guest order. Account orders are left alone. */
+  eraseOrderContact(storeId: string, orderId: string, now: number): Promise<void>;
   /** False when the order or the idempotency key already has a contact. */
   saveOrderContact(record: OrderContactRecord): Promise<boolean>;
   findOrderContactByKey(storeId: string, idemHash: string): Promise<OrderContactRecord | undefined>;
@@ -142,7 +157,7 @@ export class MemoryCustomerStore implements CustomerStore {
 
   async setPasswordHash(storeId: string, customerId: string, passwordHash: string): Promise<void> {
     const c = this.customers.get(this.key(storeId, customerId));
-    if (c) c.passwordHash = passwordHash;
+    if (c && c.erasedAt === null) c.passwordHash = passwordHash;
   }
 
   async eraseCustomer(storeId: string, customerId: string, now: number): Promise<void> {
@@ -177,9 +192,48 @@ export class MemoryCustomerStore implements CustomerStore {
     if (s) s.revokedAt ??= now;
   }
 
-  async revokeSessions(storeId: string, customerId: string, now: number): Promise<void> {
+  async revokeSessions(
+    storeId: string,
+    customerId: string,
+    now: number,
+    keepTokenHash?: string,
+  ): Promise<void> {
     for (const s of this.sessions.values())
-      if (s.storeId === storeId && s.customerId === customerId) s.revokedAt ??= now;
+      if (s.storeId === storeId && s.customerId === customerId && s.tokenHash !== keepTokenHash)
+        s.revokedAt ??= now;
+  }
+
+  async expiredCustomers(storeId: string, before: number): Promise<string[]> {
+    const lastOrder = new Map<string, number>();
+    for (const o of this.contacts.values())
+      if (o.storeId === storeId && o.customerId !== null)
+        lastOrder.set(o.customerId, Math.max(o.createdAt, lastOrder.get(o.customerId) ?? 0));
+    return [...this.customers.values()]
+      .filter(
+        (c) =>
+          c.storeId === storeId &&
+          c.erasedAt === null &&
+          (lastOrder.get(c.customerId) ?? c.createdAt) < before,
+      )
+      .map((c) => c.customerId);
+  }
+
+  async expiredGuestOrders(storeId: string, before: number): Promise<string[]> {
+    return [...this.contacts.values()]
+      .filter(
+        (o) =>
+          o.storeId === storeId &&
+          o.customerId === null &&
+          o.erasedAt === null &&
+          o.createdAt < before,
+      )
+      .map((o) => o.orderId);
+  }
+
+  async eraseOrderContact(storeId: string, orderId: string, now: number): Promise<void> {
+    const o = this.contacts.get(this.key(storeId, orderId));
+    if (o && o.customerId === null)
+      Object.assign(o, { guestName: null, guestPhone: null, erasedAt: o.erasedAt ?? now });
   }
 
   async saveOrderContact(record: OrderContactRecord): Promise<boolean> {

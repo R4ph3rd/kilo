@@ -507,11 +507,49 @@ export class PostgresRepository implements ServerEventRepository {
     );
   }
 
-  async revokeSessions(storeId: string, customerId: string, now: number): Promise<void> {
+  async revokeSessions(
+    storeId: string,
+    customerId: string,
+    now: number,
+    keepTokenHash?: string,
+  ): Promise<void> {
     await this.pool.query(
       `UPDATE customer_sessions SET revoked_at = COALESCE(revoked_at, $3)
-       WHERE store_id = $1 AND customer_id = $2`,
-      [storeId, customerId, now],
+       WHERE store_id = $1 AND customer_id = $2 AND token_hash IS DISTINCT FROM $4`,
+      [storeId, customerId, now, keepTokenHash ?? null],
+    );
+  }
+
+  async expiredCustomers(storeId: string, before: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ customer_id: string }>(
+      `SELECT c.customer_id FROM customer_pii c
+       WHERE c.store_id = $1 AND c.erased_at IS NULL
+         AND COALESCE(
+           (SELECT max(o.created_at) FROM order_contacts o
+            WHERE o.store_id = c.store_id AND o.customer_id = c.customer_id),
+           c.created_at) < $2
+       ORDER BY c.created_at, c.customer_id`,
+      [storeId, before],
+    );
+    return rows.map((r) => r.customer_id);
+  }
+
+  async expiredGuestOrders(storeId: string, before: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ order_id: string }>(
+      `SELECT order_id FROM order_contacts
+       WHERE store_id = $1 AND customer_id IS NULL AND erased_at IS NULL AND created_at < $2
+       ORDER BY created_at, order_id`,
+      [storeId, before],
+    );
+    return rows.map((r) => r.order_id);
+  }
+
+  async eraseOrderContact(storeId: string, orderId: string, now: number): Promise<void> {
+    await this.pool.query(
+      `UPDATE order_contacts
+       SET guest_name = NULL, guest_phone = NULL, erased_at = COALESCE(erased_at, $3)
+       WHERE store_id = $1 AND order_id = $2 AND customer_id IS NULL`,
+      [storeId, orderId, now],
     );
   }
 
