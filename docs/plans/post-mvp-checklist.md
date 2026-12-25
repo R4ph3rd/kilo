@@ -83,3 +83,11 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M8-16 | Default bag tares « Sac kraft » and « Sac plastique » are placeholders until weighed by the store | Set in Gestion | PLACEHOLDER |
 | M8-17 | « Ouvrir » on the shop link uses window.open; in the Tauri desktop app opening the system browser may need the opener plugin (new dependency, human gate); « Copier le lien » works everywhere | Copy link | OPEN |
 | M8-18 | Deleting the database from the installer destroys tickets and fiscal records that French law may require keeping (6 years, NF525 archives); the dialog warns and suggests exporting the archives first, but nothing enforces it | Warning in the confirm dialog, « Décision provisoire » hint | OPEN (fiscal) |
+| M9-1 | Invariant 10 amended for click & collect: customer personal data on the server only, in `customer_pii` outside the event log; RGPD erasure blanks it (D1). CLAUDE.md invariant text to update by the human | Amended in the M9 plan | PLACEHOLDER (human gate) |
+| M9-2 | No online payment; pay at pickup (D2). Payment provider is a new dependency and contract | Pay at pickup | OPEN |
+| M9-3 | Frozen web price vs current till price at pickup: the customer pays the lower (D3) | Lower price | PLACEHOLDER |
+| M9-4 | Orders do not reserve stock; unavailable lines marked by the cashier (D4) | No reservation | PLACEHOLDER |
+| M9-5 | No email sending: password reset done at the till (D6) | Reset at the till | PLACEHOLDER |
+| M9-6 | Privacy notice, legal text, data controller, retention (24 months after last order) (D7) | Placeholder notice, « Décision provisoire » | PLACEHOLDER (legal) |
+| M9-7 | Hosting kit uses container images (PostgreSQL, reverse proxy) and a domain chosen by the store (D8) | Kit and guide, not deployed | OPEN |
+| M9-8 | Rate limits, body limits, CSRF and CORS values for public routes (D9) | Provisional values | PLACEHOLDER (security) |
