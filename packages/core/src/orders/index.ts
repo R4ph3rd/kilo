@@ -7,3 +7,4 @@ export * from './validate.js';
 export * from './state.js';
 export * from './till.js';
 export * from './storefront.js';
+export * from './api.js';

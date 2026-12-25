@@ -66,6 +66,10 @@ Every ticket is an append-only event with frozen prices and the allocated lot pe
 - `kilo.queries.recoverableAbandonedTicket()` gives `{ ticketId, businessDay, reason, lineCount, totalMicros, openedAt?, abandonedAt } | null`; `lineCount` counts active lines only.
 - Bag tares: settings `tare:bag_kraft` and `tare:bag_plastic` (grams, integers 0 to 200, manager only). `kilo.saveBagTares({ kraftGrams?, plasticGrams? })` (or `setSetting` with the key), `kilo.queries.bagTares()` returns both with defaults 8 g and 3 g (Décision provisoire). The weighing step passes the value as `tareGrams` of the weight line.
 
+## Order pickup ticket (K-PLT-132, FISCAL, placeholder M9-9)
+
+A unit or weighed draft line may carry `orderPrice { orderId, unitPriceTtcMicros, snapshotId }` (from `kilo.queries.orderTillDraft`), copied onto the sale line and part of the signed ticket. It applies only when strictly lower than the current price; otherwise the current price is charged and nothing is recorded. Refused with `order_price_invalid` unless the order is `ready`, the product and kind are an available line of it, price and snapshot are the order's own, no more pieces than ordered (one weighed line per order line), and no earlier ticket used it. Rounding, VAT and FEFO are unchanged; the weight comes from the scale. Abandoned and recovered tickets keep the reference. Sales without the field are unchanged. After `completeSale`, call `collectOrder(orderId, sale.id)`.
+
 ## Escalation triggers
 
 Fiscal closure logic. Scale protocol or model choice. A missing design-system component (ProductTile, ZoneGrid, NumPad, WeightReadout, TicketLine).

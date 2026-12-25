@@ -168,6 +168,8 @@ const saleLine = obj({
   ean13: optional(anyStr),
   labelPriceOutdated: optional(bool),
   stockFlag: optional(oneOf('no_price_snapshot')),
+  // `strictOrderPrice` is declared below: called at validation time only.
+  orderPrice: optional((v) => strictOrderPrice(v)),
 });
 const paymentMethod = oneOf('cash', 'card', 'cheque', 'voucher');
 const vatLine = obj({ vatBps: nonNegInt, baseHtMicros: int, vatMicros: int, ttcMicros: int });
@@ -310,6 +312,11 @@ const strict =
 const opaqueId: Check = (v) =>
   typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? undefined : 'opaque id';
 const isoUtc: Check = (v) => (isIsoUtc(v) ? undefined : 'UTC ISO 8601');
+const strictOrderPrice = strict({
+  orderId: opaqueId,
+  unitPriceTtcMicros: nonNegInt,
+  snapshotId: str,
+});
 const orderLine = strict({
   productId: str,
   kind: oneOf('unit', 'weight'),

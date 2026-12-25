@@ -1,4 +1,4 @@
-import type { PaymentMethod } from '../types/entities.js';
+import type { OrderPriceRef, PaymentMethod } from '../types/entities.js';
 import type { DiscountSpec } from './line.js';
 
 interface DraftLineBase {
@@ -17,6 +17,8 @@ export type DraftLine =
       productId: string;
       quantityMilli: number;
       snapshotId?: string;
+      /** Line of a ready online order: charged when lower than the current price. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & {
       kind: 'weight';
@@ -32,6 +34,8 @@ export type DraftLine =
       tareGrams?: number;
       containerId?: string;
       snapshotId?: string;
+      /** Line of a ready online order: charged when lower than the current price. */
+      orderPrice?: OrderPriceRef;
     })
   | (DraftLineBase & { kind: 'free'; categoryId: string; amountMicros: number; vatBps: number })
   | (DraftLineBase & {

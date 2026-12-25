@@ -30,6 +30,9 @@ import {
   LOW_STOCK_PREFIX,
   reduceStorefrontSource,
   type StorefrontSource,
+  projectOrders,
+  reduceOrderSource,
+  type OrderSource,
   validateEventPayload,
   type SettingValue,
 } from '@kilo/core';
@@ -301,6 +304,8 @@ export class KiloState {
    * online, banners, offers and pickup parts are filled here; see `storefrontSourceOf`.
    */
   readonly storefront: StorefrontSource = emptyStorefrontSource();
+  /** Click and collect orders (`order.*`), folded by core's `reduceOrderSource`. */
+  readonly orders: OrderSource = {};
   /** Latest dynamic grid computation by (payload.at, event id): same on every device. */
   readonly gridState: { current: GridRecord | null } = { current: null };
   readonly closures = new Map<string, ClosureRecord>();
@@ -657,6 +662,14 @@ export class KiloState {
       case 'storefront.pickup_set':
         reduceStorefrontSource(this.storefront, event);
         break;
+      case 'order.placed':
+      case 'order.accepted':
+      case 'order.line_unavailable':
+      case 'order.ready':
+      case 'order.collected':
+      case 'order.cancelled':
+        reduceOrderSource(this.orders, event);
+        break;
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
         this.validations.set(event.payload.proposalId, event.payload);
@@ -974,6 +987,7 @@ export class KiloState {
       salesByProductDay: sorted(this.salesByProductDay),
       grid: this.gridState.current,
       storefront: this.storefront,
+      orders: projectOrders(this.orders),
     };
   }
 }

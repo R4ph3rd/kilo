@@ -178,6 +178,18 @@ export interface SaleDiscount {
   amountMicros: Micros;
 }
 
+/**
+ * FISCAL (placeholder M9-9): the frozen price of an online order charged on a till line because
+ * it was lower than the current price (D3, D11). Recorded on the line, never changed (invariant 3).
+ */
+export interface OrderPriceRef {
+  orderId: Id;
+  /** Frozen unit price of the order line: per piece or per kg, TTC. */
+  unitPriceTtcMicros: number;
+  /** Till price snapshot frozen on the order line. */
+  snapshotId: Id;
+}
+
 export interface SaleLine {
   id: Id;
   productId: Id;
@@ -213,6 +225,8 @@ export interface SaleLine {
   labelPriceOutdated?: boolean;
   /** Label-price line on a kg product with no price snapshot: recorded unallocated, to check in stock. */
   stockFlag?: 'no_price_snapshot';
+  /** Online order price charged on this line. Absent on older events and normal lines. */
+  orderPrice?: OrderPriceRef;
 }
 
 export interface Sale {

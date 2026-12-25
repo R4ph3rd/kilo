@@ -20,6 +20,8 @@ import {
 import { registerSetupRoutes, type SetupController } from './setup.js';
 import { registerStaticStore, storeDirCandidates } from './static-store.js';
 import { registerStorefront } from './storefront.js';
+import { registerOrdering } from './ordering.js';
+import { SERVER_DEVICE_ID } from './server-events.js';
 import { verifyDeviceChain } from './verify.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
@@ -174,6 +176,8 @@ export function buildApp(options: AppOptions = {}) {
     ...(options.storefrontStoreId ? { storeId: options.storefrontStoreId } : {}),
   });
   registerStaticStore(app, storeDirCandidates(options.storeDir));
+  // M9 (K-PLT-132): accounts, public order API and the device routes for order contacts.
+  registerOrdering(app, { repo, now, identify, storefront });
 
   /** The device identity of the bearer token, or undefined (no reply is sent). */
   async function identify(req: FastifyRequest): Promise<DeviceIdentity | undefined> {
@@ -274,7 +278,9 @@ export function buildApp(options: AppOptions = {}) {
     }
     if (
       body.deviceId !== undefined &&
-      (typeof body.deviceId !== 'string' || !ident.test(body.deviceId))
+      (typeof body.deviceId !== 'string' ||
+        !ident.test(body.deviceId) ||
+        body.deviceId === SERVER_DEVICE_ID)
     ) {
       return reply.code(400).send({ error: 'invalid_body', reason: 'invalid deviceId' });
     }
@@ -467,6 +473,9 @@ export function buildApp(options: AppOptions = {}) {
           .code(400)
           .send({ error: 'invalid_body', reason: 'need deviceId and events[]' });
       }
+      if (identity.deviceId === SERVER_DEVICE_ID) {
+        return reply.code(403).send({ error: 'forbidden', reason: 'reserved device id' });
+      }
       if (body.deviceId !== identity.deviceId) {
         return reply
           .code(403)
@@ -478,6 +487,13 @@ export function buildApp(options: AppOptions = {}) {
           .send({ error: 'batch_too_large', reason: `at most ${MAX_PUSH_EVENTS} events` });
       }
       const events = body.events as unknown[];
+      // FISCAL: what only the server may write (M9) is refused from a register's chain.
+      const forged = events.findIndex(isServerOnly);
+      if (forged >= 0) {
+        return reply
+          .code(400)
+          .send({ error: 'invalid_event', index: forged, reason: 'server only event type' });
+      }
       const result = await repo.withDeviceLock(identity.storeId, identity.deviceId, () =>
         ingestEvents(repo, identity.storeId, identity.deviceId, events),
       );
@@ -536,6 +552,14 @@ export function buildApp(options: AppOptions = {}) {
   });
 
   return app;
+}
+
+/** `order.placed`, `customer.*` and a cancellation in the customer's name. */
+function isServerOnly(raw: unknown): boolean {
+  const e = raw as { type?: unknown; payload?: { by?: unknown } } | null;
+  if (typeof e?.type !== 'string') return false;
+  if (e.type === 'order.placed' || e.type.startsWith('customer.')) return true;
+  return e.type === 'order.cancelled' && e.payload?.by === 'customer';
 }
 
 function parseIntParam(
