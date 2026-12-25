@@ -1810,6 +1810,8 @@ export const fr = {
   'orders.pickup.dropped':
     'La commande {number} n’est plus à encaisser (annulée ou déjà retirée) : ses prix sont retirés, le ticket est au prix actuel.',
   'pos.recover.order': 'Commande {number}.',
+  'pos.line.weightFromLabel': 'Poids d’après l’étiquette',
+  'receipt.weightFromLabel': '{name} (d’après l’étiquette)',
   'orders.line.price': 'Prix commande',
   'orders.reset.open': 'Réinitialiser le mot de passe du client',
   'orders.reset.title': 'Réinitialiser le mot de passe ?',

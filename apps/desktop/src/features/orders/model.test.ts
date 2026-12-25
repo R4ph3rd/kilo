@@ -1,4 +1,4 @@
-import type { Order, TillDraft } from '@kilo/core';
+import type { Order, TicketDraft, TillDraft } from '@kilo/core';
 import { describe, expect, it } from 'vitest';
 import { orderLine } from '../../test/orders';
 import {
@@ -115,5 +115,27 @@ describe('queue helpers', () => {
     expect(gramsLabel(2000)).toBe('2 kg');
     expect(telHref('06 12-34.56')).toBe('tel:06123456');
     expect(orderLine('p', 'unit', 1000, 1, 'x').priceSnapshot.id).toBe('web-p');
+  });
+});
+
+describe('order price on scanned labels', () => {
+  const orderPrice = { orderId: 'o1', unitPriceTtcMicros: 4_000_000, snapshotId: 'web' };
+  const draft: TicketDraft = {
+    lines: [
+      { kind: 'label_weight', productId: 'a', grams: 512, snapshotId: 'web', orderPrice },
+      { kind: 'label_price', productId: 'b', amountMicros: 2_560_000, orderPrice },
+    ],
+  };
+
+  it('a ticket with only labels still refers to and collects the order', () => {
+    expect(referencedOrderId(draft)).toBe('o1');
+    expect(collectedOrderId(draft)).toBe('o1');
+  });
+
+  it('dropping the order removes its price and pin from label lines', () => {
+    expect(withoutOrder(draft).lines).toEqual([
+      { kind: 'label_weight', productId: 'a', grams: 512 },
+      { kind: 'label_price', productId: 'b', amountMicros: 2_560_000 },
+    ]);
   });
 });

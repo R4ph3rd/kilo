@@ -31,8 +31,7 @@ export function pickupDraft(till: TillDraft): TicketDraft {
 /** The order a ticket refers to: its pickup context, or the order price of one of its lines. */
 export function referencedOrderId(draft: TicketDraft): string | null {
   if (draft.order) return draft.order.orderId;
-  for (const l of draft.lines)
-    if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) return l.orderPrice.orderId;
+  for (const l of draft.lines) if (l.kind !== 'free' && l.orderPrice) return l.orderPrice.orderId;
   return null;
 }
 
@@ -46,7 +45,12 @@ export function withoutOrder(draft: TicketDraft): TicketDraft {
   return {
     ...rest,
     lines: draft.lines.map((l) => {
-      if ((l.kind !== 'unit' && l.kind !== 'weight') || !l.orderPrice) return l;
+      if (l.kind === 'free' || !l.orderPrice) return l;
+      if (l.kind === 'label_price') {
+        const { orderPrice: _price, ...label } = l;
+        void _price;
+        return label;
+      }
       const { orderPrice: _price, snapshotId: _pin, ...line } = l;
       void _price;
       void _pin;
@@ -89,8 +93,7 @@ export function collectedOrderId(draft: TicketDraft): string | null {
       ? draft.order.orderId
       : null;
   }
-  for (const l of active)
-    if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) return l.orderPrice.orderId;
+  for (const l of active) if (l.kind !== 'free' && l.orderPrice) return l.orderPrice.orderId;
   return null;
 }
 

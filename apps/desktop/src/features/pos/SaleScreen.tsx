@@ -5,6 +5,7 @@ import {
   type DiscountSpec,
   type DraftLine,
   type TicketDraft,
+  withOrderPrice,
 } from '@kilo/core';
 import {
   ActionFeedback,
@@ -38,7 +39,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
 import { usePrint } from '../../app/print';
-import { useKiloQuery, useServices } from '../../app/services';
+import { useKiloQuery, useKiloState, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { fmtQty } from '../../lib/format';
@@ -187,20 +188,27 @@ export function SaleScreen() {
 
   // The order a ticket collects may stop being ready (cancelled, collected elsewhere), also
   // between an interruption and its recovery: its prices are then dropped, the ticket stays.
+  // Not while a sale is being validated: that is when the order becomes collected.
   const orderId = referencedOrderId(draft);
-  const ordered = useKiloQuery(
-    async (k) => ({ id: orderId, order: orderId ? await k.queries.order(orderId) : null }),
-    [orderId],
-  );
-  if (orderId && ordered?.id === orderId && ordered.order?.status !== 'ready') {
-    setDraft(withoutOrder);
-    setNotice({
-      tone: 'warning',
-      text: t('orders.pickup.dropped', {
-        number: ordered.order?.number ?? draft.order?.number ?? '',
-      }),
-    });
-  }
+  const { version } = useKiloState();
+  useEffect(() => {
+    if (!kilo || !orderId || busy) return;
+    let live = true;
+    void kilo.queries
+      .order(orderId)
+      .then((o) => {
+        if (!live || o?.status === 'ready') return;
+        setDraft((d) => (referencedOrderId(d) === orderId ? withoutOrder(d) : d));
+        setNotice({
+          tone: 'warning',
+          text: t('orders.pickup.dropped', { number: o?.number ?? '' }),
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [kilo, orderId, busy, version]);
 
   // Invariant 7: while a ticket is open the tile order is the one seen when it opened.
   const naturalIds = useMemo(() => (data?.items ?? []).map((i) => i.product.id), [data]);
@@ -322,25 +330,23 @@ export function SaleScreen() {
         () => {
           const item = byId.get(r.productId);
           if (!item) return;
-          setDraft((d) =>
-            addLine(
-              d,
-              r.kind === 'label_price'
-                ? {
-                    kind: 'label_price',
-                    productId: r.productId,
-                    amountMicros: r.amountMicros,
-                    ...(r.ean13 ? { ean13: r.ean13 } : {}),
-                  }
-                : {
-                    kind: 'label_weight',
-                    productId: r.productId,
-                    grams: r.grams,
-                    ...(r.ean13 ? { ean13: r.ean13 } : {}),
-                    ...(item.price ? { snapshotId: item.price.id } : {}),
-                  },
-            ),
-          );
+          const label: DraftLine =
+            r.kind === 'label_price'
+              ? {
+                  kind: 'label_price',
+                  productId: r.productId,
+                  amountMicros: r.amountMicros,
+                  ...(r.ean13 ? { ean13: r.ean13 } : {}),
+                }
+              : {
+                  kind: 'label_weight',
+                  productId: r.productId,
+                  grams: r.grams,
+                  ...(r.ean13 ? { ean13: r.ean13 } : {}),
+                  ...(item.price ? { snapshotId: item.price.id } : {}),
+                };
+          // D12: the label of an ordered product still to weigh is its weighing.
+          setDraft((d) => addLine(d, withOrderPrice(label, pendingWeigh(d))));
         },
         { priceOnLabel: r.kind === 'label_price' },
       );
@@ -354,19 +360,16 @@ export function SaleScreen() {
     const item = weighId ? byId.get(weighId) : undefined;
     if (!item?.price) return;
     // Weighing a product of the order being collected: its frozen price applies (D3).
-    const ordered = pending.find((w) => w.productId === item.product.id);
-    setDraft((d) =>
-      addLine(d, {
-        kind: 'weight',
-        productId: item.product.id,
-        grossGrams: w.grossGrams,
-        ...(w.manual ? { weightSource: 'manual' as const } : {}),
-        snapshotId: ordered?.priceSnapshotId ?? item.price!.id,
-        ...(ordered?.orderPrice ? { orderPrice: ordered.orderPrice } : {}),
-        ...(w.containerId ? { containerId: w.containerId } : {}),
-        ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
-      }),
-    );
+    const line: DraftLine = {
+      kind: 'weight',
+      productId: item.product.id,
+      grossGrams: w.grossGrams,
+      ...(w.manual ? { weightSource: 'manual' as const } : {}),
+      snapshotId: item.price.id,
+      ...(w.containerId ? { containerId: w.containerId } : {}),
+      ...(w.tareGrams !== undefined ? { tareGrams: w.tareGrams } : {}),
+    };
+    setDraft((d) => addLine(d, withOrderPrice(line, pendingWeigh(d))));
     setWeighId(null);
   };
 
@@ -588,7 +591,7 @@ export function SaleScreen() {
     if (!recoveredLines.lineIds.includes(lineId)) return false;
     if (l.kind === 'free' || l.kind === 'label_price' || !l.snapshotId) return false;
     // An order line keeps its frozen price by rule: no « prix changé » mark.
-    if ((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice) return false;
+    if (l.orderPrice) return false;
     const pinnedPrice = data.snapshotPrice[l.snapshotId];
     const current = byId.get(l.productId)?.price?.unitPriceMicros;
     return pinnedPrice !== undefined && current !== undefined && pinnedPrice !== current;
@@ -603,12 +606,16 @@ export function SaleScreen() {
       ...(p?.stockCheck ? [t('pos.line.stockCheck')] : []),
       ...(p?.labelOutdated ? [t('pos.line.labelOutdated')] : []),
       ...(priceChangedSinceRecovery(l, String(i)) ? [t('pos.line.priceChanged')] : []),
-      ...((l.kind === 'unit' || l.kind === 'weight') && l.orderPrice
-        ? [t('orders.line.price')]
-        : []),
+      ...(p?.orderPriced ? [t('orders.line.price')] : []),
+      ...(p?.weightFromLabel ? [t('pos.line.weightFromLabel')] : []),
     ];
     let quantity: string | undefined;
-    if (pl && (l.kind === 'weight' || l.kind === 'label_weight'))
+    if (
+      pl &&
+      (l.kind === 'weight' ||
+        l.kind === 'label_weight' ||
+        (p.orderPriced && l.kind === 'label_price'))
+    )
       quantity = `${formatGrams(pl.netGrams ?? 0)} kg`;
     else if (l.kind === 'unit') quantity = `×${fmtQty(l.quantityMilli, 'piece').split(' ')[0]}`;
     return {

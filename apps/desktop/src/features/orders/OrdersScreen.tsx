@@ -9,7 +9,7 @@ import {
   Text,
   type OrderStatus,
 } from '@kilo/design-system';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -24,9 +24,18 @@ const QUEUE: OrderStatus[] = ['placed', 'accepted', 'ready'];
 /** « Commandes »: the online orders to accept, to prepare and ready for pickup. */
 export function OrdersScreen() {
   const { kilo, drafts, now } = useServices();
-  const { fresh, markSeen, dismiss } = useArrivals();
-  const orders = useKiloQuery((k) => k.queries.orders({ status: QUEUE }));
-  const [rank, setRank] = useState<string[]>([]);
+  const { fresh, latest, markSeen, dismiss } = useArrivals();
+  // Like the till grid (invariant 7): the order seen on screen never changes under the cashier's
+  // finger. Orders that arrive later go after the others, until the screen is opened again.
+  const rank = useRef<string[]>([]);
+  const orders = useKiloQuery(async (k) => {
+    const list = await k.queries.orders({ status: QUEUE });
+    const known = new Set(rank.current);
+    const added = list.filter((o) => !known.has(o.id)).sort(bySlot);
+    rank.current = [...rank.current, ...added.map((o) => o.id)];
+    const byId = new Map(list.map((o) => [o.id, o]));
+    return rank.current.map((id) => byId.get(id)).filter((o): o is Order => !!o);
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
@@ -35,15 +44,12 @@ export function OrdersScreen() {
   const [blocked, setBlocked] = useState<'open' | 'held' | null>(null);
   const contacts = useContacts((orders ?? []).map((o) => o.id).filter((id) => !isTrialOrder(id)));
   // Visiting the screen answers the notice of the top bar.
-  useEffect(() => dismiss(), [dismiss, orders]);
+  useEffect(() => {
+    if (latest) dismiss();
+  }, [latest, dismiss]);
 
-  // Like the till grid (invariant 7): the order seen on screen never changes under the cashier's
-  // finger. Orders that arrive later go after the others, until the screen is opened again.
-  const unknown = (orders ?? []).filter((o) => !rank.includes(o.id)).sort(bySlot);
-  if (unknown.length > 0) setRank([...rank, ...unknown.map((o) => o.id)]);
   if (!kilo || !orders) return null;
   const byId = new Map(orders.map((o) => [o.id, o]));
-  const sorted = rank.map((id) => byId.get(id)).filter((o): o is Order => !!o);
 
   const run = async (id: string, action: () => Promise<unknown>) => {
     setBusy(id);
@@ -112,7 +118,7 @@ export function OrdersScreen() {
       />
     );
   };
-  const column = (status: OrderStatus) => sorted.filter((o) => o.status === status).map(card);
+  const column = (status: OrderStatus) => orders.filter((o) => o.status === status).map(card);
   const shown = detail ? byId.get(detail) : undefined;
 
   return (
