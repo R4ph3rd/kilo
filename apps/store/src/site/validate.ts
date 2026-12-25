@@ -69,7 +69,7 @@ function checkImage(value: unknown, path: string, opts: CheckOptions, report: Re
   if (typeof value !== 'string' || !new RegExp(IMAGE_PATTERN).test(value))
     return report(
       path,
-      'Image attendue sous la forme « images/nom.jpg » (png, jpg, webp ou svg), dans le dossier site/images/.',
+      'Image attendue sous la forme « images/nom.jpg » (png, jpg, webp ou avif ; pas de svg), dans le dossier site/images/.',
     );
   if (opts.imageExists && !opts.imageExists(value))
     report(path, `Fichier introuvable : site/${value}.`);

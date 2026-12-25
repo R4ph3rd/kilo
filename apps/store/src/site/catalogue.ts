@@ -47,7 +47,7 @@ const TITLE_WORD = 16;
 export const ID_PATTERN = '^[a-z0-9][a-z0-9-]{0,31}$';
 /** Relative to `site/`: under `images/`, no `..`, no scheme, no hidden files. */
 export const IMAGE_PATTERN =
-  '^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$';
+  '^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|avif)$';
 
 const title = {
   kind: 'text',

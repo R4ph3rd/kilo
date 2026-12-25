@@ -14,7 +14,7 @@
     "logo": {
       "description": "Logo dans l’en-tête",
       "type": "string",
-      "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+      "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|avif)$"
     },
     "theme": {
       "type": "object",
@@ -114,7 +114,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+                  "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|avif)$"
                 },
                 "minItems": 2,
                 "maxItems": 4
@@ -349,7 +349,7 @@
               "bulkImage": {
                 "description": "Photo du bloc vrac",
                 "type": "string",
-                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|avif)$"
               },
               "pickupTitle": {
                 "description": "Titre du bloc retrait",
@@ -372,7 +372,7 @@
               "pickupImage": {
                 "description": "Photo du bloc retrait",
                 "type": "string",
-                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|svg)$"
+                "pattern": "^images/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?:png|jpe?g|webp|avif)$"
               }
             }
           },
