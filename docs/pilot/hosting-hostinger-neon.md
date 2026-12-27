@@ -85,19 +85,15 @@ restauration au paragraphe 7, à faire **avant** le paragraphe 3.
 
 ## 2. Télécharger le serveur
 
-Sur la page des versions du projet (GitHub, « Releases »), téléchargez `kilo-server-<version>.zip`.
+Sur la page des versions du projet (GitHub, « Releases »), téléchargez **`kilo-server-<version>-hostinger.zip`**
+(version 0.1.1 ou plus récente).
 
-L'archive contient un dossier `kilo-server-<version>`. Hostinger attend les fichiers **à la racine** de l'archive :
+C'est cette archive que vous enverrez à Hostinger, **telle quelle** : ne la décompressez pas et ne la recompressez pas.
+Les fichiers (`package.json`, `package-lock.json`, `dist`, `migrations`, `vendor`) sont déjà à la racine, et Hostinger
+installe lui-même `node_modules`.
 
-1. Décompressez l'archive.
-2. Ouvrez le dossier `kilo-server-<version>`. Il doit contenir `package.json`, `package-lock.json` et les dossiers
-   `dist`, `migrations`, `vendor`. S'il n'y a ni `vendor` ni `package-lock.json`, la version est trop ancienne pour ce
-   guide : prenez une version plus récente.
-3. Sélectionnez **tout son contenu sauf `node_modules`** (Hostinger le réinstalle), puis clic droit, « Compresser dans
-   un fichier ZIP » (Windows) ou « Compresser » (Mac).
-
-En ligne de commande (Mac, Linux), depuis le dossier décompressé :
-`cd kilo-server-<version> && zip -r ../kilo-hostinger.zip . -x "node_modules/*"`
+L'autre archive, `kilo-server-<version>.zip`, contient un dossier complet avec `node_modules` : elle sert sur
+l'ordinateur du magasin, pour les sauvegardes (paragraphe 7).
 
 ## 3. Hostinger : déposer l'application
 
@@ -121,11 +117,12 @@ Ajoutez-les dans les réglages de l'application (une ligne `NOM=valeur` chacune,
 
 | Variable | Valeur | À quoi elle sert |
 | --- | --- | --- |
+| `KILO_HOSTED` | `1` | Serveur sur internet : jamais d'installation guidée, arrêt avec une erreur si la base manque ; les adresses `/setup/...` répondent « 404 » |
 | `KILO_DATABASE_URL` | l'adresse `kilo_app` | Connexion de tous les jours (ajout et lecture) |
 | `KILO_MIGRATION_DATABASE_URL` | l'adresse `kilo_owner` | Mises à jour de la base au démarrage, sauvegardes |
 | `KILO_ADMIN_TOKEN` | le jeton administrateur | Protège les commandes d'administration (`/admin/...`) |
 | `KILO_ORDER_TOKEN_SECRET` | le secret des liens (32 caractères au moins) | Signe les liens de suivi de commande des clients |
-| `KILO_TRUST_PROXY` | `1` | Le serveur voit la vraie adresse des visiteurs derrière Hostinger |
+| `KILO_TRUST_PROXY` | `1` (**obligatoire** chez Hostinger) | Le serveur voit la vraie adresse des visiteurs derrière Hostinger |
 | `KILO_STOREFRONT_STORE_ID` | `store-1` (votre identifiant de magasin) | Magasin affiché dans la boutique |
 | `KILO_PII_RETENTION_MONTHS` | `24` | Durée de conservation des coordonnées des clients |
 
@@ -137,7 +134,11 @@ Facultatives, seulement si le cas se présente :
   L'application installée et l'application mobile n'en ont pas besoin.
 
 Ne définissez **pas** `PORT` (Hostinger le fournit), ni `KILO_SOFTWARE_VERSION` (lue dans le paquet), ni `KILO_CONFIG`.
-N'utilisez pas l'installateur guidé de l'application : ici tout passe par ces variables.
+N'utilisez pas l'installateur guidé de l'application : ici tout passe par ces variables, et `KILO_HOSTED=1` le
+désactive sur le serveur.
+
+Sans `KILO_TRUST_PROXY=1`, le serveur croit que tous les visiteurs ont la même adresse : un inconnu qui essaie de faux
+jetons administrateur pourrait alors vous bloquer pendant 15 minutes.
 
 Changer `KILO_ORDER_TOKEN_SECRET` plus tard coupe tous les liens de suivi déjà envoyés.
 
@@ -151,8 +152,8 @@ le certificat SSL. Puis, dans un navigateur :
 3. `https://<domaine>/boutique/` affiche la boutique. Elle reste vide ou indique un magasin introuvable tant qu'aucune
    caisse n'a synchronisé.
 
-`/health` répond aussi quand les variables de la base manquent : c'est la ligne du journal qui prouve que la base est
-utilisée.
+Avec `KILO_HOSTED=1`, le serveur ne démarre pas si les variables de la base manquent. Contrôlez quand même la ligne du
+journal : c'est elle qui prouve que la base est utilisée.
 
 ## 6. Associer une caisse
 
@@ -185,8 +186,8 @@ Variante par SSH (si votre offre le permet) : allez dans le dossier de l'applica
 ## 7. Sauvegardes
 
 La possibilité de revenir en arrière dans l'offre gratuite de Neon est **courte** : elle ne remplace pas une sauvegarde.
-Depuis l'ordinateur du magasin, décompressez l'archive du serveur (paragraphe 2, **avec** `node_modules`) et, dans le
-dossier `kilo-server-<version>` :
+Depuis l'ordinateur du magasin, téléchargez `kilo-server-<version>.zip` (**pas** l'archive `-hostinger`) de la même
+version que le serveur, décompressez-la et, dans le dossier `kilo-server-<version>` :
 
 Windows (PowerShell) :
 
@@ -213,8 +214,8 @@ La commande affiche `backup written` puis le nombre de lignes de chaque table. U
 ## 8. Mettre à jour
 
 1. Faites une sauvegarde (paragraphe 7).
-2. Préparez l'archive de la nouvelle version (paragraphe 2).
-3. Dans hPanel, envoyez-la sur la même application et redéployez. Les variables sont conservées : vérifiez-le.
+2. Téléchargez `kilo-server-<version>-hostinger.zip` de la nouvelle version (paragraphe 2).
+3. Dans hPanel, envoyez-le sur la même application et redéployez. Les variables sont conservées : vérifiez-le, dont `KILO_HOSTED=1`.
 4. Contrôlez `/health` et le journal. Les mises à jour de la base s'appliquent seules au démarrage ; revenir à une
    version antérieure n'est pas prévu.
 
@@ -223,11 +224,25 @@ La commande affiche `backup written` puis le nombre de lignes de chaque table. U
 | Limite | Statut |
 | --- | --- |
 | Ce chemin n'est pas essayé de bout en bout chez Hostinger et Neon. Faites un essai avec de fausses données avant d'ouvrir la boutique aux clients. | **Décision provisoire** (post-MVP) |
-| Neon gratuit : 1 Go de stockage et 100 « CU-heures » de calcul par mois (chiffres à vérifier sur leur site). Une caisse allumée synchronise toutes les 15 secondes et empêche la mise en veille : éteignez les caisses hors ouverture et surveillez la consommation dans Neon. Quota épuisé ou stockage plein : la synchronisation et les commandes en ligne s'arrêtent (la caisse continue à vendre). | **Décision provisoire** (post-MVP) |
+| Neon gratuit : 1 Go de stockage et 100 « CU-heures » de calcul par mois (chiffres à vérifier sur leur site). Voir « Les CU-heures de Neon » ci-dessous. Quota épuisé ou stockage plein : la synchronisation et les commandes en ligne s'arrêtent (la caisse continue à vendre). | **Décision provisoire** (post-MVP) |
 | RGPD : les données des clients (nom, téléphone, e-mail) sont stockées chez Neon (région européenne) et passent par Hostinger. Ce sont des sous-traitants à déclarer (registre des traitements, contrat de sous-traitance, information des clients). | **Décision provisoire** (post-MVP) |
 | L'effacement automatique des anciennes coordonnées se fait au démarrage puis chaque jour, **seulement pendant que l'application tourne**. | **Décision provisoire** (post-MVP) |
-| Les adresses `/admin/...` sont accessibles depuis internet, protégées par le seul jeton administrateur (le kit VPS de `hosting.md` les bloque). Jeton long, jamais partagé ; en cas de doute, changez-le et redéployez. | **Décision provisoire** (post-MVP) |
-| Les compteurs contre les essais répétés (connexions, commandes) sont en mémoire : un redémarrage les remet à zéro. | **Décision provisoire** (post-MVP) |
+| Les adresses `/admin/...` restent accessibles depuis internet (le kit VPS de `hosting.md` les bloque). Elles sont protégées par le jeton administrateur, et, après 10 mauvais jetons en 15 minutes depuis une même adresse, cette adresse est refusée (erreur 429) jusqu'à la fin de la période (exige `KILO_TRUST_PROXY=1`, paragraphe 4). Jeton long, jamais partagé ; en cas de doute, changez-le et redéployez. | **Décision provisoire** (post-MVP) |
+| Les compteurs contre les essais répétés (connexions, commandes, jeton administrateur) sont en mémoire : un redémarrage les remet à zéro. | **Décision provisoire** (post-MVP) |
+
+Le suivi de ces points (RGPD, essai de bout en bout, limites de Neon) est la ligne **M9-22** de la liste
+`docs/plans/post-mvp-checklist.md`.
+
+### Les CU-heures de Neon
+
+Une « CU-heure » correspond à une unité de calcul (CU) allumée pendant une heure. La base ne consomme que lorsqu'elle
+est éveillée, et une caisse allumée synchronise toutes les 15 secondes : elle l'empêche de se mettre en veille toute la
+journée. À 0,25 CU, 100 CU-heures font 400 heures d'éveil par mois, soit environ **13 heures par jour**. Si Neon monte
+à une taille supérieure, le quota part plus vite.
+
+- Éteignez les caisses en dehors des heures d'ouverture.
+- Les visites de la boutique en ligne la nuit réveillent aussi la base.
+- Surveillez la consommation dans Neon, surtout le premier mois.
 
 ## 10. En cas de problème
 
@@ -237,13 +252,15 @@ déploiement).
 | Ce que vous voyez | Cause probable et solution |
 | --- | --- |
 | `PostgreSQL ready, migrations applied: N` | Tout va bien. `N` vaut 0 après le premier démarrage. |
-| `WARNING: KILO_DATABASE_URL is not set ... Setup mode` | Les variables manquent ou le redéploiement n'a pas été fait. **Corrigez tout de suite** : dans ce mode rien n'est conservé et l'installation du serveur est ouverte à qui lit le journal. |
+| L'application s'arrête au démarrage (code 1) avec un message en français et en anglais sur la base manquante | Une variable manque ou le redéploiement n'a pas été fait (paragraphe 4). |
+| Erreur `429` sur une adresse `/admin/...` | Trop de mauvais jetons depuis cette adresse : attendez la fin des 15 minutes, puis vérifiez le jeton et `KILO_TRUST_PROXY=1`. |
+| `Setup mode` dans le journal | `KILO_HOSTED=1` manque, ou le serveur est antérieur à la version 0.1.1. **Corrigez tout de suite** : dans ce mode rien n'est conservé et l'installation du serveur est ouverte à qui lit le journal. |
 | `password authentication failed` | Mauvais mot de passe ou mauvais compte dans l'adresse. |
 | `permission denied for ...` | Une commande du paragraphe 1 manque, ou les deux adresses sont inversées. |
 | Erreur `SSL` ou `connection is insecure` | L'adresse doit se terminer par `?sslmode=require`. |
 | `SECURITY WARNING: The SSL modes 'prefer', 'require'...` | Simple avertissement : la connexion est chiffrée et le certificat vérifié. |
 | Démarrage bloqué ou erreur de verrou, hôte contenant `-pooler` | Utilisez l'adresse directe (paragraphe 1, point 4). |
 | `ENOTFOUND` | Nom d'hôte mal recopié. |
-| `Cannot find package '@kilo/core'` | L'archive a perdu le dossier `vendor` ou est trop ancienne : refaites le paragraphe 2. |
+| `Cannot find package '@kilo/core'` | Mauvaise archive ou archive modifiée : envoyez le fichier `-hostinger.zip` tel que téléchargé (paragraphe 2). |
 | `ERR_REQUIRE_ASYNC_MODULE` ou `ERR_REQUIRE_ESM` | Fichier d'entrée `app.cjs` (paragraphe 3). |
 | Première page lente après une pause | La base Neon sort de veille : normal. |
