@@ -23,7 +23,6 @@ import { useStore } from '../components/context';
 import { t } from '../i18n';
 import { heroLabels } from '../i18n/labels';
 import { parseHours, splitAddress } from '../lib/footer';
-import { personalImageId } from '../lib/images';
 import { href } from '../lib/route';
 import type { SectionOf, SiteSection } from '../site/catalogue';
 import { siteAsset } from '../site/load';
@@ -75,10 +74,9 @@ function Hero({ section }: { section: SectionOf<'hero'> }) {
   const { storefront, imageSrc, categoryOf } = useStore();
   const { products } = storefront;
   // Photo first: featured products lead, any other product with a photo fills the cluster.
-  // Personal photos only (decision P3): these slots cannot carry the AI label.
   const plateProducts = [
-    ...products.filter((p) => p.featured && personalImageId(p)),
-    ...products.filter(personalImageId),
+    ...products.filter((p) => p.featured && p.imageId),
+    ...products.filter((p) => p.imageId),
   ]
     .filter((p, i, all) => all.findIndex((q) => q.imageId === p.imageId) === i)
     .slice(0, 3);
@@ -114,9 +112,9 @@ function Titled({ title, children }: { title?: string; children: ReactNode }) {
 function Stories({ section }: { section: SectionOf<'story'> }) {
   const { storefront, imageSrc, categoryOf } = useStore();
   const { products } = storefront;
-  const withPhoto = products.filter(personalImageId);
+  const withPhoto = products.filter((p) => p.imageId);
   const bulk = products.filter((p) => p.unit === 'kg');
-  const bulkPhoto = bulk.find(personalImageId) ?? withPhoto[0];
+  const bulkPhoto = bulk.find((p) => p.imageId) ?? withPhoto[0];
   const otherPhoto =
     withPhoto.find((p) => p.id !== bulkPhoto?.id && p.unit !== 'kg') ?? withPhoto[1];
   const media = (
@@ -125,7 +123,7 @@ function Stories({ section }: { section: SectionOf<'story'> }) {
     alt: string,
   ) => (
     <ProductImage
-      src={image ? siteAsset(image) : imageSrc(personalImageId(p))}
+      src={image ? siteAsset(image) : imageSrc(p?.imageId)}
       alt={alt}
       category={p ? categoryOf(p.categoryId) : 'autre'}
       fill
@@ -231,7 +229,7 @@ function Section({ section }: { section: SiteSection }) {
                 label={categoryLabel(c.name)}
                 category={categoryOf(c.id)}
                 imageSrc={imageSrc(
-                  products.find((p) => p.categoryId === c.id && personalImageId(p))?.imageId,
+                  products.find((p) => p.categoryId === c.id && p.imageId)?.imageId,
                 )}
                 href={href.category(c.id)}
                 count={products.filter((p) => p.categoryId === c.id).length}

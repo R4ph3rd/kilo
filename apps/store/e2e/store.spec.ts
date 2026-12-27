@@ -3,7 +3,10 @@ import { mkdirSync } from 'node:fs';
 import { THEME_PRESETS } from '../../../packages/design-system/src/theme/presets';
 
 const SHOTS = 'test-results/k-plt-122';
-const AI_CAPTION = 'Image générée par IA, non contractuelle';
+// Generated pictures of the demo data (`lib/demo.ts`, asserted by App.images.test.tsx).
+const AI_PRODUCT_CARD = 'product-card-p-lentilles';
+const AI_OFFER_CARD = 'offer-card-o-panier-legumes';
+const AI_LABEL = /Image IA|Image générée par IA/;
 const DEMO = '/?demo=1';
 
 test.use({ reducedMotion: 'reduce' });
@@ -173,29 +176,35 @@ test('landing screenshots at 1280 and product page at both sizes', async ({ page
   }
 });
 
-test('AI-generated pictures are labelled, personal photos are not', async ({ page }) => {
-  await page.goto(DEMO);
-  for (const id of ['product-card-p-lentilles', 'offer-card-o-panier-legumes']) {
-    await expect(page.getByTestId(id).getByText(AI_CAPTION)).toBeVisible();
+test('no AI label on any picture', async ({ page }) => {
+  for (const hash of [
+    '',
+    '#/categorie/all',
+    '#/produit/p-lentilles',
+    '#/offre/o-panier-legumes',
+    '#/panier',
+  ]) {
+    await page.goto(`${DEMO}${hash}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(AI_LABEL);
+    await noHorizontalOverflow(page);
   }
-  await expect(page.getByTestId('product-card-p-miel').getByText(AI_CAPTION)).toHaveCount(0);
-  await noHorizontalOverflow(page);
+});
 
-  await page.goto(`${DEMO}#/produit/p-lentilles`);
-  await expect(page.getByText(AI_CAPTION)).toBeVisible();
-  await expect(page.getByText('Image IA')).toBeVisible();
+test('the footer link opens Mentions légales with the AI picture sentence', async ({
+  page,
+}, testInfo) => {
+  await page.goto(DEMO);
+  const link = page.getByRole('contentinfo').getByRole('link', { name: 'Mentions légales' });
+  const box = await link.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(48);
+  await link.click();
+  await expect(page).toHaveURL(/#\/mentions-legales$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mentions légales');
+  await expect(page.getByText(/sont générées par intelligence artificielle/)).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('12 rue des Halles');
   await noHorizontalOverflow(page);
-
-  await page.goto(`${DEMO}#/offre/o-panier-legumes`);
-  await expect(
-    page.getByTestId('offer-detail-o-panier-legumes').getByText(AI_CAPTION),
-  ).toBeVisible();
-  await noHorizontalOverflow(page);
-
-  await page.goto(`${DEMO}#/produit/p-pommes`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pommes Gala');
-  await expect(page.locator('main img').first()).toBeVisible();
-  await expect(page.getByText(AI_CAPTION)).toHaveCount(0);
+  await shot(page, 'legal', testInfo);
 });
 
 test('site.config.json is served beside the page and themes the shop', async ({ page }) => {
@@ -224,8 +233,8 @@ test('an invalid site file leaves the default shop, without an error panel', asy
   await expect(page.getByTestId('site-errors')).toHaveCount(0);
 });
 
-// Review storefront-ai round 1, F1: the AI caption of one card opened a blank band under every
-// picture of the row.
+// Review storefront-ai round 1, F1: a blank band once opened under every picture of a row holding
+// an AI-generated picture.
 test('featured row keeps one small picture-to-name gap when a card has an AI image', async ({
   page,
 }, testInfo) => {
@@ -236,7 +245,7 @@ test('featured row keeps one small picture-to-name gap when a card has an AI ima
     .locator('.kl-grid')
     .filter({ has: page.locator('[data-testid^="product-card-"]') });
   await expect(grid).toHaveCount(1);
-  await expect(grid.getByText('Image IA')).not.toHaveCount(0);
+  await expect(grid.getByTestId(AI_PRODUCT_CARD).locator('.kl-pimg img')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
   // Measured in one pass, so a late layout change cannot skew one card against another.
@@ -247,14 +256,13 @@ test('featured row keeps one small picture-to-name gap when a card has an AI ima
       gap:
         el.querySelector('.kl-pcard__name')!.getBoundingClientRect().top -
         el.querySelector('.kl-pimg')!.getBoundingClientRect().bottom,
-      ai: el.textContent!.includes('Image IA'),
     })),
   );
-  const aiCard = cards.find((c) => c.ai);
+  const aiCard = cards.find((c) => c.id === AI_PRODUCT_CARD);
   expect(aiCard).toBeDefined();
   const row = cards.filter((c) => c.top === aiCard!.top);
-  // The AI card needs neighbours without AI, or the comparison proves nothing.
-  expect(row.some((c) => !c.ai)).toBe(true);
+  // The AI card needs neighbours, or the comparison proves nothing.
+  expect(row.length).toBeGreaterThan(1);
   const gaps = row.map((c) => c.gap);
   const detail = JSON.stringify(row);
   expect(Math.max(...gaps) - Math.min(...gaps), detail).toBeLessThanOrEqual(2);
@@ -272,7 +280,7 @@ test('offers row keeps one small picture-to-title gap when an offer has an AI im
     .locator('.kl-grid')
     .filter({ has: page.locator('[data-testid^="offer-card-"]') });
   await expect(grid).toHaveCount(1);
-  await expect(grid.getByText('Image IA')).not.toHaveCount(0);
+  await expect(grid.getByTestId(AI_OFFER_CARD).locator('.kl-pimg img')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
   // Measured in one pass, so a late layout change cannot skew one card against another.
@@ -283,14 +291,13 @@ test('offers row keeps one small picture-to-title gap when an offer has an AI im
       gap:
         el.querySelector('.kl-offer__title')!.getBoundingClientRect().top -
         el.querySelector('.kl-pimg')!.getBoundingClientRect().bottom,
-      ai: el.textContent!.includes('Image IA'),
     })),
   );
-  const aiCard = cards.find((c) => c.ai);
+  const aiCard = cards.find((c) => c.id === AI_OFFER_CARD);
   expect(aiCard).toBeDefined();
   const row = cards.filter((c) => c.top === aiCard!.top);
-  // The AI offer needs neighbours without AI, or the comparison proves nothing.
-  expect(row.some((c) => !c.ai)).toBe(true);
+  // The AI offer needs neighbours, or the comparison proves nothing.
+  expect(row.length).toBeGreaterThan(1);
   const gaps = row.map((c) => c.gap);
   const detail = JSON.stringify(row);
   expect(Math.max(...gaps) - Math.min(...gaps), detail).toBeLessThanOrEqual(2);

@@ -143,7 +143,7 @@ export const DEMO_STOREFRONT: Storefront = {
       'kg',
       6_300_000,
       'En vrac, à la pesée.',
-      // Shows the AI label in demo mode.
+      // A generated picture in demo mode (no label on it, see the legal page).
       { featured: true, sortRank: 4, imageGenerated: true },
     ),
     product(

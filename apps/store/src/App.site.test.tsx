@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_PRESETS, themeCss } from '@kilo/design-system/theme';
 import shipped from '../site/site.config.json?raw';
@@ -136,6 +137,17 @@ describe('site configuration', () => {
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.getByRole('heading', { name: 'Ouverture' })).toBeInTheDocument();
     expect(footer.queryByText('Retrait en magasin')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['hidden', sections(s('footer', { visible: false }))],
+    ['absent', sections(s('featured'))],
+  ])('keeps the legal link at the bottom when the footer is %s', async (_case, site) => {
+    render(<App fetchImpl={mockFetch(site)} />);
+    await ready();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mentions légales' }));
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Mentions légales');
   });
 
   it('injects the theme stylesheet', async () => {
