@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 
 const win = process.platform === 'win32';
 const pnpmOk = spawnSync('pnpm', ['--version'], { shell: win }).status === 0;
@@ -101,8 +102,11 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
         dependencies: Record<string, string>;
       };
       expect(manifest.version).toBe(rootVersion);
-      // F3: @kilo/core is bundled in node_modules, never declared for a registry lookup.
-      expect(manifest.dependencies).not.toHaveProperty('@kilo/core');
+      // F3: @kilo/core is bundled (vendor/ and node_modules/), never looked up in a registry.
+      // K-PLT-145: declared as a local `file:` dependency so that `npm install` keeps it.
+      expect(manifest.dependencies['@kilo/core']).toBe('file:./vendor/kilo-core');
+      expect(existsSync(join(pkg, 'vendor', 'kilo-core', 'dist', 'index.js'))).toBe(true);
+      expect(existsSync(join(pkg, 'package-lock.json'))).toBe(true);
       expect(existsSync(join(pkg, 'node_modules', '@kilo', 'core', 'package.json'))).toBe(true);
 
       // N2: README commands match each CLI's usage.
@@ -140,6 +144,17 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       const verify = spawnSync('node', ['dist/verify-archive.js'], { cwd: pkg, env });
       expect(verify.status).toBe(2);
       child.kill();
+
+      // K-PLT-146: hosted mode without a database exits instead of opening setup mode.
+      const hosted = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_HOSTED: '1' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(hosted.status).toBe(1);
+      expect(hosted.stderr.trim()).toBe(HOSTED_MISSING_DATABASE_MESSAGE);
+      expect(hosted.stdout).toBe('');
 
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();

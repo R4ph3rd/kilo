@@ -5,6 +5,20 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## [0.1.1] - 2026-12-27 - Hébergement Hostinger + Neon
+
+- Serveur : le paquet s'installe avec npm, comme le font les hébergeurs (`npm ci --omit=dev`).
+- Nouvelle archive `kilo-server-0.1.1-hostinger.zip`, à déposer telle quelle chez Hostinger.
+- Nouveau guide « Héberger Kilo chez Hostinger, avec la base chez Neon » (**Décision provisoire**, M9-22 : chemin non
+  essayé de bout en bout, sous-traitants à déclarer au titre du RGPD).
+- Serveur hébergé : avec la variable `KILO_HOSTED=1`, le serveur refuse de démarrer sans sa base de données et
+  n'expose pas l'installation guidée (`/setup/*`).
+- Serveur : après 10 mauvais jetons administrateur en 15 minutes depuis une même adresse, `/admin/` refuse cette adresse
+  jusqu'à la fin de la période (**Décision provisoire** : ces seuils sont à valider). Derrière un proxy, définir
+  `KILO_TRUST_PROXY=1`.
+- La commande d'appairage `node dist/pair.js` fonctionne sous Windows et dans les dossiers dont le nom contient des
+  espaces ou des accents.
+
 ## [0.1.0] - 2026-12-25 - Click & collect : commandes en ligne
 
 - Boutique : commande en ligne avec ou sans compte, choix d'un créneau de retrait, paiement au retrait en magasin

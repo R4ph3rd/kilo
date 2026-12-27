@@ -3,6 +3,7 @@ import pg from 'pg';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import { parseRetentionMonths, retentionJob } from './erasure.js';
+import { HOSTED_MISSING_DATABASE_MESSAGE, parseHostedMode } from './hosted.js';
 import {
   buildStatus,
   hasResetConfigFlag,
@@ -43,6 +44,13 @@ try {
     process.env,
     fileConfig,
   );
+  // K-PLT-146: an internet-facing server never opens the installer.
+  const hosted = parseHostedMode(process.env.KILO_HOSTED);
+  if (hosted && !url) {
+    if (launcher) throw new Error(HOSTED_MISSING_DATABASE_MESSAGE);
+    console.error(HOSTED_MISSING_DATABASE_MESSAGE);
+    process.exit(1);
+  }
   const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
   const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
   // Read before anything starts: a wrong value stops the server.
@@ -98,6 +106,7 @@ try {
   const app = buildApp({
     repository,
     setup,
+    hosted,
     retentionMonths,
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),

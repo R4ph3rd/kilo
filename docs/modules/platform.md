@@ -63,6 +63,11 @@ The server never blocks at startup. With no `KILO_DATABASE_URL` and no `kilo-ser
 - Env wins over the config file. Admin token and first pairing code are returned once.
 - Placeholder M5-2 (post-MVP checklist): config unencrypted, owner-only permissions; passwords shown once.
 
+## Hosted mode and admin throttle (K-PLT-146)
+
+- `KILO_HOSTED=1` (or `true`), for a server reachable from the internet: without a database (`KILO_DATABASE_URL`, or a config file) it exits with status 1 and a message in English and French instead of starting in setup mode, and `/setup/*` is not registered (404, `/setup/status` included). Unset, empty, `0` or `false` is off; any other value stops the server. `/admin/*` stays reachable.
+- `/admin/*`: after 10 wrong tokens from one address within 15 minutes, that address gets 429 `too_many_attempts` with `retry-after` until the window ends, the right token included (provisional). Requests without a bearer token get 401 and are not counted. In memory, at most 10 000 addresses. Behind a reverse proxy set `KILO_TRUST_PROXY`, else all clients share one address and can lock each other out.
+
 ## Acceptance (module level)
 
 - Simulated 4-hour network cut, then resync, with zero lost sale and zero duplicate event
@@ -95,7 +100,7 @@ Server side, no external tool (`apps/server/src/backup*.ts`, `restore.ts`).
 
 ## Packaged server (K-PLT-072)
 
-`pnpm --filter @kilo/server package` (`apps/server/scripts/package.mjs`, `--out <dir>` to choose the destination, default `apps/server/release/`, to be git-ignored) builds `kilo-server-<version>/`: `dist/`, `migrations/`, `package.json` (name `kilo-server`, root version), a flat `node_modules` from `pnpm deploy --legacy --prod --config.node-linker=hoisted` (real files, no symlinks, includes `@kilo/core` dist; about 17 MB), `README.txt` (French), `start.sh`, `start.cmd`. Runs on Node 22 alone. `version.ts` reads `../package.json` when its name is `kilo-server`, else the repository root (name `kilo`), so the installed version is right outside the repo. `kilo-server.json` is written next to the package unless `KILO_CONFIG` is set. Test: `src/package.test.ts` (about 10 s here, skipped if pnpm is missing): packages into a temp dir, boots `node dist/main.js`, checks `/health`, `/setup/status` version and `verify-archive` exit 2.
+`pnpm --filter @kilo/server package` (`apps/server/scripts/package.mjs`, `--out <dir>` to choose the destination, default `apps/server/release/`, to be git-ignored) builds `kilo-server-<version>/`: `dist/`, `migrations/`, `package.json` (name `kilo-server`, root version), a flat `node_modules` with exactly the versions of `pnpm-lock.yaml` (K-PLT-149: the server and its workspace dependencies are installed in a staging workspace with `pnpm install --frozen-lockfile --prod --config.node-linker=hoisted` on a lockfile reduced by `scripts/pnpm-lockfile.mjs`; a version not locked for the server fails the build, and `scripts/package-server.test.mjs` compares the shipped tree with the lockfile; real files, no symlinks, includes `@kilo/core` dist), `README.txt` (French), `start.sh`, `start.cmd`. Runs on Node 22 alone. `version.ts` reads `../package.json` when its name is `kilo-server`, else the repository root (name `kilo`), so the installed version is right outside the repo. `kilo-server.json` is written next to the package unless `KILO_CONFIG` is set. Test: `src/package.test.ts` (about 10 s here, skipped if pnpm is missing): packages into a temp dir, boots `node dist/main.js`, checks `/health`, `/setup/status` version and `verify-archive` exit 2.
 
 Hygiene (K-PLT-079): the output `package.json` does not declare `@kilo/core` (it is bundled in `node_modules`, so npm never resolves it from a registry). The packager refuses, with exit 1 and a message, before any build or deletion, when the target folder holds `kilo-server.json` or any `*.jsonl` (the store's only copy of the secrets, or a backup); nothing is deleted. The README commands match the CLI usage (`verify-archive <archive.jsonl>`, `pair --store` with `KILO_ADMIN_TOKEN`, `backup`, `restore`). `start.cmd` pauses when Node is missing or the server exits non-zero.
 

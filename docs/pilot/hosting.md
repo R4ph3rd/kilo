@@ -1,5 +1,7 @@
 # Héberger Kilo sur internet
 
+Hébergement mutualisé Hostinger + Neon : voir [hosting-hostinger-neon.md](hosting-hostinger-neon.md).
+
 **Décision provisoire (M9-7, M9-8).** Les images utilisées (`node:22-slim`, `postgres:16-alpine`, `caddy:2-alpine`) et les
 réglages de sécurité (limites de débit, origines autorisées) sont des valeurs de départ, en attente de validation
 (`docs/plans/post-mvp-checklist.md`). Le dépôt fournit ce kit ; rien n'est déployé à votre place.
@@ -32,7 +34,7 @@ tard. Seules les commandes en ligne ont besoin du réseau.
 
 ```bash
 git clone https://github.com/R4ph3rd/kilo.git && cd kilo
-git checkout v0.1.0                       # la version publiée
+git checkout v0.1.1                       # la version publiée
 cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
 # Remplir deploy/.env : KILO_DOMAIN, puis quatre secrets différents, chacun avec « openssl rand -hex 24 »
@@ -57,6 +59,10 @@ La boutique est à `https://<domaine>/boutique/` (l'adresse racine y redirige).
 ```bash
 docker compose -f deploy/compose.yaml exec server node dist/pair.js --store store-1
 ```
+
+Une caisse **déjà associée** affiche son identifiant de magasin dans **Réglages → Synchronisation** (champ
+« Identifiant du magasin ») : utiliser cette valeur à la place de `store-1`, dans la commande ci-dessus et dans
+`KILO_STOREFRONT_STORE_ID` (`deploy/.env`). `store-1` convient à une première installation seulement.
 
 Dans l'application, saisir l'adresse `https://<domaine>` et le code. Un magasin qui a déjà un serveur local ne doit pas
 repartir d'une base vide : sauvegarder l'ancien serveur et restaurer ici (paragraphe 4) avant de rediriger les caisses.
