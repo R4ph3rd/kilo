@@ -122,9 +122,19 @@ Ajoutez-les dans les réglages de l'application (une ligne `NOM=valeur` chacune,
 | `KILO_MIGRATION_DATABASE_URL` | l'adresse `kilo_owner` | Mises à jour de la base au démarrage, sauvegardes |
 | `KILO_ADMIN_TOKEN` | le jeton administrateur | Protège les commandes d'administration (`/admin/...`) |
 | `KILO_ORDER_TOKEN_SECRET` | le secret des liens (32 caractères au moins) | Signe les liens de suivi de commande des clients |
-| `KILO_TRUST_PROXY` | `1` (**obligatoire** chez Hostinger) | Le serveur voit la vraie adresse des visiteurs derrière Hostinger |
-| `KILO_STOREFRONT_STORE_ID` | `store-1` (votre identifiant de magasin) | Magasin affiché dans la boutique |
+| `KILO_TRUST_PROXY` | `1` (**obligatoire** chez Hostinger ; à vérifier, paragraphe 6) | Le serveur voit la vraie adresse des visiteurs derrière Hostinger |
+| `KILO_STOREFRONT_STORE_ID` | votre identifiant de magasin (voir ci-dessous) | Magasin affiché dans la boutique |
 | `KILO_PII_RETENTION_MONTHS` | `24` | Durée de conservation des coordonnées des clients |
+
+**Quel identifiant de magasin ?**
+
+- Une caisse est **déjà associée** à un serveur (le vôtre, dans le magasin, par exemple) : ouvrez **Réglages →
+  Synchronisation** sur la caisse et recopiez la valeur du champ **« Identifiant du magasin »**, à l'identique. Utilisez
+  cette valeur ici **et** dans les commandes du paragraphe 6, à la place de `store-1`.
+- **Première installation**, aucune caisse associée : `store-1` convient.
+
+Avec un autre identifiant, la boutique affiche le mauvais magasin (ou un magasin vide), et une caisse serait associée à
+un second magasin.
 
 Facultatives, seulement si le cas se présente :
 
@@ -157,7 +167,8 @@ journal : c'est elle qui prouve que la base est utilisée.
 
 ## 6. Associer une caisse
 
-Depuis l'ordinateur du magasin (ce n'est pas sur Hostinger), demandez un code à usage unique.
+Depuis l'ordinateur du magasin (ce n'est pas sur Hostinger), demandez un code à usage unique. Dans les commandes
+ci-dessous, remplacez `store-1` par votre identifiant de magasin s'il est différent (paragraphe 4).
 
 Windows (PowerShell) :
 
@@ -182,6 +193,42 @@ La réponse contient `code` et `expiresAt` (15 minutes). Sur la caisse : **Régl
 
 Variante par SSH (si votre offre le permet) : allez dans le dossier de l'application et lancez
 `KILO_ADMIN_TOKEN=JETON_ADMINISTRATEUR node dist/pair.js --store store-1 --url https://DOMAINE`.
+
+### Vérifier que le serveur distingue les visiteurs
+
+**Décision provisoire.** La valeur `KILO_TRUST_PROXY=1` n'est juste que s'il y a **exactement un** intermédiaire
+(proxy) devant le serveur et que ce proxy ajoute l'adresse du visiteur à l'en-tête `X-Forwarded-For`. Cela n'a pas été
+vérifié chez Hostinger. Si Hostinger place un CDN ou un second proxy devant votre application, il faut `2`. Si vous ne
+savez pas, ces trois essais le montrent.
+
+Faites-les après l'association. Le serveur n'affiche pas les adresses des visiteurs, on le constate donc par les
+réponses. La commande envoie 11 faux jetons administrateur (remplacez seulement `DOMAINE`, ne mettez pas votre vrai
+jeton) et affiche 11 nombres :
+
+```bash
+node -e "(async()=>{for(let i=0;i<11;i++){const r=await fetch('https://DOMAINE/admin/pairing-codes',{method:'POST',headers:{authorization:'Bearer faux'}});console.log(r.status)}})()"
+```
+
+1. Sur la connexion internet du magasin : dix fois `401`, puis `429` (cette connexion est refusée pendant 15 minutes).
+2. Aussitôt, sur le même ordinateur et la même connexion, envoyez un faux jeton avec une adresse inventée. La réponse
+   doit rester `429` :
+
+```bash
+node -e "fetch('https://DOMAINE/admin/pairing-codes',{method:'POST',headers:{authorization:'Bearer faux','x-forwarded-for':'203.0.113.7'}}).then(r=>console.log(r.status))"
+```
+
+3. Aussitôt, connectez l'ordinateur au partage de connexion d'un téléphone en 4G (Wi-Fi du magasin coupé) et relancez
+   la première commande. La **première** ligne doit être `401` : les faux jetons d'une connexion ne bloquent pas
+   l'autre.
+
+| Résultat | Que faire |
+| --- | --- |
+| Les trois essais donnent le résultat attendu | La valeur est bonne. |
+| Essai 3 : `429` dès la première ligne, ou essai 1 sans `429` final | Le serveur voit l'adresse d'un intermédiaire et non celle du visiteur : essayez `KILO_TRUST_PROXY=2`, redéployez, attendez 15 minutes et refaites **les trois** essais. |
+| Essai 2 : `401` | La valeur est trop grande : un inconnu peut inventer son adresse et contourner le blocage. Revenez à la valeur inférieure. |
+
+Si aucune valeur ne réussit les trois essais, n'ouvrez pas la boutique aux clients. Les commandes d'administration
+restent refusées 15 minutes sur les connexions qui ont fait l'essai (un redéploiement remet les compteurs à zéro).
 
 ## 7. Sauvegardes
 
@@ -227,7 +274,7 @@ La commande affiche `backup written` puis le nombre de lignes de chaque table. U
 | Neon gratuit : 1 Go de stockage et 100 « CU-heures » de calcul par mois (chiffres à vérifier sur leur site). Voir « Les CU-heures de Neon » ci-dessous. Quota épuisé ou stockage plein : la synchronisation et les commandes en ligne s'arrêtent (la caisse continue à vendre). | **Décision provisoire** (post-MVP) |
 | RGPD : les données des clients (nom, téléphone, e-mail) sont stockées chez Neon (région européenne) et passent par Hostinger. Ce sont des sous-traitants à déclarer (registre des traitements, contrat de sous-traitance, information des clients). | **Décision provisoire** (post-MVP) |
 | L'effacement automatique des anciennes coordonnées se fait au démarrage puis chaque jour, **seulement pendant que l'application tourne**. | **Décision provisoire** (post-MVP) |
-| Les adresses `/admin/...` restent accessibles depuis internet (le kit VPS de `hosting.md` les bloque). Elles sont protégées par le jeton administrateur, et, après 10 mauvais jetons en 15 minutes depuis une même adresse, cette adresse est refusée (erreur 429) jusqu'à la fin de la période (exige `KILO_TRUST_PROXY=1`, paragraphe 4). Jeton long, jamais partagé ; en cas de doute, changez-le et redéployez. | **Décision provisoire** (post-MVP) |
+| Les adresses `/admin/...` restent accessibles depuis internet (le kit VPS de `hosting.md` les bloque). Elles sont protégées par le jeton administrateur, et, après 10 mauvais jetons en 15 minutes depuis une même adresse, cette adresse est refusée (erreur 429) jusqu'à la fin de la période (exige la bonne valeur de `KILO_TRUST_PROXY`, paragraphes 4 et 6). Jeton long, jamais partagé ; en cas de doute, changez-le et redéployez. | **Décision provisoire** (post-MVP) |
 | Les compteurs contre les essais répétés (connexions, commandes, jeton administrateur) sont en mémoire : un redémarrage les remet à zéro. | **Décision provisoire** (post-MVP) |
 
 Le suivi de ces points (RGPD, essai de bout en bout, limites de Neon) est la ligne **M9-22** de la liste
@@ -253,7 +300,8 @@ déploiement).
 | --- | --- |
 | `PostgreSQL ready, migrations applied: N` | Tout va bien. `N` vaut 0 après le premier démarrage. |
 | L'application s'arrête au démarrage (code 1) avec un message en français et en anglais sur la base manquante | Une variable manque ou le redéploiement n'a pas été fait (paragraphe 4). |
-| Erreur `429` sur une adresse `/admin/...` | Trop de mauvais jetons depuis cette adresse : attendez la fin des 15 minutes, puis vérifiez le jeton et `KILO_TRUST_PROXY=1`. |
+| Un appareil bloque les autres (`429` partout), ou les essais du paragraphe 6 échouent | **Décision provisoire.** Le nombre de proxys devant le serveur ne correspond pas à `KILO_TRUST_PROXY` (`1` ou `2`) : refaites les essais du paragraphe 6. |
+| Erreur `429` sur une adresse `/admin/...` | Trop de mauvais jetons depuis cette adresse : attendez la fin des 15 minutes, puis vérifiez le jeton et `KILO_TRUST_PROXY`. |
 | `Setup mode` dans le journal | `KILO_HOSTED=1` manque, ou le serveur est antérieur à la version 0.1.1. **Corrigez tout de suite** : dans ce mode rien n'est conservé et l'installation du serveur est ouverte à qui lit le journal. |
 | `password authentication failed` | Mauvais mot de passe ou mauvais compte dans l'adresse. |
 | `permission denied for ...` | Une commande du paragraphe 1 manque, ou les deux adresses sont inversées. |

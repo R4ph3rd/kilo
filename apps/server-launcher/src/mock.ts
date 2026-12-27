@@ -14,7 +14,7 @@ export interface MockOptions {
 
 const STATUS: LauncherStatus = {
   type: 'status',
-  version: '0.1.0',
+  version: '0.1.1',
   state: 'setup',
   port: 3000,
   localUrl: 'http://localhost:3000',

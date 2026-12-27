@@ -60,6 +60,10 @@ La boutique est à `https://<domaine>/boutique/` (l'adresse racine y redirige).
 docker compose -f deploy/compose.yaml exec server node dist/pair.js --store store-1
 ```
 
+Une caisse **déjà associée** affiche son identifiant de magasin dans **Réglages → Synchronisation** (champ
+« Identifiant du magasin ») : utiliser cette valeur à la place de `store-1`, dans la commande ci-dessus et dans
+`KILO_STOREFRONT_STORE_ID` (`deploy/.env`). `store-1` convient à une première installation seulement.
+
 Dans l'application, saisir l'adresse `https://<domaine>` et le code. Un magasin qui a déjà un serveur local ne doit pas
 repartir d'une base vide : sauvegarder l'ancien serveur et restaurer ici (paragraphe 4) avant de rediriger les caisses.
 

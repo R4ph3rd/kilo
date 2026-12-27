@@ -4,7 +4,7 @@
 // registry. Skipped, with a reason, without pnpm or without a reachable KILO_TEST_DATABASE_URL.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
+import { productionClosure } from './pnpm-lockfile.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -60,6 +61,40 @@ describe('packaged server after a hosting install', { skip }, () => {
   });
   after(() => {
     if (work) rmSync(work, { recursive: true, force: true });
+  });
+
+  it('ships exactly the versions of pnpm-lock.yaml', () => {
+    const { packages } = productionClosure(
+      readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'),
+      'apps/server',
+    );
+    const locked = [...packages].sort();
+    const shipped = new Set();
+    // Every manifest under node_modules/, nested ones and scopes included.
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+        const path = join(dir, entry.name);
+        if (entry.name.startsWith('@')) {
+          walk(path);
+          continue;
+        }
+        const { name, version: v } = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
+        if (name !== '@kilo/core') shipped.add(`${name}@${v}`);
+        if (existsSync(join(path, 'node_modules'))) walk(join(path, 'node_modules'));
+      }
+    };
+    walk(join(pkg, 'node_modules'));
+    assert.deepEqual([...shipped].sort(), locked, 'node_modules differs from pnpm-lock.yaml');
+
+    const lock = JSON.parse(readFileSync(join(pkg, 'package-lock.json'), 'utf8'));
+    const listed = new Set();
+    for (const [path, entry] of Object.entries(lock.packages)) {
+      if (!path.startsWith('node_modules/') || entry.link) continue;
+      const name = path.split('node_modules/').pop();
+      if (name !== '@kilo/core') listed.add(`${name}@${entry.version}`);
+    }
+    assert.deepEqual([...listed].sort(), locked, 'package-lock.json differs from pnpm-lock.yaml');
   });
 
   /** Starts the folder on an empty schema and uses the database through it. */

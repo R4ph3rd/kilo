@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { productionClosure, productionLockfile } from '../../../scripts/pnpm-lockfile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverDir = resolve(here, '..');
@@ -62,24 +63,31 @@ rmSync(staging, { recursive: true, force: true });
 mkdirSync(outRoot, { recursive: true });
 
 run('pnpm', ['--filter', '@kilo/server', 'build'], repoRoot);
+// `pnpm deploy --legacy` resolves the semver ranges again and ships versions the tests never ran.
+// Instead, the server and the workspace packages it needs are copied to a staging workspace with
+// pnpm-lock.yaml reduced to their production dependencies, and installed with --frozen-lockfile.
 // Hoisted node_modules: a flat tree of real files (no symlinks), safe to zip on any system.
+const pnpmLock = readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8');
+const closure = productionClosure(pnpmLock, 'apps/server');
+for (const project of ['.', ...closure.projects]) {
+  const manifest = JSON.parse(readFileSync(join(repoRoot, project, 'package.json'), 'utf8'));
+  delete manifest.devDependencies;
+  mkdirSync(join(staging, project), { recursive: true });
+  writeFileSync(join(staging, project, 'package.json'), JSON.stringify(manifest));
+}
+for (const file of ['pnpm-workspace.yaml', '.npmrc']) {
+  cpSync(join(repoRoot, file), join(staging, file));
+}
+writeFileSync(join(staging, 'pnpm-lock.yaml'), productionLockfile(pnpmLock, closure.projects));
 run(
   'pnpm',
-  [
-    '--filter',
-    '@kilo/server',
-    'deploy',
-    '--legacy',
-    '--prod',
-    '--config.node-linker=hoisted',
-    staging,
-  ],
-  repoRoot,
+  ['install', '--frozen-lockfile', '--prod', '--ignore-scripts', '--config.node-linker=hoisted'],
+  staging,
 );
 
 mkdirSync(target, { recursive: true });
-cpSync(join(staging, 'dist'), join(target, 'dist'), { recursive: true });
-cpSync(join(staging, 'migrations'), join(target, 'migrations'), { recursive: true });
+cpSync(join(serverDir, 'dist'), join(target, 'dist'), { recursive: true });
+cpSync(join(serverDir, 'migrations'), join(target, 'migrations'), { recursive: true });
 cpSync(join(staging, 'node_modules'), join(target, 'node_modules'), { recursive: true });
 // M8: the built online store (apps/store/dist, when it has been built) is served at /boutique/.
 const storeDist = join(repoRoot, 'apps', 'store', 'dist');
@@ -90,7 +98,7 @@ if (existsSync(join(storeDist, 'index.html'))) {
 rmSync(join(target, 'node_modules', '.bin'), { recursive: true, force: true });
 rmSync(join(target, 'node_modules', '.pnpm'), { recursive: true, force: true });
 rmSync(join(target, 'node_modules', '.modules.yaml'), { force: true });
-rmSync(join(target, 'node_modules', '@kilo', 'core', 'src'), { recursive: true, force: true });
+rmSync(join(target, 'node_modules', '.pnpm-workspace-state-v1.json'), { force: true });
 
 // @kilo/core is a workspace package, unknown to any registry. It is shipped in vendor/kilo-core and
 // declared as a `file:` dependency, so that `npm install` / `npm ci` / `pnpm install` run on the
@@ -114,7 +122,10 @@ const coreManifest = `${JSON.stringify(
 )}\n`;
 const vendorCore = join(target, 'vendor', 'kilo-core');
 mkdirSync(vendorCore, { recursive: true });
-cpSync(join(installedCore, 'dist'), join(vendorCore, 'dist'), { recursive: true });
+rmSync(installedCore, { recursive: true, force: true });
+for (const dir of [vendorCore, installedCore]) {
+  cpSync(join(repoRoot, 'packages/core/dist'), join(dir, 'dist'), { recursive: true });
+}
 writeFileSync(join(vendorCore, 'package.json'), coreManifest);
 writeFileSync(join(installedCore, 'package.json'), coreManifest);
 
@@ -140,29 +151,17 @@ writeFileSync(
 
 // package-lock.json for `npm ci`: npm reads the versions from the node_modules installed above, so
 // the host installs what was shipped. pnpm's tree carries no tarball URL or checksum: the checksum
-// comes from pnpm-lock.yaml, or from the registry for a version that `pnpm deploy --legacy`
-// resolved newer than the lockfile.
+// comes from pnpm-lock.yaml, and a version that is not locked for the server fails the build.
 run(
   'npm',
   ['install', '--package-lock-only', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
   target,
 );
 const integrity = new Map();
-for (const m of readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8').matchAll(
+for (const m of pnpmLock.matchAll(
   /^ {2}'?((?:@[^/@\s']+\/)?[^@\s'/]+)@([^('\s:]+)'?:\r?\n {4}resolution: \{integrity: (sha512-[^,}]+)/gm,
 )) {
   integrity.set(`${m[1]}@${m[2]}`, m[3]);
-}
-function registryIntegrity(id) {
-  const r = spawnSync('npm', ['view', id, 'dist.integrity'], {
-    cwd: target,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-  });
-  const sum = r.stdout?.trim() ?? '';
-  if (r.status !== 0 || !sum.startsWith('sha512-')) throw new Error(`no integrity for ${id}`);
-  console.log(`package-lock.json: ${id} is not in pnpm-lock.yaml, checksum read from the registry`);
-  return sum;
 }
 const lockPath = join(target, 'package-lock.json');
 const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
@@ -177,7 +176,10 @@ for (const [path, entry] of Object.entries(lock.packages)) {
     }
   }
   const id = `${name}@${entry.version}`;
-  const sum = integrity.get(id) ?? registryIntegrity(id);
+  const sum = integrity.get(id);
+  if (!closure.packages.has(id) || !sum) {
+    throw new Error(`package-lock.json: ${id} is not a locked dependency of the server`);
+  }
   entry.resolved = `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${entry.version}.tgz`;
   entry.integrity = sum;
 }
