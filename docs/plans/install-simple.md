@@ -1,0 +1,118 @@
+# Plan: Installation et déploiement ultra simples
+
+- Slug: install-simple
+- Date: 2026-12-27
+- Branch: kilo/install-simple, cut from kilo/storefront-ai (merges after it)
+- Status: DRAFT, waiting for human approval
+
+## Goal
+
+A non-technical store owner gets a working Kilo in minutes with as few actions as possible:
+- **Path 1, download:** they download one file (`Kilo-Installer.exe`), double-click it and answer three questions (store name, manager PIN, empty store or trial data). The till is ready.
+- **Path 2, AI assistant:** they paste one prompt into their AI assistant on the till computer, any assistant that can run commands. It downloads the official installer, checks it and installs it. They answer the same three questions.
+
+Either way, the server, its database and the till app are installed and started on the main till computer. Nobody types a URL, a token or a database password. Other devices (a second till, a back-office PC, the phone) join by scanning a QR code or typing a 6-digit code shown on the main till.
+
+Human request, 2026-12-27, verbatim: « Il faut penser un système d'installation et déploiement ultra simple pour des utilisateurs non techniques : ils téléchargent un fichier exécutable, ou copy paste un prompt dans leur ia et tout le système kilo doit pouvoir se déployer avec un minimum d'actions requises pour l'utilisateur, avec déploiement du serveur, de l'app client sur la machine de caisse etc. »
+
+## Where we start from
+
+Today it takes about ten technical steps:
+1. Install PostgreSQL by hand.
+2. Install « Kilo Serveur ».
+3. Copy the setup code it shows.
+4. Install the Kilo app.
+5. Open « Installer le serveur du magasin ».
+6. Type the server address.
+7. Type the PostgreSQL administrator account.
+8. Apply.
+9. Note the passwords.
+10. Pair the till with a code.
+
+PostgreSQL alone stops a novice. The guided installer (M5, K-PLT-055/058), the packaged server and its launcher (M6, K-PLT-072/100–113), the mobile QR (K-PLT-094) and the release workflow (M6) are the bricks this plan reuses.
+
+## Spec references
+
+- `docs/specs/mvp-spec.md`: single store, offline-first, desktop app with cloud sync; « Plan de livraison », phase 5 (pilot installation).
+- `docs/modules/platform.md`: Server installation, Packaged server, Launcher mode, LAN http policy, Mobile setup QR.
+- Invariants 1, 2 and 10. The database keeps its two roles, append-only on `events`. A sale never waits on the network. No path deletes data.
+
+## Modules involved
+
+- **apps/server:** an embedded-database mode and a local automatic setup (no token on the same machine), plus LAN announce.
+- **apps/server-launcher (src-tauri):** manages a bundled PostgreSQL (initdb, start, stop) and starts at login.
+- **apps/desktop:** a first-run wizard (three questions), « Ajouter un appareil » (QR and code), and joining from another device.
+- **packages/core:** auto-setup and join contracts.
+- **packages/design-system:** the wizard pieces, if any are missing.
+- **Build and release:** one Windows installer (till app, server and PostgreSQL), install scripts for the AI path, checksums, a download page on Pages, an update check, and a Windows CI job that installs and boots.
+
+## Tasks
+
+| ID | Module | Owner | Model | Depends on | Acceptance (command or test) |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-156 | platform (core, server) | backend-builder | sonnet | none | `pnpm --filter @kilo/core test && pnpm --filter @kilo/server test` (PostgreSQL). Contracts `AutoSetupRequest` and `AutoSetupResult` in `packages/core/src/setup/`. `--embedded-db` mode: given a local PostgreSQL superuser URL and a data folder, the server applies the recommended two-role plan by itself (same checks as `/setup/apply`, app role cannot UPDATE, DELETE or TRUNCATE `events`), writes `kilo-server.json` (owner-only), and creates the store and a first manager from the wizard answers. Local auto-pairing: a one-time secret file in the OS user's app data folder lets the till on the same machine pair without a code. The secret is refused from any non-loopback address, and the HTTP route answers 403 off the machine. Idempotent; never drops or deletes |
+| K-PLT-157 | platform (release resources) | build-agent | sonnet | none | `node --test scripts/*.test.mjs`. `scripts/fetch-postgres.mjs` downloads pinned PostgreSQL 16 portable binaries for Windows x64 (and macOS arm64 if decision 1 says so) from the official distribution, verifies a SHA-256 pinned in the repo, and lays out `apps/server-launcher/src-tauri/resources/postgres/` (bin, lib, share; no docs, no pgAdmin). The licence file is included. The release workflow calls it. Size reported |
+| K-PLT-158 | platform (launcher, src-tauri) | backend-builder | sonnet | K-PLT-156, K-PLT-157 | `cargo test` on the Windows CI job, plus `node scripts/smoke-launcher.mjs` with embedded PostgreSQL. First run: `initdb` into the app data folder with a generated superuser password kept in an owner-only file. Each start: PostgreSQL on 127.0.0.1 and a free port, then the server with `--embedded-db`. Graceful stop of both, in order. Start at login via the user Run key on Windows (std only, no new crate) and a LaunchAgent on macOS. Tray-only window by default. Upgrade keeps the data folder. No data folder is ever deleted (uninstall leaves it, with a note) |
+| K-DSY-044 | design-system | design-system-agent | sonnet | none | `pnpm --filter @kilo/design-system test && build-storybook`. Everything the wizard and join screens need that INDEX lacks: big choice cards (« Magasin vide » / « Jeu d'essai »), a large join code display, and a full-screen « Tout est prêt » state. Reuse `StepIndicator`, `QrCode`, `TextField`, `Numpad` |
+| K-PLT-159 | platform (desktop) | frontend-builder | sonnet | K-PLT-156, K-DSY-044 | `pnpm --filter @kilo/desktop test`, plus e2e `first-run.spec.ts` against a server in embedded mode (CI uses the test PostgreSQL). When the till app starts on the main computer with a local server not yet set up, it shows a three-step wizard: store name and address, manager name and PIN (twice), « Magasin vide » or « Jeu d'essai (vrac / primeur) ». Then « Tout est prêt » opens the till. No URL, token, code or password is shown. Store legal mentions are pre-filled as today (K-PLT-040) and editable later. Works with the network cable unplugged |
+| K-PLT-160 | platform (server, core) | backend-builder | sonnet | K-PLT-156 | `pnpm --filter @kilo/server test`. LAN discovery: the server announces `_kilo._tcp` with DNS-SD/mDNS over node `dgram` (no new dependency), carrying the store name and port. Join codes: a manager asks for a 6-digit code, valid 10 minutes and single use, which pairs a device with a chosen role (till, back office, phone). Rate limited (5 tries), LAN only (LAN http policy), audited. The existing pairing and QR flows keep working |
+| K-PLT-161 | platform (desktop) | frontend-builder | sonnet | K-PLT-160, K-DSY-044 | `pnpm --filter @kilo/desktop test`, plus e2e `join-device.spec.ts`. On the main till, Réglages › « Ajouter un appareil » shows the QR and the large 6-digit code. On a new device, first run offers « Rejoindre un magasin »: it lists the stores found on the network and asks for the code. A typed address stays as the fallback. The mobile app uses the same QR |
+| K-PLT-162 | platform (packaging) | build-agent | sonnet | K-PLT-157, K-PLT-158 | Windows CI job: `Kilo-Installer.exe /S` (silent) installs on `windows-latest`, then the launcher starts, `/health` answers, `--embedded-db` setup completes from a scripted answer file, and the uninstaller leaves the data folder. One NSIS installer holds the till app, Kilo Serveur and PostgreSQL. It asks one question: « Cet ordinateur est la caisse principale » (server and till) or « Caisse ou poste supplémentaire » (till only, then join). Desktop shortcut « Kilo ». Release assets `Kilo-Installer-<v>-windows.exe` and `SHA256SUMS` |
+| K-PLT-163 | platform (scripts, release) | build-agent | sonnet | K-PLT-162 | `node --test scripts/*.test.mjs`, plus a CI job running `install/windows.ps1` on `windows-latest` against a draft release. Scripts `install/windows.ps1` (and `install/macos.sh` if decision 1 says so) do only this: find the latest release of this repository through the GitHub API, download the installer and `SHA256SUMS`, verify the hash (stop if it differs), run the installer with the chosen role, wait for `/health`, open Kilo. No other download, no admin rights beyond what the installer asks for, readable and commented in French. `install/PROMPT.md` holds the prompt to paste into an AI assistant (French), which tells the assistant to show the script before running it |
+| K-PLT-164 | platform (Pages) | build-agent | sonnet | K-PLT-162, K-PLT-163 | `node scripts/build-pages.mjs`, plus a Playwright check of `/install/`. A download page on GitHub Pages: OS detection, one big « Télécharger Kilo pour Windows » button pointing to the latest release asset, the AI prompt with a copy button, 4 illustrated steps, and what to do if Windows warns about the publisher (decision 4) |
+| K-PLT-165 | platform (desktop, server) | frontend-builder | sonnet | K-PLT-162 | `pnpm --filter @kilo/desktop test`. Update check: once a day, and in Réglages › « Mises à jour », the app compares its version with the latest GitHub release. It shows « Nouvelle version disponible » with « Installer maintenant », which downloads the installer, checks `SHA256SUMS` and runs it, then restarts. Never during an open ticket. Offline: nothing happens. No updater plugin (decision 6) |
+| K-PLT-166 | platform (server, desktop) | backend-builder | sonnet | K-PLT-156 | `pnpm --filter @kilo/server test`. Automatic local backup on by default in embedded mode: one encrypted backup a day into the user's Documents folder (`Kilo/Sauvegardes`), keep 30, never delete the newest 7 (existing backup format, K-PLT-056). The wizard says where it is. The cloud backup stays optional |
+| K-PLT-167 | docs | build-agent | haiku | K-PLT-159, K-PLT-161, K-PLT-164 | `node scripts/check-docs.mjs` if present, else a markdown link check. `docs/guide/installation.md`: a French, illustrated guide « Installer Kilo en 5 minutes », covering both paths, adding a device, updating, the backup location, and « en cas de problème ». The README links to it |
+| K-PLT-168 | platform (e2e) | frontend-builder | sonnet | K-PLT-159, K-PLT-161 | `pnpm --filter @kilo/desktop e2e`. One end-to-end scenario: wizard, trial data, a sale, then a second till joins with the code and sees the sale after sync. The till sells offline while the main computer is off |
+
+## Waves
+
+1. **Contracts, resources and components:** K-PLT-156, K-PLT-157, K-DSY-044.
+2. **Main till:** K-PLT-158, K-PLT-159, K-PLT-160, K-PLT-166.
+3. **Packaging and joining:** K-PLT-162, K-PLT-161.
+4. **AI path, download page and updates:** K-PLT-163, K-PLT-164, K-PLT-165.
+5. **Guide and end-to-end:** K-PLT-167, K-PLT-168. Then `/test`, the review loop, and the human packet.
+
+## Risks and assumptions
+
+- **PostgreSQL inside the installer:**
+  - It adds about 60–90 MB to the download (the default; see decision 2).
+  - Antivirus software may flag a background `postgres.exe`. Mitigation: a signed installer (decision 4), the process named and documented, and the data folder in the user's app data.
+- **Running scripts from an AI assistant:** the user's assistant runs commands on their till computer. The script is short, shown before it runs, downloads only this repository's release and checks its hash. It cannot guard against an assistant that ignores the prompt. The download path stays the recommended one.
+- **Local auto-setup without a token:** this widens the setup surface. The secret file stays in the OS user's folder and only works over loopback. An attacker on the same Windows session already owns the till. To confirm as a security decision (checklist).
+- **Unsigned installers:** Windows SmartScreen and macOS Gatekeeper show scary warnings. Without signing certificates, the download page must explain « Informations complémentaires › Exécuter quand même ».
+- **Network:** the main till must stay switched on for other devices to sync, but every till still sells offline (invariant 2). A future cloud server (M9) removes that constraint. It is not part of this plan.
+- **Hardware:** printers, scale and drawer are not detected automatically. Hardware choice is a human gate. Simulators stay the default until a model is chosen.
+- **Parallel sessions:** the M8 branch and this one both touch the desktop shell. The first-run wizard replaces the start of today's « Installer le serveur du magasin » flow. That flow stays reachable as « Installation avancée ».
+
+## Decisions needed from the human
+
+1. **Target computers.** Default: Windows 10 and 11 (64-bit) for the till, which CI already builds. macOS later, Linux not planned. Alternative: Windows and macOS now.
+2. **Database on the till.**
+   - Default: bundle PostgreSQL 16 in the installer, managed by Kilo. The server code, the two roles and the append-only guarantees stay as they are.
+   - Alternatives:
+     - PGlite (PostgreSQL in WebAssembly, a new npm dependency; roles and grants are limited, so the append-only guarantee would need rework);
+     - SQLite (a rewrite of the server storage).
+3. **One installer or one app.**
+   - Default: one installer that puts in two apps, the till and Kilo Serveur. Kilo Serveur sits in the system tray, out of sight, and starts by itself.
+   - Alternative: merge the server into the till app, which is more work and couples their updates.
+4. **Signing certificates.**
+   - A Windows code signing certificate (about 200–400 € a year, removes most SmartScreen warnings) and an Apple Developer account (99 $ a year, needed for macOS).
+   - Default: none for the pilot, with instructions on the download page.
+5. **The AI-assistant path.**
+   - Default: provided, as a prompt and a short official script that checks the download hash.
+   - Confirm that you accept users running it through their own assistant.
+6. **Updates.**
+   - Default: Kilo checks GitHub Releases and runs the new installer after a click (no new dependency, needs no signing key).
+   - Alternative: the Tauri updater plugin, a new dependency that needs an update signing key you keep safe.
+7. **Security.** Local automatic setup without a setup code on the same machine (see Risks). Default: accept, with a checklist item.
+8. **Cloud server (« tout dans le cloud »).**
+   - Default: not in this plan. It belongs to M9 with public hosting, https and accounts.
+   - This plan keeps everything on the main till, with automatic local backups.
+9. **New dependencies.** No npm or crate dependency is planned. The PostgreSQL binaries (PostgreSQL licence, permissive) become part of the release assets: confirm.
+
+## Definition of done
+
+- All tasks DONE and verified, including the Windows CI job that installs silently, boots, sets up and uninstalls without deleting data.
+- `/test` green, and `/review` APPROVE.
+- Human review packet written, with a 5-minute install video script or a screenshot walkthrough to try on a real Windows PC.
