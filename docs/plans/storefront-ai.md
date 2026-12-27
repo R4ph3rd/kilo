@@ -225,3 +225,12 @@ AI caption render paths: `ProductCard` and `OfferCard` (shared-row grids, both f
 | Task | Owner | Model | Acceptance |
 | --- | --- | --- | --- |
 | K-PLT-155 | frontend-builder | sonnet | `pnpm --filter @kilo/store test`, typecheck, lint, store e2e: no « Image IA » badge or caption anywhere in the store; a « Mentions légales » route linked from the StoreFooter legal slot with the store identity from the storefront data and the AI image sentence; P3 removed (generated images allowed in every image slot, personal photo still wins); the two row-gap e2e cases keep their ≤ 24 px gap check but no longer require an « Image IA » card (they assert a generated card is present through demo data instead) |
+
+K-PLT-155 merged (99c4a44, merge 7feb087). Follow-ups from its report:
+
+| Task | Owner | Model | Acceptance |
+| --- | --- | --- | --- |
+| K-DSY-045 | design-system-agent | haiku | RULES.md R-C6, R-S2b and INDEX say that the store shows no AI label on pictures (human decision 2026-12-27, the « Mentions légales » page carries the mention); the manager screens still show the AI status. `pnpm --filter @kilo/design-system test` green |
+| K-PLT-156b | frontend-builder | haiku | desktop `fr.ts` key at line ~1804 (Images IA panel help) no longer says the image is always labelled; it says the shop's « Mentions légales » page says some photos are AI-generated. `pnpm --filter @kilo/desktop test` green |
+
+Deferred (backlog): a footer variant holding only legal links, for when the site hides the footer (the store uses a ghost Button there today). Legal check S-1 also covers the « mentions légales » content (publisher, SIRET, host are not in the storefront data).
