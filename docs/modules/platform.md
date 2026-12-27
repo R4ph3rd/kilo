@@ -63,6 +63,11 @@ The server never blocks at startup. With no `KILO_DATABASE_URL` and no `kilo-ser
 - Env wins over the config file. Admin token and first pairing code are returned once.
 - Placeholder M5-2 (post-MVP checklist): config unencrypted, owner-only permissions; passwords shown once.
 
+## Hosted mode and admin throttle (K-PLT-146)
+
+- `KILO_HOSTED=1` (or `true`), for a server reachable from the internet: without a database (`KILO_DATABASE_URL`, or a config file) it exits with status 1 and a message in English and French instead of starting in setup mode, and `/setup/*` is not registered (404, `/setup/status` included). Unset, empty, `0` or `false` is off; any other value stops the server. `/admin/*` stays reachable.
+- `/admin/*`: after 10 wrong tokens from one address within 15 minutes, that address gets 429 `too_many_attempts` with `retry-after` until the window ends, the right token included (provisional). Requests without a bearer token get 401 and are not counted. In memory, at most 10 000 addresses. Behind a reverse proxy set `KILO_TRUST_PROXY`, else all clients share one address and can lock each other out.
+
 ## Acceptance (module level)
 
 - Simulated 4-hour network cut, then resync, with zero lost sale and zero duplicate event

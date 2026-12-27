@@ -11,6 +11,15 @@ describe('window limiter', () => {
     expect(l.take('a', 1000)).toBe(0);
   });
 
+  it('reports the wait without counting or storing anything', () => {
+    const l = new WindowLimiter(limit);
+    expect([l.retryAfterMs('a', 0), l.size]).toEqual([0, 0]);
+    l.take('a', 0);
+    expect([l.retryAfterMs('a', 1), l.retryAfterMs('a', 2)]).toEqual([0, 0]);
+    l.take('a', 3);
+    expect([l.retryAfterMs('a', 400), l.retryAfterMs('a', 1000)]).toEqual([600, 0]);
+  });
+
   it('never holds more than its cap, dropping the oldest window first', () => {
     const l = new WindowLimiter(limit, 3);
     for (const k of ['a', 'b', 'c']) l.take(k, 0);

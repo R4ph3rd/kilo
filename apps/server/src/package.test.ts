@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 
 const win = process.platform === 'win32';
 const pnpmOk = spawnSync('pnpm', ['--version'], { shell: win }).status === 0;
@@ -143,6 +144,17 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       const verify = spawnSync('node', ['dist/verify-archive.js'], { cwd: pkg, env });
       expect(verify.status).toBe(2);
       child.kill();
+
+      // K-PLT-146: hosted mode without a database exits instead of opening setup mode.
+      const hosted = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_HOSTED: '1' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(hosted.status).toBe(1);
+      expect(hosted.stderr.trim()).toBe(HOSTED_MISSING_DATABASE_MESSAGE);
+      expect(hosted.stdout).toBe('');
 
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();

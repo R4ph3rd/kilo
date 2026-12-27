@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
+import { parseHostedMode } from './hosted.js';
 import { ingestEvents } from './ingest.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
@@ -24,11 +25,14 @@ import { DEFAULT_RETENTION_MONTHS } from './erasure.js';
 import { registerOrdering } from './ordering.js';
 import { parseOrderTokenSecret } from './status-token.js';
 import { SERVER_DEVICE_ID } from './server-events.js';
+import { WindowLimiter } from './rate-limit.js';
 import { verifyDeviceChain } from './verify.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 export const MAX_PUSH_EVENTS = 1000;
 export const MAX_PULL_LIMIT = 500;
+/** Wrong admin tokens allowed per client address and window (provisional). */
+export const ADMIN_FAILURE_LIMIT = { max: 10, windowMs: 15 * 60_000 };
 
 export interface AppOptions {
   repository?: ServerEventRepository;
@@ -50,6 +54,8 @@ export interface AppOptions {
   softwareVersion?: string;
   /** Guided installer (`/setup/*`). Its generated admin token is used when none is configured. */
   setup?: SetupController;
+  /** Hosted mode: `/setup/*` is not registered. Defaults to `KILO_HOSTED`. */
+  hosted?: boolean;
   /**
    * Extra CORS origins beyond the app shells (`*` allows all). Defaults to `KILO_ALLOWED_ORIGINS`
    * (comma-separated); `kilo-server.json` `allowedOrigins` is merged in by `main.ts`.
@@ -112,11 +118,14 @@ export function buildApp(options: AppOptions = {}) {
 
   const currentAdminToken = (): string | undefined =>
     options.adminToken ?? process.env.KILO_ADMIN_TOKEN ?? options.setup?.adminToken();
-  if (options.setup) registerSetupRoutes(app, options.setup);
+  const hosted = options.hosted ?? parseHostedMode(process.env.KILO_HOSTED);
+  if (options.setup && !hosted) registerSetupRoutes(app, options.setup);
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const mobileTtl = options.mobilePairingTtlMs ?? MOBILE_PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
+  // K-PLT-146: wrong admin tokens per client address (bounded memory).
+  const adminFailures = new WindowLimiter(ADMIN_FAILURE_LIMIT);
   const softwareVersion = options.softwareVersion ?? process.env.KILO_SOFTWARE_VERSION ?? 'dev';
   const storeIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
   const devicePattern = storeIdPattern;
@@ -240,7 +249,11 @@ export function buildApp(options: AppOptions = {}) {
     return identity;
   }
 
-  /** True when the admin bearer token is valid; otherwise replies 503/401 and returns false. */
+  /**
+   * True when the admin bearer token is valid; otherwise replies 503/401/429 and returns false.
+   * After `ADMIN_FAILURE_LIMIT.max` wrong tokens an address gets 429 until the window ends, the
+   * right token included (else guessing would go on unhindered).
+   */
   function adminAuthorized(req: FastifyRequest, reply: FastifyReply): boolean {
     const header = req.headers.authorization;
     const match = typeof header === 'string' ? /^Bearer (.+)$/.exec(header) : null;
@@ -249,7 +262,18 @@ export function buildApp(options: AppOptions = {}) {
       void reply.code(503).send({ error: 'admin_disabled' });
       return false;
     }
+    const t = now();
+    const wait = adminFailures.retryAfterMs(req.ip, t);
+    if (wait > 0) {
+      void reply
+        .code(429)
+        .header('retry-after', String(Math.ceil(wait / 1000)))
+        .send({ error: 'too_many_attempts' });
+      return false;
+    }
     if (!match || !safeEqual(match[1]!, adminToken)) {
+      // Only a presented token is a guess: a request without one is not counted.
+      if (match) adminFailures.take(req.ip, t);
       void reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'unauthorized' });
       return false;
     }
