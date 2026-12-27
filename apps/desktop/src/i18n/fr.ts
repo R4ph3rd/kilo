@@ -1801,7 +1801,7 @@ export const fr = {
     'Images demandées : {queued}. Plafond du jour atteint, non demandées : {skipped}.',
   'ai.settings.title': 'Boutique en ligne : Images IA',
   'ai.settings.intro':
-    'Quand un produit publié n’a pas de photo perso, le serveur génère une image. Elle est toujours signalée comme générée par IA.',
+    'Quand un produit publié n’a pas de photo perso, le serveur génère une image. La page « Mentions légales » de la boutique indique que certaines photos sont générées par IA. Une photo perso la remplace toujours.',
   'ai.settings.enabled': 'Générer des images par IA',
   'ai.settings.provider': 'Fournisseur',
   'ai.settings.model': 'Modèle',
