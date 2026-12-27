@@ -101,8 +101,11 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
         dependencies: Record<string, string>;
       };
       expect(manifest.version).toBe(rootVersion);
-      // F3: @kilo/core is bundled in node_modules, never declared for a registry lookup.
-      expect(manifest.dependencies).not.toHaveProperty('@kilo/core');
+      // F3: @kilo/core is bundled (vendor/ and node_modules/), never looked up in a registry.
+      // K-PLT-145: declared as a local `file:` dependency so that `npm install` keeps it.
+      expect(manifest.dependencies['@kilo/core']).toBe('file:./vendor/kilo-core');
+      expect(existsSync(join(pkg, 'vendor', 'kilo-core', 'dist', 'index.js'))).toBe(true);
+      expect(existsSync(join(pkg, 'package-lock.json'))).toBe(true);
       expect(existsSync(join(pkg, 'node_modules', '@kilo', 'core', 'package.json'))).toBe(true);
 
       // N2: README commands match each CLI's usage.

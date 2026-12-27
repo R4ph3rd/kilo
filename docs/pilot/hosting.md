@@ -1,5 +1,7 @@
 # Héberger Kilo sur internet
 
+Hébergement mutualisé Hostinger + Neon : voir [hosting-hostinger-neon.md](hosting-hostinger-neon.md).
+
 **Décision provisoire (M9-7, M9-8).** Les images utilisées (`node:22-slim`, `postgres:16-alpine`, `caddy:2-alpine`) et les
 réglages de sécurité (limites de débit, origines autorisées) sont des valeurs de départ, en attente de validation
 (`docs/plans/post-mvp-checklist.md`). Le dépôt fournit ce kit ; rien n'est déployé à votre place.
