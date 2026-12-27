@@ -6,13 +6,13 @@ import { DEMO_STOREFRONT } from './lib/demo';
 import { resetFirstPage } from './components/PageTitle';
 import { CART_STORAGE_KEY } from './lib/cart';
 
-const CAPTION = 'Image générée par IA, non contractuelle';
+const PHOTOS_SENTENCE = /sont générées par intelligence artificielle/;
 
 const json = (body: unknown) =>
   Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response);
 
 /** The demo storefront with chosen products and offers carrying a server image. */
-function storefront(generated: boolean): Storefront {
+function storefront(generated: boolean, pictured = ['p-lentilles']): Storefront {
   const image = (id: string) => ({ imageId: `img-${id}`, imageGenerated: generated || undefined });
   return {
     ...DEMO_STOREFRONT,
@@ -22,7 +22,9 @@ function storefront(generated: boolean): Storefront {
     products: DEMO_STOREFRONT.products
       .filter((p) => ['p-lentilles', 'p-carottes', 'p-poireaux', 'p-courges'].includes(p.id))
       .map((p) =>
-        p.id === 'p-lentilles' ? { ...p, ...image(p.id) } : { ...p, imageId: undefined },
+        pictured.includes(p.id)
+          ? { ...p, ...image(p.id) }
+          : { ...p, imageId: undefined, imageGenerated: undefined },
       ),
     offers: DEMO_STOREFRONT.offers
       .filter((o) => o.id !== 'o-panier-gouter')
@@ -30,9 +32,9 @@ function storefront(generated: boolean): Storefront {
   };
 }
 
-function open(hash: string, generated: boolean) {
+function open(hash: string, generated: boolean, pictured?: string[]) {
   window.location.hash = hash;
-  const data = storefront(generated);
+  const data = storefront(generated, pictured);
   const f = vi.fn((url: string) =>
     url === 'config.json' ? json({ apiBaseUrl: 'http://shop.test' }) : json(data),
   ) as unknown as typeof fetch;
@@ -51,29 +53,38 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const noAiLabel = () => {
+  expect(screen.queryByText(/Image IA/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Image générée par IA/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: /Image IA|générée par IA/ })).not.toBeInTheDocument();
+};
+
 describe('AI-generated pictures', () => {
-  it('labels the product and offer cards of the home', async () => {
-    open('', true);
-    for (const id of ['product-card-p-lentilles', 'offer-card-o-panier-legumes']) {
-      const card = await screen.findByTestId(id);
-      expect(within(card).getByText(CAPTION)).toBeInTheDocument();
-      expect(within(card).getByText('Image IA')).toBeInTheDocument();
-    }
-    expect(within(screen.getByTestId('offer-card-o-fruits')).getByText(CAPTION)).toBeVisible();
+  it('marks products and baskets of the demo data as generated', () => {
+    expect(DEMO_STOREFRONT.products.find((p) => p.id === 'p-lentilles')?.imageGenerated).toBe(true);
+    expect(DEMO_STOREFRONT.offers.find((o) => o.id === 'o-panier-legumes')?.imageGenerated).toBe(
+      true,
+    );
   });
 
-  it('keeps a generated product picture out of the slots that cannot label it', async () => {
-    const { container } = open('', true);
-    await screen.findByTestId('product-card-p-lentilles');
-    // Only the product card: not the hero plates, the category tile or the stories.
-    expect(sources(container).filter((s) => s === PRODUCT_SRC)).toHaveLength(1);
-  });
+  it.each([true, false])(
+    'feeds the picture to the card, the category tile and the stories (generated: %s)',
+    async (generated) => {
+      const { container } = open('', generated);
+      const card = await screen.findByTestId('product-card-p-lentilles');
+      expect(sources(card)).toEqual([PRODUCT_SRC]);
+      expect(sources(screen.getByTestId('category-tile-Vrac salé'))).toEqual([PRODUCT_SRC]);
+      expect(sources(container).filter((s) => s === PRODUCT_SRC).length).toBeGreaterThan(2);
+      noAiLabel();
+    },
+  );
 
-  it('feeds a personal photo to those slots, with no label anywhere', async () => {
-    const { container } = open('', false);
+  it('feeds generated pictures to the hero plates', async () => {
+    open('', true, ['p-lentilles', 'p-carottes']);
     await screen.findByTestId('product-card-p-lentilles');
-    expect(sources(container).filter((s) => s === PRODUCT_SRC).length).toBeGreaterThan(1);
-    expect(screen.queryByText(CAPTION)).not.toBeInTheDocument();
+    const hero = document.querySelector<HTMLElement>('.kl-bhero')!;
+    expect(sources(hero)).toContain(PRODUCT_SRC);
+    expect(sources(hero)).toContain('http://shop.test/v1/public/images/img-p-carottes');
   });
 
   it.each([
@@ -81,30 +92,55 @@ describe('AI-generated pictures', () => {
     ['#/offre/o-panier-legumes'],
     ['#/offre/o-fruits'],
     ['#/categorie/all'],
-  ])('labels %s when generated, and not with a personal photo', async (hash) => {
-    open(hash, true);
-    expect((await screen.findAllByText(CAPTION)).length).toBeGreaterThan(0);
-    cleanup();
-    resetFirstPage();
-    open(hash, false);
+  ])('shows the generated picture of %s without any label', async (hash) => {
+    const { container } = open(hash, true);
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByText(CAPTION)).not.toBeInTheDocument();
+    expect(sources(container).some((s) => s?.startsWith('http://shop.test/'))).toBe(true);
+    noAiLabel();
   });
 
   it.each([
     ['p:p-lentilles', 'p-lentilles'],
     ['o:o-panier-legumes', 'o-panier-legumes'],
-  ])('cart line %s shows the personal photo only', async (key, id) => {
+  ])('cart line %s shows the generated picture', async (key, id) => {
     const kind = key.startsWith('p:') ? 'product' : 'offer';
     const line = { key, kind, id, name: 'x', quantity: 1, weight: 500 };
     window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ v: 1, lines: [line] }));
     open('#/panier', true);
-    expect(sources(await screen.findByTestId(`cart-line-${key}`))).toEqual([]);
-    cleanup();
-    resetFirstPage();
-    open('#/panier', false);
     expect(sources(await screen.findByTestId(`cart-line-${key}`))).toEqual([
       `http://shop.test/v1/public/images/img-${id}`,
     ]);
+    noAiLabel();
+  });
+});
+
+describe('Mentions légales', () => {
+  it('shows the store identity, the AI picture sentence and the price note', async () => {
+    open('#/mentions-legales', true);
+    await screen.findByRole('heading', { level: 1, name: 'Mentions légales' });
+    const main = within(screen.getByRole('main'));
+    expect(main.getByText(DEMO_STOREFRONT.store.name)).toBeInTheDocument();
+    expect(main.getByText('12 rue des Halles')).toBeInTheDocument();
+    expect(main.getByText('69001 Lyon')).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'Photos des produits' })).toBeInTheDocument();
+    expect(main.getByText(PHOTOS_SENTENCE)).toBeInTheDocument();
+    expect(main.getByText(/Le prix final est confirmé à la caisse/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [''],
+    ['#/categorie/all'],
+    ['#/produit/p-lentilles'],
+    ['#/offre/o-fruits'],
+    ['#/panier'],
+    ['#/recherche?q=riz'],
+    ['#/mentions-legales'],
+  ])('is linked from the footer of %s', async (hash) => {
+    open(hash, true);
+    const footer = within(await screen.findByRole('contentinfo'));
+    expect(footer.getByRole('link', { name: 'Mentions légales' })).toHaveAttribute(
+      'href',
+      '#/mentions-legales',
+    );
   });
 });

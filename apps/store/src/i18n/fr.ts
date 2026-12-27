@@ -47,8 +47,6 @@ export const fr = {
   'count.products.one': '{count} produit',
   'count.products.other': '{count} produits',
 
-  'image.aiBadge': 'Image IA',
-  'image.aiCaption': 'Image générée par IA, non contractuelle',
   'product.add': 'Ajouter',
   'product.addToCart': 'Ajouter au panier',
   'product.added': 'Ajouté au panier',
@@ -141,6 +139,14 @@ export const fr = {
   'hero.cta.category': 'Voir le rayon',
   'hero.cta.product': 'Voir le produit',
   'hero.cta.offer': 'Voir l’offre',
+
+  'legal.title': 'Mentions légales',
+  'legal.store': 'Le magasin',
+  'legal.photosTitle': 'Photos des produits',
+  'legal.photosText':
+    'Certaines photos de produits sont générées par intelligence artificielle à partir de la fiche du produit, quand le magasin n’a pas encore de photo. Elles sont non contractuelles : seul le produit en magasin fait foi.',
+  'legal.pricesTitle': 'Prix',
+  'legal.pricesText': 'Les prix affichés sont indicatifs. Le prix final est confirmé à la caisse.',
 
   'status.loading': 'Chargement de la boutique',
   'error.title': 'La boutique est momentanément injoignable',

@@ -5,6 +5,7 @@ import {
   Button,
   CartDrawer,
   Container,
+  Inline,
   ProgressBar,
   SearchField,
   StoreFooter,
@@ -36,6 +37,7 @@ import { href, navigate, parseRoute, type Route } from './lib/route';
 import { CartPage } from './screens/CartPage';
 import { Category } from './screens/Category';
 import { Home } from './screens/Home';
+import { Legal } from './screens/Legal';
 import { Offer } from './screens/Offer';
 import { Product } from './screens/Product';
 import { Search } from './screens/Search';
@@ -264,6 +266,9 @@ function Shop({
     case 'cart':
       page = <CartPage key="cart" />;
       break;
+    case 'legal':
+      page = <Legal key="legal" />;
+      break;
     default:
       page = <Home key="home" />;
   }
@@ -289,7 +294,7 @@ function Shop({
         onAccountClick={() => setNotice(true)}
       />
       <main>{page}</main>
-      {footer && (
+      {footer ? (
         <StoreFooter
           name={store.name}
           address={address}
@@ -303,7 +308,17 @@ function Shop({
             hours: footer.hoursTitle,
             pickup: footer.pickupTitle,
           }}
+          links={<a href={href.legal()}>{t('legal.title')}</a>}
         />
+      ) : (
+        // The legal link is required: it stays at the bottom when the footer is hidden.
+        <Container gap={4}>
+          <Inline>
+            <Button variant="ghost" onClick={() => navigate(href.legal())}>
+              {t('legal.title')}
+            </Button>
+          </Inline>
+        </Container>
       )}
       <CartDrawer
         open={drawer}

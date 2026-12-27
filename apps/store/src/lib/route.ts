@@ -5,7 +5,8 @@ export type Route =
   | { name: 'search'; q: string }
   | { name: 'product'; id: string }
   | { name: 'offer'; id: string }
-  | { name: 'cart' };
+  | { name: 'cart' }
+  | { name: 'legal' };
 
 export const ALL_CATEGORIES = 'all';
 
@@ -25,6 +26,8 @@ export function parseRoute(hash: string): Route {
       return arg ? { name: 'offer', id: arg } : { name: 'home' };
     case 'panier':
       return { name: 'cart' };
+    case 'mentions-legales':
+      return { name: 'legal' };
     default:
       return { name: 'home' };
   }
@@ -45,6 +48,7 @@ export const href = {
   product: (id: string) => `#/produit/${encodeURIComponent(id)}`,
   offer: (id: string) => `#/offre/${encodeURIComponent(id)}`,
   cart: () => '#/panier',
+  legal: () => '#/mentions-legales',
 };
 
 export function navigate(target: string, replace = false): void {

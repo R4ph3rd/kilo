@@ -10,7 +10,6 @@ import {
 import { t } from '../i18n';
 import { cartLineLabels, cartSummaryLabels } from '../i18n/labels';
 import { DEFAULT_WEIGHT_G, weightOptions } from '../lib/money';
-import { personalImageId } from '../lib/images';
 import { href, navigate } from '../lib/route';
 import { useStore } from './context';
 
@@ -66,7 +65,7 @@ export function CartLines({ inDrawer = false }: { inDrawer?: boolean }) {
             key={l.state.key}
             data-testid={`cart-line-${l.state.key}`}
             name={l.product?.name ?? l.basket?.title ?? l.state.name}
-            imageSrc={imageSrc(personalImageId(l.product) ?? personalImageId(l.basket))}
+            imageSrc={imageSrc(l.product?.imageId ?? l.basket?.imageId)}
             category={category}
             unitPrice={l.unitPrice}
             unit={l.weighed ? 'kg' : l.product ? 'pièce' : undefined}
