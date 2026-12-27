@@ -100,14 +100,28 @@ export function parseTrustProxy(raw: string | undefined): boolean | number | str
     .filter(Boolean);
 }
 
+/**
+ * Turns a hop count `n` into an explicit trust function: the `n` addresses nearest to the server
+ * (the socket peer, then `X-Forwarded-For` from the right) are proxies, so `req.ip` is the next
+ * one. Fastify 5 ignores a bare number (it trusts nothing), because a hop count cannot check who
+ * the socket peer is. Trusting it is safe here because the server port is only reachable through
+ * the proxy, in the compose kit (the port is not published) as on Hostinger. A server reachable
+ * directly must not set a hop count: any client could then choose its own address. Entries further
+ * left than the hop count are written by the client and are never used.
+ */
+function trustProxyOption(value: boolean | number | string | string[]) {
+  if (typeof value !== 'number') return value;
+  return (_address: string, hop: number) => hop < value;
+}
+
 const MOBILE_DEVICE_ID = /^mobile-[A-Za-z0-9-]{1,64}$/;
 
 export function buildApp(options: AppOptions = {}) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT_BYTES,
-    // Fastify accepts a hop count at runtime (via proxy-addr) though its typings omit it.
-    trustProxy: (options.trustProxy ?? parseTrustProxy(process.env.KILO_TRUST_PROXY)) as
-      boolean | string | string[],
+    trustProxy: trustProxyOption(
+      options.trustProxy ?? parseTrustProxy(process.env.KILO_TRUST_PROXY),
+    ),
   });
   registerCors(app, [
     ...parseAllowedOrigins(process.env.KILO_ALLOWED_ORIGINS),
