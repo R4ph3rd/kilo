@@ -1,0 +1,11 @@
+# K-PLT-155 — no AI label on photos, legal page instead
+
+Owner: frontend-builder (apps/store/). Human decision of 2026-12-27, recorded at the end of docs/plans/storefront-ai.md. Acceptance: the K-PLT-155 row there, plus:
+1. Stop passing `imageGenerated` / `generated` to `ProductCard`, `OfferCard`, `ProductImage` and `ProductDetail` in the store. Remove the `image.aiBadge` and `image.aiCaption` keys if unused.
+2. P3 lifted: `apps/store/src/lib/images.ts` and its callers let generated images into plates, category tiles, story blocks and cart lines; the personal photo still wins (core `effectiveImage`). Update `images.test.ts` and `App.images.test.tsx`.
+3. New route « Mentions légales » (`href.legal()`), linked from the `StoreFooter` legal slot on every page. Content in French, from i18n keys and storefront data: store name and address; « Photos des produits » paragraph: « Certaines photos de produits sont générées par intelligence artificielle à partir de la fiche du produit, quand le magasin n'a pas encore de photo. Elles sont non contractuelles : seul le produit en magasin fait foi. »; « Prix » paragraph: prices are indicative, the final price is confirmed at the till (reuse `cart.note` wording). Mark the page « Décision provisoire » text in a code comment only (legal check S-1), nothing shown.
+4. The site config footer section: the legal link cannot be hidden (it is required). Add it to the validator rules if the footer section can be hidden: when the footer is hidden, the legal link still shows at the bottom of the page.
+5. Store e2e: the two row-gap cases keep their spread and ≤ 24 px checks; replace the « Image IA » requirement by checking that demo data marks a card as generated (for example a `data-generated` attribute set by the store wrapper only for tests, or by reading the demo data). A new case: the footer link opens « Mentions légales » with the AI sentence; no « Image IA » text anywhere on the home.
+6. `pnpm --filter @kilo/store test`, typecheck, lint, store e2e, `pnpm site:check` green. Screenshots of the home and the legal page at 390 and 1280 px into /tmp/claude-0/s/073107486196/scratchpad/k-plt-155/.
+
+Working rules, commit format and report: docs/plans/storefront-ai.md. Commit `K-PLT-155: <summary>`.
