@@ -1,4 +1,6 @@
 /** CLI: `pnpm --filter @kilo/server pair -- --store store-1 [--device id] [--label text]`. */
+import { pathToFileURL } from 'node:url';
+
 export interface PairArgs {
   store: string;
   device?: string;
@@ -44,7 +46,8 @@ export async function runPair(
   return (await res.json()) as { code: string; expiresAt: string };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// A hand-built `file://` string never matches on Windows (backslashes) or escaped characters.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const args = parsePairArgs(process.argv.slice(2), process.env);
     const { code, expiresAt } = await runPair(args, process.env.KILO_ADMIN_TOKEN);

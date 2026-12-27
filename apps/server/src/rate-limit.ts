@@ -19,6 +19,13 @@ export class WindowLimiter {
     return this.hits.size;
   }
 
+  /** Milliseconds to wait when `key` used up its window, else 0. Counts nothing. */
+  retryAfterMs(key: string, now: number): number {
+    const h = this.hits.get(key);
+    if (!h || h.n < this.limit.max) return 0;
+    return Math.max(0, h.since + this.limit.windowMs - now);
+  }
+
   /** 0 when allowed (and counted), else the milliseconds to wait. */
   take(key: string, now: number): number {
     let evicted = 0;
