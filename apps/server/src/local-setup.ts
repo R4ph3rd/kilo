@@ -1,7 +1,8 @@
 // K-PLT-156: local automatic setup and local pairing of the till on the server's own computer
 // (embedded-database mode only). Two secrets, written to owner-only files in the data folder:
 //   setup-secret       creates the store and first manager once (`POST /setup/auto`);
-//   local-pair-secret  pairs the local till again later (`POST /setup/local-pair`).
+//   local-pair-secret  pairs the local till again later (`POST /setup/local-pair`), once: it is
+//                      replaced after each use (K-PLT-179).
 // Both routes answer only to a loopback peer. Secrets are renewed at each start and never logged.
 // FISCAL: the first store settings and manager are written on the server's own event chain.
 import { randomUUID } from 'node:crypto';
@@ -62,7 +63,8 @@ export interface LocalSetupOptions {
 
 export class LocalSetup {
   private setupSecret: string | undefined = generateToken();
-  private readonly localPairSecret = generateToken();
+  private localPairSecret = generateToken();
+  private pairQueue: Promise<unknown> = Promise.resolve();
   private readonly limiter = new FailureLimiter();
   private busy = false;
   private readonly now: () => number;
@@ -73,6 +75,10 @@ export class LocalSetup {
 
   private get setupSecretPath(): string {
     return join(this.opts.dataDir, SETUP_SECRET_FILE);
+  }
+
+  private get localPairSecretPath(): string {
+    return join(this.opts.dataDir, LOCAL_PAIR_SECRET_FILE);
   }
 
   /**
@@ -92,7 +98,7 @@ export class LocalSetup {
    * on a busy port never overwrites the secrets of the running one.
    */
   async publish(): Promise<void> {
-    await writeSecret(join(this.opts.dataDir, LOCAL_PAIR_SECRET_FILE), this.localPairSecret);
+    await writeSecret(this.localPairSecretPath, this.localPairSecret);
     if (await this.isSetUp()) await this.retireSetupSecret();
     else await writeSecret(this.setupSecretPath, this.setupSecret!);
   }
@@ -115,6 +121,20 @@ export class LocalSetup {
       createdAt: this.now(),
     });
     return { storeId, deviceId, token, role: 'manager' };
+  }
+
+  /** File first: when the write fails, the old secret stays the valid one and nothing is paired. */
+  private async rotateLocalPairSecret(): Promise<void> {
+    const next = generateToken();
+    await writeSecret(this.localPairSecretPath, next);
+    this.localPairSecret = next;
+  }
+
+  /** One local pairing at a time, so that a secret is checked and replaced as one step. */
+  private oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.pairQueue.then(task);
+    this.pairQueue = run.catch(() => undefined);
+    return run;
   }
 
   /** Loopback and rate limit. False when the reply is already sent. */
@@ -230,13 +250,20 @@ export class LocalSetup {
 
     app.post('/setup/local-pair', async (req, reply) => {
       if (!isLocalRequest(req)) return notLocal(reply);
-      if (!this.admit(req, reply) || !this.authorized(req, reply, this.localPairSecret)) {
-        return reply;
-      }
-      if (!(await this.isSetUp())) {
+      // The reply is never returned from the queued task: awaiting it would hold the queue.
+      const outcome = await this.oneAtATime(async () => {
+        if (!this.admit(req, reply) || !this.authorized(req, reply, this.localPairSecret)) {
+          return 'refused' as const;
+        }
+        if (!(await this.isSetUp())) return 'notSetUp' as const;
+        await this.rotateLocalPairSecret();
+        return this.pair();
+      });
+      if (outcome === 'refused') return reply;
+      if (outcome === 'notSetUp') {
         return refuse(reply, 409, { error: 'not_set_up', messageKey: 'setup.auto.error.notSetUp' });
       }
-      return this.pair();
+      return outcome;
     });
   }
 }

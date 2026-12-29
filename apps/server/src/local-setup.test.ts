@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { auditEvents, storeSetup, type AutoSetupRequest } from '@kilo/core';
@@ -219,6 +219,51 @@ describeRepos('local automatic setup', () => {
       headers: { authorization: `Bearer ${again.token}` },
     });
     expect(pull.statusCode).toBe(200);
+  });
+
+  it('replaces the local-pair secret after each use, and refuses a replay', async () => {
+    const t = await embedded();
+    await t.post('/setup/auto', t.secret, request);
+    const path = join(t.dataDir, LOCAL_PAIR_SECRET_FILE);
+    let secret = t.pairSecret;
+    for (let i = 0; i < 2; i++) {
+      expect((await t.post('/setup/local-pair', secret)).statusCode).toBe(200);
+      expect((await t.post('/setup/local-pair', secret)).statusCode).toBe(401);
+      const next = await t.read(LOCAL_PAIR_SECRET_FILE);
+      expect(next).not.toBe(secret);
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+      secret = next;
+    }
+    expect((await readdir(t.dataDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('pairs once only for two concurrent calls with the same secret', async () => {
+    const t = await embedded();
+    await t.post('/setup/auto', t.secret, request);
+    const saveToken = vi.spyOn(t.repository, 'saveToken');
+    const codes = (
+      await Promise.all([
+        t.post('/setup/local-pair', t.pairSecret),
+        t.post('/setup/local-pair', t.pairSecret),
+      ])
+    ).map((r) => r.statusCode);
+    expect(codes.sort()).toEqual([200, 401]);
+    expect(saveToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('pairs nothing when the new secret cannot be written, and works once it can', async () => {
+    const t = await embedded();
+    await t.post('/setup/auto', t.secret, request);
+    const path = join(t.dataDir, LOCAL_PAIR_SECRET_FILE);
+    // A folder in the way of the rename.
+    await rm(path);
+    await mkdir(path);
+    await writeFile(join(path, 'in-the-way'), '');
+    const saveToken = vi.spyOn(t.repository, 'saveToken');
+    expect((await t.post('/setup/local-pair', t.pairSecret)).statusCode).toBe(500);
+    expect(saveToken).not.toHaveBeenCalled();
+    await rm(path, { recursive: true });
+    expect((await t.post('/setup/local-pair', t.pairSecret)).statusCode).toBe(200);
   });
 
   it('counts a store that already holds till events as set up', async () => {
