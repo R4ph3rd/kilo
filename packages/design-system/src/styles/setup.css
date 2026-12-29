@@ -1,0 +1,229 @@
+/* First-run and join screens (K-DSY-044): choice cards, join code, ready state, code entry. Tokens only. */
+
+/* Choice cards */
+.kl-choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kl-choices__label {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font: var(--text-body-lg);
+  font-weight: 700;
+}
+.kl-choices__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-card-w)), 1fr));
+  gap: var(--space-3);
+}
+.kl-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch-xl);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition:
+    background-color var(--kl-hover-ms),
+    border-color var(--kl-hover-ms),
+    transform var(--kl-press-ms);
+}
+.kl-choice:active:not(.is-disabled) {
+  transform: scale(0.97);
+}
+.kl-choice.is-selected {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.kl-choice:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.kl-choice.is-disabled {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+/* The radio covers the card: the whole card is the target, and it stays focusable. */
+.kl-choice__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.kl-choice__mark {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+.kl-choice.is-selected .kl-choice__mark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-inverse);
+}
+.kl-choice__icon {
+  display: grid;
+  place-items: center;
+  width: var(--size-touch-xl);
+  height: var(--size-touch-xl);
+  background: var(--lilac-soft);
+  color: var(--lilac-ink);
+  border-radius: var(--radius-pill);
+}
+.kl-choice.is-disabled .kl-choice__icon {
+  background: var(--surface);
+  color: var(--ink-muted);
+}
+.kl-choice__title {
+  font: var(--text-heading);
+}
+.kl-choice__desc {
+  font: var(--text-body);
+  color: var(--ink-muted);
+}
+
+/* Join code */
+.kl-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: center;
+}
+.kl-code__label {
+  font: var(--text-body-lg);
+  font-weight: 700;
+}
+.kl-code__value {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-size-display-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.kl-code__digits {
+  display: inline-flex;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  background: var(--surface);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  user-select: all;
+}
+.kl-code .kl-sr {
+  user-select: none;
+}
+.kl-code.is-expired .kl-code__digits {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  user-select: none;
+}
+.kl-code__hint,
+.kl-code__countdown {
+  font: var(--text-body);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kl-code__expired {
+  font: var(--text-body-lg);
+  font-weight: 700;
+  color: var(--danger);
+}
+.kl-code__expired:empty {
+  margin: 0;
+}
+.kl-code__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* Code entry (Numpad with codeLength) and Numpad error / disabled */
+.kl-pad__out .kl-pad__code {
+  display: inline-flex;
+  gap: var(--space-4);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+.kl-pad.is-error .kl-pad__out {
+  border-color: var(--danger);
+  border-width: 2px;
+}
+.kl-pad__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-label);
+  color: var(--danger);
+}
+.kl-pad__keys button:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+/* Ready state */
+.kl-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 100dvh;
+  padding: var(--space-6);
+  text-align: center;
+  background: var(--bg);
+  color: var(--ink);
+}
+.kl-ready__check {
+  display: grid;
+  place-items: center;
+  width: calc(var(--size-touch-xl) * 2);
+  height: calc(var(--size-touch-xl) * 2);
+  background: var(--leaf);
+  color: var(--on-leaf);
+  border-radius: var(--radius-pill);
+}
+.kl-ready__title {
+  font: var(--text-display-lg);
+}
+.kl-ready__text,
+.kl-ready__details {
+  max-width: var(--size-dialog-w);
+  font: var(--text-body-lg);
+}
+.kl-ready__details {
+  font: var(--text-body);
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .kl-choice:hover:not(.is-disabled):not(.is-selected) {
+    background: var(--surface-hover);
+    border-color: var(--ink-muted);
+  }
+}

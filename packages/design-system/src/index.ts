@@ -259,6 +259,17 @@ export type { GuideStep, GuideStepsProps } from './components/GuideSteps/GuideSt
 export { PromptBlock } from './components/PromptBlock/PromptBlock';
 export type { PromptBlockLabels, PromptBlockProps } from './components/PromptBlock/PromptBlock';
 
+// First-run wizard and device joining (K-DSY-044)
+export { ChoiceCardGroup } from './components/ChoiceCardGroup/ChoiceCardGroup';
+export type {
+  ChoiceCardOption,
+  ChoiceCardGroupProps,
+} from './components/ChoiceCardGroup/ChoiceCardGroup';
+export { JoinCode } from './components/JoinCode/JoinCode';
+export type { JoinCodeLabels, JoinCodeProps } from './components/JoinCode/JoinCode';
+export { ReadyState } from './components/ReadyState/ReadyState';
+export type { ReadyStateProps } from './components/ReadyState/ReadyState';
+
 export {
   eur,
   eurPrecise,

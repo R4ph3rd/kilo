@@ -169,3 +169,51 @@ describe('Numpad', () => {
     });
   });
 });
+
+describe('Numpad code entry', () => {
+  const groups = (c: HTMLElement) =>
+    [...c.querySelectorAll('.kl-pad__code > span')].map((s) => s.textContent);
+  const out = (name: string) => screen.getByLabelText(name);
+
+  it('shows two groups of dashes, no unit and no comma', () => {
+    const { container } = render(<Numpad label="Code" codeLength={6} />);
+    expect(groups(container)).toEqual(['–––', '–––']);
+    expect(out('Code, 0 chiffre sur 6')).not.toHaveTextContent('€');
+    expect(screen.queryByRole('button', { name: ',' })).toBeNull();
+  });
+  it('keeps leading zeros, stops at the code length and reads digit by digit', async () => {
+    const onChange = vi.fn();
+    const { container } = render(<Numpad label="Code" codeLength={6} onChange={onChange} />);
+    for (const k of ['0', '0', '4', '8', '2', '9', '1']) await press(k);
+    expect(onChange).toHaveBeenLastCalledWith('004829');
+    expect(onChange).toHaveBeenCalledTimes(6);
+    expect(groups(container)).toEqual(['004', '829']);
+    expect(out('Code, 0 0 4 8 2 9, 6 chiffres sur 6')).toBeInTheDocument();
+  });
+  it('accepts a pasted code', async () => {
+    const onChange = vi.fn();
+    render(<Numpad label="Code" codeLength={6} onChange={onChange} />);
+    out('Code, 0 chiffre sur 6').focus();
+    await userEvent.paste('482 913');
+    expect(onChange).toHaveBeenLastCalledWith('482913');
+    onChange.mockClear();
+    await userEvent.paste('abc');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+  it('shows an error tied to the display', () => {
+    render(<Numpad label="Code" codeLength={6} error="Code incorrect" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Code incorrect');
+    expect(out('Code, 0 chiffre sur 6')).toHaveAccessibleDescription('Code incorrect');
+  });
+  it('disabled: keys, keyboard, paste and submit are ignored', async () => {
+    const onChange = vi.fn();
+    const onSubmit = vi.fn();
+    render(<Numpad label="Code" codeLength={6} disabled onChange={onChange} onSubmit={onSubmit} />);
+    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
+    out('Code, 0 chiffre sur 6').focus();
+    await userEvent.keyboard('1{Enter}');
+    await userEvent.paste('482913');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

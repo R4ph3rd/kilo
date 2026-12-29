@@ -43,3 +43,16 @@ describe('content styles (K-DSY-038)', () => {
     expect(body).not.toMatch(/(?<![\d.])(?!1px)\d+px/);
   });
 });
+
+describe('setup styles (K-DSY-044)', () => {
+  const css = readFileSync(resolve(import.meta.dirname, 'setup.css'), 'utf8');
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  it('is imported by index.css and uses tokens only', () => {
+    expect(index).toContain('./styles/setup.css');
+    expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/);
+    expect(body.replace(/\b[1-4]px\b/g, '')).not.toMatch(/\d+px/); // borders and focus ring only
+  });
+  it('keeps every hover under (hover: hover)', () => {
+    expect(body.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}\n/g, '')).not.toContain(':hover');
+  });
+});
