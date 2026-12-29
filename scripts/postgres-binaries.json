@@ -1,0 +1,15 @@
+{
+  "windows-x64": {
+    "maven": {
+      "version": "16.16.0",
+      "url": "https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-windows-amd64/16.16.0/embedded-postgres-binaries-windows-amd64-16.16.0.jar",
+      "sha256": "f9244f7a47415f8b777b6113b59209033de598965340926d992a70dcf3f557ad"
+    },
+    "edb": {
+      "version": "16.16-1",
+      "url": "https://get.enterprisedb.com/postgresql/postgresql-16.16-1-windows-x64-binaries.zip",
+      "sha256": "",
+      "todo": "TODO: get.enterprisedb.com is not reachable from the build environment. Check the URL, download the zip and pin its SHA-256 here."
+    }
+  }
+}
