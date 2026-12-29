@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Zips the Figma plugin as kilo-figma-plugin-<version>.zip (folder kilo-figma-plugin/), generated on
 // the spot, after checking that the committed generated files are up to date (K-PLT-154). "Up to
-// date" ignores measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
+// date" compares the fingerprint of the sources (meta.sources), then the generated content without
+// measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
 // Usage: node scripts/package-figma-plugin.mjs [--out <dir>] [--check]
 //   --check only runs the staleness check. Needs git, `zip` and Chromium for Playwright
 //   (PW_CHROMIUM_PATH picks another one).
@@ -12,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
+import { sourcesFingerprint } from '../packages/design-system/figma/lib/sources.mjs';
 import { digestDifferences, figmaDigest } from './figma-digest.mjs';
 
 export const PLUGIN_DIR = 'packages/design-system/figma/plugin';
@@ -51,9 +53,12 @@ export function staleness(committed, fresh) {
   return out;
 }
 
+const REGENERATE = 'Run `pnpm --filter @kilo/design-system figma` and commit the result.';
+
 /**
- * Runs the generator, throws when the committed files are stale, then calls `use` while the fresh
- * files are in place. The committed files are put back afterwards. Their date is passed to the
+ * Fails on a changed source before anything runs (K-PLT-157: this is what catches a change of
+ * geometry only). Then runs the generator, throws when the committed files are stale, and calls
+ * `use` while the fresh files are in place. The committed files are put back afterwards. Their date is passed to the
  * generator, so that it does not depend on the history of the checkout.
  */
 export function checkGenerated(root, generate = runGenerator, use = () => {}) {
@@ -62,14 +67,18 @@ export function checkGenerated(root, generate = runGenerator, use = () => {}) {
     code: readFileSync(join(root, PLUGIN_DIR, 'code.js'), 'utf8'),
   });
   const committed = read();
-  const { date } = JSON.parse(committed.json).meta;
+  const { date, sources } = JSON.parse(committed.json).meta;
+  if (sources !== sourcesFingerprint(root)) {
+    throw new Error(
+      `The generated Figma files are stale: sources changed, regenerate.\n${REGENERATE}`,
+    );
+  }
   try {
     generate(root, { ...process.env, KILO_FIGMA_DATE: date });
     const stale = staleness(committed, read());
     if (stale.length) {
       throw new Error(
-        `The generated Figma files are stale:\n  ${stale.join('\n  ')}\n` +
-          'Run `pnpm --filter @kilo/design-system figma` and commit the result.',
+        `The generated Figma files are stale:\n  ${stale.join('\n  ')}\n${REGENERATE}`,
       );
     }
     return use();
