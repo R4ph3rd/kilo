@@ -56,6 +56,20 @@ describe('generated data is current', () => {
     );
     expect(painted).toEqual([]);
   });
+  it('draws disabled fields sunken (R-G3)', () => {
+    const fills = (i) => {
+      const n = data.nodes[i];
+      return [n.f && n.f.v, ...(n.c || []).flatMap(([k]) => fills(k))];
+    };
+    for (const name of ['TextField', 'DateTimeField', 'Checkbox', 'ConsentField', 'SearchField']) {
+      const set = data.components.find((c) => c.name === name);
+      const disabled = set.variants.filter((v) => v.props.disabled === 'true');
+      expect(disabled.length, name).toBeGreaterThan(0);
+      for (const v of disabled) expect(fills(v.node), name).toContain('surface-sunken');
+      const first = set.variants.find((v) => v.props.disabled === 'false');
+      expect(fills(first.node), name).not.toContain('surface-sunken');
+    }
+  });
   it('lets the auto layout hug where the DOM does', () => {
     const hugging = data.nodes.filter((n) => n.l && n.l.hug);
     expect(hugging.length).toBeGreaterThan(100);

@@ -55,6 +55,9 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-search{border-radius:var(--radius-pill);min-width:calc(var(--space-16) * 4)}
 .kl-search--full{width:100%;min-width:0}
 .kl-search input{text-overflow:clip}
+/* R-G3 on fields: sunken and muted (K-DSY-043). */
+.kl-input:has(input:disabled),.kl-search:has(input:disabled){background:var(--surface-sunken);border-color:var(--line);color:var(--ink-muted)}
+.kl-input input:disabled,.kl-search input:disabled{color:var(--ink-muted);-webkit-text-fill-color:var(--ink-muted);opacity:1;cursor:not-allowed}
 .kl-qty{display:inline-flex;align-items:center;background:var(--surface);border:1.5px solid var(--line-strong);border-radius:var(--radius-pill);width:max-content}
 .kl-qty output{min-width:40px;text-align:center;font-weight:700;font-size:var(--text-size-body-lg)}
 .kl-toggle{display:inline-flex;align-items:center;gap:var(--space-3);min-height:var(--size-touch);border:0;background:none;padding:0;font-weight:600}
@@ -67,6 +70,10 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-check__box{width:28px;height:28px;border:2px solid var(--line-strong);border-radius:8px;background:var(--surface);display:grid;place-items:center;color:transparent}
 .kl-check input:checked+.kl-check__box{background:var(--ink);border-color:var(--ink);color:var(--ink-inverse)}
 .kl-check input:focus-visible+.kl-check__box{outline:3px solid var(--focus);outline-offset:2px}
+.kl-check:has(input:disabled){color:var(--ink-muted);cursor:not-allowed}
+.kl-check input:disabled{cursor:not-allowed}
+.kl-check input:disabled+.kl-check__box{background:var(--surface-sunken);border-color:var(--line)}
+.kl-check input:checked:disabled+.kl-check__box{background:var(--surface-sunken);border-color:var(--ink-muted);color:var(--ink-muted)}
 .kl-pad{display:flex;flex-direction:column;gap:var(--space-2);max-width:360px;width:100%}
 .kl-pad__out{display:flex;justify-content:space-between;align-items:baseline;padding:var(--space-3) var(--space-4);background:var(--surface);border:1.5px solid var(--line-strong);border-radius:var(--radius-sm)}
 .kl-pad__out b{font-family:var(--font-display);font-size:var(--text-size-title);line-height:34px}

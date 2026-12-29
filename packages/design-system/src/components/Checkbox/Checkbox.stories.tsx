@@ -11,3 +11,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Checked: Story = { args: { label: 'Étiquette de bac', defaultChecked: true } };
 export const Unchecked: Story = { args: { label: 'Étiquette de rayon' } };
+export const Disabled: Story = { args: { label: 'Étiquette de colis', disabled: true } };
+export const DisabledChecked: Story = {
+  args: { label: 'Étiquette de bac', defaultChecked: true, disabled: true },
+};

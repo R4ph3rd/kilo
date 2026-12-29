@@ -22,3 +22,13 @@ describe('SearchField width', () => {
     expect(container.firstElementChild).toHaveClass('kl-search', 'kl-search--full');
   });
 });
+
+describe('SearchField disabled', () => {
+  it('cannot be typed in', async () => {
+    const onChange = vi.fn();
+    render(<SearchField disabled onChange={onChange} />);
+    expect(screen.getByRole('searchbox')).toBeDisabled();
+    await userEvent.type(screen.getByRole('searchbox'), 'ab');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
