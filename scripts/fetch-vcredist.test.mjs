@@ -126,6 +126,25 @@ test('a pin mismatch or a malformed pin fails, even with a Microsoft signature',
   }
 });
 
+test('a pin mismatch explains how to re-pin, after printing the signature', async () => {
+  const lines = [];
+  const pin = { sha256: '0'.repeat(64) };
+  await assert.rejects(
+    fetchVcredist({ out: out(), pin, get, ...answering(microsoft, lines) }),
+    (e) =>
+      /new version/.test(e.message) &&
+      /signature lines printed above/.test(e.message) &&
+      e.message.includes(`Set "sha256": "${hash}" in scripts/vcredist.json`),
+  );
+  assert.ok(lines.includes(`signature thumbprint: ${microsoft.thumbprint}`));
+  const file = out();
+  writeFileSync(file, 'runtime');
+  assert.throws(
+    () => verifyFile(file, pin, { platform: 'linux' }),
+    /on Windows, check it with Get-AuthenticodeSignature/,
+  );
+});
+
 test('outside Windows the pin decides, and PowerShell is not called', () => {
   const file = out();
   writeFileSync(file, 'runtime');

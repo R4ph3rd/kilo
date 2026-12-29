@@ -63,29 +63,82 @@ test('versions must agree', () => {
   assert.equal(installerName('1.2.3'), 'Kilo-Installer-1.2.3-windows.exe');
 });
 
-test('makensis: override, Tauri copy, PATH', () => {
-  assert.equal(findMakensis({ MAKENSIS: '/x/makensis' }), '/x/makensis');
-  assert.equal(
-    findMakensis({ LOCALAPPDATA: '/l' }, () => true),
-    join('/l', 'tauri', 'NSIS', 'makensis.exe'),
-  );
-  assert.equal(
-    findMakensis({}, () => false),
-    'makensis',
+const windowsEnv = {
+  KILO_MAKENSIS: 'C:\\own\\makensis.exe',
+  Path: 'C:\\tools;C:\\more',
+  LOCALAPPDATA: 'C:\\l',
+};
+const windowsOrder = [
+  'C:\\own\\makensis.exe',
+  'C:\\tools\\makensis.exe',
+  'C:\\more\\makensis.exe',
+  'C:\\l\\tauri\\NSIS-3.13\\makensis.exe',
+  'C:\\l\\tauri\\NSIS-3.13\\Bin\\makensis.exe',
+  'C:\\l\\tauri\\NSIS-3.9\\makensis.exe',
+  'C:\\l\\tauri\\NSIS-3.9\\Bin\\makensis.exe',
+  'C:\\l\\tauri\\NSIS\\makensis.exe',
+  'C:\\l\\tauri\\NSIS\\Bin\\makensis.exe',
+];
+const readdir = () => ['NSIS-3.9', 'WixTools', 'NSIS-3.13', 'NSIS'];
+
+test('makensis: KILO_MAKENSIS, then the PATH, then the Tauri cache', () => {
+  windowsOrder.forEach((expected, i) => {
+    // Everything from this rank on is installed: the first of them must win.
+    const installed = new Set(windowsOrder.slice(i));
+    const exists = (path) => installed.has(path);
+    assert.equal(findMakensis({ env: windowsEnv, platform: 'win32', exists, readdir }), expected);
+  });
+});
+
+test('makensis: not found lists every place tried, in order', () => {
+  assert.throws(
+    () => findMakensis({ env: windowsEnv, platform: 'win32', exists: () => false, readdir }),
+    (e) => e.message.endsWith(windowsOrder.map((path) => `  ${path}`).join('\n')),
   );
 });
 
-const hasMakensis = !spawnSync('makensis', ['-VERSION']).error;
+test('makensis: without a Tauri cache folder, the NSIS paths are still tried', () => {
+  const missing = () => {
+    throw new Error('ENOENT');
+  };
+  assert.throws(
+    () =>
+      findMakensis({
+        env: { LOCALAPPDATA: 'C:\\l' },
+        platform: 'win32',
+        exists: () => false,
+        readdir: missing,
+      }),
+    /KILO_MAKENSIS: \(not set\)[^]*tauri\\NSIS\\makensis\.exe\n.*NSIS\\Bin\\makensis\.exe$/,
+  );
+});
+
+test('makensis: outside Windows, only the override and the PATH', () => {
+  const env = { PATH: '/a:/b', LOCALAPPDATA: 'C:\\l' };
+  const options = { env, platform: 'linux', readdir: () => assert.fail('no Tauri cache here') };
+  assert.equal(findMakensis({ ...options, exists: (p) => p === '/b/makensis' }), '/b/makensis');
+  assert.throws(
+    () => findMakensis({ ...options, exists: () => false }),
+    /Places tried:\n {2}\/a\/makensis\n {2}\/b\/makensis$/,
+  );
+});
+
+let makensis;
+try {
+  makensis = findMakensis();
+} catch {
+  makensis = undefined;
+}
 
 test(
   'the installer script compiles without warnings',
-  { skip: hasMakensis ? false : 'makensis not installed' },
+  { skip: makensis ? false : 'makensis not installed' },
   () => {
     const dir = tmp();
     const stub = join(dir, 'stub.exe');
     writeFileSync(stub, 'stub');
     const r = spawnSync(
-      'makensis',
+      makensis,
       makensisArgs({
         VERSION: '1.2.3',
         DESKTOP_SETUP: stub,

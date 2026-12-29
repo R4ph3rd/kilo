@@ -6,6 +6,8 @@
 // Microsoft root (K-PLT-162, checklist I-12). A `sha256` in scripts/vcredist.json is enforced
 // too; without one the run goes on, with a warning and the observed hash for the next pin.
 // Outside Windows the signature cannot be read, so the pin is required.
+// The default URL follows Microsoft's latest build, so a new release fails the pin: see
+// pinFailure for what to do then.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -107,6 +109,23 @@ export function checkSignature(signature) {
     throw fail(`the chain does not end in a Microsoft root: ${root || 'empty'}`);
 }
 
+/** A pin failure is expected after each Microsoft release: say so, and how to re-pin. */
+function pinFailure(actual, pinned, platform) {
+  const check =
+    platform === 'win32'
+      ? 'Check the signature lines printed above (status Valid, signer O=Microsoft Corporation, Microsoft root)'
+      : 'The signature cannot be read here: on Windows, check it with Get-AuthenticodeSignature (status Valid, signer O=Microsoft Corporation, Microsoft root)';
+  return new Error(
+    [
+      `sha256 mismatch for vc_redist: ${actual} != ${pinned}`,
+      'Microsoft has most likely published a new version: the download URL follows its latest build.',
+      `To re-pin: 1. ${check}.`,
+      `2. Set "sha256": "${actual}" in scripts/vcredist.json and update the date and facts in its note.`,
+      'If the signature is not as described, do not re-pin.',
+    ].join('\n'),
+  );
+}
+
 const print = (line) => process.stdout.write(`${line}\n`);
 
 /** Throws unless `file` passes the checks of this platform (see the header). */
@@ -119,15 +138,17 @@ export function verifyFile(
   if (!pinned && platform !== 'win32')
     throw new Error('missing SHA-256 pin for vc_redist: fill scripts/vcredist.json first');
   const actual = sha256(readFileSync(file));
-  if (pinned && actual !== pinned)
-    throw new Error(
-      `sha256 mismatch for vc_redist: ${actual} != ${pinned} (Microsoft may have published a new version: check and update scripts/vcredist.json)`,
-    );
-  if (platform !== 'win32') return;
+  const mismatch = pinned && actual !== pinned;
+  if (platform !== 'win32') {
+    if (mismatch) throw pinFailure(actual, pinned, platform);
+    return;
+  }
+  // The signature first: re-pinning after a mismatch starts from what it prints.
   const signature = inspect(file);
   for (const key of ['status', 'subject', 'thumbprint', 'timestamp', 'root'])
     log(`signature ${key}: ${signature?.[key] || '(none)'}`);
   checkSignature(signature);
+  if (mismatch) throw pinFailure(actual, pinned, platform);
   if (!pinned)
     log(
       `WARNING: no SHA-256 pin for vc_redist, accepted on its Microsoft signature only. To pin it, set "sha256": "${actual}" in scripts/vcredist.json`,
