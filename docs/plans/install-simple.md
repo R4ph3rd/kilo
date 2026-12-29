@@ -225,3 +225,17 @@ New tasks:
 | K-PLT-172 | platform (desktop and launcher UI) | frontend-builder | sonnet | K-PLT-174 contract, K-PLT-158, K-PLT-166 | `pnpm --filter @kilo/desktop test && pnpm --filter @kilo/server-launcher test`. Desktop: (a) `backupLine` on the ready screen and in Réglages from `GET /v1/stores/:storeId/backup-status`, saying the first backup is coming when `lastSuccessAt` is null; (b) when `local_server()` returns a url but no secret on first boot, wait and check again (every 2 s, up to 60 s) before the usual screen; (c) resume an interrupted trial load on the next start while the store is still empty; (d) use `lanUrls` from the join-codes and mobile-pairing-codes responses first, with discovery as the fallback. Launcher UI: a « Démarrer avec l'ordinateur » switch (`launcher_settings().startAtLogin`, `set_start_at_login`, hidden when not supported) |
 
 K-PLT-174 merged (69904f2). Core 845 and server 599 tests pass. The launcher status `lanUrls` is now sorted with private ranges first.
+
+K-PLT-162 merged (c91c668). PARTIAL. What passed here:
+- 62 script tests, actionlint;
+- Wine runs of the outer installer with stub inner installers;
+- the smoke test with embedded PostgreSQL.
+
+The Windows jobs are written but not yet run. The VC++ runtime SHA-256 pin is empty, because `aka.ms` is blocked here, so `windows-install` and the release refuse to build.
+
+Plan (orchestrator):
+1. Dispatch ci.yml on `kilo/install-simple`. The failing step prints the observed hash and the Authenticode signature.
+2. If the signature is valid and the signer is Microsoft Corporation, pin that hash with the versioned URL (build-agent).
+3. Dispatch again.
+
+Checklist I-9: the firewall rules cover private networks only, and Windows often marks a new network as public. The finish page tells the owner to set it to « Privé ».
