@@ -13,6 +13,7 @@ Workflow: `.github/workflows/ci.yml` (also callable with `workflow_call`, input 
 | `build-launcher-windows` | windows | push to `main` or manual dispatch (not `force_builds`: the release builds its own), after `checks` and `e2e` | Kilo Serveur launcher check: `@kilo/server package`, `scripts/prepare-launcher-resources.mjs` (win-x64), `scripts/fetch-postgres.mjs` (cached), `scripts/smoke-launcher.mjs`, Tauri `msi` and `nsis` -> artifact `kilo-launcher-windows-ci` |
 | `installer-changes` | ubuntu | every run | outputs whether `windows-install` must run: push to `main`, manual dispatch, `force_builds`, or a pull request touching `apps/server-launcher`, `apps/desktop/src-tauri`, `scripts/installer`, the fetch/build/smoke installer scripts or `ci.yml` |
 | `windows-install` | windows | when `installer-changes` says so, after `checks` and `e2e` | builds `Kilo-Installer-<v>-windows.exe` and really installs it (see « Windows installer ») -> artifact `kilo-installer` |
+| `windows-install-script` | windows | manual dispatch and release runs, after `checks` | runs `install/windows.ps1` against the newest draft or pre-release with the installer, else a notice (see « Install script ») |
 | `build-android` | ubuntu | same | Capacitor sync, `gradlew assembleDebug` -> artifact `kilo-android` (APK) |
 | `build-ios` | macos | same | Capacitor sync, `xcodebuild` for the simulator, unsigned -> artifact `kilo-ios` (zipped `.app`) |
 
@@ -31,7 +32,7 @@ Temporary test deployment for the human to check and try the app. It is not a re
 
 - URL: `https://r4ph3rd.github.io/kilo/`. The repository and the site are public.
 - Workflow: `.github/workflows/pages.yml`, on push to `kilo/ui-feedback`, `claude/eager-keller-1pi265` and `main`, or by hand (`workflow_dispatch`, available once the file is on `main`). There is one site: the latest run wins, whatever the branch. It does not wait for CI, so a deployed build may have failing tests.
-- Contents: `/` is the desktop web build in simulator mode, with a closable link pill (bottom left) to the two shop demonstrations; `/storybook/` is the design system; `/store/` is the storefront in demo mode (built-in catalogue, no server); `/store-theme/` is the same storefront with the sample customised `site/` of `scripts/pages/sample-site` (a « primeur » look). `scripts/build-pages.mjs` runs `site:check` on the published `store-theme/site`, so an invalid sample fails the build.
+- Contents: `/` is the desktop web build in simulator mode, with a closable link pill (bottom left) to the download page and the two shop demonstrations; `/install/` is the French download page (K-PLT-164, `scripts/pages/install/`, built by `scripts/pages/build-install.mjs` with the prompts of `install/PROMPT.md`): its button leads to `releases/latest` on GitHub, and its script replaces that with the direct installer link when the API gives one, since the file name carries the version; `/storybook/` is the design system; `/store/` is the storefront in demo mode (built-in catalogue, no server); `/store-theme/` is the same storefront with the sample customised `site/` of `scripts/pages/sample-site` (a « primeur » look). `scripts/build-pages.mjs` runs `site:check` on the published `store-theme/site`, so an invalid sample fails the build.
 - The app has no server here. `scripts/pages/pages-boot.js` (Pages build only) adds `?sim=1` and gives a fresh browser a local identity, so it skips pairing and opens on the manager account creation. Then: enter the store name in Réglages, and load a trial dataset there. Data stays in the browser; clearing the site data resets it. Never enter real store or personal data.
 - Not available without a server: pairing, sync, the server installer, restore, the mobile app and storefront publication.
 - Local build: `node scripts/build-pages.mjs` writes `dist/pages/` (base `PAGES_BASE`, default `/kilo/`). Serve that folder under the same prefix.
@@ -109,6 +110,15 @@ Builds are unsigned (post-MVP checklist M6-1, placeholder): Windows SmartScreen 
 - Build by hand, on Windows: after the resources are prepared (above), `pnpm --filter @kilo/server-launcher tauri build --bundles nsis`, `pnpm --filter @kilo/desktop tauri build --bundles nsis`, `node scripts/fetch-vcredist.mjs`, `node scripts/build-installer.mjs` (output `dist/installer/`).
 - Test: `scripts/installer/test-install.mjs <installer>` installs, waits for `/health`, sets the store up with `scripts/installer/ci-answers.json` and the secret file, reinstalls while running, uninstalls, and checks that the data folder is still there. It refuses a computer that already has a Kilo data folder: CI or a throwaway machine only.
 - CI also runs `cargo test --lib` for both Tauri crates on Windows, with a common-controls manifest passed through `CARGO_ENCODED_RUSTFLAGS`.
+
+## Install script (K-PLT-163)
+
+`install/windows.ps1` (Windows PowerShell 5.1) is the AI assistant path, with the prompts of `install/PROMPT.md`. It reads `releases/latest` without a token, downloads `Kilo-Installer-<v>-windows.exe` and `SHA256SUMS`, stops when the hash differs, runs `/S /ROLE=main|extra`, waits up to 120 s and opens Kilo. It refuses to start while the till is open, since a silent upgrade would close it. The hash protects against a damaged or partial download, not against a compromised release: the builds are unsigned.
+
+- The prompts point at `raw.githubusercontent.com/R4ph3rd/kilo/main/install/windows.ps1`, so the files must be on `main` and a release with the installer must be published before the AI path works.
+- The file is UTF-8 with a BOM (PowerShell 5.1 needs it for the accents); a test checks it.
+- Tests: `scripts/install-windows.test.mjs` (in `checks`; the behaviour tests need `pwsh`, preinstalled on ubuntu runners, or `KILO_PWSH=<path>` locally).
+- CI job `windows-install-script`: `scripts/installer/test-install-script.ps1`. Drafts need write access, hence `contents: write` on this job and on the `ci` call in `release.yml`.
 
 ## TODO: signing
 
