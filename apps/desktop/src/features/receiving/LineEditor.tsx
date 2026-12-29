@@ -1,4 +1,6 @@
 import {
+  Button,
+  Inline,
   ReceptionLine,
   Stack,
   type ReceptionLineField,
@@ -23,6 +25,8 @@ export interface LineEditorProps {
   saleUnit: SaleUnit;
   /** False while the camera covers the form: nothing takes the focus behind it. */
   focusMissing?: boolean;
+  /** Shown for a known code: it points to the wrong product. */
+  onWrongProduct?: () => void;
   /** Field errors from the last validation (invariant 9). */
   errors?: { lot?: string; dlc?: string };
   confirmLabel?: string;
@@ -73,6 +77,7 @@ export function LineEditor({
   kind,
   saleUnit,
   focusMissing = true,
+  onWrongProduct,
   errors = {},
   confirmLabel,
   priceReused,
@@ -159,6 +164,13 @@ export function LineEditor({
         onConfirm={submit}
         onCancel={onCancel}
       />
+      {onWrongProduct && (
+        <Inline justify="end">
+          <Button variant="secondary" icon="search" onClick={onWrongProduct}>
+            {t('receiving.wrongProduct')}
+          </Button>
+        </Inline>
+      )}
     </Stack>
   );
 }

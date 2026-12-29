@@ -17,6 +17,7 @@ import {
   Text,
   type DataTableRow,
 } from '@kilo/design-system';
+import { decodeScan } from '@kilo/core';
 import type { DecodedScan, DeliveryLine, MatchResult, Product, SupplierProduct } from '@kilo/core';
 import {
   KiloError,
@@ -56,9 +57,21 @@ import {
 } from './SupplierReferenceForm';
 import { ReceivingCamera } from './ReceivingCamera';
 import { cardLabels } from './cardLabels';
+import { correctCode, moveLines, type CorrectionTarget } from './correction';
 import { ALLERGENS, ProductForm, type ProductDefaults, type ProductValues } from './ProductForm';
 
 type PackOption = Extract<MatchResult, { step: 'choose-pack' }>['options'][number];
+
+/** A known code that points to the wrong product: the next choice takes it over. */
+interface Correction {
+  raw: string;
+  fromSpId: string;
+  /** The open line to move, null when the scan is not a line yet. */
+  lineId: string | null;
+  decoded: DecodedScan | null;
+  /** What was on screen, to come back to it when the correction is given up. */
+  back: Pending | null;
+}
 
 /** A code read and not yet attached to a product: it follows the person until the line exists. */
 interface CodeContext {
@@ -98,9 +111,10 @@ type Pending =
       sourceIds: string[];
       decoded: DecodedScan | null;
       raw: string;
+      correction?: Correction;
     }
   | { kind: 'search'; gtin: string; decoded: DecodedScan; raw: string }
-  | { kind: 'name'; code: CodeContext | null; back: Pending | null }
+  | { kind: 'name'; code: CodeContext | null; back: Pending | null; correction?: Correction }
   | {
       kind: 'create';
       source: 'off' | 'new';
@@ -110,6 +124,7 @@ type Pending =
       defaults: ProductDefaults;
       rememberable?: boolean;
       notice?: { tone: 'info' | 'warning'; title: string; body?: string };
+      correction?: Correction;
     }
   | { kind: 'bin'; code: string; containerId: string | null }
   | { kind: 'rejected'; errors: string[]; raw: string; decoded: DecodedScan };
@@ -692,6 +707,10 @@ export function Workspace({
         packSizeUnits: product.saleUnit === 'kg' ? null : v.packSizeAmount,
         purchasePriceHtMicros: v.priceMicros,
       };
+      if (p.correction) {
+        await applyCorrection(p.correction, product, { newReference: reference });
+        return;
+      }
       const linked =
         p.raw && isLinkable(p.raw)
           ? await kilo.linkCode({
@@ -745,6 +764,13 @@ export function Workspace({
       };
       let product: Product;
       let sp: SupplierProduct;
+      if (p.correction) {
+        product = await kilo.createProduct(newProduct);
+        if (v.lowStockThreshold !== null)
+          await kilo.saveLowStockThreshold(product.id, v.lowStockThreshold);
+        await applyCorrection(p.correction, product, { newReference: reference });
+        return;
+      }
       if (p.raw && isLinkable(p.raw)) {
         // Product, reference and code in one write.
         const res = await kilo.createFromScan({
@@ -779,10 +805,75 @@ export function Workspace({
       });
     });
 
-  const pickByName = (hit: NameHit, code: CodeContext | null) =>
+  /** « Ce n'est pas le bon produit »: the code moves, then the open line follows. */
+  const applyCorrection = async (c: Correction, product: Product, target: CorrectionTarget) => {
+    const sp = await correctCode(kilo, {
+      raw: c.raw,
+      supplierId,
+      productId: product.id,
+      ...target,
+    });
+    setLastAdd(null);
+    setOutcome(null);
+    setScan({ state: 'matched', message: product.name });
+    setFeedback(t('receiving.wrongProduct.done', { product: product.name }));
+    if (c.lineId) {
+      const ids = await moveLines(kilo, {
+        deliveryId,
+        raw: c.raw,
+        lineId: c.lineId,
+        fromSupplierProductId: c.fromSpId,
+        product,
+        supplierProduct: sp,
+      });
+      // The receiver checks quantity and price of the right product.
+      setEditing((cur) => [...cur, ...ids]);
+      setPending(null);
+      return;
+    }
+    const s = await kilo.state();
+    setPending({
+      kind: 'line',
+      spId: sp.id,
+      product: product.name,
+      packaging: packLabel(sp, product),
+      match: 'edit',
+      init: initFromScan(
+        c.decoded,
+        product,
+        sp,
+        s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin ?? '',
+      ),
+      raw: c.raw,
+      n: ++token.current,
+    });
+  };
+
+  const startCorrection = (correction: Correction) => {
+    token.current++;
+    setFeedback(null);
+    if (correction.lineId) setEditing((cur) => cur.filter((x) => x !== correction.lineId));
+    setPending({
+      kind: 'name',
+      code: { raw: correction.raw, decoded: correction.decoded },
+      back: correction.back,
+      correction,
+    });
+  };
+
+  const cancelCorrection = (c: Correction) => {
+    if (c.lineId) setEditing((cur) => [...cur, c.lineId!]);
+    setPending(c.back);
+  };
+
+  const pickByName = (hit: NameHit, code: CodeContext | null, correction?: Correction) =>
     guard(async () => {
       const s = await kilo.state();
       const sp = hit.sp;
+      if (correction && sp) {
+        await applyCorrection(correction, hit.product, { supplierProductId: sp.id });
+        return;
+      }
       if (!sp) {
         // Known from another supplier only: the reference is created after the receiver confirms
         // its pack size and price (suggested from the other supplier, never copied silently).
@@ -797,6 +888,7 @@ export function Workspace({
           sourceIds,
           decoded: code?.decoded ?? null,
           raw: code?.raw ?? '',
+          correction,
         });
         return;
       }
@@ -830,7 +922,7 @@ export function Workspace({
       });
     });
 
-  const createByName = (name: string, code: CodeContext | null) => {
+  const createByName = (name: string, code: CodeContext | null, correction?: Correction) => {
     setScan({ state: 'idle' });
     setPending({
       kind: 'create',
@@ -839,6 +931,7 @@ export function Workspace({
       raw: code?.raw ?? '',
       gtin: code?.decoded?.gtin,
       defaults: defaultsFor(code?.decoded ?? null, name),
+      correction,
     });
   };
 
@@ -1107,10 +1200,12 @@ export function Workspace({
           supplierId={supplierId}
           supplierName={info.supplierName}
           linksCode={pending.code !== null && isLinkable(pending.code.raw)}
-          onPick={(h) => void pickByName(h, pending.code)}
-          onCreate={(name) => createByName(name, pending.code)}
+          onPick={(h) => void pickByName(h, pending.code, pending.correction)}
+          onCreate={(name) => createByName(name, pending.code, pending.correction)}
           // The code stays: closing the search comes back to what was on screen.
-          onClose={() => setPending(pending.back)}
+          onClose={() =>
+            pending.correction ? cancelCorrection(pending.correction) : setPending(pending.back)
+          }
         />
       )}
       {pending?.kind === 'choose' && (
@@ -1129,10 +1224,10 @@ export function Workspace({
           saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
           suggestion={suggestFor(pending)}
           onSubmit={(v) => void confirmOther(pending, v)}
-          onCancel={dismiss}
+          onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
-      {(pending?.kind === 'create' || pending?.kind === 'search') && (
+      {((pending?.kind === 'create' && !pending.correction) || pending?.kind === 'search') && (
         <Inline justify="end">
           <Button variant="secondary" size="lg" icon="search" onClick={openSearch}>
             {t('receiving.link.open')}
@@ -1153,7 +1248,7 @@ export function Workspace({
           notice={pending.notice}
           showLowStock={session.user?.role === 'manager'}
           onSubmit={(v) => void submitProduct(pending, v)}
-          onCancel={dismiss}
+          onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
       {pending?.kind === 'line' && pending.suggestion && (
@@ -1180,6 +1275,20 @@ export function Workspace({
           kind={productOfLine(pending.spId)?.product.kind ?? 'packaged'}
           saleUnit={productOfLine(pending.spId)?.product.saleUnit ?? 'kg'}
           focusMissing={!camera}
+          onWrongProduct={
+            pending.raw &&
+            isLinkable(pending.raw) &&
+            (pending.match === 'alias' || pending.match === 'gtin' || pending.match === 'edit')
+              ? () =>
+                  startCorrection({
+                    raw: pending.raw,
+                    fromSpId: pending.spId,
+                    lineId: null,
+                    decoded: decodeScan(pending.raw),
+                    back: pending,
+                  })
+              : undefined
+          }
           onConfirm={(v) => void confirmNew(pending, v)}
           onCancel={dismiss}
         />
@@ -1231,6 +1340,7 @@ export function Workspace({
           if (!hit) return null;
           const iss = issues.get(l.id);
           const init = initFromLine(l, hit.product, hit.sp);
+          const code = l.scannedCode;
           return (
             <Stack gap={2} key={l.id}>
               {iss?.other && <Banner tone="danger" title={iss.other} />}
@@ -1245,6 +1355,18 @@ export function Workspace({
                 focusMissing={!camera}
                 errors={{ lot: iss?.lot, dlc: iss?.dlc }}
                 confirmLabel={t('receiving.lines.save')}
+                onWrongProduct={
+                  code && isLinkable(code)
+                    ? () =>
+                        startCorrection({
+                          raw: code,
+                          fromSpId: l.supplierProductId,
+                          lineId: l.id,
+                          decoded: decodeScan(code),
+                          back: null,
+                        })
+                    : undefined
+                }
                 onConfirm={(v) => void confirmEdit(l, init, v)}
                 onCancel={
                   issues.has(l.id)

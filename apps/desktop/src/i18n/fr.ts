@@ -512,6 +512,19 @@ export const fr = {
   'receiving.lines.bin': 'Bac',
   'receiving.lines.edit': 'Modifier',
   'receiving.lines.save': 'Enregistrer la ligne',
+  'receiving.duplicates.title': 'Codes en double ({count})',
+  'receiving.duplicates.code': 'Code {code} chez {supplier}',
+  'receiving.duplicates.itemCode': 'Code article {code}',
+  'receiving.duplicates.current': 'Aujourd’hui : {product}',
+  'receiving.duplicates.assign': 'Attribuer à {product}',
+  'receiving.duplicates.newCode': 'Nouveau code article : {product}',
+  'receiving.duplicates.save': 'Enregistrer le code',
+  'receiving.duplicates.saveFor': 'Enregistrer le code : {product}',
+  'receiving.duplicates.badCode': 'Saisissez un autre code de 1 à 13 chiffres.',
+  'error.code_unknown': 'Ce code n’est associé à aucun produit.',
+  'error.code_same_owner': 'Ce code appartient déjà à ce produit.',
+  'error.ambiguous_reference':
+    'Ce produit a plusieurs conditionnements : choisissez-en un dans la recherche.',
   'receiving.lines.remove': 'Supprimer',
   'receiving.lines.removeTitle': 'Supprimer la ligne ?',
   'receiving.lines.removeBody':
@@ -523,6 +536,8 @@ export const fr = {
   'receiving.line.toEnter': 'À saisir',
   'receiving.line.quantityRequired': 'Saisissez la quantité par colis.',
   'receiving.line.originRequired': 'Saisissez l’origine : obligatoire pour les fruits et légumes.',
+  'receiving.wrongProduct': 'Ce n’est pas le bon produit',
+  'receiving.wrongProduct.done': 'Code associé à « {product} »',
   'receiving.removedButValidated.title': 'Ligne supprimée après validation',
   'receiving.removedButValidated.named': 'Réception {number} déjà validée',
   'receiving.removedButValidated.body':

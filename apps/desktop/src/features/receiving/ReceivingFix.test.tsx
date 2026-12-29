@@ -190,3 +190,106 @@ describe('quantity and origin', () => {
     await waitFor(async () => expect((await lines(store))[0]?.origin).toBe('France'));
   });
 });
+
+describe('the wrong product', () => {
+  async function addRice(kilo: ReturnType<typeof seedKilo>, supplierId: string) {
+    const product = await kilo.createProduct({
+      name: 'Riz complet',
+      category: 'Épicerie',
+      kind: 'packaged',
+      saleUnit: 'piece',
+      vatBps: 550,
+      allergens: [],
+    });
+    const sp = await kilo.createSupplierProduct({
+      supplierId,
+      productId: product.id,
+      packSizeUnits: 6_000,
+      purchasePriceHtMicros: 7_000_000,
+    });
+    return { product, sp };
+  }
+
+  const pickRice = async (user: User) => {
+    await user.click(screen.getByRole('button', { name: t('receiving.wrongProduct') }));
+    const search = within(await screen.findByTestId('name-search'));
+    await user.type(search.getByLabelText(t('receiving.search.field')), 'riz');
+    await user.click(await search.findByRole('button', { name: /Riz complet/ }));
+  };
+
+  it('moves the code and the open line to the right product', async () => {
+    const { store, user, kilo, catalogue } = await setup();
+    const rice = await addRice(kilo, catalogue.supplier.id);
+    await openDelivery(user, 'BL-8');
+    burst(COMPLETE);
+    await screen.findByRole('article');
+    await user.click(
+      card().getByRole('button', { name: `${t('receiving.lines.edit')} : ${NAME}` }),
+    );
+    await pickRice(user);
+    await waitFor(async () =>
+      expect(await lines(store)).toMatchObject([
+        { supplierProductId: rice.sp.id, lotNumber: 'LOT42', priceMicros: 7_000_000 },
+      ]),
+    );
+    expect((await editor()).getByText('Riz complet')).toBeInTheDocument();
+    // The next scan of the code is the right product.
+    const [deliveryId] = [...(await kilo.state()).deliveries.keys()];
+    expect((await kilo.scan(deliveryId!, GTIN_A)).proposal?.productId).toBe(rice.product.id);
+  });
+
+  it('corrects a known code before the line exists', async () => {
+    const { user, kilo, catalogue } = await setup();
+    const rice = await addRice(kilo, catalogue.supplier.id);
+    await openDelivery(user, 'BL-9');
+    burst(GTIN_A);
+    await editor();
+    await pickRice(user);
+    await waitFor(async () =>
+      expect((await editor()).getByText('Riz complet')).toBeInTheDocument(),
+    );
+    const [deliveryId] = [...(await kilo.state()).deliveries.keys()];
+    expect((await kilo.scan(deliveryId!, GTIN_A)).proposal?.supplierProductId).toBe(rice.sp.id);
+  });
+});
+
+describe('codes held twice (manager)', () => {
+  it('lists a code two devices gave to two products and settles it', async () => {
+    const store = makeStore();
+    const catalogue = await seedCatalogue(seedKilo(store));
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'other' });
+    await other.importRemote(await store.all());
+    const link = async (target: Store, name: string) => {
+      const kilo = createKilo({ store: target, clock: CLOCK, actor: name });
+      const product = await kilo.createProduct({
+        name,
+        category: 'Épicerie',
+        kind: 'packaged',
+        saleUnit: 'piece',
+        vatBps: 550,
+        allergens: [],
+      });
+      const sp = await kilo.createSupplierProduct({
+        supplierId: catalogue.supplier.id,
+        productId: product.id,
+        packSizeUnits: 6_000,
+        purchasePriceHtMicros: 7_000_000,
+      });
+      await kilo.addCodeAlias({ rawCode: 'DOUBLE-1', codeType: 'QR', supplierProductId: sp.id });
+    };
+    await link(store, 'Riz long');
+    await link(other, 'Riz rond');
+    await store.importRemote(await other.all());
+
+    const user = userEvent.setup();
+    renderApp(store, 'reception');
+    const panel = within(await screen.findByTestId('duplicate-codes'));
+    await user.click(
+      panel.getByRole('button', {
+        name: new RegExp(t('receiving.duplicates.assign', { product: 'Riz rond' })),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('duplicate-codes')).toBeNull());
+    expect(await seedKilo(store).queries.duplicateCodes()).toHaveLength(0);
+  });
+});

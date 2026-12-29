@@ -18,6 +18,8 @@ import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
 import { frDate, todayParis } from '../../lib/format';
 import { navigate } from '../../app/router';
+import { useServices } from '../../app/services';
+import { DuplicateCodes } from './DuplicateCodes';
 import { DeliveryDetail } from './DeliveryDetail';
 import { uniqueLabels, type ReceivingData } from './model';
 
@@ -37,6 +39,7 @@ export function DeliveryStart({
   feedback,
   onFeedbackDismiss,
 }: DeliveryStartProps) {
+  const role = useServices().session.user?.role;
   const labels = uniqueLabels(data.suppliers.map((s) => s.name));
   const placeholder = t('receiving.start.choose');
   const [supplier, setSupplier] = useState(placeholder);
@@ -157,6 +160,7 @@ export function DeliveryStart({
           <ActionFeedback message={feedback ?? undefined} onDismiss={onFeedbackDismiss} />
         </Stack>
       </Panel>
+      {role === 'manager' && <DuplicateCodes kilo={kilo} />}
       {rows.length === 0 ? (
         <EmptyState icon="truck" title={t('empty.reception.title')}>
           {t('empty.reception.body')}
