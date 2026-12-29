@@ -165,3 +165,22 @@ K-PLT-171 merged (30d8998). PARTIAL accepted:
 - Not tested here: real multicast between two machines, and whole-app `cargo check` (ENV). The Windows CI job (K-PLT-162) runs `cargo test`; the human tests discovery on a real LAN.
 - Added to K-PLT-162: check that the Windows firewall on a joining computer lets the unicast mDNS replies reach the till app.
 - K-PLT-161 waits for K-PLT-159, because both change the desktop first-run flow. It builds `http://<address>:<port>` and tries each address in turn.
+
+K-PLT-166 merged (3e2e77c). An import conflict with K-PLT-160 in `apps/server/src/app.ts` was resolved by the orchestrator, keeping both import lists; server tests 594/594. PARTIAL accepted: backups are not encrypted, because the K-PLT-056 format is plain. Each file holds the server signing private key and the device token hashes (FISCAL).
+
+Provisional orchestrator decision, pending the human (checklist I-6):
+- Backups stay in `<KILO_DATA_DIR>/backups`, the app data folder, which Windows does not sync.
+- They do not go to `Documents/Kilo/Sauvegardes`, which OneDrive often syncs. K-PLT-158 does not set `KILO_BACKUP_DIR`.
+- Status: `GET /v1/stores/:storeId/backup-status` (manager).
+
+Open items: I-7 retention, I-8 off-machine copy and a restore screen.
+
+K-PLT-159 merged (b0e0271): desktop 599 tests, e2e `first-run.spec.ts` 2/2, typecheck and lint clean. It is tested with a `local_server()` mock and a real server, but not yet with the real Tauri command. Follow-ups:
+- K-PLT-158 (sent to the running agent):
+  - keep the server HTTP port stable across starts, because the till stores the URL at pairing;
+  - write the secrets as early as possible;
+  - report how long a first start takes.
+- New task K-PLT-172 (frontend-builder, sonnet, after K-PLT-161):
+  - pass `backupLine` to `FirstRunGate` from the backup-status route;
+  - when `local_server()` reports a running Kilo Serveur but no secret file yet (first boot), wait and check again instead of falling back to the pairing screen;
+  - resume an interrupted trial load.
