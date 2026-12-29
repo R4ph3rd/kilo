@@ -227,6 +227,23 @@ jobs:
           set -euo pipefail
           server="$(ls -d apps/server/release/kilo-server-*)"
           node scripts/prepare-launcher-resources.mjs --server "$server" --platform win-x64 --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
+      # Maven Central may answer 429: keep the unpacked binaries between runs. The script then
+      # finds its manifest and downloads nothing.
+      - name: Restore PostgreSQL binaries
+        id: postgres
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: postgres-windows-x64-${{ hashFiles('scripts/postgres-binaries.json', 'scripts/fetch-postgres.mjs', 'scripts/postgresql-licence.txt') }}
+      - name: Fetch PostgreSQL binaries
+        shell: bash
+        run: node scripts/fetch-postgres.mjs
+      - name: Save PostgreSQL binaries
+        if: steps.postgres.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: ${{ steps.postgres.outputs.cache-primary-key }}
       - name: Smoke test the bundled pair
         shell: bash
         run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 30
@@ -237,6 +254,113 @@ jobs:
           path: |
             apps/server-launcher/src-tauri/target/release/bundle/msi/*.msi
             apps/server-launcher/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  # K-PLT-162: does this run need the installer test? Pull requests only when they touch the
+  # packaging, so other pull requests do not pay for two Tauri builds on Windows.
+  installer-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          FORCE: ${{ inputs.force_builds }}
+        run: |
+          set -euo pipefail
+          run=false
+          if [ "$FORCE" = "true" ] || [ "$EVENT" = "workflow_dispatch" ]; then run=true; fi
+          if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then run=true; fi
+          if [ "$EVENT" = "pull_request" ]; then
+            changed="$(git diff --name-only "$BASE...HEAD")"
+            if grep -qE '^(apps/server-launcher/|apps/desktop/src-tauri/|scripts/installer/|scripts/fetch-postgres|scripts/postgres-binaries|scripts/(build-installer|fetch-vcredist|vcredist|smoke-launcher)|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+              run=true
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
+  # K-PLT-162: Kilo-Installer.exe, built and then really installed, set up, upgraded and
+  # uninstalled on the runner. release.yml publishes the installer this job tested.
+  windows-install:
+    needs: [checks, e2e, installer-changes]
+    if: needs.installer-changes.outputs.run == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            apps/server-launcher/src-tauri
+            apps/desktop/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kilo/store build
+      - run: pnpm --filter @kilo/server package
+      - name: Prepare resources (bundled Node + server)
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$(ls -d apps/server/release/kilo-server-*)"
+          node scripts/prepare-launcher-resources.mjs --server "$server" --platform win-x64 --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
+      # Maven Central may answer 429: keep the unpacked binaries between runs. The script then
+      # finds its manifest and downloads nothing.
+      - name: Restore PostgreSQL binaries
+        id: postgres
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: postgres-windows-x64-${{ hashFiles('scripts/postgres-binaries.json', 'scripts/fetch-postgres.mjs', 'scripts/postgresql-licence.txt') }}
+      - name: Fetch PostgreSQL binaries
+        shell: bash
+        run: node scripts/fetch-postgres.mjs
+      - name: Save PostgreSQL binaries
+        if: steps.postgres.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: ${{ steps.postgres.outputs.cache-primary-key }}
+      - name: Smoke test the bundled server and PostgreSQL
+        shell: bash
+        run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 60
+      # `generate_context!` embeds the built web pages.
+      - run: pnpm --filter @kilo/server-launcher build
+      - run: pnpm --filter @kilo/desktop build:web
+      # A Tauri test binary has no application manifest, so Windows loads the old common
+      # controls and it dies with STATUS_ENTRYPOINT_NOT_FOUND: embed one, for these tests only.
+      - name: Rust tests (launcher and till)
+        shell: pwsh
+        run: |
+          $dependency = "type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+          $env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'link-arg=/MANIFEST:EMBED', '-C', "link-arg=/MANIFESTDEPENDENCY:$dependency") -join [char]0x1f
+          cargo test --lib --manifest-path apps/server-launcher/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --lib --manifest-path apps/desktop/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: pnpm --filter @kilo/server-launcher tauri build --bundles nsis
+      - run: pnpm --filter @kilo/desktop tauri build --bundles nsis
+      # Fails while scripts/vcredist.json has no SHA-256 pin.
+      - run: node scripts/fetch-vcredist.mjs
+      - run: node scripts/build-installer.mjs
+      - name: Install, set up, upgrade and uninstall
+        shell: bash
+        run: node scripts/installer/test-install.mjs dist/installer/Kilo-Installer-*-windows.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kilo-installer
+          path: dist/installer/Kilo-Installer-*-windows.exe
           if-no-files-found: error
 
   build-android:

@@ -1,0 +1,5 @@
+{
+  "note": "Microsoft Visual C++ 2015-2022 x64 runtime, bundled in the Windows installer. TODO (human or orchestrator): fill sha256. aka.ms always serves the latest build, so the pin breaks when Microsoft updates it: prefer the versioned download.visualstudio.microsoft.com URL it redirects to.",
+  "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+  "sha256": ""
+}

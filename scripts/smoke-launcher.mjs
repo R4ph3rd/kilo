@@ -7,7 +7,8 @@
 // (otherwise the process is killed and the smoke fails). The line is not printed (it holds a
 // one-time setup token).
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { clearTimeout, setTimeout } from 'node:timers';
@@ -133,6 +134,92 @@ if (!graceful || exitCode !== 0) {
   diagnostics();
   process.exit(1);
 }
+// K-PLT-158: the same pair with an embedded PostgreSQL, when the binaries are there. `pg_ctl`
+// rather than `postgres`: CI runners are administrators on Windows.
+const pgBin = process.env.KILO_PG_BIN ?? join(res, 'postgres', 'bin');
+const pgExe = (name) => join(pgBin, process.platform === 'win32' ? `${name}.exe` : name);
+if (existsSync(pgExe('postgres'))) await embeddedSmoke();
+
+async function embeddedSmoke() {
+  const dir = mkdtempSync(join(tmpdir(), 'kilo-embedded-smoke-'));
+  const pgdata = join(dir, 'pgdata');
+  const password = randomBytes(16).toString('hex');
+  writeFileSync(join(dir, 'pw'), `${password}\n`, { mode: 0o600 });
+  const run = (name, args, stdio = ['ignore', 'ignore', 'inherit']) => {
+    const { status } = spawnSync(pgExe(name), args, { stdio });
+    if (status !== 0) throw new Error(`${name} exited with code ${status}`);
+  };
+  const freePort = () =>
+    new Promise((done, fail) => {
+      const s = createServer();
+      s.once('error', fail);
+      s.listen(0, '127.0.0.1', () => {
+        const { port: p } = s.address();
+        s.close(() => done(p));
+      });
+    });
+  const pgPort = await freePort();
+  const httpPort = await freePort();
+  run('initdb', [
+    ...['-D', pgdata, '-U', 'kilo_superuser', '--auth=scram-sha-256'],
+    ...[`--pwfile=${join(dir, 'pw')}`, '-E', 'UTF8', '--locale=C'],
+  ]);
+  const options = `-p ${pgPort} -c listen_addresses=127.0.0.1 -c unix_socket_directories=`;
+  // 'ignore': on Windows the started server would keep a pipe open.
+  run('pg_ctl', ['start', '-D', pgdata, '-l', join(dir, 'pg.log'), '-w', '-o', options], 'ignore');
+  let server;
+  try {
+    const childEnv = {
+      ...env,
+      PORT: String(httpPort),
+      KILO_CONFIG: join(dir, 'kilo-server.json'),
+      KILO_DATA_DIR: dir,
+      KILO_MDNS: '0',
+      KILO_EMBEDDED_SUPERUSER_URL: `postgres://kilo_superuser:${password}@127.0.0.1:${pgPort}/postgres`,
+    };
+    server = spawn(nodeBin, ['dist/main.js', '--launcher', '--embedded-db'], {
+      cwd: serverDir,
+      env: childEnv,
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    const done = new Promise((ok) => server.on('exit', (code) => ok(code)));
+    await new Promise((ok, ko) => {
+      const timer = setTimeout(() => ko(new Error('no status line (embedded)')), timeoutMs);
+      let buf = '';
+      server.stdout.setEncoding('utf8');
+      server.stdout.on('data', (c) => {
+        buf += c;
+        if (/^KILO_LAUNCHER \{"type":"status".*\n/m.test(buf)) {
+          clearTimeout(timer);
+          ok();
+        }
+      });
+      server.on('exit', (code) => {
+        clearTimeout(timer);
+        ko(new Error(`embedded server exited with code ${code}`));
+      });
+    });
+    const get = async (path) => {
+      const answer = await globalThis.fetch(`http://127.0.0.1:${httpPort}${path}`);
+      if (!answer.ok) throw new Error(`${path}: HTTP ${answer.status}`);
+      return answer.json();
+    };
+    await get('/health');
+    if ((await get('/setup/status')).configured !== true) throw new Error('not configured');
+    server.stdin.write('stop\n');
+    const code = await Promise.race([
+      done,
+      new Promise((d) => setTimeout(() => d('timeout'), 10_000)),
+    ]);
+    if (code !== 0) throw new Error(`embedded server stop: ${code}`);
+  } finally {
+    server?.kill();
+    run('pg_ctl', ['stop', '-D', pgdata, '-m', 'fast'], 'ignore');
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+  process.stdout.write('embedded database smoke ok\n');
+}
+
 process.stdout.write('launcher smoke ok\n');
 // The status stream is open: exit explicitly.
 process.exit(0);
