@@ -30,7 +30,7 @@
 
 ## How to try it
 
-- **Installer:** the CI artifact `kilo-installer` from run 52550191549 (and from the final run 52615845441, once it is green). Install it on a Windows PC, then follow `docs/guide/installation.md`.
+- **Installer:** the CI artifact `kilo-installer` from run 52550191549 or, better, from the final run 52615845441 (green). Install it on a Windows PC, then follow `docs/guide/installation.md`.
 - **Without Windows:** `pnpm --filter @kilo/desktop e2e` with `VITE_KILO_SIM=1` and the two test PostgreSQL URLs. The specs `first-run`, `join-device` and `install-journey` cover the whole path.
 
 ## Invariants (evidence)
@@ -44,7 +44,7 @@
 
 - R2-1: after a trial load cut short, the « chargé en partie » screen does not show the public-PIN warning.
 - R2-2: a burst of reuses of the local pairing secret locks the local till out for 15 minutes. The real UI cannot trigger it (I-13).
-- R2-3: the final Windows CI run at 0724b1a is in progress.
+- R2-3: closed. The final Windows CI run 52615845441 at 0724b1a is green on every job, `windows-install` included.
 - R2-4: guide wording:
   - the dialog titles should be « Épicerie de vrac » / « Primeur »;
   - the `{minutes}` placeholder is shown raw.
