@@ -270,3 +270,5 @@ K-PLT-167 merged (364238f). PARTIAL: text only, with no illustrations; screensho
 K-PLT-168 merged (869c1cf). The install journey, first-run and join-device e2e tests passed 3 times in a row (6/6). The offline sale on the second till took 10–24 ms to add a line and 235–296 ms to complete the ticket, within the 300 ms and 3 s budgets. A new till's first pull of the trial history took 20–24 s on this VM (to measure on real Wi-Fi). Checklist I-11 (FISCAL): ticket numbers count per till, so Retours can list two tickets with the same number without naming the till.
 
 All tasks of the plan are built. Next: `/test`, then `/review`.
+
+VC++ check merged (b018297). On Windows it requires an Authenticode status of Valid, `O=Microsoft Corporation` and a Microsoft root. A pin is enforced once set; without one, CI warns and prints the hash. Checklist I-12.
