@@ -80,3 +80,15 @@ Every job is green, `windows-install` included. That job:
 - checks that the database folder and the server configuration are still there.
 
 The VC++ runtime is verified by its pinned SHA-256 and its Microsoft Authenticode signature.
+
+## Re-test after review round 1 (head 517e66d)
+
+- Logs: `/tmp/claude-0/s/073107486196/scratchpad/verify-install-2/`.
+- Install, lint, typecheck, build: pass.
+- Unit tests: core 845, design-system 739, db 531 + 1 skip, server 605, server-launcher 25, store 90, desktop 668.
+- Python: 246 passed.
+- Scripts: 83 pass, 6 pwsh skips.
+- Rust modules: 6 modules pass.
+- Site and workflows checks: pass.
+- Playwright desktop: 46/46.
+- Not run: the Playwright store suite. The verify agent stopped on a usage limit before it; the reviewer runs it in round 2. No change since round 1 touches `apps/store`.
