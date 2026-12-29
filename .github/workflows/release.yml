@@ -97,6 +97,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kilo/store build
+      - run: node scripts/build-storybook.mjs
       - run: pnpm --filter @kilo/server package
       - name: Archive
         env:

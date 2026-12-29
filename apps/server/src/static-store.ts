@@ -78,10 +78,26 @@ function sendText(reply: FastifyReply, code: number, text: string): FastifyReply
     .send(text);
 }
 
-export function registerStaticStore(app: FastifyInstance, candidates: readonly string[]): void {
+/** One built static site mounted under a sub-path (the store, Storybook). */
+export interface StaticSite {
+  /** With leading and trailing slash, e.g. `/boutique/`. */
+  mount: string;
+  candidates: readonly string[];
+  notInstalledText: string;
+  /** Body of `config.json` when the build ships none. Absent: no generated file. */
+  generatedConfig?: object;
+  /** Files at these paths, relative to the root, are revalidated on every request. */
+  revalidate: (relativePath: string) => boolean;
+}
+
+/** Registers `<mount without slash>` (redirect) and `<mount>*` (files, SPA fallback). */
+export function registerStaticSite(app: FastifyInstance, site: StaticSite): void {
+  const { candidates, notInstalledText, generatedConfig } = site;
+  const bare = site.mount.slice(0, -1);
+
   async function serve(rel: string, reply: FastifyReply, ifNoneMatch: string | undefined) {
     const dir = findStoreDir(candidates);
-    if (!dir) return sendText(reply, 404, STORE_NOT_INSTALLED_TEXT);
+    if (!dir) return sendText(reply, 404, notInstalledText);
 
     let decoded: string;
     try {
@@ -103,12 +119,12 @@ export function registerStaticStore(app: FastifyInstance, candidates: readonly s
       isFile = false;
     }
     if (!isFile) {
-      if (wanted === 'config.json') {
+      if (wanted === 'config.json' && generatedConfig) {
         return reply
           .header('content-type', TYPES['.json']!)
           .header('cache-control', 'no-cache')
           .header('x-content-type-options', 'nosniff')
-          .send(JSON.stringify(DEFAULT_STORE_CONFIG));
+          .send(JSON.stringify(generatedConfig));
       }
       // SPA fallback for client-side routes; a missing asset (has an extension) is a real 404.
       if (extname(wanted) !== '') return sendText(reply, 404, 'Introuvable.');
@@ -117,14 +133,17 @@ export function registerStaticStore(app: FastifyInstance, candidates: readonly s
 
     const st = statSync(file);
     const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
-    const isIndex = file === resolve(dir, 'index.html');
+    const relativePath = file
+      .slice(dir.length + 1)
+      .split(sep)
+      .join('/');
     const hashedAsset = file.startsWith(resolve(dir, 'assets') + sep);
     reply
       .header('etag', etag)
       .header('x-content-type-options', 'nosniff')
       .header(
         'cache-control',
-        isIndex || file.endsWith('config.json')
+        site.revalidate(relativePath)
           ? 'no-cache'
           : hashedAsset
             ? 'public, max-age=31536000, immutable'
@@ -136,13 +155,23 @@ export function registerStaticStore(app: FastifyInstance, candidates: readonly s
       .send(await readFile(file));
   }
 
-  app.get('/boutique', async (_req, reply) => {
-    if (!findStoreDir(candidates)) return sendText(reply, 404, STORE_NOT_INSTALLED_TEXT);
-    return reply.redirect(STORE_MOUNT, 301);
+  app.get(bare, async (_req, reply) => {
+    if (!findStoreDir(candidates)) return sendText(reply, 404, notInstalledText);
+    return reply.redirect(site.mount, 301);
   });
-  app.get<{ Params: { '*': string } }>('/boutique/*', async (req, reply) =>
+  app.get<{ Params: { '*': string } }>(`${site.mount}*`, async (req, reply) =>
     serve(req.params['*'], reply, req.headers['if-none-match']),
   );
+}
+
+export function registerStaticStore(app: FastifyInstance, candidates: readonly string[]): void {
+  registerStaticSite(app, {
+    mount: STORE_MOUNT,
+    candidates,
+    notInstalledText: STORE_NOT_INSTALLED_TEXT,
+    generatedConfig: DEFAULT_STORE_CONFIG,
+    revalidate: (path) => path === 'index.html' || path.endsWith('config.json'),
+  });
 }
 
 /** Console lines announcing the store URL on each LAN address (empty when no store is installed). */

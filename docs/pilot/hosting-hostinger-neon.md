@@ -162,6 +162,10 @@ le certificat SSL. Puis, dans un navigateur :
 3. `https://<domaine>/boutique/` affiche la boutique. Elle reste vide ou indique un magasin introuvable tant qu'aucune
    caisse n'a synchronisé.
 
+Design system : `https://<domaine>/storybook/` (catalogue des composants de l'interface, à partir de la version 0.1.2).
+**Décision provisoire** : cette page est **publique** (lecture seule, aucune donnée du magasin). Pour la masquer,
+ajoutez la variable `KILO_STORYBOOK=0` et redéployez : l'adresse répond alors « 404 ».
+
 Avec `KILO_HOSTED=1`, le serveur ne démarre pas si les variables de la base manquent. Contrôlez quand même la ligne du
 journal : c'est elle qui prouve que la base est utilisée.
 
