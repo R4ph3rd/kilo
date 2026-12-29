@@ -1,4 +1,5 @@
 mod local_server;
+mod mdns;
 
 /// JSON shape of `local_server()` (K-PLT-170).
 #[derive(serde::Serialize)]
@@ -23,10 +24,39 @@ fn local_server() -> LocalServerReply {
     }
 }
 
+/// JSON shape of `DiscoveredServer` of `@kilo/core` (K-PLT-171).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiscoveredServerReply {
+    instance: String,
+    store_name: String,
+    version: String,
+    port: u16,
+    addresses: Vec<String>,
+}
+
+/// The Kilo servers announced on the store network. Takes `timeoutMs` (clamped to 200-5000), on a
+/// blocking thread so that the UI stays responsive.
+#[tauri::command]
+async fn discover_servers(timeout_ms: f64) -> Vec<DiscoveredServerReply> {
+    tauri::async_runtime::spawn_blocking(move || mdns::discover(timeout_ms))
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| DiscoveredServerReply {
+            instance: s.instance,
+            store_name: s.store_name,
+            version: s.version,
+            port: s.port,
+            addresses: s.addresses,
+        })
+        .collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![local_server])
+        .invoke_handler(tauri::generate_handler![local_server, discover_servers])
         .run(tauri::generate_context!())
         .expect("error while running Kilo");
 }
