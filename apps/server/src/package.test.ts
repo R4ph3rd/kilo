@@ -178,6 +178,17 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(badSwitch.stderr.trim()).toBe(STORYBOOK_SWITCH_MESSAGE);
       expect(badSwitch.stdout).toBe('');
 
+      // K-PLT-153: same for the other variables checked at startup.
+      const badRetention = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_PII_RETENTION_MONTHS: 'douze' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badRetention.status).toBe(1);
+      expect(badRetention.stderr.trim()).toMatch(/^KILO_PII_RETENTION_MONTHS : [^\n]+$/);
+      expect(badRetention.stdout).toBe('');
+
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();
       const lenv: NodeJS.ProcessEnv = { ...env, PORT: String(lport) };

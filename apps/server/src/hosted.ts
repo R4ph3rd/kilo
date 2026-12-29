@@ -12,7 +12,10 @@ export function parseHostedMode(raw: string | undefined): boolean {
   const v = raw?.trim().toLowerCase();
   if (!v || v === '0' || v === 'false') return false;
   if (v === '1' || v === 'true') return true;
-  throw new Error('KILO_HOSTED must be 1 or 0 / KILO_HOSTED doit valoir 1 ou 0');
+  throw new Error(
+    'KILO_HOSTED : valeur non reconnue, le serveur ne démarre pas. Valeurs acceptées : 1, true ' +
+      'pour le mode hébergé, 0, false (ou vide) sinon.',
+  );
 }
 
 export const HOSTED_MISSING_DATABASE_MESSAGE = [

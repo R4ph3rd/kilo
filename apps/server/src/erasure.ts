@@ -48,7 +48,10 @@ export function parseRetentionMonths(raw: string | undefined): number {
   if (!v) return DEFAULT_RETENTION_MONTHS;
   const n = /^\d{1,3}$/.test(v) ? Number(v) : 0;
   if (n < 1 || n > 600)
-    throw new Error('KILO_PII_RETENTION_MONTHS must be a whole number of months from 1 to 600');
+    throw new Error(
+      'KILO_PII_RETENTION_MONTHS : valeur non reconnue, le serveur ne démarre pas. Indiquez un ' +
+        'nombre entier de mois de 1 à 600 (ou laissez vide).',
+    );
   return n;
 }
 

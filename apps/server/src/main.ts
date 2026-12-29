@@ -2,8 +2,8 @@ import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
-import { parseRetentionMonths, retentionJob } from './erasure.js';
-import { HOSTED_MISSING_DATABASE_MESSAGE, parseHostedMode } from './hosted.js';
+import { retentionJob } from './erasure.js';
+import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 import {
   buildStatus,
   hasResetConfigFlag,
@@ -17,8 +17,8 @@ import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import { setupModeBanner } from './setup-banner.js';
+import { readStartupEnv, type StartupEnv } from './startup-env.js';
 import { findStoreDir, storeDirCandidates, storeUrlLines } from './static-store.js';
-import { parseStorybookSwitch, STORYBOOK_SWITCH_MESSAGE } from './static-storybook.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
 import { ensureSoftwareVersion } from './version.js';
@@ -30,15 +30,16 @@ const launcher = isLauncherMode(process.argv.slice(2), process.env);
 const reporter = new LauncherReporter();
 
 try {
-  // Read first: a wrong value stops the server with one line, no stack trace (F10).
-  let storybook: boolean;
+  // Read first: a wrong value stops the server with one French line, no stack trace.
+  let startupEnv: StartupEnv;
   try {
-    storybook = parseStorybookSwitch(process.env.KILO_STORYBOOK);
-  } catch {
-    if (launcher) throw new Error(STORYBOOK_SWITCH_MESSAGE);
-    console.error(STORYBOOK_SWITCH_MESSAGE);
+    startupEnv = readStartupEnv(process.env);
+  } catch (err) {
+    if (launcher) throw err;
+    console.error((err as Error).message);
     process.exit(1);
   }
+  const { storybook, hosted, retentionMonths, orderTokenSecret } = startupEnv;
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
@@ -55,7 +56,6 @@ try {
     fileConfig,
   );
   // K-PLT-146: an internet-facing server never opens the installer.
-  const hosted = parseHostedMode(process.env.KILO_HOSTED);
   if (hosted && !url) {
     if (launcher) throw new Error(HOSTED_MISSING_DATABASE_MESSAGE);
     console.error(HOSTED_MISSING_DATABASE_MESSAGE);
@@ -63,8 +63,6 @@ try {
   }
   const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
   const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
-  // Read before anything starts: a wrong value stops the server.
-  const retentionMonths = parseRetentionMonths(process.env.KILO_PII_RETENTION_MONTHS);
 
   let initial: ServerEventRepository;
   if (url) {
@@ -119,6 +117,7 @@ try {
     hosted,
     storybook,
     retentionMonths,
+    ...(orderTokenSecret ? { orderTokenSecret } : {}),
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
   });
