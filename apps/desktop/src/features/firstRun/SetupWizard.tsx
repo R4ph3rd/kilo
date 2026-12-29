@@ -26,10 +26,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
-import { LoadBlocker, TrialAccounts } from '../settings/TrialDatasetPanel';
+import { LoadBlocker } from '../settings/TrialDatasetPanel';
 import { loadTrial, pullUsers, sleep } from './finish';
 import { clearPendingTrial, notePendingTrial } from './pendingTrial';
 import { SetupFailure, autoSetup, localPair, setupFailureText } from './setupApi';
+import { TrialPinsNotice } from './TrialPinsNotice';
 import { WizardFrame } from './WizardFrame';
 
 const RETRY_IN_PROGRESS_MS = 2000;
@@ -259,12 +260,7 @@ export function SetupWizard({
         details={
           phase.accounts.length > 0 ? (
             <Stack gap={4}>
-              <Banner tone="warning" title={t('firstRun.ready.pins.title')}>
-                {t('firstRun.ready.pins.body', { name: phase.manager.name })}
-              </Banner>
-              <Inline justify="center">
-                <TrialAccounts accounts={phase.accounts} />
-              </Inline>
+              <TrialPinsNotice managerName={phase.manager.name} accounts={phase.accounts} />
               {backupLine}
             </Stack>
           ) : (

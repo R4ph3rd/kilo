@@ -168,9 +168,19 @@ test('a trial load cut short is finished at the next start', async ({ browser })
   await expect(page.getByTestId('trial-blocker')).toBeVisible({ timeout: 60_000 });
   await page.unroute(/pilot_bulk/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible({
-    timeout: 200_000,
-  });
+  // The load ends with the same warning as the wizard's ready screen.
+  const ready = page.getByTestId('trial-resume-ready');
+  await expect(ready).toBeVisible({ timeout: 200_000 });
+  await expect(ready).toContainText('Les codes PIN des comptes d’essai sont publics');
+  await expect(ready).toContainText('Utilisez votre propre compte, « Camille »');
+  await expect(
+    ready
+      .getByRole('table', { name: 'Comptes d’essai créés' })
+      .getByRole('row')
+      .filter({ hasText: 'Alex Gérant' }),
+  ).toContainText('482913');
+  await ready.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
   // The wizard's account is listed first; the trial accounts come with the dataset.
   await page.getByText('Camille').first().click();
   await digits(page, PIN);
