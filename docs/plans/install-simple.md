@@ -141,3 +141,5 @@ The official Windows binaries (EnterpriseDB zip) are on a host this build enviro
 | ID | Module | Owner | Model | Depends on | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | K-PLT-170 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-156 | `cargo test` where it builds (ENV here: GTK missing; pure path and file functions tested in a std-only module that compiles with `rustc --test`), plus the command registered. `local_server()` as above, Windows `%APPDATA%\fr.kilo.serveur`, macOS `~/Library/Application Support/fr.kilo.serveur`, Linux `~/.local/share/fr.kilo.serveur`; no new crate |
+
+K-PLT-170 merged (4057e05). PARTIAL accepted: std-only tests pass (7/7), whole-app `cargo check` is ENV here. Added to K-PLT-158: the launcher passes `--embedded-db`, `KILO_DATA_DIR` = its `app_data_dir()`, and the embedded PostgreSQL URL. Added to K-PLT-162: the Windows CI job also compiles and tests `apps/desktop/src-tauri` (`cargo test`). Note: build.rs now declares an app manifest, so every new desktop command must be listed there and in `capabilities/default.json`.
