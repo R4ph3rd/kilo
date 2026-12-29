@@ -250,8 +250,8 @@ jobs:
             apps/server-launcher/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
-  # Figma plugin zip (K-PLT-154). The script regenerates the plugin in Chromium and fails when the
-  # committed files are stale.
+  # Figma plugin zip (K-PLT-154). The script regenerates the plugin in Chromium, fails when the
+  # committed files are stale, and zips the fresh output (K-PLT-156).
   build-figma-plugin:
     needs: meta
     runs-on: ubuntu-latest

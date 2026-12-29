@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-// Zips the Figma plugin as kilo-figma-plugin-<version>.zip (folder kilo-figma-plugin/), after
-// checking that the committed generated files are up to date (K-PLT-154).
+// Zips the Figma plugin as kilo-figma-plugin-<version>.zip (folder kilo-figma-plugin/), generated on
+// the spot, after checking that the committed generated files are up to date (K-PLT-154). "Up to
+// date" ignores measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
 // Usage: node scripts/package-figma-plugin.mjs [--out <dir>] [--check]
 //   --check only runs the staleness check. Needs git, `zip` and Chromium for Playwright
 //   (PW_CHROMIUM_PATH picks another one).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+
+import { digestDifferences, figmaDigest } from './figma-digest.mjs';
 
 export const PLUGIN_DIR = 'packages/design-system/figma/plugin';
 export const PLUGIN_FILES = ['manifest.json', 'code.js', 'ui.html'];
 export const FOLDER = 'kilo-figma-plugin';
 export const DATA_FILE = 'packages/design-system/figma/kilo-ds.json';
-export const GENERATED = [DATA_FILE, `${PLUGIN_DIR}/code.js`];
 
 function runGenerator(root, env) {
   const r = spawnSync('pnpm', ['--filter', '@kilo/design-system', 'figma'], {
@@ -26,43 +29,74 @@ function runGenerator(root, env) {
   if (r.status !== 0) throw new Error('the Figma generator failed');
 }
 
-/**
- * Runs the generator and throws when it changes a generated file. The committed date is passed
- * back to the generator: it follows the last commit of the inputs, which a commit holding both a
- * change and its regenerated files, a squash, a merge or a shallow clone all move.
- */
-export function checkGenerated(root, generate = runGenerator) {
-  const { date } = JSON.parse(readFileSync(join(root, DATA_FILE), 'utf8')).meta;
-  generate(root, { ...process.env, KILO_FIGMA_DATE: date });
-  const diff = spawnSync('git', ['diff', '--exit-code', '--stat', '--', ...GENERATED], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  if (diff.status === 0) return;
-  if (diff.status !== 1) throw new Error(`git diff failed: ${diff.error ?? diff.stderr}`);
-  throw new Error(
-    `The generated Figma files are stale:\n${diff.stdout}` +
-      'Run `pnpm --filter @kilo/design-system figma` and commit the result.',
-  );
+const DATA_LINE = /^const DATA = (.*);$/m;
+
+/** What code.js embeds, and the rest of it (code.src.js and the header). */
+function splitCode(code) {
+  const data = DATA_LINE.exec(code);
+  if (!data) throw new Error(`no DATA line in ${PLUGIN_DIR}/code.js`);
+  return { data: JSON.parse(data[1]), source: code.replace(DATA_LINE, '') };
 }
 
-/** Checks, then writes <outDir>/kilo-figma-plugin-<version>.zip and returns its path. */
+/** What of the committed files does not match the fresh ones, geometry aside. */
+export function staleness(committed, fresh) {
+  const data = figmaDigest(JSON.parse(committed.json));
+  const code = splitCode(committed.code);
+  const out = digestDifferences(data, figmaDigest(JSON.parse(fresh.json))).map(
+    (d) => `kilo-ds.json: ${d}`,
+  );
+  if (!isDeepStrictEqual(code.data, JSON.parse(committed.json)))
+    out.push('code.js: its data is not that of kilo-ds.json');
+  if (code.source !== splitCode(fresh.code).source) out.push('code.js: the plugin source');
+  return out;
+}
+
+/**
+ * Runs the generator, throws when the committed files are stale, then calls `use` while the fresh
+ * files are in place. The committed files are put back afterwards. Their date is passed to the
+ * generator, so that it does not depend on the history of the checkout.
+ */
+export function checkGenerated(root, generate = runGenerator, use = () => {}) {
+  const read = () => ({
+    json: readFileSync(join(root, DATA_FILE), 'utf8'),
+    code: readFileSync(join(root, PLUGIN_DIR, 'code.js'), 'utf8'),
+  });
+  const committed = read();
+  const { date } = JSON.parse(committed.json).meta;
+  try {
+    generate(root, { ...process.env, KILO_FIGMA_DATE: date });
+    const stale = staleness(committed, read());
+    if (stale.length) {
+      throw new Error(
+        `The generated Figma files are stale:\n  ${stale.join('\n  ')}\n` +
+          'Run `pnpm --filter @kilo/design-system figma` and commit the result.',
+      );
+    }
+    return use();
+  } finally {
+    writeFileSync(join(root, DATA_FILE), committed.json);
+    writeFileSync(join(root, PLUGIN_DIR, 'code.js'), committed.code);
+  }
+}
+
+/** Writes <outDir>/kilo-figma-plugin-<version>.zip from freshly generated files, returns its path. */
 export function packageFigmaPlugin({ root, outDir, generate }) {
-  checkGenerated(root, generate);
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const zip = resolve(outDir, `${FOLDER}-${version}.zip`);
-  const stage = mkdtempSync(join(tmpdir(), 'kilo-figma-'));
-  try {
-    mkdirSync(join(stage, FOLDER));
-    for (const f of PLUGIN_FILES) copyFileSync(join(root, PLUGIN_DIR, f), join(stage, FOLDER, f));
-    mkdirSync(dirname(zip), { recursive: true });
-    // `zip` adds to an existing archive: start from none. -D: no directory entry.
-    rmSync(zip, { force: true });
-    execFileSync('zip', ['-qrXD', zip, FOLDER], { cwd: stage });
-  } finally {
-    rmSync(stage, { recursive: true, force: true });
-  }
-  return zip;
+  return checkGenerated(root, generate, () => {
+    const stage = mkdtempSync(join(tmpdir(), 'kilo-figma-'));
+    try {
+      mkdirSync(join(stage, FOLDER));
+      for (const f of PLUGIN_FILES) copyFileSync(join(root, PLUGIN_DIR, f), join(stage, FOLDER, f));
+      mkdirSync(dirname(zip), { recursive: true });
+      // `zip` adds to an existing archive: start from none. -D: no directory entry.
+      rmSync(zip, { force: true });
+      execFileSync('zip', ['-qrXD', zip, FOLDER], { cwd: stage });
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
+    return zip;
+  });
 }
 
 function main() {
