@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the GitHub Pages test site into dist/pages (K-PLT-137):
 //   /            apps/desktop web build, simulator mode, no server
+//   /install/    download page of the Windows installer (scripts/pages/build-install.mjs)
 //   /storybook/  design-system Storybook
 //   /store/      storefront in demo mode (built-in catalogue, no server)
 //   /store-theme/  the same with the sample customised site/ of scripts/pages/sample-site
@@ -10,6 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { buildInstallPage } from './pages/build-install.mjs';
 
 /** `kilo`, `/kilo` and `/kilo/` all give `/kilo/`. */
 export function normalizeBase(raw) {
@@ -46,6 +49,8 @@ function main() {
   copyFileSync(resolve(root, 'scripts/pages/pages-boot.js'), resolve(out, 'pages-boot.js'));
   const index = resolve(out, 'index.html');
   writeFileSync(index, injectBoot(readFileSync(index, 'utf8'), base));
+
+  buildInstallPage(root, out);
 
   run('node', ['scripts/build-storybook.mjs', resolve(out, 'storybook')], {
     STORYBOOK_BASE: `${base}storybook/`,

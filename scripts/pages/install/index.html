@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Installer Kilo sur la caisse</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/fonts.css" />
+    <link rel="stylesheet" href="page.css" />
+    <script src="page.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <p>
+        <a class="back" href="../">{{ICON:arrow-left}} Retour à la démonstration de la caisse</a>
+      </p>
+      <header>
+        <h1>Installer Kilo sur votre caisse</h1>
+        <p>
+          Un seul fichier installe la caisse, le serveur du magasin et sa base de données. Pour un
+          ordinateur Windows 10 ou 11 (64 bits). Version pilote.
+        </p>
+        <p id="not-windows" class="note note-warning" hidden>
+          Cet appareil n'est pas sous Windows. Ouvrez cette page sur l'ordinateur de la caisse.
+        </p>
+        <p>
+          <a
+            id="download"
+            class="button button-main"
+            href="https://github.com/R4ph3rd/kilo/releases/latest"
+            >{{ICON:download}} Télécharger Kilo pour Windows</a
+          >
+        </p>
+        <p id="download-hint" class="muted">
+          Sur la page qui s'ouvre, choisissez le fichier dont le nom commence par « Kilo-Installer »
+          et finit par « windows.exe ».
+        </p>
+      </header>
+
+      <section aria-labelledby="steps-title">
+        <h2 id="steps-title">En 4 étapes</h2>
+        <ol class="steps">
+          <li class="card">
+            <span class="art">{{ICON:download}}</span>
+            <h3>1. Téléchargez</h3>
+            <p>
+              Cliquez sur le bouton ci-dessus. Si le navigateur hésite à garder le fichier,
+              choisissez « Conserver ».
+            </p>
+          </li>
+          <li class="card">
+            <span class="art">{{ICON:external}}</span>
+            <h3>2. Ouvrez le fichier</h3>
+            <p>
+              Double-cliquez sur « Kilo-Installer » dans le dossier Téléchargements. Si Windows
+              affiche un avertissement, lisez l'encadré plus bas.
+            </p>
+          </li>
+          <li class="card">
+            <span class="art">{{ICON:settings}}</span>
+            <h3>3. Répondez à une question</h3>
+            <p>
+              « Caisse principale » sur le premier ordinateur, « Caisse ou poste supplémentaire »
+              sur les autres. Acceptez la demande d'autorisation de Windows.
+            </p>
+          </li>
+          <li class="card">
+            <span class="art">{{ICON:check}}</span>
+            <h3>4. Ouvrez votre magasin</h3>
+            <p>
+              Sur la caisse principale, Kilo demande le nom du magasin, un code PIN de responsable,
+              puis « Magasin vide » ou « Jeu d'essai ». Tout est prêt.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="note note-warning" aria-labelledby="smartscreen-title">
+        <h2 id="smartscreen-title">{{ICON:alert}} « Windows a protégé votre ordinateur »</h2>
+        <p>
+          Les versions pilotes de Kilo ne sont pas encore signées : Windows ne connaît pas
+          l'éditeur. Si le fichier vient bien de cette page, cliquez sur
+          <strong>Informations complémentaires</strong>, puis sur
+          <strong>Exécuter quand même</strong>.
+        </p>
+        <p>Ne désactivez jamais l'antivirus ni SmartScreen pour installer Kilo.</p>
+      </section>
+
+      <section class="note note-info" aria-labelledby="network-title">
+        <h2 id="network-title">{{ICON:info}} Réseau privé</h2>
+        <p>
+          Pour que les autres appareils rejoignent la caisse principale, le réseau du magasin doit
+          être « Privé » dans Windows : Paramètres, Réseau et Internet, propriétés de votre
+          connexion, type de profil réseau « Privé ». Gardez la caisse principale allumée pendant
+          l'ouverture.
+        </p>
+      </section>
+
+      <section aria-labelledby="hash-title">
+        <h2 id="hash-title">Vérifier le fichier (facultatif)</h2>
+        <p>
+          Chaque version publie un fichier
+          <a href="https://github.com/R4ph3rd/kilo/releases/latest">SHA256SUMS</a> avec l'empreinte
+          SHA-256 de l'installateur. Dans PowerShell, depuis le dossier du fichier, comparez avec le
+          résultat de <code>Get-FileHash .\Kilo-Installer-*-windows.exe</code>.
+        </p>
+      </section>
+
+      <section aria-labelledby="ai-title">
+        <h2 id="ai-title">Ou demandez à votre assistant IA</h2>
+        <p>
+          Copiez ce texte dans votre assistant, sur l'ordinateur de la caisse. Il vous montrera le
+          script d'installation avant de le lancer.
+        </p>
+        <pre class="prompt" id="prompt-run" tabindex="0" aria-label="Prompt d'installation">
+{{PROMPT_RUN}}</pre>
+        <p>
+          <button class="button" type="button" data-copy="prompt-run">
+            {{ICON:copy}} Copier le prompt
+          </button>
+        </p>
+        <details>
+          <summary>Votre assistant ne peut pas exécuter de commandes ?</summary>
+          <pre class="prompt" id="prompt-guide" tabindex="0" aria-label="Prompt d'accompagnement">
+{{PROMPT_GUIDE}}</pre>
+          <p>
+            <button class="button" type="button" data-copy="prompt-guide">
+              {{ICON:copy}} Copier la version courte
+            </button>
+          </p>
+        </details>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>

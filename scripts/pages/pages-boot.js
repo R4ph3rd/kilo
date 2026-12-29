@@ -31,12 +31,13 @@
     // Storage refused: the app shows its usual pairing screen.
   }
 
-  // Links from the index to the two shop demonstrations. Closable: it sits over the till.
+  // Links from the index to the download page and the two shop demonstrations. Closable: it sits over the till.
   document.addEventListener('DOMContentLoaded', function () {
     var nav = document.createElement('nav');
-    nav.setAttribute('aria-label', 'Démonstrations de la boutique');
+    nav.setAttribute('aria-label', 'Installation et démonstrations de la boutique');
     nav.style.cssText =
       'position:fixed;left:8px;bottom:8px;z-index:9999;display:flex;gap:12px;align-items:center;' +
+      'flex-wrap:wrap;max-width:calc(100% - 16px);' +
       'padding:0 12px;border:1px solid var(--line, #ccc);border-radius:999px;' +
       'background:var(--surface, #fff);color:var(--ink, #222);font-size:14px';
     var add = function (node, label) {
@@ -47,6 +48,7 @@
       nav.appendChild(node);
       return node;
     };
+    add(document.createElement('a'), 'Installer Kilo').href = base + 'install/';
     add(document.createElement('a'), 'Boutique').href = base + 'store/';
     add(document.createElement('a'), 'Boutique primeur').href = base + 'store-theme/';
     var close = add(document.createElement('button'), '×');

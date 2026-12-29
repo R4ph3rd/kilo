@@ -1,0 +1,134 @@
+/* /install/ page (K-PLT-164). Colours, type, spacing and radii come from the design-system tokens. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--text-body-lg);
+  overflow-wrap: break-word;
+}
+main {
+  max-width: var(--size-form-w);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-16);
+}
+h1 {
+  font: var(--text-title);
+}
+h2 {
+  font: var(--text-heading);
+  margin: var(--space-8) 0 var(--space-3);
+}
+h3 {
+  font: var(--text-heading);
+  margin: var(--space-2) 0;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  vertical-align: text-bottom;
+}
+.muted {
+  color: var(--ink-muted);
+  font: var(--text-body);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+}
+/* list-item keeps the disclosure arrow. */
+summary {
+  padding: var(--space-3) 0;
+  min-height: var(--size-touch);
+  cursor: pointer;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch-lg);
+  padding: var(--space-3) var(--space-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-label);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button-main {
+  width: 100%;
+  min-height: var(--size-touch-xl);
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+  font: var(--text-heading);
+  text-align: center;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-field-w)), 1fr));
+  gap: var(--space-3);
+}
+.card {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font: var(--text-body);
+}
+.art {
+  display: inline-flex;
+  padding: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--lilac-soft);
+  color: var(--lilac-ink);
+  font-size: var(--text-size-title);
+}
+.note {
+  margin-top: var(--space-8);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+.note h2 {
+  margin-top: 0;
+}
+.note-warning {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+.note-info {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+code,
+.prompt {
+  font-family: var(--font-mono);
+  font-size: var(--text-size-caption);
+}
+.prompt {
+  max-height: var(--size-hero-h);
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
