@@ -266,3 +266,7 @@ K-PLT-162 CONFIG fix merged (f86d5c3). The Windows job and `checks` now run `scr
 K-PLT-175 merged (cfb8797). PARTIAL: 12/12 module tests (NIST SHA-256 vectors), relaunch quoting tested with PowerShell 7 on Linux. The real Windows update is untested. For the packet: a silent update still asks for administrator rights (UAC) at each update, because of the VC++ and firewall step. Downloaded installers stay in `%TEMP%\kilo-update-*`. `src/update.rs` must be added to `MODULES` in `scripts/rust-module-tests.mjs` (build-agent).
 
 K-PLT-167 merged (364238f). PARTIAL: text only, with no illustrations; screenshots wait for a real Windows PC (human). A minimal root README.md was created because none existed; the human confirms it. `.prettierignore` ignores `docs/` and `*.md`, so format checks on docs are a no-op (backlog).
+
+K-PLT-168 merged (869c1cf). The install journey, first-run and join-device e2e tests passed 3 times in a row (6/6). The offline sale on the second till took 10–24 ms to add a line and 235–296 ms to complete the ticket, within the 300 ms and 3 s budgets. A new till's first pull of the trial history took 20–24 s on this VM (to measure on real Wi-Fi). Checklist I-11 (FISCAL): ticket numbers count per till, so Retours can list two tickets with the same number without naming the till.
+
+All tasks of the plan are built. Next: `/test`, then `/review`.

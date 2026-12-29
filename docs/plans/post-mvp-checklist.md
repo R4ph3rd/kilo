@@ -115,3 +115,4 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - I-8 Off-machine copy and a restore screen for owners (« J'ai déjà une sauvegarde » in the wizard). Today restoring needs the CLI.
 - I-9 Network profile: the installer's firewall rules are private-profile only. A network Windows marks as public blocks the other tills until the owner sets it to « Privé ». Keep this, or widen the rules.
 - I-10 Trial data: a trial load interrupted after its first write chunk stays partial (the loader needs an empty store, nothing is deleted). Accept for trial data, or make the loader resumable or all-or-nothing in packages/db.
+- I-11 FISCAL: ticket numbers count per till. A second till's first sale is « Ticket n° 1 », and Retours can show two tickets with the same number without naming the till. Confirm the numbering rule (certification) and whether Retours should show the till.
