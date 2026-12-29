@@ -16,6 +16,12 @@ export type KiloErrorCode =
   | 'code_taken'
   /** A scan with no stable identity (GS1 with a lot or dates only): never remembered. */
   | 'code_not_rememberable'
+  /** `reassignCode`: no product of this supplier holds the code. */
+  | 'code_unknown'
+  /** `reassignCode`: the code already belongs to that product and nothing conflicts. */
+  | 'code_same_owner'
+  /** `reassignCode`: the product has several references of this supplier, name one. */
+  | 'ambiguous_reference'
   | 'forbidden'
   | 'no_price'
   | 'empty_ticket'

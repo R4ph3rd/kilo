@@ -88,6 +88,14 @@ export interface EventPayloads {
     deliveryId: Id | null;
   };
   'code_alias.created': { alias: CodeAlias };
+  /** Correction of a code linked to the wrong product. `key` is its identity (`codeIdentity`). */
+  'code_alias.reassigned': {
+    supplierId: Id;
+    key: string;
+    fromSupplierProductId: Id;
+    toSupplierProductId: Id;
+    reason: string | null;
+  };
   'delivery.opened': { delivery: Delivery };
   'delivery.line_added': { line: DeliveryLine };
   'delivery.validated': { deliveryId: Id };
@@ -321,6 +329,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'supplier_product.created': true,
   'supplier_product.price_updated': true,
   'code_alias.created': true,
+  'code_alias.reassigned': true,
   'delivery.opened': true,
   'delivery.line_added': true,
   'delivery.validated': true,

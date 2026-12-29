@@ -30,3 +30,32 @@ export function codeIdentity(code: string): string {
 export function weighedKeyOf(code: string): string | undefined {
   return aliasKey(decodeScan(unpad(code)))?.weighedKey;
 }
+
+/** One product holding one code at one supplier, by an alias, a reference GTIN or a correction. */
+export interface CodeHold {
+  supplierId: string;
+  identity: string;
+  productId: string;
+  claim: Claim;
+  /** True for a `code_alias.reassigned` event. */
+  reassignment: boolean;
+}
+
+/**
+ * The holds that count. A reassignment beats every claim of another product on its code at its
+ * supplier, whatever their times; between reassignments only the latest (time, then id) counts.
+ */
+export function effectiveHolds<T extends CodeHold>(holds: readonly T[]): T[] {
+  const key = (h: CodeHold) => `${h.supplierId}\u0000${h.identity}`;
+  const latest = new Map<string, T>();
+  for (const h of holds) {
+    if (!h.reassignment) continue;
+    const best = latest.get(key(h));
+    if (!best || claimBefore(best.claim, h.claim)) latest.set(key(h), h);
+  }
+  return holds.filter((h) => {
+    const win = latest.get(key(h));
+    if (!win) return true;
+    return h === win || (!h.reassignment && h.productId === win.productId);
+  });
+}

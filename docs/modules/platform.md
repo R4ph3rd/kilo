@@ -315,3 +315,5 @@ Two offline devices can give the same alias, reference GTIN or item code to two 
 - `productByItemCode` follows the same rule.
 - `settle()` (after each batch of events, and in `rebuild`) keeps the till's code map in agreement: losing aliases move to `shadowedAliases` (still used in receiving) and the winning reference is iterated after the losing ones. Across suppliers, the till takes the earliest claim too.
 - `queries.duplicateCodes()` lists the conflicts, per supplier and for item codes.
+- Corrections (`code_alias.reassigned`, K-PLT-160): a reassignment beats every claim of another product on that code at that supplier, whatever their times; between two reassignments the latest event time, then event id, wins (`effectiveHolds`). The corrected aliases and GTINs stay in the log but are no longer matched. The till, with one map for all suppliers, follows the latest reassignment; other suppliers are offered its product for the same GTIN. A conflict is settled by it and listed again only if another product claims the code at a later time.
+- A device or server without this event type refuses it (`unknown type`): update the server before the registers.

@@ -1,8 +1,10 @@
 import type {
   Claim,
+  MatchAlias,
   Bps,
   Micros,
   CodeAlias,
+  CodeType,
   Container,
   ContainerFill,
   Delivery,
@@ -24,7 +26,7 @@ import type {
   User,
   ZTotals,
 } from '@kilo/core';
-import { settleCodes } from './codes.js';
+import { correctedClaims, settleCodes } from './codes.js';
 import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
 import {
   addToGrandTotals,
@@ -226,6 +228,11 @@ export class KiloState {
   readonly supplierProductClaims = new Map<Id, Claim>();
   /** Item code to the products holding it, with the event that gave it to each. */
   readonly itemCodeClaims = new Map<string, Map<Id, Claim>>();
+  /**
+   * `code_alias.reassigned` by event id. Each one also stands in `codeAliases` under that id, so
+   * the till's code map follows it.
+   */
+  readonly codeReassignments = new Map<Id, EventPayloads['code_alias.reassigned']>();
   /** True when a reference or an alias was applied since the last `settle()`. */
   codesDirty = false;
   readonly deliveries = new Map<Id, DeliveryState>();
@@ -410,18 +417,20 @@ export class KiloState {
   }
 
   /** Supplier product ids with their raw alias codes, as the matching cascade expects. */
-  aliasContext(): { code: string; supplierProductId: Id; supplierId: Id; claim?: Claim }[] {
-    const out: { code: string; supplierProductId: Id; supplierId: Id; claim?: Claim }[] = [];
+  aliasContext(): MatchAlias[] {
+    const out: MatchAlias[] = [];
+    const corrected = correctedClaims(this).aliases;
     for (const aliases of [this.codeAliases, this.shadowedAliases]) {
       for (const a of aliases.values()) {
         const sp = this.supplierProducts.get(a.supplierProductId);
         const claim = this.aliasClaims.get(a.id);
-        if (sp)
+        if (sp && !corrected.has(a.id))
           out.push({
             code: a.rawCode,
             supplierProductId: sp.id,
             supplierId: sp.supplierId,
             ...(claim ? { claim } : {}),
+            ...(this.codeReassignments.has(a.id) ? { reassigned: true as const } : {}),
           });
       }
     }
@@ -430,9 +439,11 @@ export class KiloState {
 
   /** Supplier references with the claim of each, as the matching cascade expects. */
   referenceContext(): (SupplierProduct & { claim?: Claim })[] {
+    const corrected = correctedClaims(this).references;
     return [...this.supplierProducts.values()].map((sp) => {
       const claim = this.supplierProductClaims.get(sp.id);
-      return claim ? { ...sp, claim } : sp;
+      const seen = corrected.has(sp.id) ? { ...sp, gtin: null } : sp;
+      return claim ? { ...seen, claim } : seen;
     });
   }
 
@@ -579,6 +590,19 @@ export class KiloState {
         this.aliasClaims.set(event.payload.alias.id, { at: event.at, eventId: event.id });
         this.codesDirty = true;
         break;
+      case 'code_alias.reassigned': {
+        const p = event.payload;
+        this.codeReassignments.set(event.id, p);
+        this.codeAliases.set(event.id, {
+          id: event.id,
+          rawCode: p.key,
+          codeType: codeTypeOfKey(p.key),
+          supplierProductId: p.toSupplierProductId,
+        });
+        this.aliasClaims.set(event.id, { at: event.at, eventId: event.id });
+        this.codesDirty = true;
+        break;
+      }
       case 'delivery.opened':
         this.deliveries.set(event.payload.delivery.id, {
           delivery: event.payload.delivery,
@@ -1029,6 +1053,7 @@ export class KiloState {
       products: sorted(this.products),
       supplierProducts: sorted(this.supplierProducts),
       codeAliases: sorted(new Map([...this.codeAliases, ...this.shadowedAliases])),
+      codeReassignments: sorted(this.codeReassignments),
       deliveries: sorted(this.deliveries).map(([k, d]) => [
         k,
         { ...d, replaced: [...d.replaced].sort() },
@@ -1056,6 +1081,12 @@ export class KiloState {
       orders: projectOrders(this.orders),
     };
   }
+}
+
+/** A reassignment carries the key only; its code type is read from the key's form. */
+function codeTypeOfKey(key: string): CodeType {
+  if (/^\d{13,14}$/.test(key)) return 'EAN-13';
+  return key.startsWith('(') ? 'GS1-128' : 'QR';
 }
 
 /** Grand totals after a Z written before they were stored: fold its totals into the running ones. */

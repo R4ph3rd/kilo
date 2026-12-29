@@ -350,6 +350,13 @@ const GUARDS: { [T in KiloEventType]: Check } = {
       supplierProductId: str,
     }),
   }),
+  'code_alias.reassigned': strict({
+    supplierId: str,
+    key: str,
+    fromSupplierProductId: str,
+    toSupplierProductId: str,
+    reason: nullable(anyStr),
+  }),
   'delivery.opened': obj({
     delivery: obj({
       id: str,

@@ -55,7 +55,7 @@ import {
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
-import { codeClaims, codeOwner } from './codes.js';
+import { codeClaims, codeOwner, duplicateCodes } from './codes.js';
 import { KiloError } from './errors.js';
 import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
@@ -171,6 +171,25 @@ export interface LinkCodeResult {
   alias: CodeAlias | null;
   /** False: the code has no stable identity, the product must be asked for again next time. */
   rememberable: boolean;
+}
+export interface ReassignCodeInput {
+  /** The scanned text, as read. */
+  raw: string;
+  supplierId: Id;
+  /** The product the code must belong to. */
+  productId: Id;
+  /** Reference of this supplier and product to move the code to. */
+  supplierProductId?: Id;
+  /** Or a reference created in the same write. */
+  newReference?: Omit<CreateSupplierProductInput, 'supplierId' | 'productId'>;
+  reason?: string | null;
+}
+export interface ReassignCodeResult {
+  /** Reference that now holds the code. */
+  supplierProduct: SupplierProduct;
+  key: string;
+  fromSupplierProductId: Id;
+  fromProductId: Id;
 }
 export interface CreateFromScanInput {
   raw: string;
@@ -693,6 +712,38 @@ export function createKilo(config: KiloConfig) {
     return { id: makeId(), rawCode: key.key, codeType: key.codeType, supplierProductId };
   }
 
+  /**
+   * The reference a code is attached to: the one named, a new one (not yet written), or the only
+   * one of the product at this supplier. `sp` is null when there are none or several (`count`).
+   */
+  function referenceFor(
+    s: KiloState,
+    input: Omit<LinkCodeInput, 'raw'>,
+    scannedGtin: string | undefined,
+  ): { sp: SupplierProduct | null; isNew: boolean; count: number } {
+    const found = (sp: SupplierProduct) => ({ sp, isNew: false, count: 1 });
+    if (input.supplierProductId !== undefined) {
+      if (input.newReference) bad('give supplierProductId or newReference, not both');
+      const sp = s.supplierProducts.get(input.supplierProductId);
+      if (!sp) throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
+      if (sp.supplierId !== input.supplierId)
+        throw new KiloError('wrong_supplier', 'supplier product belongs to another supplier');
+      if (sp.productId !== input.productId) bad('supplier product is of another product');
+      return found(sp);
+    }
+    if (input.newReference) {
+      const sp = buildReference(
+        { ...input.newReference, supplierId: input.supplierId, productId: input.productId },
+        scannedGtin,
+      );
+      return { sp, isNew: true, count: 1 };
+    }
+    const own = [...s.supplierProducts.values()].filter(
+      (x) => x.supplierId === input.supplierId && x.productId === input.productId,
+    );
+    return own.length === 1 ? found(own[0]!) : { sp: null, isNew: false, count: own.length };
+  }
+
   /** What a certain match still lacks before the line can be added without asking. */
   function missingFields(
     s: KiloState,
@@ -1001,38 +1052,17 @@ export function createKilo(config: KiloConfig) {
         if (key) codeFree(s, input.supplierId, key.key, product.id);
 
         const drafts: EventDraft[] = [];
-        let sp: SupplierProduct;
-        if (input.supplierProductId !== undefined) {
-          if (input.newReference) bad('give supplierProductId or newReference, not both');
-          const found = s.supplierProducts.get(input.supplierProductId);
-          if (!found)
-            throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
-          if (found.supplierId !== input.supplierId)
-            throw new KiloError('wrong_supplier', 'supplier product belongs to another supplier');
-          if (found.productId !== product.id) bad('supplier product is of another product');
-          sp = found;
-        } else if (input.newReference) {
-          sp = buildReference(
-            {
-              ...input.newReference,
-              supplierId: input.supplierId,
-              productId: product.id,
-            },
-            decoded.gtin,
-          );
+        const ref = referenceFor(s, input, decoded.gtin);
+        if (!ref.sp)
+          bad(ref.count === 0 ? 'newReference is required' : 'supplierProductId is required');
+        const sp = ref.sp!;
+        if (ref.isNew) {
           if (sp.gtin) codeFree(s, sp.supplierId, codeIdentity(sp.gtin), product.id);
           drafts.push({
             type: 'supplier_product.created',
             actor,
             payload: { supplierProduct: sp },
           });
-        } else {
-          const own = [...s.supplierProducts.values()].filter(
-            (x) => x.supplierId === input.supplierId && x.productId === product.id,
-          );
-          if (own.length !== 1)
-            bad(own.length === 0 ? 'newReference is required' : 'supplierProductId is required');
-          sp = own[0]!;
         }
 
         const known =
@@ -1043,6 +1073,66 @@ export function createKilo(config: KiloConfig) {
         if (alias) drafts.push({ type: 'code_alias.created', actor, payload: { alias } });
         if (drafts.length > 0) await emit(drafts);
         return { supplierProduct: sp, alias, rememberable: key !== null };
+      });
+    },
+
+    /**
+     * Moves a code to another product of the same supplier (a wrong link). Appends an event and,
+     * when asked, the new reference. Past receipts, lots and stock stay where they are.
+     */
+    reassignCode(input: ReassignCodeInput): Promise<ReassignCodeResult> {
+      return command(async (s) => {
+        if (!s.suppliers.has(input.supplierId))
+          throw new KiloError('not_found', `supplier ${input.supplierId}`);
+        if (!s.products.has(input.productId))
+          throw new KiloError('not_found', `product ${input.productId}`);
+        const { decoded, key } = scanned(input.raw);
+        if (!key)
+          throw new KiloError('code_not_rememberable', 'a lot or a date is not an identity');
+        const reason = input.reason?.trim() || null;
+        if (reason && reason.length > 500) bad('reason too long');
+        const owner = codeOwner(s, input.supplierId, key.key);
+        if (!owner) throw new KiloError('code_unknown', `code ${key.key} is linked to no product`);
+        if (
+          owner.productId === input.productId &&
+          !duplicateCodes(s).some((d) => d.supplierId === input.supplierId && d.code === key.key)
+        )
+          throw new KiloError('code_same_owner', `code ${key.key} already belongs to this product`);
+
+        const ref = referenceFor(s, input, decoded.gtin);
+        if (!ref.sp) {
+          if (ref.count === 0) bad('newReference is required');
+          throw new KiloError('ambiguous_reference', 'supplierProductId is required');
+        }
+        const sp = ref.sp;
+        const drafts: EventDraft[] = [];
+        if (ref.isNew) {
+          const gtin = sp.gtin ? codeIdentity(sp.gtin) : null;
+          if (gtin && gtin !== key.key) codeFree(s, sp.supplierId, gtin, sp.productId);
+          drafts.push({
+            type: 'supplier_product.created',
+            actor,
+            payload: { supplierProduct: sp },
+          });
+        }
+        drafts.push({
+          type: 'code_alias.reassigned',
+          actor,
+          payload: {
+            supplierId: input.supplierId,
+            key: key.key,
+            fromSupplierProductId: owner.supplierProductId,
+            toSupplierProductId: sp.id,
+            reason,
+          },
+        });
+        await emit(drafts);
+        return {
+          supplierProduct: sp,
+          key: key.key,
+          fromSupplierProductId: owner.supplierProductId,
+          fromProductId: owner.productId,
+        };
       });
     },
 
