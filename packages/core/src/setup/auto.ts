@@ -1,7 +1,7 @@
 /**
  * Contract of the local automatic setup (embedded-database mode of apps/server, K-PLT-156):
- * `POST /setup/auto` and `POST /setup/local-pair`, loopback only. Types, validation and i18n keys
- * only: no I/O.
+ * `POST /setup/auto` and `POST /setup/local-pair`, loopback only. A local-pair secret pairs once:
+ * read it again before each call. Types, validation and i18n keys only: no I/O.
  */
 
 export const AUTO_SETUP_DATASETS = ['empty', 'trial-vrac', 'trial-primeur'] as const;
