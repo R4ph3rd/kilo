@@ -56,8 +56,8 @@ La boutique est à `https://<domaine>/boutique/` (l'adresse racine y redirige).
 
 Design system : `https://<domaine>/storybook/` (catalogue des composants de l'interface, à partir de la version 0.1.2).
 **Décision provisoire** : cette page est **publique** (lecture seule, aucune donnée du magasin). Pour la masquer,
-mettre `KILO_STORYBOOK=0` dans `deploy/.env`, puis `docker compose -f deploy/compose.yaml up -d server` : l'adresse
-répond « 404 ».
+ajouter `KILO_STORYBOOK: '0'` aux variables `environment` du service `server` dans `deploy/compose.yaml` (la mettre
+dans `.env` seul ne suffit pas), puis `docker compose -f deploy/compose.yaml up -d server` : l'adresse répond « 404 ».
 
 **Associer une caisse** (code à usage unique, `store-1` étant l'identifiant du magasin) :
 
