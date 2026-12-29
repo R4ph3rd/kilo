@@ -28,6 +28,7 @@ import { BackupPanel } from '../backup/BackupStatusView';
 import { CustomiseSitePanel } from '../customise/CustomiseSitePanel';
 import { AddDevicePanel } from '../join/AddDevicePanel';
 import { SyncPanel } from '../sync/SyncPanel';
+import { UpdatePanel } from '../update/UpdatePanel';
 import { AboutPanel } from './AboutPanel';
 import { AiImagesPanel } from './AiImagesPanel';
 import { MobileSetupPanel } from './MobileSetupPanel';
@@ -187,6 +188,7 @@ export function SettingsScreen() {
       <MobileSetupPanel />
       <AiImagesPanel />
       <CustomiseSitePanel />
+      <UpdatePanel />
       <AboutPanel />
       {storybook && (
         <Inline align="start">

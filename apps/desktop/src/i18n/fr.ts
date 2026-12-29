@@ -2042,6 +2042,23 @@ export const fr = {
   'addDevice.error.offline': 'Serveur injoignable. Vérifiez qu’il est allumé, puis réessayez.',
   'addDevice.error.forbidden': 'Seule la caisse principale peut ajouter un appareil.',
   'addDevice.error.fault': 'Le code n’a pas pu être créé. Réessayez.',
+  'firstRun.skipWait': 'Continuer sans attendre',
+  'update.title': 'Mises à jour',
+  'update.check': 'Rechercher une mise à jour',
+  'update.checking': 'Recherche en cours',
+  'update.upToDate': 'Kilo est à jour.',
+  'update.available': 'Nouvelle version disponible : {version}',
+  'update.install': 'Installer maintenant',
+  'update.later': 'Plus tard',
+  'update.confirm.title': 'Installer la version {version} ?',
+  'update.confirm.body':
+    'Kilo va se fermer quelques minutes. Les ventes en attente sont conservées.',
+  'update.confirm.pending':
+    'Envoi au serveur incomplet (restant : {count}). Rien n’est perdu : l’envoi reprendra après la mise à jour.',
+  'update.installing.title': 'Mise à jour en cours',
+  'update.installing.body': 'N’éteignez pas l’ordinateur. Kilo va se fermer.',
+  'update.error.ticket': 'Terminez ou mettez en attente le ticket en cours avant la mise à jour.',
+  'update.error.fault': 'La mise à jour n’a pas pu être installée. Réessayez plus tard.',
 } as const;
 
 export type MessageKey = keyof typeof fr;

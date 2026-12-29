@@ -42,6 +42,8 @@ import { StoreSetupGuide } from './features/settings/StoreSetupGuide';
 import { RegisterScreen } from './features/register/RegisterScreen';
 import { ClosingScreen } from './features/pos/ClosingScreen';
 import { PricingScreen } from './features/pricing/PricingScreen';
+import { UpdateBanner } from './features/update/UpdateBanner';
+import { UpdateProvider } from './features/update/UpdateProvider';
 import { ReturnsScreen } from './features/pos/ReturnsScreen';
 import { SaleScreen } from './features/pos/SaleScreen';
 import { TicketPrintView } from './features/pos/TicketPrintView';
@@ -183,6 +185,7 @@ function Shell() {
       >
         <Stack gap={4}>
           <StorageError />
+          <UpdateBanner route={route} />
           {setup &&
             setup.missing.length > 0 &&
             route !== 'settings' &&
@@ -280,17 +283,19 @@ export function App({
       archiveFetch={archiveFetch}
     >
       <PrintProvider>
-        <JoinGate>
-          <MobileGate>
-            <FirstRunGate backupLine={<BackupLine />}>
-              <TrialResumeGate>
-                <AuthGate>
-                  <Shell />
-                </AuthGate>
-              </TrialResumeGate>
-            </FirstRunGate>
-          </MobileGate>
-        </JoinGate>
+        <UpdateProvider>
+          <JoinGate>
+            <MobileGate>
+              <FirstRunGate backupLine={<BackupLine />}>
+                <TrialResumeGate>
+                  <AuthGate>
+                    <Shell />
+                  </AuthGate>
+                </TrialResumeGate>
+              </FirstRunGate>
+            </MobileGate>
+          </JoinGate>
+        </UpdateProvider>
       </PrintProvider>
     </ServicesProvider>
   );

@@ -35,6 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAsideTarget } from '../../app/aside';
 import { usePrint } from '../../app/print';
+import { holdTicket } from '../../app/ticket';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
@@ -117,6 +118,10 @@ export function SaleScreen() {
   }, [toast]);
 
   const open = activeCount(draft) > 0 || draft.lines.length > 0;
+
+  // Nothing (an update) may interrupt an open ticket, or a line being entered before the first one.
+  const selling = open || !!weighId || mode === 'free' || paying || !!outOfStock;
+  useEffect(() => (selling ? holdTicket() : undefined), [selling]);
 
   // The open ticket is persisted as it is built (K-POS-014). Writes run in order on a queue and
   // never sit on the render path, so adding a line is not slowed down by storage.
