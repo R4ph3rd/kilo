@@ -173,6 +173,9 @@ importers:
 
   packages/design-system:
     devDependencies:
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
       '@storybook/addon-a11y':
         specifier: ^8.6.19
         version: 8.6.19(storybook@8.6.19(prettier@3.10.3))
@@ -188,6 +191,9 @@ importers:
       '@storybook/react-vite':
         specifier: ^8.6.19
         version: 8.6.19(@storybook/test@8.6.19(storybook@8.6.19(prettier@3.10.3)))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(storybook@8.6.19(prettier@3.10.3))(typescript@5.9.3)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.25.12))
+      prettier:
+        specifier: ^3.10.3
+        version: 3.10.3
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -197,6 +203,9 @@ importers:
       storybook:
         specifier: ^8.6.19
         version: 8.6.19(prettier@3.10.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
 packages:
 

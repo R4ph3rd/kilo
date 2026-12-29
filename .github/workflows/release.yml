@@ -106,13 +106,14 @@ jobs:
           mkdir -p out
           test -d "apps/server/release/kilo-server-$VERSION"
           test -f "apps/server/release/kilo-server-$VERSION/store/index.html"
+          test -f "apps/server/release/kilo-server-$VERSION/storybook/index.html"
           tar -czf "out/kilo-server-$VERSION.tar.gz" -C apps/server/release "kilo-server-$VERSION"
           (cd apps/server/release && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION.zip" "kilo-server-$VERSION")
           # Hosting platforms (Hostinger) want the package files at the root of the zip, and
           # install node_modules themselves from package-lock.json (K-PLT-147).
           (cd "apps/server/release/kilo-server-$VERSION" && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION-hostinger.zip" . -x 'node_modules/*')
           listing="$(unzip -Z1 "out/kilo-server-$VERSION-hostinger.zip")"
-          for f in package.json package-lock.json vendor/kilo-core/package.json dist/main.js app.cjs store/index.html; do
+          for f in package.json package-lock.json vendor/kilo-core/package.json dist/main.js app.cjs store/index.html storybook/index.html; do
             grep -qxF "$f" <<< "$listing"
           done
           if grep -q '^node_modules/' <<< "$listing"; then
@@ -120,7 +121,9 @@ jobs:
             exit 1
           fi
           tar -tzf "out/kilo-server-$VERSION.tar.gz" | grep -qx "kilo-server-$VERSION/store/index.html"
+          tar -tzf "out/kilo-server-$VERSION.tar.gz" | grep -qx "kilo-server-$VERSION/storybook/index.html"
           unzip -l "out/kilo-server-$VERSION.zip" | grep -q "kilo-server-$VERSION/store/index.html"
+          unzip -l "out/kilo-server-$VERSION.zip" | grep -q "kilo-server-$VERSION/storybook/index.html"
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
