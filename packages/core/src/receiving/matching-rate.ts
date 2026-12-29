@@ -17,8 +17,11 @@ function ratio(n: number, d: number): number {
 
 export function matchingRate(results: readonly MatchResult[]): MatchingRate {
   const total = results.length;
-  const automatic = results.filter((r) => r.step === 'alias').length;
-  const assisted = automatic + results.filter((r) => r.step === 'gtin-other-supplier').length;
+  const certain = (r: MatchResult) => r.step === 'alias' && !r.requiresConfirmation;
+  const automatic = results.filter(certain).length;
+  const assisted = results.filter(
+    (r) => r.step === 'alias' || r.step === 'gtin-other-supplier',
+  ).length;
   return {
     total,
     automatic,

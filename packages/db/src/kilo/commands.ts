@@ -10,6 +10,9 @@ import {
   internalLotId,
   lineFromScan,
   matchScan,
+  aliasKey,
+  codeIdentity,
+  MAX_SCAN_LENGTH,
   micros,
   newId,
   signatureFingerprint,
@@ -52,6 +55,7 @@ import {
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
+import { codeClaims, codeOwner } from './codes.js';
 import { KiloError } from './errors.js';
 import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
@@ -82,7 +86,13 @@ export interface DeliveryIssue {
 }
 
 export type ValidateDeliveryResult =
-  | { ok: true; events: KiloEvent[]; warnings: DeliveryIssue[] }
+  | {
+      ok: true;
+      events: KiloEvent[];
+      warnings: DeliveryIssue[];
+      /** Scanned codes not remembered because another product of the supplier owns them. */
+      codesNotRemembered: { lineId: Id; code: string; ownerProductId: Id }[];
+    }
   | { ok: false; errors: DeliveryIssue[]; warnings: DeliveryIssue[] };
 
 export interface KiloConfig {
@@ -145,6 +155,30 @@ export interface AddCodeAliasInput {
   codeType: CodeType;
   supplierProductId: Id;
 }
+export interface LinkCodeInput {
+  /** The scanned text, as read. */
+  raw: string;
+  supplierId: Id;
+  productId: Id;
+  /** Reference of this supplier and product to attach the code to. */
+  supplierProductId?: Id;
+  /** Or a reference created in the same write. Its `gtin` defaults to the scanned GTIN. */
+  newReference?: Omit<CreateSupplierProductInput, 'supplierId' | 'productId'>;
+}
+export interface LinkCodeResult {
+  supplierProduct: SupplierProduct;
+  /** Null when nothing had to be written for the code to be recognised, or it cannot be. */
+  alias: CodeAlias | null;
+  /** False: the code has no stable identity, the product must be asked for again next time. */
+  rememberable: boolean;
+}
+export interface CreateFromScanInput {
+  raw: string;
+  supplierId: Id;
+  product: CreateProductInput;
+  reference: Omit<CreateSupplierProductInput, 'supplierId' | 'productId'>;
+}
+export type CreateFromScanResult = LinkCodeResult & { product: Product };
 export interface OpenDeliveryInput {
   supplierId: Id;
   number: string;
@@ -186,6 +220,9 @@ export interface RecordInventoryInput {
   countedQty: number;
 }
 
+export type ScanMissingField =
+  'product' | 'lotNumber' | 'expiry' | 'expiryKind' | 'quantity' | 'priceMicros';
+
 export interface ScanProposal {
   supplierProductId: Id | null;
   productId: Id | null;
@@ -195,6 +232,8 @@ export interface ScanProposal {
   expiryKind: DlcKind | null;
   netWeightGrams: number | null;
   priceMicros: number | null;
+  /** True when the price comes from an earlier validated receipt of this reference. */
+  priceFromLastReceipt: boolean;
   scannedCode: string;
 }
 export interface ScanResult {
@@ -202,6 +241,11 @@ export interface ScanResult {
   match: MatchResult;
   /** Null when the scan did not identify a supplier product (create or confirm first). */
   proposal: ScanProposal | null;
+  /** False: the code has no stable identity, the product is asked for at each receipt. */
+  rememberable: boolean;
+  /** True only when the match is certain and nothing in `missing` is left to enter. */
+  complete: boolean;
+  missing: ScanMissingField[];
 }
 
 type AsyncOf<T> = {
@@ -312,6 +356,7 @@ export function createKilo(config: KiloConfig) {
     const next = await store.since(cursor);
     const cold = cursor === 0 && next.events.length > 0;
     for (const e of next.events) if (!state.has(e.id)) state.apply(e);
+    state.settle();
     cursor = next.cursor;
     unsaved += next.events.length;
     if (cold || unsaved >= SNAPSHOT_EVERY) void persist();
@@ -357,6 +402,7 @@ export function createKilo(config: KiloConfig) {
     const all = [...drafts, ...drafts.flatMap(techFor)];
     const out = all.length === 1 ? [await store.append(all[0]!)] : await store.appendMany(all);
     for (const e of out) state.apply(e);
+    state.settle();
     await dropOutOfStockTiles(drafts);
     return out.slice(0, drafts.length);
   }
@@ -534,7 +580,8 @@ export function createKilo(config: KiloConfig) {
       bad('expiry must be YYYY-MM-DD');
     if (input.expiryKind != null && !DLC_KINDS.includes(input.expiryKind))
       bad('invalid expiryKind');
-    if (input.scannedCode != null && input.scannedCode.length > 128) bad('scannedCode too long');
+    if (input.scannedCode != null && input.scannedCode.length > MAX_SCAN_LENGTH)
+      bad('scannedCode too long');
   }
 
   function lineFrom(deliveryId: Id, id: Id, input: LineInput, replaces: Id | null): DeliveryLine {
@@ -556,6 +603,137 @@ export function createKilo(config: KiloConfig) {
     };
     if (replaces) line.replaces = replaces;
     return line;
+  }
+
+  /** Validates the input of a new product; writes nothing. */
+  function buildProduct(s: KiloState, input: CreateProductInput): Product {
+    if (
+      !Array.isArray(input.allergens) ||
+      input.allergens.some((a) => typeof a !== 'string' || a.trim() === '')
+    ) {
+      bad('allergens is required (use an explicit empty list when none)');
+    }
+    if (!PRODUCT_KINDS.includes(input.kind)) bad('invalid kind');
+    if (!SALE_UNITS.includes(input.saleUnit)) bad('invalid saleUnit');
+    if (!Number.isInteger(input.vatBps) || input.vatBps < 0 || input.vatBps > 10_000)
+      bad('invalid vatBps');
+    const dlcKind = input.dlcKind ?? (input.kind === 'packaged' ? 'DLC' : 'none');
+    if (!DLC_KINDS.includes(dlcKind)) bad('invalid dlcKind');
+    if (input.itemCode !== undefined) {
+      if (!isItemCode(input.itemCode)) bad('itemCode must be 1 to 13 digits');
+      itemCodeFree(s, input.itemCode, null);
+    }
+    if (input.lossBps !== undefined) lossRate(input.lossBps);
+    return {
+      id: makeId(),
+      name: nonEmpty(input.name, 'name'),
+      category: nonEmpty(input.category, 'category'),
+      kind: input.kind,
+      saleUnit: input.saleUnit,
+      vatBps: bps(input.vatBps),
+      allergens: input.allergens.map((a) => a.trim()),
+      defaultOrigin: input.defaultOrigin ?? null,
+      dlcKind,
+      ...(input.itemCode !== undefined ? { itemCode: input.itemCode } : {}),
+      ...(input.lossBps !== undefined ? { lossBps: bps(input.lossBps) } : {}),
+    };
+  }
+
+  /** Validates the input of a new supplier reference; writes nothing. */
+  function buildReference(
+    input: CreateSupplierProductInput,
+    scannedGtin?: string,
+  ): SupplierProduct {
+    const gtin = (input.gtin === undefined ? scannedGtin : input.gtin)?.trim() || null;
+    if (gtin !== null && !(/^\d{8,14}$/.test(gtin) && gtinCheckDigitValid(gtin)))
+      bad('invalid gtin');
+    if (!Number.isSafeInteger(input.purchasePriceHtMicros) || input.purchasePriceHtMicros < 0) {
+      bad('purchasePriceHtMicros must be a non-negative integer');
+    }
+    return {
+      id: makeId(),
+      supplierId: input.supplierId,
+      productId: input.productId,
+      supplierCode: input.supplierCode?.trim() || null,
+      gtin,
+      packSizeGrams: optInt(
+        input.packSizeGrams,
+        'packSizeGrams',
+      ) as SupplierProduct['packSizeGrams'],
+      packSizeUnits: optInt(
+        input.packSizeUnits,
+        'packSizeUnits',
+      ) as SupplierProduct['packSizeUnits'],
+      purchasePriceHtMicros: micros(input.purchasePriceHtMicros),
+    };
+  }
+
+  /** A code belongs to one product per supplier. `productId` null: it must be free. */
+  function codeFree(s: KiloState, supplierId: Id, identity: string, productId: Id | null): void {
+    const owner = codeOwner(s, supplierId, identity);
+    if (!owner || owner.productId === productId) return;
+    const name = s.products.get(owner.productId)?.name ?? owner.productId;
+    throw new KiloError('code_taken', `code ${identity} belongs to ${name}`, undefined, {
+      ownerProductId: owner.productId,
+      ownerProductName: name,
+      ownerSupplierProductId: owner.supplierProductId,
+    });
+  }
+
+  /** A scan that a code can be attached to: a bin, a ticket or a misread code is refused. */
+  function scanned(raw: string) {
+    if (typeof raw !== 'string') bad('raw is required');
+    const decoded = decodeScan(raw);
+    const key = aliasKey(decoded);
+    if (!key && decoded.kind !== 'gs1') bad('not a product code');
+    return { decoded, key };
+  }
+
+  function aliasFor(key: { key: string; codeType: CodeType }, supplierProductId: Id): CodeAlias {
+    return { id: makeId(), rawCode: key.key, codeType: key.codeType, supplierProductId };
+  }
+
+  /** What a certain match still lacks before the line can be added without asking. */
+  function missingFields(
+    s: KiloState,
+    receptionDate: string,
+    sp: SupplierProduct,
+    product: Product,
+    p: ScanProposal,
+  ): ScanMissingField[] {
+    const byWeight = product.saleUnit === 'kg';
+    const v = validateLine(
+      {
+        packCount: p.packCount,
+        netWeightGrams: p.netWeightGrams,
+        netUnits: null,
+        priceMicros: p.priceMicros ?? 0,
+        lotNumber: p.lotNumber,
+        expiry: p.expiry,
+        expiryKind: p.expiryKind ?? product.dlcKind,
+        receptionDate,
+      },
+      { kind: product.kind },
+    );
+    const missing = new Set<ScanMissingField>();
+    for (const issue of [...v.errors, ...v.warnings]) {
+      if (issue.field === 'lotNumber') missing.add('lotNumber');
+      else if (issue.field === 'expiry') missing.add('expiry');
+      else if (issue.field === 'expiryKind') missing.add('expiryKind');
+    }
+    const quantity = byWeight ? (p.netWeightGrams ?? sp.packSizeGrams) : sp.packSizeUnits;
+    if (!quantity) missing.add('quantity');
+    // A zero price is one nobody entered.
+    if (!p.priceMicros) missing.add('priceMicros');
+    return [...missing];
+  }
+
+  function receivedBefore(s: KiloState, supplierProductId: Id): boolean {
+    for (const [id, d] of s.deliveries) {
+      if (d.delivery.status !== 'validated') continue;
+      if (s.activeLines(id).some((l) => l.supplierProductId === supplierProductId)) return true;
+    }
+    return false;
   }
 
   const commands = {
@@ -584,36 +762,7 @@ export function createKilo(config: KiloConfig) {
     /** `allergens` is mandatory; pass an explicit empty list when the product has none. */
     createProduct(input: CreateProductInput): Promise<Product> {
       return command(async (s) => {
-        if (
-          !Array.isArray(input.allergens) ||
-          input.allergens.some((a) => typeof a !== 'string' || a.trim() === '')
-        ) {
-          bad('allergens is required (use an explicit empty list when none)');
-        }
-        if (!PRODUCT_KINDS.includes(input.kind)) bad('invalid kind');
-        if (!SALE_UNITS.includes(input.saleUnit)) bad('invalid saleUnit');
-        if (!Number.isInteger(input.vatBps) || input.vatBps < 0 || input.vatBps > 10_000)
-          bad('invalid vatBps');
-        const dlcKind = input.dlcKind ?? (input.kind === 'packaged' ? 'DLC' : 'none');
-        if (!DLC_KINDS.includes(dlcKind)) bad('invalid dlcKind');
-        if (input.itemCode !== undefined) {
-          if (!isItemCode(input.itemCode)) bad('itemCode must be 1 to 13 digits');
-          itemCodeFree(s, input.itemCode, null);
-        }
-        if (input.lossBps !== undefined) lossRate(input.lossBps);
-        const product: Product = {
-          id: makeId(),
-          name: nonEmpty(input.name, 'name'),
-          category: nonEmpty(input.category, 'category'),
-          kind: input.kind,
-          saleUnit: input.saleUnit,
-          vatBps: bps(input.vatBps),
-          allergens: input.allergens.map((a) => a.trim()),
-          defaultOrigin: input.defaultOrigin ?? null,
-          dlcKind,
-          ...(input.itemCode !== undefined ? { itemCode: input.itemCode } : {}),
-          ...(input.lossBps !== undefined ? { lossBps: bps(input.lossBps) } : {}),
-        };
+        const product = buildProduct(s, input);
         await emit([{ type: 'product.created', actor, payload: { product } }]);
         return product;
       });
@@ -802,41 +951,31 @@ export function createKilo(config: KiloConfig) {
           throw new KiloError('not_found', `supplier ${input.supplierId}`);
         if (!s.products.has(input.productId))
           throw new KiloError('not_found', `product ${input.productId}`);
-        const gtin = input.gtin?.trim() || null;
-        if (gtin !== null && !(/^\d{8,14}$/.test(gtin) && gtinCheckDigitValid(gtin)))
-          bad('invalid gtin');
-        if (!Number.isSafeInteger(input.purchasePriceHtMicros) || input.purchasePriceHtMicros < 0) {
-          bad('purchasePriceHtMicros must be a non-negative integer');
-        }
-        const sp: SupplierProduct = {
-          id: makeId(),
-          supplierId: input.supplierId,
-          productId: input.productId,
-          supplierCode: input.supplierCode?.trim() || null,
-          gtin,
-          packSizeGrams: optInt(
-            input.packSizeGrams,
-            'packSizeGrams',
-          ) as SupplierProduct['packSizeGrams'],
-          packSizeUnits: optInt(
-            input.packSizeUnits,
-            'packSizeUnits',
-          ) as SupplierProduct['packSizeUnits'],
-          purchasePriceHtMicros: micros(input.purchasePriceHtMicros),
-        };
+        const sp = buildReference(input);
+        if (sp.gtin) codeFree(s, sp.supplierId, codeIdentity(sp.gtin), sp.productId);
         await emit([{ type: 'supplier_product.created', actor, payload: { supplierProduct: sp } }]);
         return sp;
       });
     },
 
+    /**
+     * Remembers a code for a reference. It is stored under its stable key (`aliasKey`), so a
+     * later scan of the same item matches whatever its lot or date.
+     */
     addCodeAlias(input: AddCodeAliasInput): Promise<CodeAlias> {
       return command(async (s) => {
         const sp = s.supplierProducts.get(input.supplierProductId);
         if (!sp) throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
-        const rawCode = nonEmpty(input.rawCode, 'rawCode');
-        if (rawCode.length > 128) bad('rawCode too long');
+        const text = nonEmpty(input.rawCode, 'rawCode');
+        const decoded = decodeScan(input.rawCode);
+        const key = aliasKey(decoded);
+        if (!key && decoded.kind === 'gs1')
+          throw new KiloError('code_not_rememberable', 'a lot or a date is not an identity');
+        const rawCode = key?.key ?? text;
+        if (rawCode.length > MAX_SCAN_LENGTH) bad('rawCode too long');
         if (!['EAN-13', 'GS1-128', 'DataMatrix', 'QR'].includes(input.codeType))
           bad('invalid codeType');
+        codeFree(s, sp.supplierId, key?.key ?? codeIdentity(rawCode), sp.productId);
         const alias: CodeAlias = {
           id: makeId(),
           rawCode,
@@ -845,6 +984,89 @@ export function createKilo(config: KiloConfig) {
         };
         await emit([{ type: 'code_alias.created', actor, payload: { alias } }]);
         return alias;
+      });
+    },
+
+    /**
+     * Attaches a scanned code to an existing product, creating the supplier reference in the same
+     * write when asked. Linking a code already linked to that product writes nothing.
+     */
+    linkCode(input: LinkCodeInput): Promise<LinkCodeResult> {
+      return command(async (s) => {
+        if (!s.suppliers.has(input.supplierId))
+          throw new KiloError('not_found', `supplier ${input.supplierId}`);
+        const product = s.products.get(input.productId);
+        if (!product) throw new KiloError('not_found', `product ${input.productId}`);
+        const { decoded, key } = scanned(input.raw);
+        if (key) codeFree(s, input.supplierId, key.key, product.id);
+
+        const drafts: EventDraft[] = [];
+        let sp: SupplierProduct;
+        if (input.supplierProductId !== undefined) {
+          if (input.newReference) bad('give supplierProductId or newReference, not both');
+          const found = s.supplierProducts.get(input.supplierProductId);
+          if (!found)
+            throw new KiloError('not_found', `supplier product ${input.supplierProductId}`);
+          if (found.supplierId !== input.supplierId)
+            throw new KiloError('wrong_supplier', 'supplier product belongs to another supplier');
+          if (found.productId !== product.id) bad('supplier product is of another product');
+          sp = found;
+        } else if (input.newReference) {
+          sp = buildReference(
+            {
+              ...input.newReference,
+              supplierId: input.supplierId,
+              productId: product.id,
+            },
+            decoded.gtin,
+          );
+          if (sp.gtin) codeFree(s, sp.supplierId, codeIdentity(sp.gtin), product.id);
+          drafts.push({
+            type: 'supplier_product.created',
+            actor,
+            payload: { supplierProduct: sp },
+          });
+        } else {
+          const own = [...s.supplierProducts.values()].filter(
+            (x) => x.supplierId === input.supplierId && x.productId === product.id,
+          );
+          if (own.length !== 1)
+            bad(own.length === 0 ? 'newReference is required' : 'supplierProductId is required');
+          sp = own[0]!;
+        }
+
+        const known =
+          !!key &&
+          ((!!sp.gtin && codeIdentity(sp.gtin) === key.key) ||
+            codeClaims(s).some((c) => c.supplierProductId === sp.id && c.identity === key.key));
+        const alias = key && !known ? aliasFor(key, sp.id) : null;
+        if (alias) drafts.push({ type: 'code_alias.created', actor, payload: { alias } });
+        if (drafts.length > 0) await emit(drafts);
+        return { supplierProduct: sp, alias, rememberable: key !== null };
+      });
+    },
+
+    /** Product, supplier reference and code of an unknown scan, in one atomic write. */
+    createFromScan(input: CreateFromScanInput): Promise<CreateFromScanResult> {
+      return command(async (s) => {
+        if (!s.suppliers.has(input.supplierId))
+          throw new KiloError('not_found', `supplier ${input.supplierId}`);
+        const { decoded, key } = scanned(input.raw);
+        if (key) codeFree(s, input.supplierId, key.key, null);
+        const product = buildProduct(s, input.product);
+        const sp = buildReference(
+          { ...input.reference, supplierId: input.supplierId, productId: product.id },
+          decoded.gtin,
+        );
+        if (sp.gtin) codeFree(s, sp.supplierId, codeIdentity(sp.gtin), null);
+        const alias =
+          key && !(sp.gtin && codeIdentity(sp.gtin) === key.key) ? aliasFor(key, sp.id) : null;
+        await emit([
+          { type: 'product.created', actor, payload: { product } },
+          { type: 'supplier_product.created', actor, payload: { supplierProduct: sp } },
+          ...(alias ? [{ type: 'code_alias.created' as const, actor, payload: { alias } }] : []),
+        ]);
+        return { product, supplierProduct: sp, alias, rememberable: key !== null };
       });
     },
 
@@ -875,12 +1097,15 @@ export function createKilo(config: KiloConfig) {
         const match = matchScan(decoded, {
           supplierId,
           aliases: s.aliasContext(),
-          supplierProducts: [...s.supplierProducts.values()],
+          supplierProducts: s.referenceContext(),
           products: [...s.products.values()],
         });
         let proposal: ScanProposal | null = null;
+        let missing: ScanMissingField[] = ['product'];
+        let certain = false;
         if (match.step === 'alias') {
           const sp = s.supplierProducts.get(match.supplierProductId);
+          const product = sp ? s.products.get(sp.productId) : undefined;
           const prefill = lineFromScan(decoded);
           proposal = {
             supplierProductId: match.supplierProductId,
@@ -891,10 +1116,22 @@ export function createKilo(config: KiloConfig) {
             expiryKind: prefill.expiryKind ?? null,
             netWeightGrams: prefill.netWeightGrams ?? null,
             priceMicros: sp ? sp.purchasePriceHtMicros : null,
+            priceFromLastReceipt: sp ? receivedBefore(s, sp.id) : false,
             scannedCode: raw,
           };
+          if (sp && product) {
+            missing = missingFields(s, d.delivery.date.slice(0, 10), sp, product, proposal);
+            certain = !match.requiresConfirmation;
+          }
         }
-        return { decoded, match, proposal };
+        return {
+          decoded,
+          match,
+          proposal,
+          rememberable: aliasKey(decoded) !== null,
+          complete: certain && missing.length === 0,
+          missing,
+        };
       });
     },
 
@@ -1007,9 +1244,12 @@ export function createKilo(config: KiloConfig) {
         if (errors.length > 0) return { ok: false, errors, warnings };
 
         const drafts: EventDraft[] = [];
-        const knownAliases = new Set<string>();
-        for (const a of s.aliasContext())
-          if (a.supplierId === delivery.supplierId) knownAliases.add(a.code);
+        /** Product owning each code of this supplier, including those claimed by this delivery. */
+        const owners = new Map<string, Id>();
+        for (const c of codeClaims(s))
+          if (c.supplierId === delivery.supplierId && !owners.has(c.identity))
+            owners.set(c.identity, c.productId);
+        const codesNotRemembered: { lineId: Id; code: string; ownerProductId: Id }[] = [];
         const pricedNow = new Map<Id, number>();
         /** Unit cost proposed on in this delivery, per product. */
         const proposedNow = new Map<Id, number>();
@@ -1071,26 +1311,17 @@ export function createKilo(config: KiloConfig) {
             });
           }
           if (line.scannedCode) {
-            const decoded = decodeScan(line.scannedCode);
-            const aliasCode = decoded.gtin ?? (decoded.kind === 'qr' ? decoded.raw : null);
-            const codeType: CodeType =
-              decoded.kind === 'gs1'
-                ? line.scannedCode.startsWith(']d2')
-                  ? 'DataMatrix'
-                  : 'GS1-128'
-                : decoded.kind === 'qr'
-                  ? 'QR'
-                  : 'EAN-13';
-            const ownGtin = sp.gtin ? sp.gtin.padStart(14, '0') : null;
-            if (aliasCode && !knownAliases.has(aliasCode) && aliasCode !== ownGtin) {
-              knownAliases.add(aliasCode);
+            const key = aliasKey(decodeScan(line.scannedCode));
+            const owner = key ? owners.get(key.key) : undefined;
+            if (key && owner === undefined) {
+              owners.set(key.key, product.id);
               drafts.push({
                 type: 'code_alias.created',
                 actor,
-                payload: {
-                  alias: { id: makeId(), rawCode: aliasCode, codeType, supplierProductId: sp.id },
-                },
+                payload: { alias: aliasFor(key, sp.id) },
               });
+            } else if (key && owner !== undefined && owner !== product.id) {
+              codesNotRemembered.push({ lineId: line.id, code: key.key, ownerProductId: owner });
             }
           }
           const currentPrice = pricedNow.get(sp.id) ?? sp.purchasePriceHtMicros;
@@ -1142,7 +1373,7 @@ export function createKilo(config: KiloConfig) {
         } catch {
           // ignored on purpose
         }
-        return { ok: true, events, warnings };
+        return { ok: true, events, warnings, codesNotRemembered };
       });
     },
 

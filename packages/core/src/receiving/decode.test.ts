@@ -362,11 +362,22 @@ describe('aliasKey', () => {
     expect(key('https://a.fr/p/é')).toEqual({ key: 'https://a.fr/p/é', codeType: 'QR' });
     expect(key('10-ABC')).toEqual({ key: '10-ABC', codeType: 'QR' });
   });
-  it('excludes the amount of a weighed in-store label', () => {
-    const a = key(withCheck('212345000799'));
-    expect(a).toEqual({ key: withCheck('212345000000'), codeType: 'EAN-13' });
-    expect(key(withCheck('212345001250'))).toEqual(a);
-    expect(key(withCheck('212346000799'))).not.toEqual(a);
+  it('keeps the exact digits of an in-store code, the item part apart', () => {
+    const code = withCheck('212345000799');
+    expect(key(code)).toEqual({
+      key: code,
+      codeType: 'EAN-13',
+      weighedKey: withCheck('212345000000'),
+    });
+    expect(key(withCheck('212345001250'))?.weighedKey).toBe(key(code)?.weighedKey);
+    expect(key(withCheck('212345001250'))?.key).not.toBe(code);
+    expect(key(withCheck('212346000799'))?.weighedKey).not.toBe(key(code)?.weighedKey);
+    expect(key(`]E0${code}`)?.key).toBe(code);
+  });
+  it('never merges three in-store codes that differ in the amount digits', () => {
+    const codes = ['2000000000015', '2000000000022', '2000000000039'];
+    expect(codes.map((c) => key(c)?.key)).toEqual(codes);
+    expect(codes.map((c) => key(c)?.weighedKey)).toEqual(Array(3).fill('2000000000008'));
   });
   it('is the 13 digits of a prefix-2 code when no weighed layout applies', () => {
     const code = withCheck('212345000799');

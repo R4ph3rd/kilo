@@ -12,6 +12,10 @@ export type KiloErrorCode =
   | 'no_stock'
   | 'bin_code_taken'
   | 'item_code_taken'
+  /** A code or GTIN already owned by another product of the same supplier (`data.owner*`). */
+  | 'code_taken'
+  /** A scan with no stable identity (GS1 with a lot or dates only): never remembered. */
+  | 'code_not_rememberable'
   | 'forbidden'
   | 'no_price'
   | 'empty_ticket'
@@ -56,6 +60,10 @@ export class KiloError extends Error {
       problems?: string[];
       /** `missing_z`: business days still to close. `months_not_closed`: months still open. */
       dates?: string[];
+      /** `code_taken`: who holds the code. */
+      ownerProductId?: string;
+      ownerProductName?: string;
+      ownerSupplierProductId?: string;
     },
   ) {
     super(message);
