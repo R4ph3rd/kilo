@@ -212,3 +212,14 @@ K-PLT-158 merged (140251c). PARTIAL accepted.
   - uninstall keeps the data.
 
 K-PLT-173 merged (b4357df). PARTIAL accepted: 15/15 module tests pass, the real Node call ran on Linux, and whole-app `cargo check` is ENV. The Windows path is covered by the K-PLT-162 `cargo test` job, which needs Node on PATH.
+
+K-PLT-161 merged (8c2a5d4). Desktop 619 tests, e2e first-run and join-device 4/4. Also fixed: on the main till, the phone QR carried `http://127.0.0.1`. ENV: the real `discover_servers`, two machines and a phone camera were not tested. Decisions:
+- A « Poste de gestion » device has the manager role and can also create join codes. This is intended.
+- Tills get the 6-digit code only, because the QR payload takes 8-character pairing codes.
+
+New tasks:
+
+| ID | Module | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-174 | platform (server) | backend-builder | sonnet | K-PLT-160 | `pnpm --filter @kilo/server test`. The join-codes and mobile-pairing-codes responses gain `lanUrls: string[]` (`http://<ip>:<port>`, store-LAN addresses by `isLanHost`, private ranges first, the same list as the launcher status). The till uses them instead of looking up its own address over mDNS |
+| K-PLT-172 | platform (desktop and launcher UI) | frontend-builder | sonnet | K-PLT-174 contract, K-PLT-158, K-PLT-166 | `pnpm --filter @kilo/desktop test && pnpm --filter @kilo/server-launcher test`. Desktop: (a) `backupLine` on the ready screen and in Réglages from `GET /v1/stores/:storeId/backup-status`, saying the first backup is coming when `lastSuccessAt` is null; (b) when `local_server()` returns a url but no secret on first boot, wait and check again (every 2 s, up to 60 s) before the usual screen; (c) resume an interrupted trial load on the next start while the store is still empty; (d) use `lanUrls` from the join-codes and mobile-pairing-codes responses first, with discovery as the fallback. Launcher UI: a « Démarrer avec l'ordinateur » switch (`launcher_settings().startAtLogin`, `set_start_at_login`, hidden when not supported) |
