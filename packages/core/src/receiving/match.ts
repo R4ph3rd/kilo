@@ -10,6 +10,8 @@ export interface MatchAlias {
   supplierId: string;
   /** Event that created the alias. Decides between two products that claim one code. */
   claim?: Claim;
+  /** A correction: also decides what other suppliers are offered for the same GTIN. */
+  reassigned?: true;
 }
 
 export interface MatchSupplierProduct {
@@ -240,8 +242,23 @@ export function matchScan(decoded: DecodedScan, ctx: MatchContext): MatchResult 
   }
 
   if (gtin) {
-    // Step 2: same GTIN at another supplier.
+    // Step 2: same GTIN at another supplier. A corrected link there comes first.
     const productIds = new Set(ctx.products.map((p) => p.id));
+    let fixed: MatchAlias | undefined;
+    for (const a of ctx.aliases) {
+      if (!a.reassigned || a.supplierId === ctx.supplierId || a.code !== identity?.key) continue;
+      if (!fixed?.claim || (a.claim && claimBefore(fixed.claim, a.claim))) fixed = a;
+    }
+    const corrected = fixed && spById.get(fixed.supplierProductId);
+    if (corrected && productIds.has(corrected.productId)) {
+      return {
+        step: 'gtin-other-supplier',
+        gtin,
+        productId: corrected.productId,
+        sourceSupplierProductIds: [corrected.id],
+        requiresConfirmation: true,
+      };
+    }
     const others = ctx.supplierProducts.filter(
       (sp) =>
         sp.supplierId !== ctx.supplierId &&

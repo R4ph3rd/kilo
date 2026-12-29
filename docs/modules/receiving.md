@@ -63,6 +63,10 @@ Same GTIN with two pack sizes means two supplier references. Ask for the pack si
 
 A code or GTIN belongs to one product per supplier. `createSupplierProduct`, `addCodeAlias`, `linkCode` and `createFromScan` refuse another product's code (`code_taken`, naming the owner); `validateDelivery` does not remember it and lists it in `codesNotRemembered`. The same GTIN at another supplier and two pack sizes of one product are allowed. Conflicts made by two offline devices: see `platform.md`, « Code claims ».
 
+### Correcting a wrong link
+
+`reassignCode({ raw, supplierId, productId, supplierProductId? | newReference?, reason? })` appends `code_alias.reassigned` `{ supplierId, key, fromSupplierProductId, toSupplierProductId, reason }`. It covers aliases and reference GTINs; receipts, lots and stock already recorded stay on their product. Errors: `code_unknown`, `code_same_owner` (unless the code is in conflict), `ambiguous_reference`, `code_not_rememberable`. Item codes are not concerned (`updateProduct`). Convergence: see `platform.md`, « Code claims ».
+
 ### Adding a line without confirmation
 
 `scan` returns `complete: true` only when the match is certain (no `requiresConfirmation`) and lot, date (invariant 9), quantity and purchase price are known. Otherwise `missing` lists the fields (`product` when nothing is identified). `proposal.priceFromLastReceipt` marks a price taken from an earlier validated receipt.

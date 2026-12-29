@@ -1,7 +1,15 @@
 // Who owns a supplier code, a reference GTIN or an item code. Derived from the projection; the
 // winner depends only on data carried by the events (time, then event id), so every device
 // agrees whatever the arrival order. Nothing here writes an event.
-import { claimBefore, codeIdentity, type Claim, type Id, type SupplierProduct } from '@kilo/core';
+import {
+  claimBefore,
+  codeIdentity,
+  effectiveHolds,
+  type Claim,
+  type CodeHold,
+  type Id,
+  type SupplierProduct,
+} from '@kilo/core';
 import type { KiloState } from './state.js';
 
 export interface CodeOwner {
@@ -22,13 +30,9 @@ export interface DuplicateCode {
   others: CodeOwner[];
 }
 
-export interface CodeClaim {
-  identity: string;
-  supplierId: Id;
-  productId: Id;
+export interface CodeClaim extends CodeHold {
   supplierProductId: Id;
-  claim: Claim;
-  /** Set for an alias, null for a reference GTIN. */
+  /** Set for an alias or a reassignment (its event id), null for a reference GTIN. */
   aliasId: Id | null;
 }
 
@@ -44,10 +48,13 @@ function identityOf(holder: object, code: string): string {
 const order = (a: CodeClaim, b: CodeClaim): number =>
   claimBefore(a.claim, b.claim) ? -1 : claimBefore(b.claim, a.claim) ? 1 : 0;
 
-/** Every claim on a code (reference GTINs and aliases), earliest first. */
-export function codeClaims(state: KiloState): CodeClaim[] {
+/** Every claim on a code (reference GTINs, aliases, reassignments), earliest first. */
+function allClaims(state: KiloState): CodeClaim[] {
   const out: CodeClaim[] = [];
-  const add = (identity: string, sp: SupplierProduct, claim: Claim, aliasId: Id | null) =>
+  const add = (identity: string, sp: SupplierProduct, claim: Claim, aliasId: Id | null) => {
+    const moved = aliasId === null ? undefined : state.codeReassignments.get(aliasId);
+    // A reassignment naming a reference of another supplier counts for nothing.
+    if (moved && moved.supplierId !== sp.supplierId) return;
     out.push({
       identity,
       supplierId: sp.supplierId,
@@ -55,7 +62,9 @@ export function codeClaims(state: KiloState): CodeClaim[] {
       supplierProductId: sp.id,
       claim,
       aliasId,
+      reassignment: moved !== undefined,
     });
+  };
   for (const sp of state.supplierProducts.values()) {
     if (sp.gtin) {
       add(identityOf(sp, sp.gtin), sp, state.supplierProductClaims.get(sp.id) ?? NEVER, null);
@@ -68,6 +77,27 @@ export function codeClaims(state: KiloState): CodeClaim[] {
     }
   }
   return out.sort(order);
+}
+
+/** The claims that count: those a reassignment corrected are left out. Earliest first. */
+export function codeClaims(state: KiloState): CodeClaim[] {
+  return effectiveHolds(allClaims(state));
+}
+
+/** Aliases and reference GTINs a reassignment corrected: receiving no longer matches them. */
+export function correctedClaims(state: KiloState): { aliases: Set<Id>; references: Set<Id> } {
+  const aliases = new Set<Id>();
+  const references = new Set<Id>();
+  if (state.codeReassignments.size > 0) {
+    const all = allClaims(state);
+    const kept = new Set(effectiveHolds(all));
+    for (const c of all) {
+      if (kept.has(c)) continue;
+      if (c.aliasId) aliases.add(c.aliasId);
+      else references.add(c.supplierProductId);
+    }
+  }
+  return { aliases, references };
 }
 
 function groupBy(claims: CodeClaim[], key: (c: CodeClaim) => string): Map<string, CodeClaim[]> {
@@ -93,10 +123,12 @@ export function codeOwner(state: KiloState, supplierId: Id, identity: string): C
  * still matched in receiving) and the winning reference is iterated after the losing ones.
  */
 export function settleCodes(state: KiloState): void {
-  const claims = codeClaims(state);
+  const claims = allClaims(state);
   const shadowed = new Set<Id>();
   for (const group of groupBy(claims, (c) => c.identity).values()) {
-    const winner = group[0]!.productId;
+    // The till has one map for all suppliers: the latest reassignment, else the earliest claim.
+    const moved = effectiveHolds(group).filter((c) => c.reassignment);
+    const winner = (moved[moved.length - 1] ?? group[0]!).productId;
     if (group.every((c) => c.productId === winner)) continue;
     for (const c of group) if (c.aliasId && c.productId !== winner) shadowed.add(c.aliasId);
     const refs = group.filter((c) => !c.aliasId);
@@ -124,8 +156,18 @@ export function settleCodes(state: KiloState): void {
 
 export function duplicateCodes(state: KiloState): DuplicateCode[] {
   const out: DuplicateCode[] = [];
-  const grouped = groupBy(codeClaims(state), (c) => `${c.supplierId}\u0000${c.identity}`);
-  for (const group of grouped.values()) {
+  const supplierCode = (c: CodeClaim) => `${c.supplierId}\u0000${c.identity}`;
+  for (let group of groupBy(allClaims(state), supplierCode).values()) {
+    // A reassignment settles a conflict; only another product claiming the code later reopens it.
+    const moved = effectiveHolds(group).find((c) => c.reassignment);
+    if (moved) {
+      const later = group.filter(
+        (c) =>
+          !c.reassignment && c.productId !== moved.productId && claimBefore(moved.claim, c.claim),
+      );
+      if (later.length === 0) continue;
+      group = [moved, ...later];
+    }
     const byReference = new Map<Id, CodeClaim>();
     for (const c of group)
       if (!byReference.has(c.supplierProductId)) byReference.set(c.supplierProductId, c);
