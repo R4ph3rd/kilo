@@ -186,7 +186,9 @@ export function TicketLine({
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!swipeable) return;
-    if (e.key === 'Escape' && isOpen) {
+    // Closing keys work from the line and from the action buttons, which hold the focus after opening.
+    if ((e.key === 'Escape' || e.key === 'ArrowRight') && isOpen) {
+      e.preventDefault();
       e.stopPropagation();
       setOpen(false);
       fgRef.current?.focus();
@@ -200,9 +202,6 @@ export function TicketLine({
         if (fgRef.current?.dataset.open === 'true')
           actionsRef.current?.querySelector('button')?.focus();
       });
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      setOpen(false);
     }
   };
 

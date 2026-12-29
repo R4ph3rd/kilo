@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TicketLine } from './TicketLine';
@@ -207,20 +207,61 @@ describe('TicketLine swipe actions', () => {
   it('keyboard: ArrowLeft opens, Escape closes, ArrowRight closes', async () => {
     const { fg, container } = setup();
     const wrap = container.querySelector('.kl-swipe');
+    // Opening moves the focus to the first button one frame later: wait for it before going on.
+    const focusMoved = () =>
+      waitFor(() => expect(screen.getByRole('button', { name: 'Remise : Riz' })).toHaveFocus());
     await userEvent.tab();
     expect(fg).toHaveFocus();
     expect(fg).toHaveAccessibleDescription(/Flèche gauche/);
     await userEvent.keyboard('{ArrowLeft}');
     expect(wrap).toHaveClass('is-open');
+    await focusMoved();
     await userEvent.keyboard('{Escape}');
     expect(wrap).not.toHaveClass('is-open');
     expect(fg).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(wrap).toHaveClass('is-open');
-    fg.focus();
+    await focusMoved();
+    act(() => fg.focus());
     await userEvent.keyboard('{ArrowRight}');
     expect(wrap).not.toHaveClass('is-open');
   });
+  it.each(['Remise : Riz', 'Supprimer : Riz'])(
+    'keyboard: ArrowRight from the « %s » button closes and returns to the line',
+    async (name) => {
+      const { fg, container, onDiscount, onRemove } = setup();
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowLeft}');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Remise : Riz' })).toHaveFocus(),
+      );
+      act(() => screen.getByRole('button', { name }).focus());
+      await userEvent.keyboard('{ArrowRight}');
+      expect(container.querySelector('.kl-swipe')).not.toHaveClass('is-open');
+      expect(fg).toHaveFocus();
+      expect(onDiscount).not.toHaveBeenCalled();
+      expect(onRemove).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['{Escape}', '{ArrowRight}'])(
+    'keyboard: %s before the focus has moved closes, and the late frame does not steal it',
+    async (key) => {
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+      try {
+        const { fg, container } = setup();
+        await userEvent.tab();
+        await userEvent.keyboard('{ArrowLeft}');
+        await userEvent.keyboard(key);
+        expect(frames).toHaveLength(1);
+        act(() => frames.forEach((cb) => cb(0)));
+        expect(container.querySelector('.kl-swipe')).not.toHaveClass('is-open');
+        expect(fg).toHaveFocus();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
   it('closed actions are out of the tab order, open ones are reachable', async () => {
     const { fg } = setup();
     expect(screen.getByRole('button', { name: 'Remise : Riz', hidden: true })).toHaveAttribute(
