@@ -1,3 +1,4 @@
+import { MAX_SALES_ROWS_PER_DAY } from '../import/sales.js';
 import { isOrderNumber } from '../orders/number.js';
 import { ORDER_CANCEL_REASONS } from '../orders/types.js';
 import { validateDynamicParams } from '../pos/score.js';
@@ -342,7 +343,35 @@ const orderLine = strict({
   }),
 });
 
+const calendarDay: Check = (v) =>
+  typeof v === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().startsWith(v)
+    ? undefined
+    : 'YYYY-MM-DD';
+const salesHistoryRow = strict({
+  productId: nullable(str),
+  externalId: optional(str),
+  label: str,
+  quantity: int,
+  unit: oneOf('kg', 'piece'),
+  totalTtcMicros: int,
+  vatBps: optional(nonNegInt),
+});
+
 const GUARDS: { [T in KiloEventType]: Check } = {
+  'sales_history.imported': strict({
+    source: str,
+    importId: str,
+    day: calendarDay,
+    ticketCount: optional(nonNegInt),
+    rows: (v) =>
+      Array.isArray(v) && (v.length === 0 || v.length > MAX_SALES_ROWS_PER_DAY)
+        ? `1 to ${MAX_SALES_ROWS_PER_DAY} rows`
+        : arrayOf(salesHistoryRow)(v),
+    withKiloSales: optional(bool),
+  }),
   'supplier.created': obj({ supplier }),
   'product.created': obj({ product: obj(productFields) }),
   'product.updated': obj({ productId: str, changes: partial(productChangeFields) }),

@@ -55,3 +55,17 @@ export {
   type RecordOpeningStockInput,
   type RecordOpeningStockResult,
 } from './import-commands.js';
+export {
+  type ApplySalesImportOptions,
+  type ApplySalesImportResult,
+  type SalesDayReport,
+  type SalesDayStatus,
+  type SalesImportOptions,
+  type SalesImportPlan,
+  type SalesMonthReport,
+} from './sales-commands.js';
+export {
+  type ImportedMonth,
+  type ImportedProductTotal,
+  type ImportedSalesHistory,
+} from './sales-history.js';

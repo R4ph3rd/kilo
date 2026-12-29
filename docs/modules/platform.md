@@ -332,3 +332,21 @@ No vendor layout is assumed: CSV only, and the user chooses the column of each f
 - New events `external_ref.linked` and `stock.opening_pending`. **Every device and the server must run this version before an import**: older ones reject the new events and reason.
 - Run an import on one device and let it sync: two offline devices importing the same file create the catalogue twice.
 - FISCAL: no ticket, signature, closure or grand total is read or written.
+
+## Sales history import (K-PLT-156)
+
+FISCAL: imported sales are never Kilo tickets. They do not enter ticket numbering, signatures, `netByDevice`, X, Z, monthly or yearly closures, grand totals, refunds, stock or FEFO. The NF525 archives of the former till stay with the store.
+
+- Event `sales_history.imported`, one per (source, day): `{ source, importId, day, ticketCount?, rows: [{ productId | null, externalId?, label, quantity, unit, totalTtcMicros, vatBps? }], withKiloSales? }`. Closed payload guard: no customer, cashier or payment field. At most 10,000 rows a day.
+- Rules (`packages/core/src/import/sales.ts`): ticket lines or day totals are aggregated per Europe/Paris day; refunds are negative and net out; unmatched articles are kept with `productId: null` and their label. Columns that look like customer, cashier or payment data are never proposed and are ignored if mapped. When a file shows month-first dates, dates readable both ways are `ambiguous_date`. A bad line is rejected and reported with its amount.
+- Matching: `externalRef` of the source, then GTIN, then item code. Import the catalogue first: an unmatched row stays unmatched until the files are imported again.
+- Commands (manager only): `planSalesImport(input, { includeKiloDays })` (dry run), `applySalesImport(plan)` (refused `stale_plan` if the catalogue changed). Sales history never makes a catalogue plan stale.
+- A day is replaced as a whole: give all the files covering a day in one call. Identical content writes nothing; changed content writes a new event and the latest by (at, event id) wins on every device.
+- A day with Kilo sales is excluded unless listed in `includeKiloDays` (`withKiloSales: true`). Without that flag, a Kilo sale synced later hides the imported day, so nothing counts twice.
+- Query `importedSalesHistory({ from, to })`: totals per month and per product, and `supersededDays`.
+- Sync: a push is capped by count and by 2 MiB of JSON (`SyncEngine.maxBatchBytes`). All devices and the server must run a version that knows the event before importing.
+- Z and closure events record the head hash of the log, which includes the import events when the import is done on the register itself.
+
+### Allergens after an import
+
+`saveProductAllergens(productId, { allergens: [...] } | { none: true })` (manager only, append-only `product.updated`) clears `allergensUnknown`. `productsWithoutAllergens()` lists what remains.

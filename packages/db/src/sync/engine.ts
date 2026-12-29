@@ -28,6 +28,11 @@ export interface SyncEngineOptions {
   intervalMs: number;
   maxBackoffMs?: number;
   batchSize?: number;
+  /**
+   * JSON bytes per push, so that large events (imported sales days) stay under the server's body
+   * limit. A single larger event is still sent alone. Default 2 MiB.
+   */
+  maxBatchBytes?: number;
   now?: () => string;
   /** In [0, 1). Injectable for tests. */
   random?: () => number;
@@ -176,11 +181,21 @@ export class SyncEngine {
   private async push(): Promise<void> {
     const { storeId, deviceId, transport, store } = this.opts;
     const todo = await this.unpushed();
-    for (let i = 0; i < todo.length; i += this.batchSize) {
-      const batch = todo.slice(i, i + this.batchSize);
+    const maxBytes = this.opts.maxBatchBytes ?? 2 * 1024 * 1024;
+    const encoder = new TextEncoder();
+    for (let i = 0; i < todo.length;) {
+      let end = i;
+      let bytes = 0;
+      while (end < todo.length && end - i < this.batchSize) {
+        bytes += encoder.encode(JSON.stringify(todo[end])).length + 1;
+        if (bytes > maxBytes && end > i) break;
+        end++;
+      }
+      const batch = todo.slice(i, end);
       await transport.push(storeId, deviceId, batch);
       await store.saveMeta(PUSHED_SEQ_KEY, String(batch[batch.length - 1]!.seq));
-      this.emit({ ...this.status, pending: todo.length - i - batch.length });
+      this.emit({ ...this.status, pending: todo.length - end });
+      i = end;
     }
   }
 

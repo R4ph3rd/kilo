@@ -1,3 +1,4 @@
+import type { SalesHistoryRow } from '../import/sales.js';
 import type { DiscountSpec } from '../pos/line.js';
 import type { LabelDocument } from '../labels/document.js';
 import type { LabelTemplateConfig } from '../labels/template.js';
@@ -136,6 +137,20 @@ export interface EventPayloads {
     lotNumber: string | null;
     expiry: IsoDate | null;
     expiryKind: DlcKind | null;
+  };
+  /**
+   * FISCAL: one day of sales of a former till (K-PLT-156). Statistics only: never a Kilo ticket,
+   * never numbered, signed or totalled. The latest event by (at, id) per (source, day) wins.
+   */
+  'sales_history.imported': {
+    source: string;
+    importId: Id;
+    /** YYYY-MM-DD, Europe/Paris. */
+    day: string;
+    ticketCount?: number;
+    rows: SalesHistoryRow[];
+    /** The user included this day although Kilo has sales on it. */
+    withKiloSales?: true;
   };
   'price.proposed': {
     proposalId: Id;
@@ -364,6 +379,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'stock.moved': true,
   'external_ref.linked': true,
   'stock.opening_pending': true,
+  'sales_history.imported': true,
   'price.proposed': true,
   'price_rule.set': true,
   'price.validated': true,

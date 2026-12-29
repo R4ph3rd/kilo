@@ -17,6 +17,7 @@ import {
   type ScoreProductInput,
 } from '@kilo/core';
 import { addDays, daysBetween, parisDay } from './dates.js';
+import { effectiveSalesDays, importedQuantities } from './sales-history.js';
 import type { KiloState } from './state.js';
 
 export type StockFlag = 'ok' | 'low' | 'out';
@@ -86,20 +87,25 @@ interface SalesAgg {
 function aggregateSales(state: KiloState, today: string): Map<Id, SalesAgg> {
   const t = dayNum(today);
   const out = new Map<Id, SalesAgg>();
-  for (const [key, list] of state.salesByProductDay) {
-    const cut = key.lastIndexOf('|');
-    const day = key.slice(cut + 1);
+  const see = (id: Id, day: string, q: number) => {
     const age = t - dayNum(day); // 1 = yesterday
-    if (age < 1) continue; // today and later are not complete days
-    let q = 0;
-    for (const e of list) q += e.quantity;
-    const id = key.slice(0, cut);
+    if (age < 1) return; // today and later are not complete days
     let a = out.get(id);
     if (!a) out.set(id, (a = { last14: new Array<number>(WINDOW).fill(0), total: 0, weekday: 0 }));
     a.total += q;
     if (age % 7 === 0) a.weekday += q;
     if (age <= WINDOW) a.last14[age - 1] = (a.last14[age - 1] ?? 0) + q;
+  };
+  for (const [key, list] of state.salesByProductDay) {
+    const cut = key.lastIndexOf('|');
+    let q = 0;
+    for (const e of list) q += e.quantity;
+    see(key.slice(0, cut), key.slice(cut + 1), q);
   }
+  // Imported history of the former till: a day is either Kilo's or imported, unless the user
+  // included it, so nothing counts twice.
+  for (const { productId, day, quantity } of importedQuantities(state))
+    see(productId, day, quantity);
   return out;
 }
 
@@ -111,6 +117,7 @@ function firstDay(state: KiloState): string | null {
   };
   for (const key of state.salesByProductDay.keys()) see(key.slice(key.lastIndexOf('|') + 1));
   for (const lot of state.lots.values()) see(parisDay(lot.receivedAt));
+  for (const d of effectiveSalesDays(state)) see(d.day);
   return first;
 }
 
