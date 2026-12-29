@@ -1,0 +1,362 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { AutoSetupDataset, KiloEvent } from '@kilo/core';
+import * as db from '@kilo/db';
+import {
+  createKilo,
+  MemoryEventStore,
+  type EventStore,
+  type SyncFetch,
+  type SyncTransport,
+} from '@kilo/db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { t } from '../../i18n';
+import { CLOCK } from '../../test/helpers';
+import type { LocalServerInfo } from './localServer';
+
+vi.mock('@kilo/db', async (original) => ({
+  ...(await original<typeof db>()),
+  loadPilotDataset: vi.fn(),
+}));
+vi.mock('../settings/pilotFixtures', () => ({
+  TRIAL_KINDS: ['bulk', 'greengrocer'],
+  loadTrialFixture: vi.fn(async (kind: string) => ({ kind, users: [] })),
+}));
+
+const URL_LOCAL = 'http://127.0.0.1:4310';
+const GRANT = { storeId: 'store-1', deviceId: 'till-1', token: 'device-token', role: 'manager' };
+let managerId = '';
+const PIN = '246813';
+
+/** What the server holds once set up: the manager account. */
+async function serverEvents(): Promise<KiloEvent[]> {
+  const server = new MemoryEventStore({ storeId: 'store-1', deviceId: 'kilo-server' });
+  const made = await db.createUser(server, {
+    name: 'Camille',
+    role: 'manager',
+    pin: PIN,
+    actor: 'system',
+  });
+  managerId = made.id;
+  return server.all();
+}
+
+let events: KiloEvent[] = [];
+
+/** Pushes are accepted, pulls answer the server's events once. */
+const transport: SyncTransport = {
+  push: async (_s, _d, batch) => ({ accepted: batch.map((e) => e.id) }) as never,
+  pull: async (_s, after) =>
+    ({
+      events: after === 0 ? events : [],
+      cursor: events.length,
+      more: false,
+    }) as never,
+};
+
+type Reply = { status: number; json?: unknown } | Error;
+
+function fakeFetch(replies: Record<string, Reply[]>) {
+  const calls: { path: string; authorization: string; body?: string }[] = [];
+  const fn = (async (url: string, init?: { headers?: Record<string, string>; body?: string }) => {
+    const path = url.replace(URL_LOCAL, '');
+    calls.push({ path, authorization: init?.headers?.['authorization'] ?? '', body: init?.body });
+    const queue = replies[path] ?? [];
+    const reply = queue.length > 1 ? queue.shift()! : queue[0];
+    if (!reply) throw new Error(`unexpected ${path}`);
+    if (reply instanceof Error) throw reply;
+    return { status: reply.status, json: async () => reply.json ?? {} };
+  }) as unknown as SyncFetch;
+  return { fn, calls };
+}
+
+const setupOk = (dataset: AutoSetupDataset, trialKind: 'bulk' | 'greengrocer' | null): Reply => ({
+  status: 200,
+  json: { storeId: 'store-1', managerUserId: managerId, dataset, trialKind, pairing: GRANT },
+});
+
+function localServer(info: Partial<LocalServerInfo>) {
+  const read = vi.fn(async () => ({
+    url: URL_LOCAL,
+    setupSecret: null,
+    localPairSecret: null,
+    ...info,
+  }));
+  vi.stubGlobal('__kiloLocalServer', read);
+  return read;
+}
+
+let store: EventStore;
+function start(fetch: SyncFetch) {
+  return render(<App store={store} requireIdentityChoice fetch={fetch} transport={transport} />);
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const digits = (pin: string) => {
+  for (const d of pin) click(d);
+};
+const heading = (name: string) => screen.findByRole('heading', { name });
+
+async function toDataset(dataset: AutoSetupDataset) {
+  await heading(t('firstRun.store.title'));
+  type(new RegExp(t('firstRun.store.name')), 'Vrac des Halles');
+  type(new RegExp(t('firstRun.store.address')), '2 place des Halles\n44000 Nantes');
+  click(t('firstRun.next'));
+  type(new RegExp(t('auth.bootstrap.name')), 'Camille');
+  click(t('firstRun.next'));
+  digits(PIN);
+  click(t('firstRun.next'));
+  digits(PIN);
+  click(t('firstRun.next'));
+  fireEvent.click(screen.getByRole('radio', { name: t(`firstRun.data.${dataset}.title`) }));
+}
+
+beforeEach(async () => {
+  localStorage.clear();
+  window.location.hash = '';
+  store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'till-1' });
+  events = await serverEvents();
+  vi.mocked(db.loadPilotDataset).mockReset();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe('when the wizard shows', () => {
+  it('never shows without a local server (web build)', async () => {
+    start(fakeFetch({}).fn);
+    expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
+    expect(screen.queryByText(t('firstRun.store.title'))).not.toBeInTheDocument();
+  });
+
+  it('keeps the usual screen when the local server has no secret', async () => {
+    localServer({});
+    start(fakeFetch({}).fn);
+    expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
+  });
+
+  it('keeps the usual screen when the command fails', async () => {
+    vi.stubGlobal('__kiloLocalServer', () => Promise.reject(new Error('no command')));
+    start(fakeFetch({}).fn);
+    expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
+  });
+
+  it('leaves a paired till alone', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: URL_LOCAL, ...GRANT }));
+    const read = localServer({ setupSecret: 's' });
+    start(fakeFetch({}).fn);
+    expect(await heading(t('auth.bootstrap.title'))).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('setup wizard', () => {
+  it('validates each step and shows the contract messages', async () => {
+    localServer({ setupSecret: 's' });
+    start(fakeFetch({}).fn);
+    await heading(t('firstRun.store.title'));
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('setup.auto.error.storeName'))).toBeInTheDocument();
+    expect(screen.getByText(t('setup.auto.error.addressLines'))).toBeInTheDocument();
+    type(new RegExp(t('firstRun.store.name')), 'Vrac');
+    type(new RegExp(t('firstRun.store.address')), 'a\nb\nc\nd\ne');
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('setup.auto.error.addressLines'))).toBeInTheDocument();
+    type(new RegExp(t('firstRun.store.address')), 'a');
+    click(t('firstRun.next'));
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('setup.auto.error.managerName'))).toBeInTheDocument();
+    type(new RegExp(t('auth.bootstrap.name')), 'Camille');
+    click(t('firstRun.next'));
+    digits('12345');
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('setup.auto.error.managerPin'))).toBeInTheDocument();
+    digits('6');
+    click(t('firstRun.next'));
+    digits('000000');
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('auth.bootstrap.mismatch'))).toBeInTheDocument();
+    digits('123456');
+    click(t('firstRun.next'));
+    click(t('firstRun.next'));
+    expect(screen.getByText(t('setup.auto.error.dataset'))).toBeInTheDocument();
+  });
+
+  it('sets up an empty store, stores the pairing and opens the till', async () => {
+    localServer({ setupSecret: 'setup-secret' });
+    const fetch = fakeFetch({ '/setup/auto': [setupOk('empty', null)] });
+    start(fetch.fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    expect(fetch.calls[0]).toMatchObject({
+      path: '/setup/auto',
+      authorization: 'Bearer setup-secret',
+    });
+    expect(JSON.parse(fetch.calls[0]!.body!)).toEqual({
+      storeName: 'Vrac des Halles',
+      addressLines: ['2 place des Halles', '44000 Nantes'],
+      managerName: 'Camille',
+      managerPin: PIN,
+      dataset: 'empty',
+    });
+    expect(JSON.parse(localStorage.getItem('kilo.sync')!)).toEqual({
+      url: URL_LOCAL,
+      storeId: 'store-1',
+      deviceId: 'till-1',
+      token: 'device-token',
+    });
+    expect(db.loadPilotDataset).not.toHaveBeenCalled();
+    // Nothing secret is shown or kept.
+    expect(document.body.textContent).not.toMatch(/setup-secret|device-token|127\.0\.0\.1|246813/);
+    expect(JSON.stringify(localStorage)).not.toContain('setup-secret');
+    click(t('firstRun.ready.open'));
+    expect(await screen.findByRole('button', { name: t('auth.logout') })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/sale');
+  });
+
+  it('loads the trial dataset, then writes the store name and address again', async () => {
+    localServer({ setupSecret: 's' });
+    vi.mocked(db.loadPilotDataset).mockImplementation(async (kilo, _d, opts) => {
+      opts.onProgress?.({ phase: 'setup', done: 1, total: 2 });
+      await kilo.setSetting('store.name', 'Jeu d’essai');
+      return {} as never;
+    });
+    start(fakeFetch({ '/setup/auto': [setupOk('trial-primeur', 'greengrocer')] }).fn);
+    await toDataset('trial-primeur');
+    click(t('firstRun.next'));
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    expect(screen.getByText(t('firstRun.ready.body'))).toBeInTheDocument();
+    expect(vi.mocked(db.loadPilotDataset).mock.calls[0]![1]).toMatchObject({ kind: 'greengrocer' });
+    const settings = await createKilo({ store, clock: CLOCK, actor: 'x' }).queries.settings();
+    expect(settings['store.name']).toBe('Vrac des Halles');
+    expect(settings['store.address']).toBe('2 place des Halles\n44000 Nantes');
+  });
+
+  it('says so when the trial dataset did not load, and still writes the store name', async () => {
+    localServer({ setupSecret: 's' });
+    vi.mocked(db.loadPilotDataset).mockRejectedValue(new Error('boom'));
+    start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
+    await toDataset('trial-vrac');
+    click(t('firstRun.next'));
+    expect(await screen.findByText(t('firstRun.ready.trialFailed'))).toBeInTheDocument();
+    const settings = await createKilo({ store, clock: CLOCK, actor: 'x' }).queries.settings();
+    expect(settings['store.name']).toBe('Vrac des Halles');
+  });
+
+  it('retries by itself after 2 s while another setup runs', async () => {
+    localServer({ setupSecret: 's' });
+    const fetch = fakeFetch({
+      '/setup/auto': [
+        { status: 409, json: { error: 'setup_in_progress' } },
+        setupOk('empty', null),
+      ],
+    });
+    start(fetch.fn);
+    await toDataset('empty');
+    const before = Date.now();
+    click(t('firstRun.next'));
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    expect(Date.now() - before).toBeGreaterThanOrEqual(1900);
+    expect(fetch.calls).toHaveLength(2);
+  });
+
+  it.each([
+    ['401', { status: 401 }, 'firstRun.error.unauthorized'],
+    ['429', { status: 429 }, 'firstRun.error.locked'],
+    ['a server that is not running', new Error('down'), 'firstRun.error.unreachable'],
+    ['a server fault', { status: 500 }, 'firstRun.error.fault'],
+  ] as const)('explains %s and offers « Réessayer »', async (_n, reply, key) => {
+    const read = localServer({ setupSecret: 's' });
+    const fetch = fakeFetch({ '/setup/auto': [reply, setupOk('empty', null)] });
+    start(fetch.fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    expect(await screen.findByText(t(key))).toBeInTheDocument();
+    const reads = read.mock.calls.length;
+    click(t('firstRun.retry'));
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    // The secret is read again, the server renews it at each start.
+    expect(read.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('goes back to the step of a field the server refuses', async () => {
+    localServer({ setupSecret: 's' });
+    const refused = {
+      status: 400,
+      json: {
+        error: 'invalid_body',
+        fields: [{ field: 'managerName', messageKey: 'setup.auto.error.managerName' }],
+      },
+    };
+    start(fakeFetch({ '/setup/auto': [refused] }).fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    expect(await screen.findByText(t('setup.auto.error.managerName'))).toBeInTheDocument();
+    expect(screen.getByLabelText(new RegExp(t('auth.bootstrap.name')))).toHaveValue('Camille');
+  });
+
+  it('pairs locally when the store turns out to be set up already', async () => {
+    localServer({ setupSecret: 's', localPairSecret: 'p' });
+    const fetch = fakeFetch({
+      '/setup/auto': [{ status: 403, json: { error: 'forbidden' } }],
+      '/setup/local-pair': [{ status: 200, json: GRANT }],
+    });
+    start(fetch.fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    expect(fetch.calls[1]!.authorization).toBe('Bearer p');
+  });
+
+  it('keeps today’s installer reachable as « Installation avancée » and comes back', async () => {
+    localServer({ setupSecret: 's' });
+    start(fakeFetch({}).fn);
+    await heading(t('firstRun.store.title'));
+    type(new RegExp(t('firstRun.store.name')), 'Vrac');
+    click(t('firstRun.advanced'));
+    expect(screen.getByRole('button', { name: t('installer.open') })).toBeInTheDocument();
+    click(t('firstRun.advancedBack'));
+    expect(screen.getByLabelText(new RegExp(t('firstRun.store.name')))).toHaveValue('Vrac');
+  });
+});
+
+describe('set up store, till not paired', () => {
+  it('pairs silently and shows the sign-in screen', async () => {
+    localServer({ localPairSecret: 'pair-secret' });
+    const fetch = fakeFetch({ '/setup/local-pair': [{ status: 200, json: GRANT }] });
+    start(fetch.fn);
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+    expect(screen.getAllByText(/Camille/).length).toBeGreaterThan(0);
+    expect(fetch.calls).toMatchObject([
+      { path: '/setup/local-pair', authorization: 'Bearer pair-secret' },
+    ]);
+    expect(JSON.parse(localStorage.getItem('kilo.sync')!).token).toBe('device-token');
+  });
+
+  it.each([
+    ['401', { status: 401 }, 'firstRun.error.unauthorized'],
+    ['429', { status: 429 }, 'firstRun.error.locked'],
+    ['a server that is not running', new Error('down'), 'firstRun.error.unreachable'],
+  ] as const)('explains %s and pairs on « Réessayer »', async (_n, reply, key) => {
+    localServer({ localPairSecret: 'p' });
+    start(fakeFetch({ '/setup/local-pair': [reply, { status: 200, json: GRANT }] }).fn);
+    expect(await screen.findByText(t(key))).toBeInTheDocument();
+    await act(async () => click(t('firstRun.retry')));
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+  });
+
+  it('falls back to the usual screen when the till holds another store’s events', async () => {
+    store = new MemoryEventStore({ storeId: 'other', deviceId: 'old' });
+    await createKilo({ store, clock: CLOCK, actor: 'seed' }).createSupplier({
+      name: 'Terres du Sud',
+    });
+    localServer({ localPairSecret: 'p' });
+    start(fakeFetch({ '/setup/local-pair': [{ status: 200, json: GRANT }] }).fn);
+    expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+});

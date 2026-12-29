@@ -52,7 +52,7 @@ type Phase =
  * for its lifetime, including nodes added to the body during the load, and global key listeners
  * (scanner, shortcuts) do not see keystrokes aimed outside the dialog.
  */
-function LoadBlocker({ done, total }: { done: number; total: number }) {
+export function LoadBlocker({ done, total }: { done: number; total: number }) {
   const [host] = useState(() => document.createElement('div'));
   useEffect(() => {
     const release = holdAppBusy();

@@ -1915,6 +1915,53 @@ export const fr = {
   'customise.section.hours': 'horaires et accès',
   'customise.section.story': 'vrac et retrait',
   'customise.section.footer': 'pied de page',
+  'firstRun.step.store': 'Magasin',
+  'firstRun.step.manager': 'Gérant',
+  'firstRun.step.data': 'Données',
+  'firstRun.store.title': 'Votre magasin',
+  'firstRun.store.name': 'Nom du magasin',
+  'firstRun.store.address': 'Adresse du magasin',
+  'firstRun.store.addressHint': '1 à 4 lignes, imprimées telles quelles sur les tickets.',
+  'firstRun.manager.title': 'Votre compte gérant',
+  'firstRun.data.title': 'Comment voulez-vous commencer ?',
+  'firstRun.data.empty.title': 'Magasin vide',
+  'firstRun.data.empty.description': 'Vous saisissez vos propres produits.',
+  'firstRun.data.trial-vrac.title': 'Jeu d’essai vrac',
+  'firstRun.data.trial-vrac.description':
+    'Une épicerie de vrac fictive, avec ses produits et ses ventes, pour essayer.',
+  'firstRun.data.trial-primeur.title': 'Jeu d’essai primeur',
+  'firstRun.data.trial-primeur.description':
+    'Un primeur fictif, avec ses produits et ses ventes, pour essayer.',
+  'firstRun.next': 'Continuer',
+  'firstRun.back': 'Retour',
+  'firstRun.retry': 'Réessayer',
+  'firstRun.advanced': 'Installation avancée',
+  'firstRun.advancedBack': 'Retour à l’installation simple',
+  'firstRun.working': 'Préparation de votre magasin…',
+  'firstRun.ready.title': 'Tout est prêt',
+  'firstRun.ready.body': 'Votre magasin est installé sur cet ordinateur.',
+  'firstRun.ready.trialFailed':
+    'Votre magasin est installé, mais le jeu d’essai n’a pas été chargé en entier.',
+  'firstRun.ready.open': 'Ouvrir la caisse',
+  'firstRun.error.unreachable':
+    'L’application Kilo Serveur ne répond pas. Vérifiez qu’elle est ouverte sur cet ordinateur.',
+  'firstRun.error.unauthorized':
+    'Kilo Serveur n’a pas reconnu cette caisse. Fermez puis rouvrez Kilo Serveur.',
+  'firstRun.error.locked': 'Trop d’essais. Attendez une minute avant de réessayer.',
+  'firstRun.error.inProgress': 'L’installation est déjà en cours. Patientez un instant.',
+  'firstRun.error.alreadySetUp': 'Ce magasin est déjà installé.',
+  'firstRun.error.invalid': 'Certaines réponses ne sont pas acceptées. Vérifiez-les.',
+  'firstRun.error.fault': 'L’installation n’a pas abouti.',
+  'setup.auto.error.body': 'Certaines réponses ne sont pas acceptées. Vérifiez-les.',
+  'setup.auto.error.storeName': 'Saisissez le nom du magasin (100 caractères au plus).',
+  'setup.auto.error.addressLines':
+    'Saisissez l’adresse sur 1 à 4 lignes de 100 caractères au plus.',
+  'setup.auto.error.managerName': 'Saisissez le nom du gérant (60 caractères au plus).',
+  'setup.auto.error.managerPin': 'Le code PIN compte 6 à 8 chiffres.',
+  'setup.auto.error.dataset': 'Choisissez comment commencer.',
+  'setup.auto.error.alreadySetUp': 'Ce magasin est déjà installé.',
+  'setup.auto.error.notSetUp': 'Ce magasin n’est pas encore installé.',
+  'setup.auto.error.inProgress': 'L’installation est déjà en cours. Patientez un instant.',
 } as const;
 
 export type MessageKey = keyof typeof fr;
