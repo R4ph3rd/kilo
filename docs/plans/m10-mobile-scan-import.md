@@ -2,8 +2,8 @@
 
 - Slug: m10-mobile-scan-import
 - Date: 2026-12-29
-- Branch: kilo/m10-mobile-scan-import (from main at 49da328, 0.1.1)
-- Status: DRAFT (waiting for human approval)
+- Branch: claude/laughing-maxwell-ba0ilt (the session's only pushable branch, used as the feature branch; from main at 49da328, 0.1.1)
+- Status: IN_PROGRESS (approved by the human 2026-12-29: defaults of D1 to D8, except D7: sales history must be importable)
 
 ## Goal
 
@@ -30,7 +30,7 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 - `docs/specs/mvp-spec.md`, Module 1 (reception, decoding, matching cascade, lot rules).
 - The GeskoPro import is not in the spec; the human request of 2026-12-29 is the source (as for M8).
 
-## Decisions needed from the human
+## Decisions (approved 2026-12-29)
 
 | # | Decision | Default |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | D4 | New dependency `zxing-wasm` (MIT, 3.1.9): one offline decoder for Android, iOS and web, all required symbologies. Alternative: `@capacitor-mlkit/barcode-scanning` (native plugin, not usable on the web build) | `zxing-wasm` |
 | D5 | Import file format: CSV with no new dependency. If the sample is XLSX: `read-excel-file` (MIT) | CSV; XLSX depends on the sample |
 | D6 | Opening stock (FISCAL to confirm, invariant 9): bulk and produce enter with an internal lot; a packaged product without lot and DLC/DDM goes to a « à compléter » list and has no stock until they are entered | Invariant 9 kept |
-| D7 | GeskoPro customers and sales history are not imported (invariant 10, fiscal chain). NF525 archives stay with the store | Not imported |
+| D7 | AMENDED by the human: sales history is imported. Customers are not (invariant 10). Implementation (orchestrator): imported sales are their own event `sales_history.imported`, daily totals per product, never Kilo tickets. They feed statistics and the dynamic grid; they never enter ticket numbering, signatures, Z, monthly closures, grand totals or refunds (FISCAL, checklist). NF525 archives stay with the store | Sales history imported, separate from tickets |
 | D8 | iPhone installation needs an Apple Developer account; signed Android needs a key kept by the human | Android debug APK for the pilot, iOS later |
 
 ## Tasks
@@ -50,23 +50,25 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-RCV-011 | receiving (core) | backend-builder | sonnet | - | Decoder: Digital Link GTIN extracted, AI 240/241/91-99 tolerated, stable `aliasKey` for every readable code (prefix 2, GS1 without GTIN; lot and date excluded). `pnpm --filter @kilo/core test` |
 | K-PLT-150 | platform (core, db) | backend-builder | sonnet | K-RCV-011 | Every scanned code recognised at the second receipt; `linkCode` to an existing product; product, reference and alias created atomically; duplicate GTIN or alias refused locally; same winner on every device after sync, duplicates listed. Two-device tests in db |
 | K-PLT-151 | platform (core, db) | backend-builder | sonnet | K-PLT-150 | Import contract: CSV parsing (separator, encoding, decimal comma, leading zeros), column mapping, `planImport` dry run (create, update, skip, conflict), `applyImport` in batches, `externalRef {source,id}` so a second run creates no duplicate, `recordOpeningStock` with reason `opening`. 3,000 products tested |
+| K-PLT-156 | platform (core, db) | backend-builder | sonnet | K-PLT-151 | Sales history: event, mapping, dry run, idempotent import, use in grid scoring and queries, proof that fiscal totals are unchanged |
 | K-ANA-015 | analytics | analysis-agent | sonnet | K-PLT-151 contract | Synthetic import files (clean, dirty, duplicate, re-import) and expected results. `uv run pytest` |
 | K-PLT-152 | build | build-agent | sonnet | D4 | Decoder installed at a locked version, WASM bundled locally (no CDN), camera permissions kept in both shells, build size reported |
 | K-DSY-038 | design system | design-system-agent | sonnet | - | Phone shell layout, narrow line cards, scan overlay (reticle, torch, result), stories and INDEX, 48 px targets |
 | K-RCV-012 | receiving (desktop) | frontend-builder | sonnet | K-PLT-150, K-PLT-152, K-DSY-038 | Continuous camera scan in receiving, D1 behaviour, unknown code: create or link to an existing product, denied-camera fallback, same decoder for pairing |
 | K-RCV-013 | receiving (desktop) | frontend-builder | sonnet | K-RCV-012 | No horizontal overflow at 390 px in the whole receiving flow; « Nouveau produit » no longer a dead end on mobile |
 | K-PLT-153 | platform (desktop) | frontend-builder | sonnet | K-PLT-151, K-ANA-015 | Manager-only wizard « Importer depuis GeskoPro »: files, mapping, preview, dry-run report, import, list to complete. No write before confirmation |
+| K-PLT-157 | platform (desktop) | frontend-builder | sonnet | K-PLT-153, K-PLT-156 | Sales history step in the wizard and a read-only « Historique importé » view, labelled as not being Kilo tickets |
 | K-PLT-154 | platform (server) | backend-builder | sonnet | K-PLT-151 | A 3,000-product import syncs to PostgreSQL and to a second device; phone receipt reaches the till |
 | K-PLT-155 | e2e | frontend-builder | sonnet | all | Playwright at 390 px with a fake camera video: known EAN, unknown QR, GS1-128 with lot and date, offline; import then scan an imported product |
 
 ## Waves
 
 1. Contracts and components: K-RCV-011, K-DSY-038, K-PLT-152.
-2. Data: K-PLT-150, then K-PLT-151, then K-ANA-015.
-3. Screens and server: K-RCV-012, K-PLT-153, K-PLT-154, then K-RCV-013.
+2. Data: K-PLT-150, then K-PLT-151, then K-PLT-156 and K-ANA-015.
+3. Screens and server: K-RCV-012, K-PLT-153, K-PLT-154, then K-RCV-013 and K-PLT-157.
 4. K-PLT-155, `/test`, `/review`.
 
-Briefs are written in `docs/plans/m10-mobile-scan-import/briefs/` after approval.
+Briefs: `docs/plans/m10-mobile-scan-import/briefs/`.
 
 ## Risks and assumptions
 

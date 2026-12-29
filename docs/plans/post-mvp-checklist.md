@@ -105,3 +105,8 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M9-20 | Status-token secret `KILO_ORDER_TOKEN_SECRET`: setting or rotating it invalidates earlier guest links; to add to `deploy/.env.example` by the human (agents cannot read `.env*` files) | Compose variable only | OPEN |
 | M9-21 | Sign-in failure limiter (`FailureLimiter`) has no size cap | Not capped | OPEN (security) |
 | M9-22 | Hostinger + Neon hosting: customer name, phone, email and password hash are stored at Neon (EU region) and pass through Hostinger; declare both as subprocessors (processing register, DPA, customer notice). Path not tested end to end; Neon free plan limits (1 GB, 100 CU-hours: a till syncing all day keeps the compute awake) | Documented option | OPEN (legal) |
+| M10-1 | Sales history of the former till imported as `sales_history.imported` (daily totals per product), outside tickets, signatures, Z, closures and grand totals; the store keeps the former till's NF525 archives | Separate, read-only history | PLACEHOLDER (fiscal) |
+| M10-2 | Opening stock recorded as `stock.moved` with reason `opening`; packaged goods without lot and date wait in a list | Invariant 9 kept | PLACEHOLDER (fiscal) |
+| M10-3 | GeskoPro export format unknown: columns mapped by the user until a real sample is provided | Manual mapping | OPEN |
+| M10-4 | Camera reading to test on real phones with real parcels; iOS needs an Apple Developer account, signed Android a key | Android debug APK | OPEN |
+| M10-5 | Merging products already duplicated | Conflicts listed only | OPEN |
