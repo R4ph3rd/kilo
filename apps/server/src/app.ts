@@ -9,6 +9,7 @@ import {
   type BackupStatus,
   type DeviceRole,
   type JoinCodeResult,
+  type MobilePairingCodeResult,
   type JoinResult,
   type JoinRole,
 } from '@kilo/core';
@@ -25,6 +26,7 @@ import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
 import { ingestEvents } from './ingest.js';
 import { JoinCodes, isLanPeer } from './join.js';
+import { lanUrls, localAddresses } from './lan-urls.js';
 import type { LocalSetup } from './local-setup.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
@@ -61,6 +63,8 @@ export interface AppOptions {
   pairingTtlMs?: number;
   /** Lifetime of a mobile setup code. Default 5 minutes. */
   mobilePairingTtlMs?: number;
+  /** Addresses of this computer, for the `lanUrls` of the code responses. Injectable in tests. */
+  addresses?: () => string[];
   /**
    * Fastify `trustProxy`. Set it when running behind a reverse proxy so `req.ip` (the pairing
    * lockout key) is the real client and not the proxy. Defaults to `KILO_TRUST_PROXY`, else off.
@@ -150,6 +154,13 @@ export function buildApp(options: AppOptions = {}) {
   const storeIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
   const devicePattern = storeIdPattern;
   const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const addresses = options.addresses ?? localAddresses;
+
+  /** K-PLT-174: how other devices reach this server, on the port it listens on. */
+  function ownLanUrls(): string[] {
+    const bound = app.server.address();
+    return typeof bound === 'object' && bound !== null ? lanUrls(addresses(), bound.port) : [];
+  }
 
   /** FISCAL: audit of the store's ingested events, shared by the admin and device routes. */
   async function auditStore(storeId: string) {
@@ -475,7 +486,8 @@ export function buildApp(options: AppOptions = {}) {
         storeId: identity.storeId,
         role: 'mobile',
         expiresAt: new Date(expiresAt).toISOString(),
-      };
+        lanUrls: ownLanUrls(),
+      } satisfies MobilePairingCodeResult;
     },
   );
 
@@ -560,6 +572,7 @@ export function buildApp(options: AppOptions = {}) {
         role: role as JoinRole,
         deviceRole,
         expiresAt: new Date(expiresAt).toISOString(),
+        lanUrls: ownLanUrls(),
       } satisfies JoinCodeResult;
     },
   );

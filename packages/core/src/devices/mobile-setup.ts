@@ -6,6 +6,17 @@ import { isLanHost } from '../network/lan-host.js';
 export const DEVICE_ROLES = ['manager', 'register', 'mobile'] as const;
 export type DeviceRole = (typeof DEVICE_ROLES)[number];
 
+/** 200 of `POST /v1/stores/:storeId/mobile-pairing-codes`. */
+export interface MobilePairingCodeResult {
+  code: string;
+  storeId: string;
+  role: 'mobile';
+  /** UTC ISO 8601. */
+  expiresAt: string;
+  /** Same list as `JoinCodeResult.lanUrls`. */
+  lanUrls: string[];
+}
+
 export const SETUP_PAYLOAD_SCHEME = 'kilo-setup';
 export const SETUP_PAYLOAD_VERSION = 1;
 /** Same alphabet and length as the server pairing codes (no 0/O, 1/I/L). */
