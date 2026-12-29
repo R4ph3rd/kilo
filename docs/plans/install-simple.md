@@ -272,3 +272,13 @@ K-PLT-168 merged (869c1cf). The install journey, first-run and join-device e2e t
 All tasks of the plan are built. Next: `/test`, then `/review`.
 
 VC++ check merged (b018297). On Windows it requires an Authenticode status of Valid, `O=Microsoft Corporation` and a Microsoft root. A pin is enforced once set; without one, CI warns and prints the hash. Checklist I-12.
+
+## Review round 1 fixes (CHANGES_REQUESTED, docs/reviews/install-simple-round-1.md)
+
+- F1 BLOCKER, no installer built (`makensis` ENOENT): K-PLT-176 (build-agent, sonnet), already running. It resolves makensis from Tauri's NSIS cache, with no new tool, and pins the VC++ hash, which was checked on Windows: Microsoft signature valid, root « Microsoft Root Certificate Authority 2011 ». Acceptance: dispatch ci.yml until `windows-install` is green, with every check of `test-install.mjs` passing.
+- F2 MAJOR (the « Jeu d'essai » trial creates fixture accounts with public PINs and fictitious sales, with no warning) and F4 (the lock-out text says one minute, the real wait is 15 min): K-PLT-177 (frontend-builder, sonnet). The trial cards say it is a demo store that cannot be emptied afterwards, with a confirmation dialog. The ready screen lists the trial accounts and their PINs and advises creating your own manager before real use. The lock-out text shows the real wait. The guide (docs/guide/installation.md) is updated by build-agent in the same wave.
+- F3 MINOR, reusable local-pair secret: K-PLT-179 (backend-builder, sonnet). The server rotates the local-pair secret after each successful use. Checklist I-13.
+- F5: checklist duplicates removed (orchestrator).
+- F6: the K-PLT-162 build-agent edits to `apps/desktop/src-tauri/installer-hooks.nsh` and to the `bundle.windows.nsis` entry of `tauri.conf.json` are packaging config, recorded as part of K-PLT-162. The content was checked by the reviewer.
+- F7, F8, F9: left as MINOR/NIT in the packet.
+- Question for the human, from F2: should embedded mode get « Repartir de zéro », archiving the trial database (never deleting it)? This touches invariant 10 and the fiscal chain.
