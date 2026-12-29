@@ -1,13 +1,24 @@
 //! Kilo Serveur launcher (K-PLT-101): starts the packaged Kilo server with the bundled Node runtime
 //! and forwards its `KILO_LAUNCHER ` status lines (contract: K-PLT-100) to the webview.
 //! The setup token only lives in memory (last status) and is never written to disk or logs.
+//! K-PLT-158: also runs the embedded PostgreSQL (`embedded`), starts at login (`autostart`), lives
+//! in the tray and runs once per user (`instance`).
 
+pub mod autostart;
+pub mod embedded;
+pub mod instance;
+
+use embedded::{choose_mode, Mode, ModeInput, Paths, Postgres, Settings};
 use serde_json::{json, Value};
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 pub const LINE_PREFIX: &str = "KILO_LAUNCHER ";
@@ -19,43 +30,47 @@ const STDERR_TAIL: usize = 20;
 pub const STOP_GRACE: Duration = Duration::from_secs(5);
 const SETTINGS_FILE: &str = "launcher.json";
 
-/// Last used port, kept in the launcher's own app data (not in the server config).
-/// Anything missing, malformed or out of range falls back to the default port.
-pub fn parse_saved_port(text: &str) -> u16 {
-    serde_json::from_str::<Value>(text)
+/// `launcher.json`, kept in the launcher's own app data (not in the server config). Migration and
+/// fallbacks are in `Settings::from_fields`.
+pub fn parse_settings(text: &str) -> Settings {
+    let v = serde_json::from_str::<Value>(text).unwrap_or(Value::Null);
+    Settings::from_fields(
+        v.get("port").and_then(Value::as_u64),
+        v.get("pgPort").and_then(Value::as_u64),
+        v.get("startAtLogin").and_then(Value::as_bool),
+        DEFAULT_PORT,
+    )
+}
+
+/// A flat object: the desktop till reads `port` from it (K-PLT-170).
+pub fn render_settings(s: &Settings) -> String {
+    json!({ "port": s.port, "pgPort": s.pg_port, "startAtLogin": s.start_at_login }).to_string()
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+fn load_settings(app: &AppHandle) -> Settings {
+    let text = data_dir(app)
         .ok()
-        .and_then(|v| v.get("port").and_then(Value::as_u64))
-        .filter(|p| (1..=65535).contains(p))
-        .map(|p| p as u16)
-        .unwrap_or(DEFAULT_PORT)
+        .and_then(|d| std::fs::read_to_string(d.join(SETTINGS_FILE)).ok())
+        .unwrap_or_default();
+    parse_settings(&text)
 }
 
-pub fn render_saved_port(port: u16) -> String {
-    json!({ "port": port }).to_string()
-}
-
-fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join(SETTINGS_FILE))
-}
-
-fn load_port(app: &AppHandle) -> u16 {
-    settings_path(app)
-        .ok()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| parse_saved_port(&t))
-        .unwrap_or(DEFAULT_PORT)
-}
-
-fn save_port(app: &AppHandle, port: u16) {
-    if let Ok(p) = settings_path(app) {
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
+/// Read, change, write (beside then rename, the till may be reading).
+fn update_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) {
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _guard = WRITING.lock();
+    let mut settings = load_settings(app);
+    change(&mut settings);
+    if let Ok(dir) = data_dir(app) {
+        let _ = std::fs::create_dir_all(&dir);
+        let tmp = dir.join(format!("{SETTINGS_FILE}.tmp"));
+        if std::fs::write(&tmp, render_settings(&settings)).is_ok() {
+            let _ = std::fs::rename(tmp, dir.join(SETTINGS_FILE));
         }
-        let _ = std::fs::write(p, render_saved_port(port));
     }
 }
 
@@ -98,6 +113,7 @@ struct Inner {
     child: Option<Child>,
     stdin: Option<ChildStdin>,
     generation: u64,
+    port: u16,
     last_status: Option<Value>,
     last_error: Option<Value>,
     exit_code: Option<i32>,
@@ -105,7 +121,13 @@ struct Inner {
 }
 
 #[derive(Default, Clone)]
-pub struct ServerState(Arc<Mutex<Inner>>);
+pub struct ServerState {
+    inner: Arc<Mutex<Inner>>,
+    /// The embedded PostgreSQL. Its lock is also held for a whole start or stop, so these never
+    /// overlap. Taken before `inner`, never after.
+    database: Arc<Mutex<Option<Postgres>>>,
+    closing: Arc<AtomicBool>,
+}
 
 fn snapshot(inner: &Inner) -> Value {
     json!({
@@ -150,14 +172,18 @@ fn locate(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
 /// Command that starts the bundled server. K-PLT-113: `KILO_LAUNCHER_STDIN=1` tells the server
 /// that stdin is our stop channel (fstat cannot detect a pipe reliably on Windows).
 fn server_command(
-    node: &std::path::Path,
-    server_dir: &std::path::Path,
-    data_dir: &std::path::Path,
+    node: &Path,
+    server_dir: &Path,
+    data_dir: &Path,
     port: u16,
     reset_config: bool,
+    embedded_env: Option<Vec<(&'static str, OsString)>>,
 ) -> Command {
     let mut cmd = Command::new(node);
     cmd.args(["dist/main.js", "--launcher"]);
+    if let Some(env) = embedded_env {
+        cmd.arg("--embedded-db").envs(env);
+    }
     if reset_config {
         // K-PLT-124: the server archives its config file (rename, never delete) and starts in setup mode.
         cmd.arg("--reset-config");
@@ -172,26 +198,102 @@ fn server_command(
     cmd
 }
 
+/// Starts the embedded PostgreSQL when this installation uses it, and returns the server's extra
+/// environment.
+fn prepare_database(
+    app: &AppHandle,
+    database: &mut Option<Postgres>,
+    data_dir: &Path,
+    port: u16,
+) -> Result<Option<Vec<(&'static str, OsString)>>, String> {
+    // Left over when the server ended by itself.
+    if let Some(previous) = database.take() {
+        previous.stop();
+    }
+    let paths = Paths::new(data_dir);
+    let res = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let bundled = embedded::strip_verbatim(&res.join("postgres").join("bin"));
+    let mode = choose_mode(ModeInput {
+        database_url: std::env::var_os("KILO_DATABASE_URL").is_some(),
+        pg_bin_override: std::env::var_os("KILO_PG_BIN").map(PathBuf::from),
+        dev_override: std::env::var_os("KILO_SERVER_DIR").is_some()
+            || std::env::var_os("KILO_NODE").is_some(),
+        bundled_bin: embedded::exe(&bundled, "postgres")
+            .is_file()
+            .then_some(bundled),
+        initialized: paths.initialized(),
+        server_config: paths.has_server_config(),
+    })?;
+    let Mode::Embedded(bin) = mode else {
+        return Ok(None);
+    };
+    embedded::stop_orphan(&bin, &paths);
+    let password = embedded::ensure_cluster(&bin, &paths)?;
+    let pg_port =
+        embedded::choose_pg_port(load_settings(app).pg_port, port, embedded::port_is_free)
+            .ok_or("base de donnees : aucun port libre")?;
+    *database = Some(Postgres::start(&bin, &paths, pg_port)?);
+    update_settings(app, |s| s.pg_port = Some(pg_port));
+    Ok(Some(embedded::server_env(data_dir, &password, pg_port)))
+}
+
+/// Database first, then the server. Blocks (first run: `initdb`); never call on the main thread.
 fn spawn(
     app: &AppHandle,
     state: &ServerState,
     port: u16,
     reset_config: bool,
 ) -> Result<(), String> {
+    let locked = |_| "etat verrouille".to_string();
+    let mut database = state.database.lock().map_err(locked)?;
+    if state.closing.load(Ordering::SeqCst) {
+        return Err("Kilo Serveur se ferme".into());
+    }
+    {
+        let guard = state
+            .inner
+            .lock()
+            .map_err(|_| "etat verrouille".to_string())?;
+        if guard.child.is_some() {
+            // Started at login before the window asked for it: nothing to do.
+            if guard.port == port && !reset_config {
+                return Ok(());
+            }
+            return Err("le serveur est deja demarre".into());
+        }
+    }
     let (server_dir, node) = locate(app)?;
-    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let data_dir = data_dir(app)?;
     std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
-    let mut cmd = server_command(&node, &server_dir, &data_dir, port, reset_config);
+    // Before the secret files exist: the till reads the port next to them.
+    update_settings(app, |s| s.port = port);
+    let embedded_env = prepare_database(app, &mut database, &data_dir, port)?;
+    let mut cmd = server_command(
+        &node,
+        &server_dir,
+        &data_dir,
+        port,
+        reset_config,
+        embedded_env,
+    );
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let mut guard = state.0.lock().map_err(|_| "etat verrouille".to_string())?;
-    if guard.child.is_some() {
-        return Err("le serveur est deja demarre".into());
-    }
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            if let Some(pg) = database.take() {
+                pg.stop();
+            }
+            return Err(e.to_string());
+        }
+    };
+    let mut guard = state
+        .inner
+        .lock()
+        .map_err(|_| "etat verrouille".to_string())?;
     let stdin = child.stdin.take();
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -199,17 +301,19 @@ fn spawn(
     let generation = guard.generation;
     guard.child = Some(child);
     guard.stdin = stdin;
+    guard.port = port;
     guard.last_status = None;
     guard.last_error = None;
     guard.exit_code = None;
     guard.stderr_tail.clear();
     drop(guard);
+    drop(database);
 
     if let Some(stderr) = stderr {
         let st = state.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                if let Ok(mut g) = st.0.lock() {
+                if let Ok(mut g) = st.inner.lock() {
                     if g.generation == generation {
                         g.stderr_tail.push(line);
                         let excess = g.stderr_tail.len().saturating_sub(STDERR_TAIL);
@@ -227,7 +331,7 @@ fn spawn(
                 let Some(msg) = parse_launcher_line(&line) else {
                     continue;
                 };
-                if let Ok(mut g) = st.0.lock() {
+                if let Ok(mut g) = st.inner.lock() {
                     if g.generation != generation {
                         return;
                     }
@@ -240,7 +344,7 @@ fn spawn(
                 let _ = app.emit(EVENT_STATUS, msg);
             }
             // stdout closed: the child exited (or was stopped, in which case it is already taken).
-            let child = match st.0.lock() {
+            let child = match st.inner.lock() {
                 Ok(mut g) if g.generation == generation => {
                     g.stdin = None;
                     g.child.take()
@@ -249,8 +353,20 @@ fn spawn(
             };
             if let Some(mut child) = child {
                 let code = child.wait().ok().and_then(|s| s.code());
-                if let Ok(mut g) = st.0.lock() {
+                if let Ok(mut g) = st.inner.lock() {
                     g.exit_code = code;
+                }
+                // The server ended by itself: stop its database, unless a new start took over.
+                if let Ok(mut database) = st.database.lock() {
+                    let ours = st
+                        .inner
+                        .lock()
+                        .is_ok_and(|g| g.child.is_none() && g.generation == generation);
+                    if ours {
+                        if let Some(pg) = database.take() {
+                            pg.stop();
+                        }
+                    }
                 }
                 let _ = app.emit(EVENT_EXIT, json!({ "code": code }));
             }
@@ -259,44 +375,67 @@ fn spawn(
     Ok(())
 }
 
+/// Stops the server, then the database. True when a server was running.
 fn kill(state: &ServerState) -> bool {
-    let (child, stdin) = match state.0.lock() {
+    let database = state.database.lock();
+    let (child, stdin) = match state.inner.lock() {
         Ok(mut g) => (g.child.take(), g.stdin.take()),
         Err(_) => (None, None),
     };
-    match child {
-        Some(mut c) => {
-            stop_child(&mut c, stdin, STOP_GRACE);
-            true
-        }
-        None => false,
+    let was_running = child.is_some();
+    if let Some(mut c) = child {
+        stop_child(&mut c, stdin, STOP_GRACE);
     }
+    if let Some(pg) = database.ok().and_then(|mut d| d.take()) {
+        pg.stop();
+    }
+    was_running
 }
 
+// async: the first start runs `initdb` and must not freeze the window.
 #[tauri::command]
-fn start_server(
+async fn start_server(
     app: AppHandle,
     state: State<'_, ServerState>,
     port: Option<u16>,
     reset_config: Option<bool>,
 ) -> Result<Value, String> {
-    let port = port.unwrap_or(DEFAULT_PORT);
+    // Never another port by itself: tills keep the server URL from pairing.
+    let port = port.unwrap_or_else(|| load_settings(&app).port);
     spawn(&app, &state, port, reset_config.unwrap_or(false))?;
-    save_port(&app, port);
     server_state(state)
 }
 
-/// Settings shown at window open: the last used port, and whether to start automatically.
+/// Settings shown at window open.
 #[tauri::command]
 fn launcher_settings(app: AppHandle) -> Value {
-    json!({ "port": load_port(&app), "autoStart": true })
+    let settings = load_settings(&app);
+    json!({
+        "port": settings.port,
+        "autoStart": true,
+        "startAtLogin": settings.start_at_login,
+        "startAtLoginSupported": autostart::supported(),
+    })
 }
 
-// async: the stop waits up to STOP_GRACE and must not freeze the window.
+fn apply_start_at_login(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    autostart::apply(enabled, &embedded::strip_verbatim(&exe), &home)
+}
+
+#[tauri::command]
+async fn set_start_at_login(app: AppHandle, enabled: bool) -> Result<Value, String> {
+    apply_start_at_login(&app, enabled)?;
+    update_settings(&app, |s| s.start_at_login = enabled);
+    Ok(launcher_settings(app))
+}
+
+// async: the stop waits for both processes and must not freeze the window.
 #[tauri::command]
 async fn stop_server(app: AppHandle, state: State<'_, ServerState>) -> Result<Value, String> {
     if kill(&state) {
-        if let Ok(mut g) = state.0.lock() {
+        if let Ok(mut g) = state.inner.lock() {
             g.exit_code = None;
         }
         let _ = app.emit(EVENT_EXIT, json!({ "code": Value::Null }));
@@ -306,8 +445,85 @@ async fn stop_server(app: AppHandle, state: State<'_, ServerState>) -> Result<Va
 
 #[tauri::command]
 fn server_state(state: State<'_, ServerState>) -> Result<Value, String> {
-    let g = state.0.lock().map_err(|_| "etat verrouille".to_string())?;
+    let g = state
+        .inner
+        .lock()
+        .map_err(|_| "etat verrouille".to_string())?;
     Ok(snapshot(&g))
+}
+
+fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Ouvrir Kilo Serveur", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Arr\u{ea}ter et quitter", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("Kilo Serveur")
+        .menu(&menu)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => show_window(app),
+            // Ends with `RunEvent::Exit`, which stops the server and the database.
+            "quit" => app.exit(0),
+            _ => {}
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+/// The window is created hidden: shown unless started at login (`--minimized`).
+fn setup(app: &AppHandle) {
+    let minimized = std::env::args().any(|a| a == autostart::MINIMIZED_ARG);
+    if let Ok(dir) = data_dir(app) {
+        match instance::claim(&dir, !minimized) {
+            Ok(instance::Claim::Secondary) => std::process::exit(0),
+            Ok(instance::Claim::Primary(listener)) => {
+                let handle = app.clone();
+                instance::serve(listener, move || show_window(&handle));
+            }
+            // Not able to check: better two windows than none.
+            Err(_) => {}
+        }
+    }
+    let tray = cfg!(any(windows, target_os = "macos")) && setup_tray(app).is_ok();
+    if !minimized {
+        show_window(app);
+    } else if !tray {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.minimize();
+        }
+    }
+    // Never from a development build: it would register the debug program.
+    if !cfg!(debug_assertions) {
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            let enabled = load_settings(&handle).start_at_login;
+            if let Err(e) = apply_start_at_login(&handle, enabled) {
+                eprintln!("{e}");
+            }
+        });
+    }
+    if minimized {
+        // At login, without waiting for the page: the till reads the secret files at its start.
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            let state = handle.state::<ServerState>().inner().clone();
+            let port = load_settings(&handle).port;
+            if let Err(e) = spawn(&handle, &state, port, false) {
+                eprintln!("{e}");
+            }
+        });
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -318,13 +534,19 @@ pub fn run() {
             start_server,
             stop_server,
             server_state,
-            launcher_settings
+            launcher_settings,
+            set_start_at_login
         ])
+        .setup(|app| {
+            setup(app.handle());
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("error while building Kilo Serveur");
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             if let Some(state) = handle.try_state::<ServerState>() {
+                state.closing.store(true, Ordering::SeqCst);
                 kill(&state);
             }
         }
@@ -382,6 +604,7 @@ mod tests {
             std::path::Path::new("data"),
             3100,
             false,
+            None,
         );
         let env: std::collections::HashMap<_, _> = cmd
             .get_envs()
@@ -405,6 +628,7 @@ mod tests {
                 std::path::Path::new("data"),
                 3000,
                 reset,
+                None,
             )
             .get_args()
             .map(|a| a.to_string_lossy().into_owned())
@@ -415,14 +639,33 @@ mod tests {
     }
 
     #[test]
-    fn saved_port_roundtrip_and_fallbacks() {
-        assert_eq!(parse_saved_port(&render_saved_port(3100)), 3100);
-        assert_eq!(parse_saved_port(""), DEFAULT_PORT);
-        assert_eq!(parse_saved_port("not json"), DEFAULT_PORT);
-        assert_eq!(parse_saved_port(r#"{"port":0}"#), DEFAULT_PORT);
-        assert_eq!(parse_saved_port(r#"{"port":70000}"#), DEFAULT_PORT);
-        assert_eq!(parse_saved_port(r#"{"port":"3100"}"#), DEFAULT_PORT);
-        assert_eq!(parse_saved_port(r#"{"port":65535}"#), 65535);
+    fn server_command_in_embedded_mode() {
+        let env = embedded::server_env(Path::new("data"), "abc", 5433);
+        let cmd = server_command(
+            Path::new("node"),
+            Path::new("srv"),
+            Path::new("data"),
+            3000,
+            false,
+            Some(env),
+        );
+        let args: Vec<_> = cmd.get_args().collect();
+        assert_eq!(args, ["dist/main.js", "--launcher", "--embedded-db"]);
+        assert!(cmd
+            .get_envs()
+            .any(|(k, _)| k == "KILO_EMBEDDED_SUPERUSER_URL"));
+        assert!(cmd.get_envs().all(|(k, _)| k != "KILO_BACKUP_DIR"));
+    }
+
+    #[test]
+    fn settings_roundtrip_and_old_file() {
+        let s = Settings::from_fields(Some(3100), Some(5440), Some(false), DEFAULT_PORT);
+        assert_eq!(parse_settings(&render_settings(&s)), s);
+        assert_eq!(parse_settings(r#"{"port":3100}"#).port, 3100);
+        assert!(parse_settings(r#"{"port":3100}"#).start_at_login);
+        for bad in ["", "not json", r#"{"port":0}"#, r#"{"port":"3100"}"#] {
+            assert_eq!(parse_settings(bad).port, DEFAULT_PORT);
+        }
     }
 
     #[cfg(unix)]

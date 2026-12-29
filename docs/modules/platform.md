@@ -197,3 +197,35 @@ Desktop editor of what the store site shows. Code: `apps/desktop/src/features/st
 ### Registre: tri, groupes, onglets stables (K-PLT-126)
 
 `features/register/RegisterScreen.tsx`: every column is sortable (DS DataTable `sortable`, `sort`, `onSortChange`; click 1 ascending, 2 descending, 3 back to the arrival order). `sortRegisterRows` sorts on underlying values (ISO dates, grams or milli-units, raw text with the fr collator, empty values last); `registerGroupKey` separates groups by day for date and DLC columns (default included), by value for product, supplier and origin, none otherwise. Switching the Registre tabs moves nothing (scrollbar-gutter in the DS shell); `e2e/register-tabs.spec.ts` compares the bounding boxes of the TopBar, the « Magasin d'essai » badge and the tab control across tabs. No DataTable call site in the screens listed by the brief uses `fit` any more (compact is the default).
+
+## Embedded database and local setup (K-PLT-156)
+
+Code: `apps/server/src/embedded.ts`, `local-setup.ts`; contract `packages/core/src/setup/auto.ts`.
+
+- Mode: `--embedded-db` or `KILO_EMBEDDED_DB=1`. Needs `KILO_DATA_DIR` and `KILO_EMBEDDED_SUPERUSER_URL` (a PostgreSQL superuser URL on 127.0.0.1, localhost or `[::1]`, without query string); `KILO_DATABASE_URL` must not be set. Config: `KILO_CONFIG`, else `<data>/kilo-server.json`. The superuser password is never written by the server.
+- First start (no config): the recommended two-role plan of the guided installer, with the same precheck, role safety and append-only verification (the application role cannot UPDATE, DELETE or TRUNCATE `events`); the config is written owner-only. Later starts only follow a changed database port. Nothing is dropped or deleted.
+- Two secrets, renewed at each start, written owner-only once the server listens, never logged: `<data>/setup-secret` (only while the store is not set up; removed once used) and `<data>/local-pair-secret`.
+- `POST /setup/auto` (Bearer: setup secret; `AutoSetupRequest`: store name, 1 to 4 address lines, manager name, PIN of 6 to 8 digits, dataset `empty`, `trial-vrac` or `trial-primeur`) writes the store settings, default legal mentions and the first manager in one append, and returns `AutoSetupResult` with the till's pairing. `POST /setup/local-pair` (Bearer: local-pair secret) pairs the local till again. Both answer 403 unless the socket peer is loopback and no proxy header is present, and are rate limited.
+- « Set up » means a manager was created here, or the store already holds events of a till.
+- The server does not load the trial dataset: the till does, with its own signer (`trialKind`).
+- FISCAL (provisional, checklist I-2): setup writes unsigned `settings.changed` and `user.created` events on the server's own `kilo-server` chain.
+
+## LAN discovery and join codes (K-PLT-160)
+
+Code: `apps/server/src/mdns/`, `join.ts`; pure parts `packages/core/src/mdns/`, `devices/join.ts`.
+
+- Announce: `_kilo._tcp.local` (DNS-SD over mDNS, UDP 5353, node `dgram`, no dependency). On in embedded mode unless `KILO_MDNS=0`, otherwise only with `KILO_MDNS=1`. TXT: `txtvers=1`, `name` (store name setting), `version`, `port`. Announced at start, then every 60 s; a goodbye (TTL 0) on close. It never answers a peer outside the store network, and a failure to bind is only a warning.
+- `discoverKiloServers(timeoutMs)` (`mdns/browse.ts`) is for Node clients and tests; a web view cannot open UDP sockets (K-PLT-171 does it in the desktop shell).
+- `POST /v1/stores/:storeId/join-codes` (device token, role `manager`), body `{ role: "till" | "back-office" | "phone" }` (device roles `register`, `manager`, `mobile`): a 6-digit code, valid 10 minutes, single use, at most 3 live (a new one retires the oldest). Codes are kept in memory as keyed hashes, so a restart cancels them.
+- `POST /join` `{ code, deviceName, deviceId? }`: answers like `/pair`. Store network only (socket peer, no proxy header). 5 wrong tries per peer lock it for 15 minutes; a code also dies after 20 wrong tries from all peers together. The device name is 1 to 60 characters, kept with the device token. No journal event, as for `/pair` (checklist I-5).
+
+## Launcher embedded PostgreSQL (K-PLT-158)
+
+Details and file list: `apps/server-launcher/README.md`. Code: `apps/server-launcher/src-tauri/src/embedded.rs`, `autostart.rs`, `instance.rs`, standard library only.
+
+- Kilo Serveur creates the cluster in its app data folder on first run, starts it on 127.0.0.1 before the server and stops it after. Superuser password: generated, owner-only file, passed to the server through its environment only.
+- Only the PostgreSQL port may move (from 5433). The HTTP port is the saved one; a busy port is an error, never another port.
+- An installation made with the guided installer (a server config without `pgdata/`) keeps its own PostgreSQL. `KILO_DATABASE_URL` also turns the embedded database off.
+- Start at login (default on) with `--minimized`: tray only, and the server starts without the page, so the secret files exist as early as possible.
+- Data is never deleted: an unfinished `initdb` folder is renamed aside, upgrades keep the folder, and the NSIS uninstaller cannot remove it.
+- Backups: server default `<data>/backups`; `KILO_BACKUP_DIR` is not set (signing key, cloud-synced Documents; checklist I-6, provisional).

@@ -19,7 +19,8 @@
         "height": 640,
         "minWidth": 420,
         "minHeight": 480,
-        "resizable": true
+        "resizable": true,
+        "visible": false
       }
     ],
     "security": {
@@ -31,7 +32,13 @@
     "targets": ["msi", "nsis", "dmg", "app"],
     "resources": {
       "resources/server/": "server/",
-      "resources/node/": "node/"
+      "resources/node/": "node/",
+      "resources/postgres/": "postgres/"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "./installer-hooks.nsh"
+      }
     },
     "icon": [
       "icons/32x32.png",
