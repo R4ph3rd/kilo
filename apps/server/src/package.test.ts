@@ -97,6 +97,12 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       for (const f of ['dist/main.js', 'migrations', 'README.txt', 'start.sh', 'start.cmd']) {
         expect(existsSync(join(pkg, f)), f).toBe(true);
       }
+      // K-PLT-150: shipped when built, never a second copy inside the store.
+      const storybookBuilt = existsSync(
+        new URL('../../desktop/dist/storybook/index.html', import.meta.url),
+      );
+      expect(existsSync(join(pkg, 'storybook', 'index.html'))).toBe(storybookBuilt);
+      expect(existsSync(join(pkg, 'store', 'storybook'))).toBe(false);
       const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as {
         version: string;
         dependencies: Record<string, string>;
@@ -133,9 +139,13 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       delete env.KILO_DATABASE_URL;
       delete env.KILO_SOFTWARE_VERSION;
       delete env.KILO_ADMIN_TOKEN;
+      delete env.KILO_STORYBOOK;
+      delete env.KILO_STORYBOOK_DIR;
       child = spawn('node', ['dist/main.js'], { cwd: pkg, env, stdio: 'ignore' });
       const health = await waitFor(`http://127.0.0.1:${port}/health`, child);
       expect(await health.json()).toEqual({ status: 'ok' });
+      const sb = await fetch(`http://127.0.0.1:${port}/storybook/`);
+      expect(sb.status).toBe(storybookBuilt ? 200 : 404);
       const status = (await (await fetch(`http://127.0.0.1:${port}/setup/status`)).json()) as {
         version: string;
       };

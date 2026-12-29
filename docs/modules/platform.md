@@ -159,6 +159,15 @@ Server side of the storefront. Code: `apps/server/src/storefront.ts` (routes, pr
 - Trial data (bins): a dataset without `containers` (the greengrocer) gets 8 derived bins (`BAC-001`..`BAC-008`, tare 400 g) on its first kg products, each filled once with 5000 g from that product's first delivered lot, so the « Bacs de vrac » sections are not empty. Every product has a validated price after loading and price proposals stay open. Test: `pilot-seed.test.ts` (K-POS-034).
 - Trial data: `loadPilotDataset` reads the optional `storefront` section of `analytics/fixtures/pilot_*.json` (K-ANA-010) and writes it through the manager commands: published flag, description, featured and sort rank per product, offers (percent offers on a category list the products of that category), banners linked to categories or offers, pickup info with `hours` rendered from the opening hours (« Lun 14h-19h, Mar-Sam 9h30-19h30, Dim fermé »). Periods are day offsets from the base day in Europe/Paris, the end offset being inclusive (the period ends at the start of the next Paris day). No images are seeded: the store shows the category illustrations.
 
+### Design system à `/storybook/` (K-PLT-150)
+
+- `GET /storybook/` serves the built Storybook (manager `index.html`, preview `iframe.html`, assets). Same static code as `/boutique/` (`static-store.ts` `registerStaticSite`, `static-storybook.ts`): no traversal, no listing, `nosniff`, weak ETags, `/storybook` redirects to `/storybook/`. No generated `config.json`.
+- Directory: first existing of `KILO_STORYBOOK_DIR`, `storybook/` next to the packaged `dist/`, `apps/desktop/dist/storybook` (dev, `node scripts/build-storybook.mjs`; the build must use base `/storybook/`, so not `pnpm --filter @kilo/design-system build-storybook` alone). Without it every `/storybook` path answers 404 « Le design system n'est pas disponible sur ce serveur. ».
+- Caching: `assets/*` immutable; everything else is `no-cache` (pages, manager bundles and `index.json` keep their names across releases).
+- Public, also on a hosted server (**Décision provisoire**). `KILO_STORYBOOK=0` (or `false`) hides it (404); unset, `1` or `true` serves it; any other value stops the server.
+- CSP: the server sends none, for the store or for Storybook (which needs inline scripts and `eval`). A CSP added later for the store must be scoped so that `/storybook/*` keeps its own. Storybook shares the store's origin.
+- Packaging: `package.mjs` copies the build to `storybook/` when present; the release `build-server` job and `deploy/Dockerfile` build it first; `scripts/smoke-server.mjs` requires it.
+
 ## Boutique en ligne, site (K-PLT-119, M8)
 
 - App `apps/store` (`@kilo/store`): Vite React TS, `base: './'`, hash routes (`#/`, `#/categorie/<id|all>`, `#/recherche?q=`, `#/produit/<id>`, `#/offre/<id>`, `#/panier`). Scripts `dev`, `build`, `preview` (port 4310), `test`, `typecheck`, `e2e`.

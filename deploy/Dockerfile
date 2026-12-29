@@ -1,4 +1,4 @@
-# Image du serveur Kilo (boutique servie à /boutique/). Contexte de construction : la racine du dépôt.
+# Image du serveur Kilo (boutique servie à /boutique/, design system à /storybook/). Contexte de construction : la racine du dépôt.
 #   docker build -f deploy/Dockerfile -t kilo-server .
 # Voir docs/pilot/hosting.md.
 
@@ -9,10 +9,13 @@ WORKDIR /src
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @kilo/store build
-# Le paquet autonome (dist, migrations, node_modules de production, store/), comme pour la release.
+RUN node scripts/build-storybook.mjs
+# Le paquet autonome (dist, migrations, node_modules de production, store/, storybook/), comme pour
+# la release.
 RUN pnpm --filter @kilo/server package --out /out \
   && mv /out/kilo-server-* /out/server \
-  && test -f /out/server/store/index.html
+  && test -f /out/server/store/index.html \
+  && test -f /out/server/storybook/index.html
 
 FROM node:22-slim
 ENV NODE_ENV=production PORT=3000
