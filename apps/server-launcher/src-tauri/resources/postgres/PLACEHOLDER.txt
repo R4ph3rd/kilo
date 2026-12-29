@@ -1,0 +1,1 @@
+PostgreSQL binaries (bin, lib, share), filled by scripts/fetch-postgres.mjs. Contents are git-ignored.

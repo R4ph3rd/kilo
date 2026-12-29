@@ -177,6 +177,12 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/prepare-launcher-resources.mjs --server "unpacked/kilo-server-$VERSION" --platform "$PLATFORM" --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
+      # Portable PostgreSQL for the embedded database (K-PLT-157), pinned in
+      # scripts/postgres-binaries.json. Windows only for now.
+      - name: Fetch PostgreSQL binaries
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node scripts/fetch-postgres.mjs
       - name: Smoke test the bundled pair
         shell: bash
         run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 30

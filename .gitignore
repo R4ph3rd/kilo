@@ -32,4 +32,5 @@ apps/server-launcher/src-tauri/target/
 apps/server-launcher/src-tauri/gen/
 apps/server-launcher/src-tauri/resources/server/*
 apps/server-launcher/src-tauri/resources/node/*
+apps/server-launcher/src-tauri/resources/postgres/*
 !apps/server-launcher/src-tauri/resources/*/PLACEHOLDER.txt
