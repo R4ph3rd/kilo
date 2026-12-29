@@ -305,6 +305,18 @@ export type {
   OrderDetailProps,
 } from './components/OrderDetail/OrderDetail';
 
+export { ScanOverlay } from './components/ScanOverlay/ScanOverlay';
+export type {
+  ScanOverlayLabels,
+  ScanOverlayProps,
+  ScanOverlayStatus,
+} from './components/ScanOverlay/ScanOverlay';
+export { ReceptionLineCard } from './components/ReceptionLineCard/ReceptionLineCard';
+export type {
+  ReceptionLineCardLabels,
+  ReceptionLineCardProps,
+} from './components/ReceptionLineCard/ReceptionLineCard';
+
 export {
   eur,
   eurPrecise,

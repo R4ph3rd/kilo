@@ -1,0 +1,356 @@
+/* Phone layout (below bp-md, 768px), scan overlay and narrow line card (K-DSY-038). Tokens only.
+   Media query widths are literals because custom properties are not allowed there (bp-md - 1). */
+
+/* Scan overlay */
+.kl-scanov {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.kl-scanov--inline {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+}
+.kl-scanov__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.kl-scanov__head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+.kl-scanov__count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kl-scanov__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  width: 100%;
+  max-width: var(--size-detail-media-w);
+  margin: 0 auto;
+}
+.kl-scanov__view {
+  position: relative;
+  flex: none;
+}
+.kl-scanov__reticle {
+  position: absolute;
+  inset: 22% 12%;
+  border: var(--space-1) solid var(--surface);
+  outline: var(--space-1) solid var(--ink);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+.kl-scanov__reticle::after {
+  content: '';
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  top: 50%;
+  border-top: var(--space-1) solid var(--surface);
+  outline: 1px solid var(--ink);
+}
+.kl-scanov[data-status='searching'] .kl-scanov__reticle::after {
+  animation: kl-scanline 2s ease-in-out infinite alternate;
+}
+.kl-scanov[data-status='recognised'] .kl-scanov__reticle {
+  border-color: var(--leaf);
+}
+.kl-scanov[data-status='unknown'] .kl-scanov__reticle {
+  border-style: dashed;
+  outline-style: dashed;
+  border-color: var(--amber-soft);
+  outline-color: var(--amber-ink);
+}
+.kl-scanov[data-status='error'] .kl-scanov__reticle {
+  border-style: dotted;
+  outline-style: dotted;
+  border-color: var(--danger);
+}
+/* The scan line only runs while searching; unknown and error also differ by line style. */
+.kl-scanov:not([data-status='searching']) .kl-scanov__reticle::after {
+  display: none;
+}
+@keyframes kl-scanline {
+  from {
+    top: 10%;
+  }
+  to {
+    top: 90%;
+  }
+}
+.kl-scanov__live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.kl-scanov__status,
+.kl-scanov__last {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: var(--space-1) solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kl-scanov__status > div,
+.kl-scanov__last > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kl-scanov__status b {
+  font: var(--text-heading);
+}
+.kl-scanov__status small,
+.kl-scanov__last small {
+  font-size: var(--text-size-caption);
+}
+.kl-scanov[data-status='recognised'] .kl-scanov__status {
+  background: var(--leaf-soft);
+  color: var(--leaf-ink);
+  border-color: var(--leaf);
+}
+.kl-scanov[data-status='unknown'] .kl-scanov__status {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  border-color: var(--amber-ink);
+  border-style: dashed;
+}
+.kl-scanov[data-status='error'] .kl-scanov__status {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  border-color: var(--danger);
+}
+.kl-scanov__last {
+  border-width: 1px;
+}
+.kl-scanov__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kl-scanov__actions > * {
+  flex: 1 1 auto;
+}
+.kl-scanov__foot {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0rem));
+  border-top: 1px solid var(--line);
+  width: 100%;
+  max-width: var(--size-detail-media-w);
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kl-scanov .kl-scanov__reticle::after {
+    animation: none !important;
+  }
+}
+
+/* Reception line card */
+.kl-rcard {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kl-rcard > header > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kl-rcard__errors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--danger-ink);
+  font-size: var(--text-size-caption);
+  font-weight: 600;
+}
+.kl-rcard__errors li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  /* Shell: one column, header on top, nav as a bottom bar that sticks to the viewport. */
+  .kl-page,
+  .kl-page--aside {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .kl-page__top {
+    order: 1;
+  }
+  .kl-page__main,
+  .kl-page--aside .kl-page__main {
+    order: 2;
+    flex: 1 0 auto;
+    padding: var(--space-4);
+    overflow: visible;
+    min-width: 0;
+  }
+  .kl-page__main--split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .kl-page__main--split > .kl-page__content,
+  .kl-page--aside .kl-page__content {
+    flex: none;
+    overflow: visible;
+  }
+  .kl-page__aside,
+  .kl-page--aside .kl-page__aside {
+    min-width: 0;
+  }
+  .kl-page__aside .kl-ticket {
+    width: 100%;
+  }
+  .kl-page__nav,
+  .kl-page--aside .kl-page__nav {
+    order: 3;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: block;
+    min-width: 0;
+    overflow: visible;
+  }
+  .kl-nav,
+  .kl-page--aside .kl-nav {
+    flex-direction: row;
+    width: 100%;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    padding-bottom: calc(var(--space-1) + env(safe-area-inset-bottom, 0rem));
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+  .kl-nav button,
+  .kl-page--aside .kl-nav button {
+    flex: 1 0 auto;
+    min-width: var(--size-touch-xl);
+    min-height: var(--size-touch-lg);
+    justify-content: center;
+  }
+  .kl-nav--single,
+  .kl-page--aside .kl-nav--single {
+    display: none;
+  }
+  /* Header wraps, long texts break; nothing pushes the page sideways. */
+  .kl-topbar {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+  }
+  .kl-topbar > b {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .kl-topbar > .caption,
+  .kl-user {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kl-topbar__mid {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .kl-sync {
+    white-space: normal;
+  }
+  /* Controls never exceed their container. */
+  .kl-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+  .kl-field,
+  .kl-input,
+  .kl-search {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .kl-inline > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .kl-grid {
+    grid-template-columns: repeat(
+      var(--kl-cols, auto-fill),
+      minmax(min(var(--kl-min, 0rem), 100%), 1fr)
+    );
+  }
+  .kl-grid > * {
+    min-width: 0;
+  }
+  .kl-seg {
+    flex-wrap: wrap;
+    max-width: 100%;
+    border-radius: var(--radius-lg);
+  }
+  .kl-seg button {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 var(--space-3);
+    white-space: normal;
+  }
+  .kl-steps li {
+    min-width: var(--size-touch-xl);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    font-size: var(--text-size-caption);
+    overflow-wrap: anywhere;
+  }
+  .kl-scan input {
+    width: 100%;
+    min-width: 0;
+  }
+  .kl-user {
+    display: block;
+    flex: 1 1 var(--size-touch-xl);
+  }
+  .kl-user svg {
+    display: inline;
+    vertical-align: middle;
+    margin-right: var(--space-1);
+  }
+}

@@ -47,4 +47,10 @@ describe('SideNav', () => {
       'page',
     );
   });
+  it('marks a single section rail so the phone layout can hide it', () => {
+    const { rerender } = render(<SideNav items={[{ id: 'a', label: 'A', icon: 'box' }]} />);
+    expect(screen.getByRole('navigation')).toHaveClass('kl-nav--single');
+    rerender(<SideNav />);
+    expect(screen.getByRole('navigation')).not.toHaveClass('kl-nav--single');
+  });
 });
