@@ -363,6 +363,27 @@ jobs:
           path: dist/installer/Kilo-Installer-*-windows.exe
           if-no-files-found: error
 
+  # K-PLT-163: install/windows.ps1 (the AI assistant path) against the newest draft or pre-release
+  # that has the installer, else a notice. Manual runs and release runs only.
+  windows-install-script:
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || inputs.force_builds
+    runs-on: windows-latest
+    timeout-minutes: 20
+    # Draft releases are only visible with write access. release.yml grants it to this call.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Windows PowerShell 5.1, the one on a store's computer.
+      - name: Install from the release with install/windows.ps1
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/installer/test-install-script.ps1
+
   build-android:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
     needs: [checks, e2e]

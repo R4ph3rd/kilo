@@ -54,6 +54,10 @@ jobs:
   # checks, e2e and the four builds (web, windows, android, ios), builds forced on.
   ci:
     needs: meta
+    # For the windows-install-script job of ci.yml, which reads draft releases. Its other jobs
+    # stay read-only (ci.yml sets `permissions: contents: read`).
+    permissions:
+      contents: write
     uses: ./.github/workflows/ci.yml
     with:
       force_builds: true
