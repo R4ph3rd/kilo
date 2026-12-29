@@ -137,6 +137,10 @@ jobs:
       - name: Install Playwright browser
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
+      # K-PLT-154: regenerates kilo-ds.json and figma/plugin/code.js and fails on any difference.
+      # Here because the generator needs the Chromium installed above.
+      - name: Figma files are up to date
+        run: node scripts/package-figma-plugin.mjs --check
       # Desktop e2e then store e2e (`pnpm e2e`). Each Playwright webServer builds its own app
       # (the desktop one with Storybook, for its shell.spec.ts storybook test).
       - run: pnpm e2e --trace off
