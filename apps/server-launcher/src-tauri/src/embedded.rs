@@ -268,25 +268,78 @@ pub fn choose_pg_port(
 
 // ---------------------------------------------------------------- password
 
-/// 128 random bits as hexadecimal. Unix reads `/dev/urandom`; elsewhere (no random API in std)
-/// the bits are SipHash outputs under the keys std draws from the operating system's generator.
-pub fn generate_password() -> io::Result<String> {
-    let mut bytes = [0u8; 16];
-    if cfg!(unix) {
-        fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    } else {
-        use std::collections::hash_map::RandomState;
-        use std::hash::{BuildHasher, Hasher};
-        for (i, chunk) in bytes.chunks_mut(8).enumerate() {
-            let mut h = RandomState::new().build_hasher();
-            h.write_usize(i);
-            if let Ok(t) = SystemTime::now().duration_since(UNIX_EPOCH) {
-                h.write_u128(t.as_nanos());
-            }
-            chunk.copy_from_slice(&h.finish().to_le_bytes());
-        }
+/// Prints 24 bytes of Node's cryptographic generator as 48 hexadecimal characters.
+const RANDOM_SCRIPT: &str =
+    "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))";
+const RANDOM_HEX_LEN: usize = 48;
+const RANDOM_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// `node -e <script>`, without a shell. `NODE_OPTIONS` is dropped so nothing is preloaded, and
+/// stderr is discarded: nothing from this process reaches a log.
+fn random_command(node: &Path) -> Command {
+    let mut cmd = command(node);
+    cmd.args(["-e", RANDOM_SCRIPT])
+        .env_remove("NODE_OPTIONS")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    cmd
+}
+
+/// Exactly 48 lowercase hexadecimal characters, nothing around them. The error never quotes the
+/// output: it may be the password.
+fn parse_random_hex(output: &[u8]) -> Result<String, &'static str> {
+    let hex = |b: &u8| b.is_ascii_digit() || (b'a'..=b'f').contains(b);
+    if output.len() != RANDOM_HEX_LEN || !output.iter().all(hex) {
+        return Err("reponse inattendue");
     }
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(output.iter().map(|&b| char::from(b)).collect())
+}
+
+/// Runs `cmd` (stdout piped, a few bytes) and kills it after `timeout`.
+fn run_random(mut cmd: Command, timeout: Duration) -> Result<String, &'static str> {
+    let mut child = cmd.spawn().map_err(|_| "Node ne demarre pas")?;
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(status),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) => break Err("delai depasse"),
+            Err(_) => break Err("Node ne repond pas"),
+        }
+    };
+    if status.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    if !status?.success() {
+        return Err("Node a echoue");
+    }
+    let mut output = Vec::new();
+    child
+        .stdout
+        .take()
+        .ok_or("reponse illisible")?
+        .take(RANDOM_HEX_LEN as u64 + 1)
+        .read_to_end(&mut output)
+        .map_err(|_| "reponse illisible")?;
+    parse_random_hex(&output)
+}
+
+/// A hexadecimal password from a cryptographic generator: `/dev/urandom` on Unix (128 bits),
+/// elsewhere (no random API in std) the bundled Node runtime (192 bits). No weaker fallback.
+pub fn generate_password(node: &Path) -> io::Result<String> {
+    if cfg!(unix) {
+        let mut bytes = [0u8; 16];
+        fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+        return Ok(bytes.iter().map(|b| format!("{b:02x}")).collect());
+    }
+    run_random(random_command(node), RANDOM_TIMEOUT).map_err(|why| {
+        io::Error::other(format!(
+            "generation impossible ({why}). Redemarrez Kilo Serveur ; si l'erreur persiste, \
+             reinstallez-le"
+        ))
+    })
 }
 
 fn read_password(path: &Path) -> io::Result<String> {
@@ -303,8 +356,8 @@ fn read_password(path: &Path) -> io::Result<String> {
 
 /// Creates the owner-only file (0600 on Unix; on Windows the AppData ACL protects it). Written
 /// beside, then renamed, so it is never seen half written.
-fn create_password(path: &Path) -> io::Result<String> {
-    let pw = generate_password()?;
+fn create_password(path: &Path, node: &Path) -> io::Result<String> {
+    let pw = generate_password(node)?;
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -345,7 +398,8 @@ fn is_empty_dir(path: &Path) -> bool {
 }
 
 /// First run: creates the cluster. Later runs: only reads the password. Returns the password.
-pub fn ensure_cluster(bin_dir: &Path, paths: &Paths) -> Result<String, String> {
+/// `node` is the bundled Node runtime (random source outside Unix).
+pub fn ensure_cluster(bin_dir: &Path, node: &Path, paths: &Paths) -> Result<String, String> {
     let err = |what: &str, e: io::Error| format!("base de donnees : {what} : {e}");
     fs::create_dir_all(&paths.data_dir).map_err(|e| err("dossier", e))?;
     let password_file = paths.password_file();
@@ -374,7 +428,7 @@ pub fn ensure_cluster(bin_dir: &Path, paths: &Paths) -> Result<String, String> {
     let password = if password_file.is_file() {
         read_password(&password_file)
     } else {
-        create_password(&password_file)
+        create_password(&password_file, node)
     }
     .map_err(|e| err("mot de passe", e))?;
     let out = command(&exe(bin_dir, "initdb"))
@@ -699,10 +753,10 @@ mod tests {
     fn password_is_random_owner_only_and_reread() {
         let dir = scratch("pw");
         let file = dir.join("pg-superuser");
-        let pw = create_password(&file).unwrap();
-        assert_eq!(pw.len(), 32);
+        let pw = create_password(&file, &node()).unwrap();
+        assert_eq!(pw.len(), if cfg!(unix) { 32 } else { 48 });
         assert_eq!(read_password(&file).unwrap(), pw);
-        assert_ne!(generate_password().unwrap(), pw);
+        assert_ne!(generate_password(&node()).unwrap(), pw);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -715,13 +769,85 @@ mod tests {
         assert!(read_password(&file).is_err());
     }
 
+    /// The system Node, or the one of the end-to-end run.
+    fn node() -> PathBuf {
+        std::env::var_os("KILO_E2E_NODE").map_or_else(|| "node".into(), PathBuf::from)
+    }
+
+    #[test]
+    fn random_command_line() {
+        let cmd = random_command(Path::new("some dir/node"));
+        assert_eq!(cmd.get_program(), "some dir/node");
+        assert_eq!(
+            cmd.get_args().collect::<Vec<_>>(),
+            [
+                "-e",
+                "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
+            ]
+        );
+        assert!(cmd
+            .get_envs()
+            .any(|(k, v)| k == "NODE_OPTIONS" && v.is_none()));
+        assert_eq!(RANDOM_TIMEOUT, Duration::from_secs(10));
+    }
+
+    #[test]
+    fn random_output_validation() {
+        let good = "0123456789abcdef".repeat(3);
+        assert_eq!(parse_random_hex(good.as_bytes()), Ok(good.clone()));
+        for bad in [
+            String::new(),
+            good[1..].to_string(),
+            format!("{good}0"),
+            format!("{good}\n"),
+            format!(" {}", &good[1..]),
+            good.to_uppercase(),
+            format!("g{}", &good[1..]),
+        ] {
+            assert!(parse_random_hex(bad.as_bytes()).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn random_call_with_node() {
+        let first = run_random(random_command(&node()), RANDOM_TIMEOUT).unwrap();
+        let second = run_random(random_command(&node()), RANDOM_TIMEOUT).unwrap();
+        assert_eq!(first.len(), 48);
+        assert_ne!(first, second);
+    }
+
+    #[test]
+    fn random_call_failures() {
+        let run = |script: &str, timeout| {
+            let mut cmd = command(&node());
+            cmd.args(["-e", script]).stdout(Stdio::piped());
+            run_random(cmd, timeout)
+        };
+        assert_eq!(
+            run("process.stdout.write('abc')", RANDOM_TIMEOUT),
+            Err("reponse inattendue")
+        );
+        let failing = "process.stdout.write('a'.repeat(48)); process.exitCode = 1";
+        assert_eq!(run(failing, RANDOM_TIMEOUT), Err("Node a echoue"));
+        let started = Instant::now();
+        assert_eq!(
+            run("setTimeout(() => {}, 60000)", Duration::from_millis(300)),
+            Err("delai depasse")
+        );
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert_eq!(
+            run_random(random_command(Path::new("no-such-node")), RANDOM_TIMEOUT),
+            Err("Node ne demarre pas")
+        );
+    }
+
     #[test]
     fn a_folder_that_is_not_a_cluster_is_left_alone() {
         let dir = scratch("foreign");
         let paths = Paths::new(&dir);
         fs::create_dir_all(paths.pgdata()).unwrap();
         fs::write(paths.pgdata().join("keep"), "x").unwrap();
-        assert!(ensure_cluster(Path::new("nowhere"), &paths).is_err());
+        assert!(ensure_cluster(Path::new("nowhere"), &node(), &paths).is_err());
         assert!(paths.pgdata().join("keep").is_file());
     }
 
