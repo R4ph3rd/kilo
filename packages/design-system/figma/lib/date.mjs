@@ -15,12 +15,12 @@ export const INPUTS = [
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const lastCommitDate = (repo) =>
-  execFileSync('git', ['log', '-1', '--format=%cs', '--', ...INPUTS], {
+  execFileSync('git', ['log', '-1', '--format=%as', '--', ...INPUTS], {
     cwd: repo,
     encoding: 'utf8',
   }).trim();
 
-/** `override` (KILO_FIGMA_DATE) wins, else the last commit that touched an input. */
+/** `override` (KILO_FIGMA_DATE) wins, else the author date (kept by a rebase) of the last input commit. */
 export function generatedDate(repo, override, fromGit = lastCommitDate) {
   if (override) {
     if (!DAY.test(override))
