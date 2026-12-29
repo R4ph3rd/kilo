@@ -5,7 +5,11 @@ import { App } from '../../App';
 import { canOpen, homeRoute, isMobileDeviceId, isMobileIdentity } from '../../app/access';
 import { ROUTES } from '../../app/router';
 import { t } from '../../i18n';
+import { fakeCamera, removeCamera, view } from '../../test/camera';
 import { makeStore } from '../../test/helpers';
+
+vi.mock('../../lib/cameraFrame', () => ({ grabFrame: () => ({}) }));
+vi.mock('../../lib/barcodeDecoder', () => ({ decodeImage: async () => view.code }));
 
 const URL_OK = 'https://sync.example.test';
 const QR = `kilo-setup:1?url=${encodeURIComponent(URL_OK)}&code=ABCD2345&store=store-1`;
@@ -48,7 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear();
   delete win['Capacitor'];
-  delete win['BarcodeDetector'];
+  removeCamera();
   vi.unstubAllGlobals();
 });
 
@@ -173,8 +177,7 @@ describe('mobile first run', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/reception'));
   });
 
-  it('pairs from the pasted text on a device without BarcodeDetector (iOS), as mobile', async () => {
-    delete win['BarcodeDetector'];
+  it('pairs from the pasted text on a device without a camera, as mobile', async () => {
     const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
     openFirstRun(fetch);
     await screen.findByTestId('mobile-scan');
@@ -220,40 +223,19 @@ describe('mobile first run', () => {
     expect(fetch.calls).toHaveLength(0);
   });
 
-  it('scans through a mocked camera and BarcodeDetector', async () => {
-    const stop = vi.fn();
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop }] })) },
-    });
-    win['BarcodeDetector'] = class {
-      async detect() {
-        return [{ rawValue: QR }];
-      }
-    };
-    window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+  it('scans the QR with the shared decoder, without BarcodeDetector', async () => {
+    const camera = fakeCamera();
+    view.code = QR;
     const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
     openFirstRun(fetch);
     fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
     expect(await screen.findByRole('button', { name: t('auth.logout') })).toBeInTheDocument();
-    expect(stop).toHaveBeenCalled();
+    expect(camera.stops).toHaveBeenCalled();
     expect(fetch.calls[0]?.url).toBe(`${URL_OK}/pair`);
   });
 
   it('falls back to the text field when the camera is refused', async () => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: {
-        getUserMedia: vi.fn(async () => {
-          throw new Error('denied');
-        }),
-      },
-    });
-    win['BarcodeDetector'] = class {
-      async detect() {
-        return [];
-      }
-    };
+    fakeCamera({ failure: 'NotAllowedError' });
     openFirstRun(fakeFetch(() => ({ status: 200, json: GRANT })));
     fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
     expect(await screen.findByText(t('installer.mobile.error.camera'))).toBeInTheDocument();
@@ -261,25 +243,16 @@ describe('mobile first run', () => {
   });
 
   it('shows the camera through CameraPreview and stops the tracks on cancel and on unmount', async () => {
-    const stop = vi.fn();
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop }] })) },
-    });
-    win['BarcodeDetector'] = class {
-      async detect() {
-        return [];
-      }
-    };
-    window.HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
-    const view = openFirstRun(fakeFetch(() => ({ status: 200, json: GRANT })));
+    const camera = fakeCamera();
+    const screenView = openFirstRun(fakeFetch(() => ({ status: 200, json: GRANT })));
     fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
     expect(await screen.findByLabelText(t('installer.mobile.camera'))).toBeInTheDocument();
+    await waitFor(() => expect(camera.getUserMedia).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: t('installer.mobile.stop') }));
-    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(camera.stops).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole('button', { name: t('installer.mobile.scan') }));
-    await screen.findByLabelText(t('installer.mobile.camera'));
-    view.unmount();
-    await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(camera.getUserMedia).toHaveBeenCalledTimes(2));
+    screenView.unmount();
+    await waitFor(() => expect(camera.stops).toHaveBeenCalledTimes(2));
   });
 });

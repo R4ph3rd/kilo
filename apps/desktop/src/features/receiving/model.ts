@@ -1,10 +1,12 @@
-import type {
-  Delivery,
-  DeliveryLine,
-  DlcKind,
-  Product,
-  Supplier,
-  SupplierProduct,
+import {
+  aliasKey,
+  decodeScan,
+  type Delivery,
+  type DeliveryLine,
+  type DlcKind,
+  type Product,
+  type Supplier,
+  type SupplierProduct,
 } from '@kilo/core';
 import type { Kilo } from '@kilo/db';
 import { fmtQty, frDate, microsToInput, unitLabel } from '../../lib/format';
@@ -114,4 +116,20 @@ export function initFromLine(line: DeliveryLine, product: Product): LineInit {
     prefilled: [],
     weightGrams: null,
   };
+}
+
+/** A code `linkCode` and `createFromScan` accept: not a misread one, a bin or a ticket. */
+export function isLinkable(raw: string): boolean {
+  const decoded = decodeScan(raw);
+  return aliasKey(decoded) !== null || decoded.kind === 'gs1';
+}
+
+/** True when this price is the one of the reference, set by an earlier validated receipt. */
+export function isPriceReused(data: ReceivingData, spId: string, priceMicros: number): boolean {
+  return (
+    data.supplierProducts.get(spId)?.purchasePriceHtMicros === priceMicros &&
+    data.deliveries.some(
+      (d) => d.delivery.status === 'validated' && d.lines.some((l) => l.supplierProductId === spId),
+    )
+  );
 }

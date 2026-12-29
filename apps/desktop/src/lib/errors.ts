@@ -16,6 +16,8 @@ export class UiError extends Error {
 export function errorMessage(e: unknown): string {
   if (e instanceof UiError) return e.message;
   if (e instanceof KiloError) {
+    if (e.code === 'code_taken' && e.data?.ownerProductName)
+      return t('error.code_taken.named', { name: e.data.ownerProductName });
     // Core rule detail (ticket and refund rules) has a more precise sentence when one exists.
     if (e.detail) {
       const key = `pos.err.${e.code}.${e.detail}`;

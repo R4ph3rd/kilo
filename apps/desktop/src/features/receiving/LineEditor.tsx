@@ -19,6 +19,8 @@ export interface LineEditorProps {
   /** Field errors from the last validation (invariant 9). */
   errors?: { lot?: string; dlc?: string };
   confirmLabel?: string;
+  /** The prefilled price comes from the last validated receipt: say so. */
+  priceReused?: boolean;
   onConfirm: (values: LineConfirm) => void;
   onCancel?: () => void;
 }
@@ -58,6 +60,7 @@ export function LineEditor({
   init,
   errors = {},
   confirmLabel,
+  priceReused,
   onConfirm,
   onCancel,
 }: LineEditorProps) {
@@ -107,7 +110,10 @@ export function LineEditor({
       }}
       prefilled={init.prefilled}
       errors={{ lot: errors.lot, dlc: dlcFormat ?? errors.dlc, price: priceError }}
-      labels={labels()}
+      labels={{
+        ...labels(),
+        ...(priceReused ? { price: t('receiving.line.priceReused') } : {}),
+      }}
       confirmLabel={confirmLabel ?? t('receiving.line.confirm')}
       onConfirm={submit}
       onCancel={onCancel}
