@@ -6,6 +6,10 @@ Fichiers : `packages/design-system/figma/`.
 
 ## Récupérer le plugin (sans git)
 
+**Le plus simple : l'archive du plugin seul.** Sur la [page du projet](https://github.com/R4ph3rd/kilo), ouvrez l'onglet **Releases** puis, sous la version voulue, **Assets**, et téléchargez `kilo-figma-plugin-<version>.zip`. Décompressez-le dans un dossier que vous gardez : il crée un dossier `kilo-figma-plugin`. Dans Figma Desktop, choisissez le fichier `manifest.json` de ce dossier ; `code.js` et `ui.html` doivent rester à côté de lui. Les versions publiées avant l'ajout de cette archive ne la proposent pas : utilisez alors l'une des méthodes ci-dessous.
+
+### Autres méthodes : télécharger tout le projet
+
 1. Ouvrez la page du projet : <https://github.com/R4ph3rd/kilo>. Si la page est introuvable, le dépôt est privé : connectez-vous à GitHub avec un compte qui y a accès.
 2. Au choix :
    - bouton vert **Code**, puis **Download ZIP** : la version en cours de la branche principale ;
@@ -32,7 +36,7 @@ Les fichiers `.woff2` présents dans le dépôt sont ceux de l'application : Win
 
 1. Installez Figma Desktop et connectez-vous. Le navigateur ne permet pas d'importer un plugin local.
 2. Dans Figma, créez un **nouveau fichier de design dans vos brouillons** (voir « Limites » pour l'offre gratuite).
-3. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez le `manifest.json` ci-dessus. Cette étape ne se fait qu'une fois.
+3. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez le `manifest.json` récupéré ci-dessus. Cette étape ne se fait qu'une fois.
 4. Menu Plugins, Développement, **Kilo Design System**.
 5. Facultatif : saisissez l'adresse de votre Kilo (par exemple `kilo.example.fr`). Les liens vers Storybook deviennent alors cliquables (`https://kilo.example.fr/storybook/`). Sans adresse, ils restent relatifs (`/storybook/`). L'adresse est retenue dans le fichier Figma.
 6. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. La construction peut durer quelques minutes. Laissez la fenêtre ouverte.
@@ -46,9 +50,11 @@ Le plugin n'utilise pas le réseau.
 2. Committez les deux fichiers générés.
 3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation, puis vide et réutilise les pages qu'il avait créées : n'y rangez rien à vous. Il ne touche jamais à une page qu'il n'a pas créée. Les variables et les styles existants sont mis à jour par leur nom.
 
+La CI refuse des fichiers générés périmés : elle les régénère et échoue à la moindre différence (`node scripts/package-figma-plugin.mjs --check`), et la publication d'une version fait le même contrôle avant de créer l'archive du plugin. Les fichiers contiennent le numéro de version : après un changement de version (`package.json` à la racine), relancez la génération et committez le résultat.
+
 La date inscrite dans les fichiers générés est celle du dernier commit qui a touché les sources (et non celle du jour), pour que deux générations identiques ne produisent aucune différence. `KILO_FIGMA_DATE=AAAA-MM-JJ` la remplace.
 
-Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story : relancez la commande après tout changement visuel.
+Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI, elle, le détecte) : relancez la commande après tout changement visuel.
 
 Options : `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
 
