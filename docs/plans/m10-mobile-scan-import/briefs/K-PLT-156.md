@@ -14,6 +14,9 @@
 7. Exclusions proven by test: ticket numbering, signatures, `netByDevice`, X, Z, monthly closures, grand totals, refunds, stock and FEFO are byte-identical with and without imported history. The fiscal audit passes and does not count these events as sales. Backup and restore keep them.
 8. Volume: 3 years, 300 days a year, 300 products a day. Report event sizes, import time, app load time and any sync payload limit reached.
 
+9. Product ids are resolved through `KiloState.externalRefs`, then GTIN, then item code, as in K-PLT-151. An imported sales history never makes a catalogue plan stale.
+10. Small gap left by K-PLT-151: a command to set the allergens of an existing product (append-only `product.updated`), with « aucun allergène » as an explicit choice, clearing `allergensUnknown`; and a query listing the products whose allergens are not given.
+
 ## Acceptance
 
 Core and db tests, typecheck, lint. Invariant 7: an import during an open ticket does not reorder the grid.

@@ -67,6 +67,7 @@ import { createPosCommands } from './pos-commands.js';
 import { createPriceCommands } from './price-commands.js';
 import { createStorefrontCommands } from './storefront-commands.js';
 import { createOrderCommands } from './order-commands.js';
+import { createImportCommands } from './import-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState, projectionVersion } from './state.js';
@@ -132,7 +133,7 @@ export interface CreateSupplierInput {
 }
 export type CreateProductInput = Omit<
   Product,
-  'id' | 'defaultOrigin' | 'dlcKind' | 'vatBps' | 'lossBps'
+  'id' | 'defaultOrigin' | 'dlcKind' | 'vatBps' | 'lossBps' | 'externalRef' | 'allergensUnknown'
 > & {
   /** Expected loss in bps, [0, 10000). Default 0. */
   lossBps?: number;
@@ -1697,6 +1698,17 @@ export function createKilo(config: KiloConfig) {
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
   });
 
+  const imports = createImportCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   const labels = createLabelCommands({
     command,
     emit,
@@ -1717,6 +1729,7 @@ export function createKilo(config: KiloConfig) {
     ...storefront,
     ...orders,
     ...labels,
+    ...imports,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),

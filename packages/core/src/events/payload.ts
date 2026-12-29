@@ -86,7 +86,14 @@ const oneOf50_100: Check = (v) =>
 const dlcKind = oneOf('DLC', 'DDM', 'none');
 const qty = int;
 
-const supplier = obj({ id: str, name: str, siret: optional(anyStr), leadTimeDays: optional(int) });
+const externalRef = obj({ source: str, id: str });
+const supplier = obj({
+  id: str,
+  name: str,
+  siret: optional(anyStr),
+  leadTimeDays: optional(int),
+  externalRef: optional(externalRef),
+});
 const productFields: Shape = {
   id: str,
   name: str,
@@ -106,9 +113,12 @@ const productFields: Shape = {
     typeof v === 'string' && /^\d{1,13}$/.test(v) ? undefined : 'item code: 1 to 13 digits',
   ),
   lowStockThreshold: optional(nonNegInt),
+  allergensUnknown: optional(bool),
+  externalRef: optional(externalRef),
 };
-const { id: _pid, ...productChangeFields } = productFields;
+const { id: _pid, externalRef: _ref, ...productChangeFields } = productFields;
 void _pid;
+void _ref;
 const supplierProduct = obj({
   id: str,
   supplierId: str,
@@ -118,6 +128,7 @@ const supplierProduct = obj({
   packSizeGrams: optional(nonNegInt),
   packSizeUnits: optional(nonNegInt),
   purchasePriceHtMicros: nonNegInt,
+  externalRef: optional(externalRef),
 });
 const deliveryLine = obj({
   id: str,
@@ -385,9 +396,24 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     lotId: str,
     productId: str,
     quantity: qty,
-    reason: oneOf('reception', 'sale', 'loss', 'inventory', 'return'),
+    reason: oneOf('reception', 'sale', 'loss', 'inventory', 'return', 'opening'),
     refId: nullable(str),
     note: optional(anyStr),
+    pendingId: optional(str),
+  }),
+  'external_ref.linked': obj({
+    entity: oneOf('supplier', 'product', 'supplier_product'),
+    entityId: str,
+    externalRef,
+  }),
+  'stock.opening_pending': obj({
+    pendingId: str,
+    productId: str,
+    source: str,
+    quantity: posInt,
+    lotNumber: nullable(anyStr),
+    expiry: nullable(anyStr),
+    expiryKind: nullable(dlcKind),
   }),
   'price.proposed': obj({
     proposalId: str,
