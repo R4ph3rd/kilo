@@ -20,6 +20,7 @@ export const MODULES = [
   'apps/server-launcher/src-tauri/src/instance.rs',
   'apps/desktop/src-tauri/src/local_server.rs',
   'apps/desktop/src-tauri/src/mdns.rs',
+  'apps/desktop/src-tauri/src/update.rs',
 ];
 
 function main() {
