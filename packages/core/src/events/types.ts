@@ -101,6 +101,11 @@ export interface EventPayloads {
   };
   'delivery.opened': { delivery: Delivery };
   'delivery.line_added': { line: DeliveryLine };
+  /**
+   * A line of an open delivery is withdrawn (K-RCV-015). The line events stay in the log. Named
+   * « cancelled »: the chain audit refuses type names that claim to remove history.
+   */
+  'delivery.line_cancelled': { deliveryId: Id; lineId: Id; reason: string | null };
   'delivery.validated': { deliveryId: Id };
   'lot.created': { lot: Lot };
   'container.created': { container: Container };
@@ -357,6 +362,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'code_alias.reassigned': true,
   'delivery.opened': true,
   'delivery.line_added': true,
+  'delivery.line_cancelled': true,
   'delivery.validated': true,
   'lot.created': true,
   'container.created': true,

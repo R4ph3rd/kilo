@@ -241,7 +241,17 @@ export interface RecordInventoryInput {
 }
 
 export type ScanMissingField =
-  'product' | 'lotNumber' | 'expiry' | 'expiryKind' | 'quantity' | 'priceMicros';
+  'product' | 'lotNumber' | 'expiry' | 'expiryKind' | 'quantity' | 'priceMicros' | 'origin';
+
+export interface RemoveLineInput {
+  deliveryId: Id;
+  lineId: Id;
+  reason?: string | null;
+}
+export interface RemoveLineResult {
+  /** False when the line was already removed: nothing was written. */
+  removed: boolean;
+}
 
 export interface ScanProposal {
   supplierProductId: Id | null;
@@ -777,6 +787,11 @@ export function createKilo(config: KiloConfig) {
     if (!quantity) missing.add('quantity');
     // A zero price is one nobody entered.
     if (!p.priceMicros) missing.add('priceMicros');
+    // Origin is mandatory information for fruit and vegetables: the value validation would use.
+    if (product.kind === 'produce') {
+      const origin = s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin;
+      if (!origin?.trim()) missing.add('origin');
+    }
     return [...missing];
   }
 
@@ -784,6 +799,10 @@ export function createKilo(config: KiloConfig) {
     for (const [id, d] of s.deliveries) {
       if (d.delivery.status !== 'validated') continue;
       if (s.activeLines(id).some((l) => l.supplierProductId === supplierProductId)) return true;
+    }
+    // A line withdrawn on one device after another had validated it: its lot stands.
+    for (const l of s.lots.values()) {
+      if (l.deliveryId && l.supplierProductId === supplierProductId) return true;
     }
     return false;
   }
@@ -1264,6 +1283,28 @@ export function createKilo(config: KiloConfig) {
         const line = lineFrom(deliveryId, makeId(), merged, lineId);
         await emit([{ type: 'delivery.line_added', actor, payload: { line } }]);
         return line;
+      });
+    },
+
+    /**
+     * Withdraw a line of an open delivery: appends `delivery.line_cancelled`, the line events
+     * stay. Throws `delivery_not_open` once validated (correct the stock instead) and
+     * `line_not_found`. Removing twice writes nothing.
+     */
+    removeLine(input: RemoveLineInput): Promise<RemoveLineResult> {
+      return command(async (s) => {
+        const { deliveryId, lineId } = input;
+        openDeliveryOf(s, deliveryId);
+        if (input.reason != null && typeof input.reason !== 'string')
+          bad('reason must be a string');
+        if (s.isLineCancelled(deliveryId, lineId)) return { removed: false };
+        if (!s.activeLines(deliveryId).some((l) => l.id === lineId))
+          throw new KiloError('line_not_found', `line ${lineId}`);
+        const reason = input.reason?.trim() || null;
+        await emit([
+          { type: 'delivery.line_cancelled', actor, payload: { deliveryId, lineId, reason } },
+        ]);
+        return { removed: true };
       });
     },
 

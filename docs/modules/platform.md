@@ -332,3 +332,7 @@ No vendor layout is assumed: CSV only, and the user chooses the column of each f
 - New events `external_ref.linked` and `stock.opening_pending`. **Every device and the server must run this version before an import**: older ones reject the new events and reason.
 - Run an import on one device and let it sync: two offline devices importing the same file create the catalogue twice.
 - FISCAL: no ticket, signature, closure or grand total is read or written.
+
+## Delivery line removal (K-RCV-015)
+
+New event `delivery.line_cancelled` (closed payload; rules in `receiving.md`, « Removing a line »). Sync converges in any order: the projection keeps the removed line ids apart from the deliveries. Update the server and every device together, since older versions reject the event. It is named « cancelled » because the chain audit blocks any type name that claims to remove history; the audit is unchanged.
