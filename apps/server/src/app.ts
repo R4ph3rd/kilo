@@ -1,4 +1,16 @@
-import { DEVICE_ROLES, SERVER_DEVICE_ID, auditEvents, type DeviceRole } from '@kilo/core';
+import {
+  DEVICE_ROLES,
+  JOIN_DEVICE_ROLES,
+  JOIN_ROLES,
+  SERVER_DEVICE_ID,
+  auditEvents,
+  normalizeDeviceName,
+  normalizeJoinCode,
+  type DeviceRole,
+  type JoinCodeResult,
+  type JoinResult,
+  type JoinRole,
+} from '@kilo/core';
 import Fastify, {
   type FastifyReply,
   type FastifyRequest,
@@ -10,6 +22,7 @@ import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
 import { ingestEvents } from './ingest.js';
+import { JoinCodes, isLanPeer } from './join.js';
 import type { LocalSetup } from './local-setup.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
@@ -28,6 +41,8 @@ import { registerSetupRoutes, type SetupController } from './setup.js';
 import { registerStaticStore, storeDirCandidates } from './static-store.js';
 import { registerStorefront } from './storefront.js';
 import { verifyDeviceChain } from './verify.js';
+
+export { discoverKiloServers } from './mdns/browse.js';
 
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 export const MAX_PUSH_EVENTS = 1000;
@@ -124,6 +139,8 @@ export function buildApp(options: AppOptions = {}) {
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const mobileTtl = options.mobilePairingTtlMs ?? MOBILE_PAIRING_TTL_MS;
   const pairLimiter = new FailureLimiter();
+  const joinLimiter = new FailureLimiter();
+  const joinCodes = new JoinCodes();
   const softwareVersion = options.softwareVersion ?? process.env.KILO_SOFTWARE_VERSION ?? 'dev';
   const storeIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
   const devicePattern = storeIdPattern;
@@ -458,6 +475,15 @@ export function buildApp(options: AppOptions = {}) {
       return reply.code(400).send({ error: 'invalid_code' });
     }
     pairLimiter.succeed(key);
+    return issuePairing(rec, body, t);
+  });
+
+  /** Issues the device token of a redeemed code (`/pair` and `/join`). */
+  async function issuePairing(
+    rec: { storeId: string; deviceId: string; role?: DeviceRole; label?: string },
+    body: { deviceId?: unknown } | null,
+    t: number,
+  ): Promise<JoinResult> {
     const role = rec.role ?? 'manager';
     let deviceId = rec.deviceId;
     // A mobile code may re-claim a known active mobile device of the same store, so a phone
@@ -481,6 +507,71 @@ export function buildApp(options: AppOptions = {}) {
       createdAt: t,
     });
     return { storeId: rec.storeId, deviceId, token, role };
+  }
+
+  /**
+   * K-PLT-160: a paired manager device asks for a 6-digit code (10 minutes, single use, at most 3
+   * live) that lets another device join as till, back office or phone.
+   */
+  app.post<{ Params: { storeId: string }; Body: unknown }>(
+    '/v1/stores/:storeId/join-codes',
+    async (req, reply) => {
+      const identity = await authenticate(req, reply);
+      if (!identity) return reply;
+      if (identity.role !== 'manager') {
+        return reply.code(403).send({ error: 'forbidden', reason: 'manager role required' });
+      }
+      const role = (req.body as { role?: unknown } | null | undefined)?.role;
+      if (!(JOIN_ROLES as readonly unknown[]).includes(role)) {
+        return reply.code(400).send({ error: 'invalid_body', reason: 'invalid role' });
+      }
+      const deviceRole = JOIN_DEVICE_ROLES[role as JoinRole];
+      const { code, expiresAt } = joinCodes.create(identity.storeId, deviceRole, now());
+      return {
+        code,
+        storeId: identity.storeId,
+        role: role as JoinRole,
+        deviceRole,
+        expiresAt: new Date(expiresAt).toISOString(),
+      } satisfies JoinCodeResult;
+    },
+  );
+
+  /** K-PLT-160: redeems a join code. Store network only; 5 wrong tries per peer, then 15 min. */
+  app.post<{ Body: unknown }>('/join', async (req, reply) => {
+    if (!isLanPeer(req)) {
+      return reply.code(403).send({ error: 'forbidden', reason: 'store network only' });
+    }
+    const key = req.socket.remoteAddress ?? '';
+    const t = now();
+    const wait = joinLimiter.retryAfterMs(key, t);
+    if (wait > 0) {
+      return reply
+        .code(429)
+        .header('retry-after', String(Math.ceil(wait / 1000)))
+        .send({ error: 'too_many_attempts' });
+    }
+    // A non-object body costs no try: a web page can send plain text cross-origin, not JSON.
+    const body = req.body as { code?: unknown; deviceName?: unknown; deviceId?: unknown } | null;
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return reply.code(400).send({ error: 'invalid_body' });
+    }
+    const name = normalizeDeviceName(body.deviceName);
+    if (name === undefined) {
+      return reply.code(400).send({ error: 'invalid_body', reason: 'invalid deviceName' });
+    }
+    const found = joinCodes.consume(normalizeJoinCode(body.code), t);
+    if (!found) {
+      joinLimiter.fail(key, t);
+      return reply.code(400).send({ error: 'invalid_code' });
+    }
+    joinLimiter.succeed(key);
+    const prefix = found.role === 'mobile' ? 'mobile-' : '';
+    return issuePairing(
+      { ...found, deviceId: `${prefix}${generateDeviceId()}`, label: name },
+      body,
+      t,
+    );
   });
 
   app.post<{ Params: { storeId: string }; Body: unknown }>(

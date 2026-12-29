@@ -14,6 +14,7 @@ import {
   watchStopRequests,
 } from './launcher.js';
 import { LocalSetup } from './local-setup.js';
+import { createAdvertiser, isMdnsEnabled } from './mdns/service.js';
 import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
@@ -126,7 +127,24 @@ try {
     ...(adminToken ? { adminToken } : {}),
     ...(ai ? { ai } : {}),
   });
+  // K-PLT-160: `_kilo._tcp` on the store network; the goodbye is sent when the server closes.
+  const mdns = isMdnsEnabled(process.env, Boolean(embedded))
+    ? createAdvertiser(repository, fileConfig?.storeId ?? (embedded ? 'store-1' : undefined), {
+        port,
+        version: process.env.KILO_SOFTWARE_VERSION ?? 'dev',
+      })
+    : undefined;
+  if (mdns) app.addHook('onClose', () => mdns.stop());
   await app.listen({ port, host: '0.0.0.0' });
+  if (mdns) {
+    // Not awaited and never fatal: a failure to bind is only a warning.
+    void mdns.start();
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+      process.once(signal, () => {
+        void mdns.stop().finally(() => process.kill(process.pid, signal));
+      });
+    }
+  }
   await localSetup?.publish();
   if (launcher) {
     // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
