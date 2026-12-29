@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryEventStore, type SyncFetch } from '@kilo/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
@@ -114,7 +114,10 @@ describe('mobile first run', () => {
     const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'mobile-abc' });
     openFirstRun(fetch, store);
     await paste(QR);
+    // The session is journaled asynchronously: wait for it before unpairing.
+    await waitFor(async () => expect((await store.all()).length).toBeGreaterThan(0));
     fireEvent.click(await screen.findByRole('button', { name: t('auth.logout') }));
+    fireEvent.click(await screen.findByRole('button', { name: t('auth.unpair.confirm') }));
     expect(await screen.findByTestId('mobile-scan')).toBeInTheDocument();
     expect((await store.all()).length).toBeGreaterThan(0);
     expect(localStorage.getItem('kilo.mobileDeviceId')).toBe('mobile-abc');
@@ -163,6 +166,14 @@ describe('mobile first run', () => {
     expect(await screen.findByText(t('auth.denied.title'))).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: t('auth.logout') }));
+    // It says what it does and asks: cancelling keeps the phone paired.
+    let dialog = screen.getByRole('dialog', { name: t('auth.unpair.title') });
+    expect(dialog).toHaveTextContent(t('auth.unpair.body'));
+    fireEvent.click(within(dialog).getByRole('button', { name: t('common.cancel') }));
+    expect(localStorage.getItem('kilo.sync')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: t('auth.logout') }));
+    dialog = screen.getByRole('dialog', { name: t('auth.unpair.title') });
+    fireEvent.click(within(dialog).getByRole('button', { name: t('auth.unpair.confirm') }));
     expect(await screen.findByTestId('mobile-scan')).toBeInTheDocument();
     expect(localStorage.getItem('kilo.sync')).toBeNull();
   });

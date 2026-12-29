@@ -1,7 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createKilo, MemoryEventStore } from '@kilo/db';
+import { createKilo, MemoryEventStore, PUSHED_SEQ_KEY } from '@kilo/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
 import { t } from '../../i18n';
 import { fakeCamera, removeCamera, view } from '../../test/camera';
 import {
@@ -21,6 +22,8 @@ vi.mock('../../lib/barcodeDecoder', () => ({ decodeImage: async () => view.code 
 
 afterEach(() => {
   removeCamera();
+  localStorage.clear();
+  Reflect.deleteProperty(navigator, 'storage');
 });
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -291,5 +294,51 @@ describe('codes held twice (manager)', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('duplicate-codes')).toBeNull());
     expect(await seedKilo(store).queries.duplicateCodes()).toHaveLength(0);
+  });
+});
+
+describe('phone', () => {
+  const GRANT = { storeId: 's', deviceId: 'd', token: 't', role: 'mobile' };
+
+  function renderPhone(store: Store) {
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: 'https://sync.test', ...GRANT }));
+    window.location.hash = '#/reception';
+    const fetch = () => Promise.reject(new Error('down'));
+    render(<App store={store} fetch={fetch} clock={CLOCK} requireIdentityChoice />);
+  }
+
+  it('hides « Nouveau produit », keeps the data and counts receipts to sync', async () => {
+    const persist = vi.fn(async () => false);
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist } });
+    const store = makeStore();
+    const kilo = seedKilo(store);
+    const { supplier, sp } = await seedCatalogue(kilo);
+    const d = await kilo.openDelivery({ supplierId: supplier.id, number: 'BL-P', date: CLOCK() });
+    await kilo.addLine(d.id, {
+      supplierProductId: sp.id,
+      packCount: 1,
+      priceMicros: 1_000_000,
+      lotNumber: 'L1',
+      expiry: '2027-01-01',
+      expiryKind: 'DLC',
+    });
+    await kilo.validateDelivery(d.id);
+    renderPhone(store);
+    expect(await screen.findByText(t('receiving.unsynced', { count: 1 }))).toBeInTheDocument();
+    expect(screen.queryByTestId('rcv-new-product')).toBeNull();
+    expect(persist).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.logout') }));
+    const dialog = screen.getByRole('dialog', { name: t('auth.unpair.title') });
+    expect(dialog).toHaveTextContent(t('auth.unpair.pendingBody'));
+  });
+
+  it('shows no count once everything was sent', async () => {
+    const store = makeStore();
+    await seedCatalogue(seedKilo(store));
+    await store.saveMeta(PUSHED_SEQ_KEY, String((await store.head()).seq));
+    renderPhone(store);
+    await screen.findByRole('button', { name: t('receiving.start.open') });
+    expect(screen.queryByText(t('receiving.unsynced', { count: 0 }))).toBeNull();
   });
 });

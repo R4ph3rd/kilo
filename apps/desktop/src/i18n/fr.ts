@@ -512,6 +512,14 @@ export const fr = {
   'receiving.lines.bin': 'Bac',
   'receiving.lines.edit': 'Modifier',
   'receiving.lines.save': 'Enregistrer la ligne',
+  'auth.unpair.title': 'Désassocier ce téléphone ?',
+  'auth.unpair.body':
+    'Se déconnecter désassocie le téléphone. Pour le reconnecter, il faudra scanner un nouveau QR de configuration.',
+  'auth.unpair.pending': '{count} événement(s) non synchronisé(s)',
+  'auth.unpair.pendingBody':
+    'Ils restent sur ce téléphone et ne partiront qu’après une nouvelle association. Synchronisez d’abord si possible.',
+  'auth.unpair.confirm': 'Désassocier le téléphone',
+  'receiving.unsynced': 'Réceptions à synchroniser : {count}',
   'receiving.duplicates.title': 'Codes en double ({count})',
   'receiving.duplicates.code': 'Code {code} chez {supplier}',
   'receiving.duplicates.itemCode': 'Code article {code}',
