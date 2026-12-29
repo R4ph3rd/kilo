@@ -129,3 +129,15 @@ PostgreSQL alone stops a novice. The guided installer (M5, K-PLT-055/058), the p
 ## Orchestrator note: PostgreSQL binary source (K-PLT-157)
 
 The official Windows binaries (EnterpriseDB zip) are on a host this build environment cannot reach. The script supports two sources, chosen by a flag, each with a SHA-256 pinned in the repo: (a) the EnterpriseDB zip, and (b) the `io.zonky.test.postgres:embedded-postgres-binaries-windows-amd64` jar on Maven Central (Apache-2.0 packaging of unmodified PostgreSQL binaries, reachable here, used by CI by default). Human check in the packet.
+
+## K-PLT-156 outcome (merged cfac797) and orchestrator decisions
+
+- PARTIAL, accepted: the server does not load the trial dataset (`@kilo/db` is not in the packaged server, and server-side trial sales and Z closures would need a server signing key, FISCAL). The till loads it after setup with the existing `loadPilotDataset`, then writes the wizard's store name and address again. Added to K-PLT-159.
+- FISCAL placeholder: setup writes unsigned `settings.changed` and `user.created` events on the server's own `kilo-server` chain. Checklist I-2.
+- Doc text for `docs/modules/platform.md` « Embedded database and local setup (K-PLT-156) » is in the K-PLT-156 report; K-PLT-158 adds it with the launcher section.
+- Contract for the till (orchestrator, new task K-PLT-170): `KILO_DATA_DIR` is the Kilo Serveur app data folder (`fr.kilo.serveur`), where `launcher.json` already holds the port. Desktop Tauri command `local_server()` returns `{ url: string | null, setupSecret: string | null, localPairSecret: string | null }`: url `http://127.0.0.1:<port>` from `launcher.json`, each secret read from `<data>/setup-secret` and `<data>/local-pair-secret` at call time, null when absent; outside Tauri (web build) the wizard never shows. The secrets never reach logs or the web view's storage.
+- The wizard shows when `setupSecret` is not null (`GET /setup/status` says configured in embedded mode).
+
+| ID | Module | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-170 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-156 | `cargo test` where it builds (ENV here: GTK missing; pure path and file functions tested in a std-only module that compiles with `rustc --test`), plus the command registered. `local_server()` as above, Windows `%APPDATA%\fr.kilo.serveur`, macOS `~/Library/Application Support/fr.kilo.serveur`, Linux `~/.local/share/fr.kilo.serveur`; no new crate |

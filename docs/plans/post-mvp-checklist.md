@@ -99,3 +99,10 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - **S-6** `siteHosting` « Décision provisoire »: customised sites reach the Kilo server only once public hosting lands (M9).
 - **S-7** Template distribution: a novice cannot export the template alone (needs the source, Node and pnpm). Offer a download from the app or a public template repository (decision 6).
 - **S-8** The desktop guide imports `apps/store/src/site/catalogue.ts` across apps: move the catalogue to a shared package.
+
+## Installation simple (2026-12-29, plan install-simple)
+
+- I-1 SECURITY: local automatic setup without a setup code on the same machine (secret files in the Kilo Serveur app data folder, loopback only). Decision 7, accepted by default; confirm with a security review.
+- I-2 FISCAL: the server's `kilo-server` chain now also carries the setup events (`settings.changed`, `user.created`), unsigned. Confirm with the certification route.
+- I-3 SECURITY: on Windows, owner-only secret and config files rely on the AppData folder ACL (file mode ignored). Check on a real PC.
+- I-4 PostgreSQL binary source: Maven Central repackaging (zonky) by default, EnterpriseDB as the alternative; confirm.
