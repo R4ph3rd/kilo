@@ -1,5 +1,6 @@
 mod local_server;
 mod mdns;
+mod update;
 
 /// JSON shape of `local_server()` (K-PLT-170).
 #[derive(serde::Serialize)]
@@ -53,10 +54,25 @@ async fn discover_servers(timeout_ms: f64) -> Vec<DiscoveredServerReply> {
         .collect()
 }
 
+/// Installs a newer release (K-PLT-175). Returns only by failing, with a French message: on success
+/// the installer runs on its own and the app quits.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle, url: String, sha256: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || update::install(&url, &sha256))
+        .await
+        .unwrap_or_else(|_| Err(update::ERR_START.to_string()))?;
+    app.exit(0);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![local_server, discover_servers])
+        .invoke_handler(tauri::generate_handler![
+            local_server,
+            discover_servers,
+            install_update
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Kilo");
 }

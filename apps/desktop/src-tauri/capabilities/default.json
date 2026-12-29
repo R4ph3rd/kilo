@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "Default capability for the main window",
   "windows": ["main"],
-  "permissions": ["core:default", "allow-local-server", "allow-discover-servers"]
+  "permissions": [
+    "core:default",
+    "allow-local-server",
+    "allow-discover-servers",
+    "allow-install-update"
+  ]
 }
