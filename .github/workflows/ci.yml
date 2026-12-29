@@ -229,10 +229,13 @@ jobs:
           workspaces: apps/server-launcher/src-tauri
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kilo/store build
+      - run: node scripts/build-storybook.mjs
       - run: pnpm --filter @kilo/server package
-      - name: Check the storefront is in the packaged server
+      - name: Check the storefront and Storybook are in the packaged server
         shell: bash
-        run: test -f apps/server/release/kilo-server-*/store/index.html
+        run: |
+          test -f apps/server/release/kilo-server-*/store/index.html
+          test -f apps/server/release/kilo-server-*/storybook/index.html
       - name: Prepare resources (bundled Node + server)
         shell: bash
         run: |
