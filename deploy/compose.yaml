@@ -46,6 +46,8 @@ services:
       KILO_STOREFRONT_STORE_ID: ${KILO_STOREFRONT_STORE_ID:-}
       # Effacement des données personnelles après ce délai sans commande (provisoire, M9-6).
       KILO_PII_RETENTION_MONTHS: ${KILO_PII_RETENTION_MONTHS:-24}
+      # Storybook du design system à /storybook/ (public ; 0 pour le masquer, provisoire).
+      KILO_STORYBOOK: ${KILO_STORYBOOK:-1}
     volumes:
       - backups:/backups
 
