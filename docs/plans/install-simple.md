@@ -286,3 +286,8 @@ VC++ check merged (b018297). On Windows it requires an Authenticode status of Va
 K-PLT-176 merged (eb20351). makensis is now resolved from `%LOCALAPPDATA%\tauri\NSIS-*`. The VC++ runtime is pinned to `cc0ff0eb…713b`. A new Microsoft runtime release will turn `windows-install` red until someone checks the printed signature and re-pins it (I-12).
 
 K-PLT-179 merged (0aa2d74). Server 605 tests, e2e 6/6. Doc follow-up (backend-builder, with the next platform.md edit): update the local-pair secret sentences at lines 207 and 208 of platform.md (text in the K-PLT-179 report: the secret works once and is replaced after each successful pairing).
+
+K-PLT-177 merged (ce4c825). Desktop 667 tests, e2e 6/6. Users cannot be disabled or renamed: the users model only supports create and change PIN. So the advice is to change each trial account's PIN in Réglages › Utilisateurs. Disabling users is backlog (new user event, human gate on the event model). Follow-ups in this round:
+- K-PLT-180 (frontend-builder, sonnet): `TrialResumeGate` also shows the trial accounts and the public-PIN warning when an interrupted trial load finishes at the next start.
+- K-PLT-181 (build-agent, haiku): `docs/guide/installation.md` gets the new trial wording, the PIN warning and the real lock-out wait, with the strings from the K-PLT-177 report.
+- K-PLT-182 (backend-builder, haiku): the local-pair sentences in `docs/modules/platform.md` (K-PLT-179).
