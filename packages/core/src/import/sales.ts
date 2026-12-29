@@ -7,6 +7,7 @@ import type { Id, SaleUnit } from '../types/entities.js';
 import { looksLikeCustomerData } from './mapping.js';
 import type { CsvRow, ImportIssue, ImportIssueCode, ParsedCsv } from './types.js';
 import {
+  isDayMonthAmbiguous,
   normalizeText,
   parseDecimal,
   parseFrenchDate,
@@ -14,6 +15,7 @@ import {
   parseScaled,
   parseUnit,
   parseVatBps,
+  showsMonthFirstDate,
   type Parsed,
 } from './values.js';
 
@@ -176,12 +178,6 @@ export function parseSaleDay(input: string): Parsed<string> {
     : { ok: true, value: paris.format(at) };
 }
 
-/** Parts of a day/month/year cell, when it could be read as such. */
-const dayMonth = (s: string): [number, number] | null => {
-  const m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?:\s|T|$)/.exec(s.trim());
-  return m ? [Number(m[1]), Number(m[3])] : null;
-};
-
 /** Signed amount in micro-euros. */
 function parseAmount(input: string): Parsed<Micros> {
   const d = parseDecimal(input);
@@ -214,10 +210,7 @@ export function buildSalesRows(
     return i === undefined ? '' : (row.cells[i] ?? '').trim();
   };
   // A file that shows month-first dates makes every date readable both ways ambiguous.
-  const monthFirst = csv.rows.some((row) => {
-    const p = dayMonth(cell(row, 'date'));
-    return p !== null && p[0] <= 12 && p[1] > 12;
-  });
+  const monthFirst = showsMonthFirstDate(csv.rows.map((row) => cell(row, 'date')));
   const fileIssues = new Map<number, SalesIssue[]>();
   for (const i of csv.issues) {
     const l = fileIssues.get(i.line) ?? [];
@@ -261,8 +254,7 @@ export function buildSalesRows(
       issue('extra_cells', null);
 
     const day = read('date', parseSaleDay, true);
-    const dm = monthFirst ? dayMonth(cell(row, 'date')) : null;
-    if (dm && dm[0] <= 12 && dm[1] <= 12 && dm[0] !== dm[1]) issue('ambiguous_date', 'date');
+    if (monthFirst && isDayMonthAmbiguous(cell(row, 'date'))) issue('ambiguous_date', 'date');
     else if (day !== undefined) out.day = day;
 
     const set = <K extends keyof SalesRow>(k: K, v: SalesRow[K] | undefined) => {

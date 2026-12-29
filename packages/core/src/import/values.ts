@@ -97,6 +97,26 @@ export function parseFrenchDate(input: string): Parsed<string> {
   return ok(date.toISOString().slice(0, 10));
 }
 
+/** First and second number of a `d/m/y` cell, with or without a time after it. */
+function dayMonth(input: string): [number, number] | null {
+  const m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?:\s|T|$)/.exec(input.trim());
+  return m ? [Number(m[1]), Number(m[3])] : null;
+}
+
+/** True when one of the cells can only be read month first (« 04/23/2027 »). */
+export function showsMonthFirstDate(cells: readonly string[]): boolean {
+  return cells.some((c) => {
+    const p = dayMonth(c);
+    return p !== null && p[0] <= 12 && p[1] > 12;
+  });
+}
+
+/** True when the cell reads both day first and month first, as two different days. */
+export function isDayMonthAmbiguous(input: string): boolean {
+  const p = dayMonth(input);
+  return p !== null && p[0] <= 12 && p[1] <= 12 && p[0] !== p[1];
+}
+
 /** A barcode: never rebuilt from scientific notation, check digit verified. */
 export function parseGtin(input: string): Parsed<string> {
   const s = input.replace(/[\s\u00a0\u202f]/g, '');

@@ -330,6 +330,9 @@ No vendor layout is assumed: CSV only, and the user chooses the column of each f
 - Imported selling prices are `price.validated` with origin `manual`; shelf labels are queued only with `queueLabels`.
 - Opening stock is `stock.moved` with reason `opening` and `refId` `opening:<source>`. A packaged product without lot and DLC/DDM gets `stock.opening_pending` instead, listed by `openingStockToComplete()` (invariant 9).
 - New events `external_ref.linked` and `stock.opening_pending`. **Every device and the server must run this version before an import**: older ones reject the new events and reason.
+- Stock lines (K-PLT-161): a line identical to an earlier one of the same import (article, quantity compared as a number, unit, lot, expiry) is a conflict `duplicate_in_file`, recorded only if resolved with `create`; a different lot, expiry or quantity is a legitimate line. A date that was not read is compared as written (`StockRow.expiryText`).
+- Expiry dates (K-PLT-161): when a stock file shows a month-first date, a date readable both ways is `ambiguous_date` (warning) and is dropped, the quantity is kept. A packaged product goes to the opening stock to complete; bulk and produce get a lot without that date.
+- `packages/db/src/kilo/import-golden.test.ts` checks the import against `analytics/fixtures/import/expected.json`.
 - Run an import on one device and let it sync: two offline devices importing the same file create the catalogue twice.
 - FISCAL: no ticket, signature, closure or grand total is read or written.
 

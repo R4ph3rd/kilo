@@ -431,6 +431,31 @@ describe('opening stock', () => {
   });
 });
 
+describe('repeated stock lines', () => {
+  const stock = (line: number, expiryText?: string): StockRow => ({
+    file: 's.csv',
+    line,
+    issues: [],
+    externalId: 'A',
+    quantity: 1000,
+    ...(expiryText ? { expiryText } : {}),
+  });
+
+  it('compares an unread date as written', async () => {
+    const { kilo } = make();
+    const plan = await kilo.planImport(
+      input(
+        [row(2, { externalId: 'A', name: 'Riz', kind: 'bulk' })],
+        [stock(2, '03/04/2027'), stock(3, '05/06/2027'), stock(4, '03/04/2027'), stock(5)],
+      ),
+    );
+    expect(plan.items.filter((i) => i.reason === 'duplicate_in_file').map((i) => i.line)).toEqual([
+      4,
+    ]);
+    expect(plan.counts.stock).toMatchObject({ create: 3, conflict: 1 });
+  });
+});
+
 describe('sync, audit and archives', () => {
   it('replays to the same catalogue on another device, which then imports nothing', async () => {
     const a = make(new MemoryBackend(), 'A');
