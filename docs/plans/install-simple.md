@@ -153,3 +153,9 @@ K-PLT-160 merged (96bc3ba). PARTIAL accepted. Orchestrator decisions:
 | ID | Module | Owner | Model | Depends on | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | K-PLT-171 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-160 | `rustc --edition 2021 --test` on a std-only module (DNS encode and decode, browse with `std::net::UdpSocket` multicast, timeout), plus the Tauri command `discover_servers({ timeoutMs })` → `DiscoveredServer[]` (same shape as `@kilo/core` mdns), registered in build.rs and the capability. No new crate. Whole-app `cargo check` is ENV here |
+
+K-PLT-157 merged (3a336f3). PostgreSQL 16.16.0 comes from Maven (zonky), pinned SHA-256 `f9244f7a…57ad`, 83.9 MiB unpacked. It includes only `initdb.exe`, `pg_ctl.exe` and `postgres.exe` (no psql or pg_dump). The EnterpriseDB pin is still empty (human, I-4). Follow-ups:
+- K-PLT-158 adds `resources/postgres/` to `bundle.resources` and the README layout text.
+- K-PLT-162 makes the installer bundle or install the Microsoft Visual C++ runtime.
+- The release job may hit a Maven 429; cache `resources/postgres` if it does.
+- The human compares `scripts/postgresql-licence.txt` with postgresql.org.
