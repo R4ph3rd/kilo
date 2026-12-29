@@ -33,6 +33,7 @@ const MONEY = [
   'AccountOrdersList',
   'OrderCard',
   'OrderDetail',
+  'ReceptionLineCard',
 ];
 
 const BANNED = [

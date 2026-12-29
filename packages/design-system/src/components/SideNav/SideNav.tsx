@@ -44,7 +44,7 @@ export function SideNav({
   }
   return (
     <nav
-      className={cx('kl-nav', className)}
+      className={cx('kl-nav', items.length <= 1 && 'kl-nav--single', className)}
       id={id}
       data-testid={testId}
       aria-label="Navigation principale"

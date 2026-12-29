@@ -78,6 +78,12 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-I3** Weights displayed exactly as read from the scale (R-P5); the `Numpad` never edits one.
 - **R-I4** Every money prop of every component is an integer number of micro-euros (1 € = 1 000 000), never a float. Components format with `eur()` and do sums in integer micros or cents only: no `Math.round`, `parseFloat`, `toFixed` or float multiplication on money (enforced by `src/money-sources.test.ts`). Components that add amounts (`TicketPanel`, `PaymentPanel`) expect cent-aligned inputs and assert it in dev, so the displayed total equals the sum of the displayed lines. A barcode price and the printed price come from the same rounded integer. Weights stay strings.
 
+## R. Phone layout (till app on a phone, K-DSY-038)
+
+- **R-R1** The phone layout starts below `bp-md` (narrower than 768px) and is built into the components: `PageLayout`, `SideNav` (bottom bar, none for a single section), `TopBar`, fields, `SegmentedControl`, `StepIndicator`, `Grid`. App code writes no media query (R-A3). At 768px and wider nothing changes.
+- **R-R2** At 360px nothing scrolls sideways except the bottom bar, `CategoryTabs` and a `DataTable` inside its own frame. A table that would need sideways scrolling is replaced by cards with `Show` (`ReceptionLineCard` for received lines). Touch targets stay at least `size-touch`.
+- **R-R3** Camera scanning uses `ScanOverlay`, always with a manual entry way out.
+
 ## N. Feedback
 
 - **R-N1** A success (or error) confirmation of a user action uses `ActionFeedback` placed next to or under the control that triggered it, and disappears by itself (about 2,5 s). The global `Toast` is for system events only (sync, print queue, background results), never for « enregistré » after a click.
