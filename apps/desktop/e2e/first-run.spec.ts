@@ -82,6 +82,10 @@ async function answerWizard(page: Page, choice: string) {
   await next(page);
   await page.getByRole('radio', { name: choice }).check({ force: true });
   await next(page);
+  if (choice !== 'Magasin vide') {
+    // A trial store cannot be emptied afterwards: it is confirmed first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Charger le jeu d’essai' }).click();
+  }
 }
 
 /** Store settings as the till's own database has them (test hook, `?sim=1`). */
@@ -139,6 +143,11 @@ test('trial store: the dataset loads and the store keeps the name typed in the w
     timeout: 200_000,
   });
   await expect(page.getByText('n’a pas été chargé')).toHaveCount(0);
+  const accounts = page.getByRole('table', { name: 'Comptes d’essai créés' });
+  await expect(accounts.getByRole('row').filter({ hasText: 'Alex Gérant' })).toContainText(
+    '482913',
+  );
+  await expect(page.getByTestId('setup-ready')).toContainText('Utilisez votre propre compte');
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click();
   await expect(page.getByTestId('trial-badge')).toBeVisible();
   await expect.poll(async () => (await tillSettings(page))?.['store.name']).toBe('Vrac des Halles');

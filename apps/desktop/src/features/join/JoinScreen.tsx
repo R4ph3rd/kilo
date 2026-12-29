@@ -23,6 +23,7 @@ import { loadMobileDeviceId } from '../../app/identity';
 import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { lockoutMinutes } from '../../lib/lockout';
 import { pullUsers } from '../firstRun/finish';
 import { WizardFrame } from '../firstRun/WizardFrame';
 import { isMobileApp } from '../installer/MobileScan';
@@ -321,7 +322,7 @@ export function JoinScreen() {
               tone="danger"
               title={
                 failure.kind === 'locked'
-                  ? t('join.error.locked', { minutes: Math.ceil(failure.waitSeconds / 60) })
+                  ? t('join.error.locked', { minutes: lockoutMinutes(failure.waitSeconds) })
                   : t(`join.error.${failure.kind}`)
               }
             />

@@ -21,7 +21,13 @@ vi.mock('@kilo/db', async (original) => ({
 }));
 vi.mock('../settings/pilotFixtures', () => ({
   TRIAL_KINDS: ['bulk', 'greengrocer'],
-  loadTrialFixture: vi.fn(async (kind: string) => ({ kind, users: [] })),
+  loadTrialFixture: vi.fn(async (kind: string) => ({
+    kind,
+    users: [
+      { ref: 'manager', name: 'Alex Gérant', role: 'manager', pin: '482913' },
+      { ref: 'c1', name: 'Sam Caisse', role: 'cashier', pin: '275846' },
+    ],
+  })),
 }));
 
 const URL_LOCAL = 'http://127.0.0.1:4310';
@@ -55,7 +61,7 @@ const transport: SyncTransport = {
     }) as never,
 };
 
-type Reply = { status: number; json?: unknown } | Error;
+type Reply = { status: number; json?: unknown; retryAfter?: string } | Error;
 
 function fakeFetch(replies: Record<string, Reply[]>) {
   const calls: { path: string; authorization: string; body?: string }[] = [];
@@ -66,7 +72,11 @@ function fakeFetch(replies: Record<string, Reply[]>) {
     const reply = queue.length > 1 ? queue.shift()! : queue[0];
     if (!reply) throw new Error(`unexpected ${path}`);
     if (reply instanceof Error) throw reply;
-    return { status: reply.status, json: async () => reply.json ?? {} };
+    return {
+      status: reply.status,
+      headers: { get: (n: string) => (n === 'retry-after' ? (reply.retryAfter ?? null) : null) },
+      json: async () => reply.json ?? {},
+    };
   }) as unknown as SyncFetch;
   return { fn, calls };
 }
@@ -214,6 +224,7 @@ describe('setup wizard', () => {
       token: 'device-token',
     });
     expect(db.loadPilotDataset).not.toHaveBeenCalled();
+    expect(screen.queryByRole('table')).toBeNull();
     // Nothing secret is shown or kept.
     expect(document.body.textContent).not.toMatch(/setup-secret|device-token|127\.0\.0\.1|246813/);
     expect(JSON.stringify(localStorage)).not.toContain('setup-secret');
@@ -232,6 +243,7 @@ describe('setup wizard', () => {
     start(fakeFetch({ '/setup/auto': [setupOk('trial-primeur', 'greengrocer')] }).fn);
     await toDataset('trial-primeur');
     click(t('firstRun.next'));
+    click(t('trial.confirm.action'));
     expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
     expect(screen.getByText(t('firstRun.ready.body'))).toBeInTheDocument();
     expect(vi.mocked(db.loadPilotDataset).mock.calls[0]![1]).toMatchObject({ kind: 'greengrocer' });
@@ -246,6 +258,7 @@ describe('setup wizard', () => {
     start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
     await toDataset('trial-vrac');
     click(t('firstRun.next'));
+    click(t('trial.confirm.action'));
     expect(await screen.findByText(t('firstRun.ready.trialFailed'))).toBeInTheDocument();
     const settings = await createKilo({ store, clock: CLOCK, actor: 'x' }).queries.settings();
     expect(settings['store.name']).toBe('Vrac des Halles');
@@ -270,7 +283,6 @@ describe('setup wizard', () => {
 
   it.each([
     ['401', { status: 401 }, 'firstRun.error.unauthorized'],
-    ['429', { status: 429 }, 'firstRun.error.locked'],
     ['a server that is not running', new Error('down'), 'firstRun.error.unreachable'],
     ['a server fault', { status: 500 }, 'firstRun.error.fault'],
   ] as const)('explains %s and offers « Réessayer »', async (_n, reply, key) => {
@@ -285,6 +297,81 @@ describe('setup wizard', () => {
     expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
     // The secret is read again, the server renews it at each start.
     expect(read.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it.each([
+    ['the wait of Retry-After', '120', 2],
+    ['15 minutes without Retry-After', undefined, 15],
+  ])('states %s when locked out', async (_n, retryAfter, minutes) => {
+    localServer({ setupSecret: 's' });
+    start(fakeFetch({ '/setup/auto': [{ status: 429, retryAfter }] }).fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    expect(await screen.findByText(t('firstRun.error.locked', { minutes }))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['trial-vrac', 'bulk'],
+    ['trial-primeur', 'greengrocer'],
+  ] as const)('asks to confirm %s before setting anything up', async (dataset, kind) => {
+    localServer({ setupSecret: 's' });
+    const fetch = fakeFetch({ '/setup/auto': [setupOk(dataset, kind)] });
+    start(fetch.fn);
+    await toDataset(dataset);
+    expect(
+      screen.getByRole('radio', { name: t(`firstRun.data.${dataset}.title`) }),
+    ).toHaveAccessibleDescription(t(`firstRun.data.${dataset}.description`));
+    expect(t(`firstRun.data.${dataset}.description`)).toContain('ne pourra pas être vidé');
+    click(t('firstRun.next'));
+    const dialog = screen.getByRole('dialog', {
+      name: t('trial.confirm.title', { kind: t(`trial.kind.${kind}`) }),
+    });
+    expect(dialog).toHaveTextContent(t('trial.confirm.body'));
+    click(t('common.cancel'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetch.calls).toHaveLength(0);
+    expect(db.loadPilotDataset).not.toHaveBeenCalled();
+  });
+
+  it('lists the trial accounts and warns that their PINs are public', async () => {
+    localServer({ setupSecret: 's' });
+    vi.mocked(db.loadPilotDataset).mockResolvedValue({} as never);
+    start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
+    await toDataset('trial-vrac');
+    click(t('firstRun.next'));
+    click(t('trial.confirm.action'));
+    await heading(t('firstRun.ready.title'));
+    const table = screen.getByRole('table', { name: t('trial.accounts.title') });
+    expect(table).toHaveTextContent('Alex Gérant');
+    expect(table).toHaveTextContent(t('auth.role.manager'));
+    expect(table).toHaveTextContent('482913');
+    expect(table).toHaveTextContent(t('auth.role.cashier'));
+    expect(table).toHaveTextContent('275846');
+    expect(screen.getByText(t('firstRun.ready.pins.title'))).toBeInTheDocument();
+    expect(
+      screen.getByText(t('firstRun.ready.pins.body', { name: 'Camille' })),
+    ).toBeInTheDocument();
+  });
+
+  it('lists after a failed load only the trial accounts that were created', async () => {
+    localServer({ setupSecret: 's' });
+    vi.mocked(db.loadPilotDataset).mockImplementation(async (_k, _d, opts) => {
+      await db.createUser(opts.store, {
+        name: 'Sam Caisse',
+        role: 'cashier',
+        pin: '275846',
+        actor: 'system',
+      });
+      throw new Error('boom');
+    });
+    start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
+    await toDataset('trial-vrac');
+    click(t('firstRun.next'));
+    click(t('trial.confirm.action'));
+    await heading(t('firstRun.ready.title'));
+    const table = screen.getByRole('table', { name: t('trial.accounts.title') });
+    expect(table).toHaveTextContent('275846');
+    expect(table).not.toHaveTextContent('482913');
   });
 
   it('goes back to the step of a field the server refuses', async () => {
@@ -343,7 +430,6 @@ describe('set up store, till not paired', () => {
 
   it.each([
     ['401', { status: 401 }, 'firstRun.error.unauthorized'],
-    ['429', { status: 429 }, 'firstRun.error.locked'],
     ['a server that is not running', new Error('down'), 'firstRun.error.unreachable'],
   ] as const)('explains %s and pairs on « Réessayer »', async (_n, reply, key) => {
     localServer({ localPairSecret: 'p' });
@@ -351,6 +437,14 @@ describe('set up store, till not paired', () => {
     expect(await screen.findByText(t(key))).toBeInTheDocument();
     await act(async () => click(t('firstRun.retry')));
     expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+  });
+
+  it('states the real wait when the pairing is locked out', async () => {
+    localServer({ localPairSecret: 'p' });
+    start(fakeFetch({ '/setup/local-pair': [{ status: 429, retryAfter: '900' }] }).fn);
+    expect(
+      await screen.findByText(t('firstRun.error.locked', { minutes: 15 })),
+    ).toBeInTheDocument();
   });
 
   it('falls back to the usual screen when the till holds another store’s events', async () => {
@@ -508,6 +602,7 @@ describe('trial load cut short', () => {
     start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
     await toDataset('trial-vrac');
     click(t('firstRun.next'));
+    click(t('trial.confirm.action'));
     await heading(t('firstRun.ready.title'));
     expect(JSON.parse(note!)).toEqual(PENDING);
     expect(note).not.toContain(PIN);

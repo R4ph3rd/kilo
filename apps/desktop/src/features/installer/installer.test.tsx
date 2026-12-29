@@ -362,6 +362,15 @@ describe('guided server installer', () => {
         waitUi,
       ),
     ).toBeInTheDocument();
+    reply.r = { status: 429, json: { error: 'too_many_attempts' } };
+    fireEvent.click(btn(t('installer.next')));
+    expect(
+      await screen.findByText(
+        'Trop de tentatives. Patientez 15 min avant de réessayer.',
+        undefined,
+        waitUi,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('refuses an already installed server and an unreachable one', async () => {

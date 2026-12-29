@@ -173,6 +173,7 @@ test('install, join a second till, sell with the main computer off, then sync', 
   await next(till);
   await till.getByRole('radio', { name: 'Jeu d’essai vrac' }).check({ force: true });
   await next(till);
+  await till.getByRole('dialog').getByRole('button', { name: 'Charger le jeu d’essai' }).click();
   await expect(till.getByRole('heading', { name: 'Tout est prêt' })).toBeVisible({
     timeout: 200_000,
   });

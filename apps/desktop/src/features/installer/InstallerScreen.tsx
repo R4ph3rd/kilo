@@ -25,6 +25,7 @@ import { useCallback, useState } from 'react';
 import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { useServices, type PairFailure } from '../../app/services';
 import { t } from '../../i18n';
+import { DEFAULT_LOCKOUT_S } from '../../lib/lockout';
 import {
   buildAdminUrl,
   createSetupApi,
@@ -42,8 +43,7 @@ type StepId = (typeof STEPS)[number];
 
 const windowFetch: InstallerFetch = (url, init) => window.fetch(url, init);
 
-function waitText(seconds: number | undefined): string {
-  if (seconds === undefined) return t('installer.error.tooManyUnknown');
+function waitText(seconds: number = DEFAULT_LOCKOUT_S): string {
   const wait =
     seconds < 90
       ? t('installer.error.wait.seconds', { n: seconds })

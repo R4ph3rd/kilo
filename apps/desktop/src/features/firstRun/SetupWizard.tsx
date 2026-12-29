@@ -7,11 +7,12 @@ import {
   type AutoSetupRequest,
   type AutoSetupResult,
 } from '@kilo/core';
-import type { UserRecord } from '@kilo/db';
+import type { PilotDataset, UserRecord } from '@kilo/db';
 import {
   Banner,
   Button,
   ChoiceCardGroup,
+  Dialog,
   Inline,
   ProgressBar,
   ReadyState,
@@ -25,10 +26,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
-import { LoadBlocker } from '../settings/TrialDatasetPanel';
+import { LoadBlocker, TrialAccounts } from '../settings/TrialDatasetPanel';
 import { loadTrial, pullUsers, sleep } from './finish';
 import { clearPendingTrial, notePendingTrial } from './pendingTrial';
-import { SetupFailure, autoSetup, localPair } from './setupApi';
+import { SetupFailure, autoSetup, localPair, setupFailureText } from './setupApi';
 import { WizardFrame } from './WizardFrame';
 
 const RETRY_IN_PROGRESS_MS = 2000;
@@ -98,7 +99,12 @@ type Phase =
   | { name: 'form' }
   | { name: 'working' }
   | { name: 'trial'; done: number; total: number }
-  | { name: 'ready'; manager: UserRecord; trialFailed: boolean };
+  | {
+      name: 'ready';
+      manager: UserRecord;
+      trialFailed: boolean;
+      accounts: PilotDataset['users'];
+    };
 
 export function SetupWizard({
   draft,
@@ -128,6 +134,9 @@ export function SetupWizard({
   const [failure, setFailure] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const running = useRef(false);
+  const [asking, setAsking] = useState(false);
+  /** The trial choice the manager has confirmed: « Réessayer » does not ask again. */
+  const confirmed = useRef<AutoSetupDataset | null>(null);
 
   const set = (patch: Partial<WizardDraft>) => {
     setErrors({});
@@ -178,6 +187,13 @@ export function SetupWizard({
     }
   };
 
+  /** « Continuer » and « Réessayer »: a trial store cannot be undone, so it is confirmed first. */
+  const proceed = () => {
+    const chosen = draft.dataset;
+    if (chosen && trialKindOfDataset(chosen) && confirmed.current !== chosen) setAsking(true);
+    else void submit();
+  };
+
   const submit = async () => {
     if (running.current) return;
     const checked = validateAutoSetupRequest(requestOf(draft));
@@ -211,20 +227,23 @@ export function SetupWizard({
         users.find((u) => u.id === job.managerUserId) ?? users.find((u) => u.role === 'manager');
       if (!manager) throw new SetupFailure('fault');
       let trialFailed = false;
+      let accounts: PilotDataset['users'] = [];
       if (job.trialKind) {
         setPhase({ name: 'trial', done: 0, total: 0 });
-        trialFailed = !(await loadTrial(latest, manager, job.trialKind, input, (done, total) =>
+        const trial = await loadTrial(latest, manager, job.trialKind, input, (done, total) =>
           setPhase({ name: 'trial', done, total }),
-        ));
+        );
+        trialFailed = !trial.loaded;
+        accounts = trial.accounts;
         clearPendingTrial();
       }
-      setPhase({ name: 'ready', manager, trialFailed });
+      setPhase({ name: 'ready', manager, trialFailed, accounts });
     } catch (e) {
       const failed = e instanceof SetupFailure ? e : new SetupFailure('fault');
       if (failed.kind === 'invalid' && failed.fields.length > 0) {
         setErrors(Object.fromEntries(failed.fields.map((f) => [f.field, f.messageKey])));
         setScreen(SCREEN_OF_FIELD[failed.fields[0]!.field] ?? 'store');
-      } else setFailure(t(`firstRun.error.${failed.kind}`));
+      } else setFailure(setupFailureText(failed));
       setPhase({ name: 'form' });
     } finally {
       running.current = false;
@@ -237,7 +256,21 @@ export function SetupWizard({
         title={t('firstRun.ready.title')}
         actionLabel={t('firstRun.ready.open')}
         onAction={() => onDone(phase.manager)}
-        details={backupLine}
+        details={
+          phase.accounts.length > 0 ? (
+            <Stack gap={4}>
+              <Banner tone="warning" title={t('firstRun.ready.pins.title')}>
+                {t('firstRun.ready.pins.body', { name: phase.manager.name })}
+              </Banner>
+              <Inline justify="center">
+                <TrialAccounts accounts={phase.accounts} />
+              </Inline>
+              {backupLine}
+            </Stack>
+          ) : (
+            backupLine
+          )
+        }
         data-testid="setup-ready"
       >
         {phase.trialFailed ? t('firstRun.ready.trialFailed') : t('firstRun.ready.body')}
@@ -378,7 +411,7 @@ export function SetupWizard({
               tone="danger"
               title={failure}
               action={
-                <Button variant="secondary" icon="sync" onClick={() => void submit()}>
+                <Button variant="secondary" icon="sync" onClick={proceed}>
                   {t('firstRun.retry')}
                 </Button>
               }
@@ -388,12 +421,29 @@ export function SetupWizard({
           <Inline justify="between">
             {back('confirm')}
             {!failure && (
-              <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+              <Button variant="primary" disabled={busy} onClick={proceed}>
                 {t('firstRun.next')}
               </Button>
             )}
           </Inline>
         </Stack>
+      )}
+      {asking && trialKindOfDataset(draft.dataset!) && (
+        <Dialog
+          title={t('trial.confirm.title', {
+            kind: t(`trial.kind.${trialKindOfDataset(draft.dataset!)}`),
+          })}
+          confirmLabel={t('trial.confirm.action')}
+          danger
+          onConfirm={() => {
+            confirmed.current = draft.dataset;
+            setAsking(false);
+            void submit();
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          {t('trial.confirm.body')}
+        </Dialog>
       )}
       {phase.name === 'trial' && <LoadBlocker done={phase.done} total={phase.total} />}
     </WizardFrame>
