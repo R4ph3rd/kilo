@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
+import { sourcesFingerprint } from '../packages/design-system/figma/lib/sources.mjs';
 import { digestDifferences, figmaDigest } from './figma-digest.mjs';
 import {
   checkGenerated,
@@ -15,11 +16,28 @@ import {
 
 const skip = process.platform === 'win32' && 'needs the zip and unzip tools';
 const CODE = `${PLUGIN_DIR}/code.js`;
+const CSS = 'packages/design-system/src/styles/kilo.css';
+
+/** One file per input of the fingerprint, besides package.json. */
+const SOURCES = {
+  'docs/design-system/INDEX.md': '# Index',
+  [CSS]: '.kl-btn { padding: 8px; }',
+  'packages/design-system/.storybook/main.ts': 'export default {};',
+  'packages/design-system/figma/generate.mjs': '// generator',
+  'packages/design-system/figma/lib/model.mjs': '// model',
+  [`${PLUGIN_DIR}/code.src.js`]: 'run(DATA);',
+};
 
 /** A miniature kilo-ds.json: one component holding a text and a painted box. */
-function data({ text = 'Valider', fill = 'primary', width = 100, date = '2030-01-02' } = {}) {
+function data({
+  text = 'Valider',
+  fill = 'primary',
+  width = 100,
+  date = '2030-01-02',
+  sources,
+} = {}) {
   return {
-    meta: { name: 'Kilo', version: '9.8.7', date, storybook: '/storybook/' },
+    meta: { name: 'Kilo', version: '9.8.7', date, storybook: '/storybook/', sources },
     tokens: {},
     pages: [],
     components: [{ name: 'Button', variants: [{ props: { story: 'Base' }, node: 2 }] }],
@@ -45,14 +63,18 @@ function withRepo(run) {
   };
   try {
     write('package.json', '{"version":"9.8.7"}');
-    write(DATA_FILE, json(data()));
-    write(CODE, code(data()));
+    for (const [file, text] of Object.entries(SOURCES)) write(file, text);
     for (const f of ['manifest.json', 'ui.html']) write(`${PLUGIN_DIR}/${f}`, f);
+    const sources = sourcesFingerprint(root);
+    /** kilo-ds.json and code.js as committed or generated for these sources. */
+    const made = (options) => data({ sources, ...options });
+    write(DATA_FILE, json(made()));
+    write(CODE, code(made()));
     const generates = (d, source) => () => {
       write(DATA_FILE, json(d));
       write(CODE, code(d, source));
     };
-    run({ root, write, generates, read: (f) => readFileSync(join(root, f), 'utf8') });
+    run({ root, write, made, generates, read: (f) => readFileSync(join(root, f), 'utf8') });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -62,9 +84,9 @@ const list = (zip) =>
   execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort();
 
 test('the zip holds the three plugin files, with the fresh code.js', { skip }, () => {
-  withRepo(({ root, generates, read }) => {
+  withRepo(({ root, made, generates, read }) => {
     // Another machine: other widths, the unpainted wrapper collapsed.
-    const fresh = data({ width: 103 });
+    const fresh = made({ width: 103 });
     fresh.nodes[2].c = [[0, 5, 14]];
     const options = { root, outDir: join(root, 'out'), generate: generates(fresh) };
     const zip = packageFigmaPlugin(options);
@@ -78,31 +100,31 @@ test('the zip holds the three plugin files, with the fresh code.js', { skip }, (
     ]);
     const shipped = execFileSync('unzip', ['-p', zip, 'kilo-figma-plugin/code.js']).toString();
     assert.equal(shipped, code(fresh));
-    assert.equal(read(CODE), code(data()));
-    assert.equal(read(DATA_FILE), json(data()));
+    assert.equal(read(CODE), code(made()));
+    assert.equal(read(DATA_FILE), json(made()));
   });
 });
 
 test('stale files fail, no zip is written and the files are put back', { skip }, () => {
-  for (const [fresh, source, message] of [
-    [data({ text: 'Annuler' }), undefined, /component Button/],
-    [data({ fill: 'danger' }), undefined, /component Button/],
-    [data(), 'run(DATA, 2);', /plugin source/],
+  for (const [change, source, message] of [
+    [{ text: 'Annuler' }, undefined, /component Button/],
+    [{ fill: 'danger' }, undefined, /component Button/],
+    [{}, 'run(DATA, 2);', /plugin source/],
   ]) {
-    withRepo(({ root, generates, read }) => {
+    withRepo(({ root, made, generates, read }) => {
       const outDir = join(root, 'out');
-      const generate = generates(fresh, source);
+      const generate = generates(made(change), source);
       assert.throws(() => packageFigmaPlugin({ root, outDir, generate }), message);
       assert.throws(() => readFileSync(join(outDir, 'kilo-figma-plugin-9.8.7.zip')), /ENOENT/);
-      assert.equal(read(CODE), code(data()));
+      assert.equal(read(CODE), code(made()));
     });
   }
 });
 
 test('a code.js that does not embed kilo-ds.json fails', () => {
-  withRepo(({ root, write, generates }) => {
-    write(CODE, code(data({ width: 90 })));
-    assert.throws(() => checkGenerated(root, generates(data())), /not that of kilo-ds\.json/);
+  withRepo(({ root, write, made, generates }) => {
+    write(CODE, code(made({ width: 90 })));
+    assert.throws(() => checkGenerated(root, generates(made())), /not that of kilo-ds\.json/);
   });
 });
 
@@ -111,6 +133,23 @@ test('the generator gets the committed date', () => {
     let date;
     checkGenerated(root, (_root, env) => (date = env.KILO_FIGMA_DATE));
     assert.equal(date, '2030-01-02');
+  });
+});
+
+test('a CSS-only edit fails before the generator runs', () => {
+  withRepo(({ root, write }) => {
+    write(CSS, '.kl-btn { padding: 12px; }');
+    const generate = () => assert.fail('the generator ran');
+    assert.throws(() => checkGenerated(root, generate), /sources changed, regenerate/);
+  });
+});
+
+test('a kilo-ds.json without meta.sources fails', () => {
+  withRepo(({ root, write }) => {
+    write(DATA_FILE, json(data()));
+    write(CODE, code(data()));
+    const generate = () => assert.fail('the generator ran');
+    assert.throws(() => checkGenerated(root, generate), /sources changed, regenerate/);
   });
 });
 
