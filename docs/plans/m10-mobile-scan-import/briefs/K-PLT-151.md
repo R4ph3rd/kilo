@@ -17,6 +17,9 @@
 5. `recordOpeningStock`: `stock.moved` with the additive reason `opening`. Bulk and produce get an internal lot. A packaged product without lot and DLC/DDM is not stocked: it goes to `openingStockToComplete()` (invariant 9). Refused when the product already has opening stock from the same source. Negative or zero stock is reported and not written.
 6. FISCAL: no ticket, signature, Z or grand total is touched. Verify that audit, monthly archives, backup and restore accept the new reason and fields.
 
+7. Performance: `settleCodes` (`packages/db/src/kilo/codes.ts`, from K-PLT-150) recomputes every claim at each check. Import and event replay of 3,000 products must not become quadratic: measure, then index or settle once per batch, with identical results.
+8. K-PLT-160 edits the same packages in parallel (new event `code_alias.reassigned`): additive edits only, no reformatting or moves.
+
 ## Acceptance
 
 Core and db tests, typecheck, lint. Tests: second run writes zero events; 3,000 products planned and applied, time reported; interruption then resume without duplicates.

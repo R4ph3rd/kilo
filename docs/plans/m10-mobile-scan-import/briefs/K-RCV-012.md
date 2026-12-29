@@ -11,6 +11,11 @@
 5. Camera refused, missing or busy: a clear message and manual entry. Camera tracks stop on close, on navigation and when the app goes to the background.
 6. Works offline. Keyboard-mode scanners still work.
 
+7. Use only `complete` to add a line without confirmation, never `step === 'alias'` alone. The pack chooser may now list different products: title and content adapted. A `weighed` or `supplier-code` suggestion that requires confirmation says so. `rememberable: false`: the screen says the code cannot be remembered. `code_taken`: name the product that owns the code. `codesNotRemembered` after validation is shown.
+8. Decoder options: `textMode: 'Plain'`; prefix the symbology identifier only for `]C1`, `]d2`, `]Q3`. Verify every format of item 1 with generated symbols, not only EAN-13 and Code 128. UPC-E must reach the core decoder expanded to its GTIN.
+9. `ScanOverlay` and `ReceptionLineCard` contracts: `docs/design-system/INDEX.md`. Below `md`, use the cards (`Show below="md"`).
+10. Out of scope: correcting a wrongly linked code (K-PLT-160, then K-RCV-014).
+
 ## Acceptance
 
 Desktop tests, typecheck, lint, existing receiving e2e. New tests for each point.
