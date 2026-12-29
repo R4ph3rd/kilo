@@ -1,5 +1,6 @@
-// Pure scan decoding: GTIN, GS1 element strings, internal bin QR, weighed labels.
-// No I/O, no floats: weights and prices are integers.
+// Pure scan decoding: GTIN, GS1 element strings and Digital Link URLs, internal bin QR, weighed
+// labels, and the stable alias key of a scan. No I/O, no floats: weights and prices are integers.
+import type { CodeType } from '../types/entities.js';
 
 export type ScanKind = 'ean8' | 'ean13' | 'upca' | 'gtin14' | 'gs1' | 'qr' | 'internal' | 'unknown';
 
@@ -26,6 +27,14 @@ export interface DecodedScan {
   netWeightGrams?: number;
   binId?: string;
   embedded?: EmbeddedValue;
+  /** Set with `embedded`: the 13 digits with the amount zeroed and the check digit recomputed. */
+  inStoreKey?: string;
+  /** GS1 AIs that are read but drive nothing (240, 241, 9x, 4xx, 71x), by AI. */
+  otherAis?: Record<string, string>;
+  /** True for a GS1 Digital Link URL (`kind` is then 'gs1'). */
+  digitalLink?: boolean;
+  /** Stable codes for things skipped without rejecting the scan. Absent when there are none. */
+  warnings?: string[];
   raw: string;
   /** Stable error codes. Empty when the scan decoded cleanly. */
   errors: string[];
@@ -46,7 +55,7 @@ export interface DecodeOptions {
   weighedLayout?: WeighedLayout;
 }
 
-export const MAX_SCAN_LENGTH = 128;
+export const MAX_SCAN_LENGTH = 512;
 const GS = '\x1d';
 const MICROS_PER_CENT = 10_000;
 
@@ -63,6 +72,30 @@ const FIXED_AI: Record<string, number> = {
   '20': 2,
 };
 const VARIABLE_AI: Record<string, number> = { '10': 20, '21': 20, '30': 8, '37': 8 };
+/** AIs tolerated so that they never make a scan with a readable GTIN fail. */
+const OTHER_FIXED_AI: Record<string, number> = { '402': 17, '422': 3, '424': 3, '426': 3 };
+for (let ai = 410; ai <= 417; ai++) OTHER_FIXED_AI[String(ai)] = 13;
+const OTHER_VARIABLE_AI: Record<string, number> = {
+  '240': 30,
+  '241': 30,
+  '250': 30,
+  '251': 30,
+  '400': 30,
+  '401': 30,
+  '403': 30,
+  '420': 20,
+  '421': 12,
+  '423': 15,
+  '425': 15,
+  '427': 3,
+  '90': 30,
+};
+for (let ai = 710; ai <= 716; ai++) OTHER_VARIABLE_AI[String(ai)] = 20;
+for (let ai = 91; ai <= 99; ai++) OTHER_VARIABLE_AI[String(ai)] = 90;
+
+function isOtherAi(ai: string): boolean {
+  return OTHER_FIXED_AI[ai] !== undefined || OTHER_VARIABLE_AI[ai] !== undefined;
+}
 
 function aiOf(s: string, pos: number): { ai: string; fixed?: number; max?: number } | null {
   const two = s.slice(pos, pos + 2);
@@ -71,6 +104,13 @@ function aiOf(s: string, pos: number): { ai: string; fixed?: number; max?: numbe
   if (f !== undefined) return { ai: two, fixed: f };
   const v = VARIABLE_AI[two];
   if (v !== undefined) return { ai: two, max: v };
+  for (const ai of [s.slice(pos, pos + 3), two]) {
+    if (ai.length < 2) continue;
+    const of = OTHER_FIXED_AI[ai];
+    if (of !== undefined) return { ai, fixed: of };
+    const ov = OTHER_VARIABLE_AI[ai];
+    if (ov !== undefined) return { ai, max: ov };
+  }
   return null;
 }
 
@@ -107,12 +147,10 @@ export function parseGs1Date(yymmdd: string): string | null {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/** Control characters (GS excepted), lone surrogates and line separators are refused. */
 function validInput(raw: string): boolean {
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw.charCodeAt(i);
-    if (!((c >= 0x20 && c <= 0x7e) || c === 0x1d)) return false;
-  }
-  return raw.length > 0;
+  // eslint-disable-next-line no-control-regex
+  return raw.length > 0 && !/[^\P{Cc}\x1d]|\p{Cs}|\u2028|\u2029/u.test(raw);
 }
 
 interface ElementPair {
@@ -120,8 +158,24 @@ interface ElementPair {
   value: string;
 }
 
+function addWarning(res: DecodedScan, code: string): void {
+  (res.warnings ??= []).push(code);
+}
+
+const hasValidGtin = (pairs: ElementPair[]): boolean =>
+  pairs.some((p) => p.ai === '01' && gtinCheckDigitValid(p.value));
+
+/**
+ * Record a parse failure. Once a valid GTIN was read, an unknown AI, or a bad tolerated AI, only
+ * stops the parsing: what follows is never guessed.
+ */
+function stop(res: DecodedScan, pairs: ElementPair[], code: string, tolerable: boolean): void {
+  if (tolerable && hasValidGtin(pairs)) addWarning(res, code);
+  else res.errors.push(code);
+}
+
 /** Parse an element string (GS-separated, no parentheses). */
-function parseElements(s: string, errors: string[]): ElementPair[] {
+function parseElements(s: string, res: DecodedScan): ElementPair[] {
   const out: ElementPair[] = [];
   let pos = 0;
   while (pos < s.length) {
@@ -131,7 +185,7 @@ function parseElements(s: string, errors: string[]): ElementPair[] {
     }
     const def = aiOf(s, pos);
     if (!def) {
-      errors.push('unknown_ai');
+      stop(res, out, 'unknown_ai', true);
       return out;
     }
     pos += def.ai.length;
@@ -139,7 +193,7 @@ function parseElements(s: string, errors: string[]): ElementPair[] {
     if (def.fixed !== undefined) {
       value = s.slice(pos, pos + def.fixed);
       if (value.length < def.fixed || value.includes(GS)) {
-        errors.push(`bad_length_ai_${def.ai}`);
+        stop(res, out, `bad_length_ai_${def.ai}`, isOtherAi(def.ai));
         return out;
       }
       pos += def.fixed;
@@ -148,7 +202,7 @@ function parseElements(s: string, errors: string[]): ElementPair[] {
       if (end < 0) end = s.length;
       value = s.slice(pos, end);
       if (value.length === 0 || value.length > (def.max ?? 0)) {
-        errors.push(`bad_length_ai_${def.ai}`);
+        stop(res, out, `bad_length_ai_${def.ai}`, isOtherAi(def.ai));
         return out;
       }
       pos = end;
@@ -159,7 +213,7 @@ function parseElements(s: string, errors: string[]): ElementPair[] {
 }
 
 /** Parse "(01)...(10)..." human-readable form. */
-function parseParenthesised(s: string, errors: string[]): ElementPair[] {
+function parseParenthesised(s: string, res: DecodedScan): ElementPair[] {
   const out: ElementPair[] = [];
   const re = /\((\d{2,4})\)([^(]*)/gy;
   let consumed = 0;
@@ -170,7 +224,7 @@ function parseParenthesised(s: string, errors: string[]): ElementPair[] {
     const value = (m[2] as string).split(GS).join('');
     const def = aiOf(ai + value, 0);
     if (!def || def.ai !== ai) {
-      errors.push('unknown_ai');
+      stop(res, out, 'unknown_ai', true);
       return out;
     }
     if (
@@ -178,12 +232,12 @@ function parseParenthesised(s: string, errors: string[]): ElementPair[] {
         ? value.length !== def.fixed
         : value.length === 0 || value.length > (def.max ?? 0)
     ) {
-      errors.push(`bad_length_ai_${ai}`);
+      stop(res, out, `bad_length_ai_${ai}`, isOtherAi(ai));
       return out;
     }
     out.push({ ai, value });
   }
-  if (consumed !== s.length) errors.push('malformed_parenthesised');
+  if (consumed !== s.length) res.errors.push('malformed_parenthesised');
   return out;
 }
 
@@ -214,6 +268,8 @@ function applyElements(pairs: ElementPair[], res: DecodedScan): void {
       if (decimals <= 3) res.netWeightGrams = n * 10 ** (3 - decimals);
       else if (n % 10 ** (decimals - 3) === 0) res.netWeightGrams = n / 10 ** (decimals - 3);
       else res.errors.push('weight_not_integer_grams');
+    } else if (isOtherAi(ai)) {
+      (res.otherAis ??= {})[ai] = value;
     }
   }
   if (dlc) res.expiry = { date: dlc, kind: 'DLC' };
@@ -239,7 +295,81 @@ function decodeEmbedded(digits: string, layout: WeighedLayout): EmbeddedValue | 
   return { type, itemCode: item, value: type === 'price' ? n * MICROS_PER_CENT : n };
 }
 
+/** The in-store EAN-13 without its amount: the same item gives the same 13 digits. */
+function inStoreKeyOf(digits: string, pattern: string): string {
+  let body = '';
+  for (let i = 0; i < 12; i++) body += 'PW'.includes(pattern[i] as string) ? '0' : digits[i];
+  for (let check = 0; check < 10; check++) {
+    if (gtinCheckDigitValid(body + String(check))) return body + String(check);
+  }
+  return digits;
+}
+
 const SYMBOLOGY = /^\][A-Za-z][0-9A-Za-z]/;
+
+const DIGITAL_LINK = /^https?:\/\/[^/?#\s]+\/01\/(\d+)(\/[^?#\s]*)?(?:\?([^#\s]*))?(?:#\S*)?$/i;
+
+function percentDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+/** Value of a Digital Link attribute, validated like the same AI in an element string. */
+function linkValueValid(ai: string, value: string): boolean {
+  const def = aiOf(ai, 0) as { fixed?: number; max?: number };
+  if (!/^[ -~]+$/.test(value)) return false;
+  return def.fixed !== undefined ? value.length === def.fixed : value.length <= (def.max ?? 0);
+}
+
+/** Fills `res` from a GS1 Digital Link URL. False when the text is not one. */
+function decodeDigitalLink(url: string, res: DecodedScan): boolean {
+  const m = DIGITAL_LINK.exec(url);
+  if (!m) return false;
+  const gtin = m[1] as string;
+  if (![8, 12, 13, 14].includes(gtin.length)) return false;
+  if (!gtinCheckDigitValid(gtin)) {
+    addWarning(res, 'bad_check_digit');
+    return false;
+  }
+  const pairs: ElementPair[] = [{ ai: '01', value: toGtin14(gtin) }];
+  const attributes: [string, string][] = [];
+  const path = (m[2] ?? '').split('/').slice(1);
+  for (let i = 0; i + 1 < path.length; i += 2)
+    attributes.push([path[i] as string, path[i + 1] as string]);
+  for (const part of (m[3] ?? '').split('&')) {
+    const eq = part.indexOf('=');
+    if (eq > 0) attributes.push([part.slice(0, eq), part.slice(eq + 1)]);
+  }
+  for (const [ai, encoded] of attributes) {
+    if (!(ai === '10' || ai === '15' || ai === '17' || /^310\d$/.test(ai) || isOtherAi(ai)))
+      continue;
+    const value = percentDecode(encoded);
+    if (linkValueValid(ai, value)) pairs.push({ ai, value });
+    else res.errors.push(`bad_length_ai_${ai}`);
+  }
+  applyElements(pairs, res);
+  res.digitalLink = true;
+  return true;
+}
+
+/**
+ * Without a GS1 symbology identifier or a leading GS, a text is read as an element string only
+ * when its start proves it (see docs/modules/receiving.md). Otherwise it is a proprietary code.
+ */
+function hasGs1Evidence(body: string): boolean {
+  const s = body.split('<GS>').join(GS);
+  if (/^(0[12]\d{14}|00\d{18}|310\d{7})/.test(s)) return true;
+  if (/^1[13567]\d{6}/.test(s) && parseGs1Date(s.slice(2, 8))) return true;
+  if (s.startsWith('10')) {
+    // eslint-disable-next-line no-control-regex
+    const lot = s.slice(2).split(/[\x1d|~]/)[0] as string;
+    if (/^[A-Za-z0-9][!-~]{0,19}$/.test(lot)) return true;
+  }
+  return s.includes(GS) && aiOf(s, 0) !== null;
+}
 
 export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedScan {
   const res: DecodedScan = { kind: 'unknown', raw, errors: [] };
@@ -262,6 +392,8 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
     symbology = body.slice(0, 3);
     body = body.slice(3);
   }
+  const leadingGs = body.startsWith(GS);
+  while (body.startsWith(GS)) body = body.slice(1);
   if (body.length === 0) {
     res.errors.push('empty');
     return res;
@@ -281,15 +413,17 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
 
   const gs1Symbology = symbology === ']C1' || symbology === ']d2' || symbology === ']Q3';
 
+  if (decodeDigitalLink(body, res)) return finishGs1(res);
+
   // Parenthesised human-readable GS1.
-  if (body.startsWith('(')) {
-    applyElements(parseParenthesised(body, res.errors), res);
+  if (/^\(\d{2,4}\)/.test(body)) {
+    applyElements(parseParenthesised(body, res), res);
     return finishGs1(res);
   }
 
   const digitsOnly = /^\d+$/.test(body);
   const plainGtinLen = [8, 12, 13, 14].includes(body.length);
-  if (digitsOnly && plainGtinLen && !(gs1Symbology && body.length > 14)) {
+  if (digitsOnly && plainGtinLen && !leadingGs && !(gs1Symbology && body.length > 14)) {
     if (!gtinCheckDigitValid(body)) {
       res.errors.push('bad_check_digit');
       return res;
@@ -307,6 +441,10 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
       const emb = decodeEmbedded(body, options.weighedLayout ?? DEFAULT_PRICE_LAYOUT);
       if (emb) {
         res.embedded = emb;
+        res.inStoreKey = inStoreKeyOf(
+          body,
+          (options.weighedLayout ?? DEFAULT_PRICE_LAYOUT).pattern,
+        );
         delete res.gtin;
       }
     }
@@ -314,17 +452,16 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
   }
 
   // GS1 element string, possibly with HID-substituted separators.
-  const startsAi = /^(01|02|00|10|11|13|15|16|17|21|30|37|20|310\d)/.test(body);
-  if (startsAi && (gs1Symbology || digitsOnly || /^(01|10|17|15)/.test(body))) {
-    let s = body;
-    if (s.includes('<GS>')) s = s.split('<GS>').join(GS);
-    // '|' and '~' are only separators in GS1 context.
-    s = s.replace(/[|~]/g, GS);
-    applyElements(parseElements(s, res.errors), res);
+  if (leadingGs || (gs1Symbology && aiOf(body, 0)) || hasGs1Evidence(body)) {
+    // '<GS>', '|' and '~' are only separators in GS1 context.
+    const elements = body.split('<GS>').join(GS).replace(/[|~]/g, GS);
+    // eslint-disable-next-line no-control-regex
+    if (!/^[\x1d -~]*$/.test(elements)) res.errors.push('invalid_chars');
+    else applyElements(parseElements(elements, res), res);
     return finishGs1(res);
   }
 
-  // Anything else printable is a proprietary or QR code: usable only as an alias.
+  // Anything else is a proprietary or QR code: usable only as an alias.
   res.kind = 'qr';
   return res;
 }
@@ -336,4 +473,44 @@ function finishGs1(res: DecodedScan): DecodedScan {
   }
   res.kind = 'gs1';
   return res;
+}
+
+export interface AliasKey {
+  /** What `code_alias.rawCode` should hold, and what a later scan is compared with. */
+  key: string;
+  codeType: CodeType;
+}
+
+const IDENTITY_AI = /^(240|241|9[1-9])$/;
+
+function codeTypeOf(decoded: DecodedScan): CodeType {
+  if (decoded.digitalLink || decoded.kind === 'qr') return 'QR';
+  if (decoded.kind !== 'gs1') return 'EAN-13';
+  if (decoded.raw.startsWith(']d2')) return 'DataMatrix';
+  return decoded.raw.startsWith(']Q3') ? 'QR' : 'GS1-128';
+}
+
+/**
+ * Stable identity to remember for a scan in receiving, or null when the scan has none (rejected,
+ * Kilo's own bin and ticket codes, GS1 carrying only a lot, dates or quantities).
+ */
+export function aliasKey(decoded: DecodedScan): AliasKey | null {
+  if (decoded.errors.length > 0 || decoded.kind === 'unknown' || decoded.kind === 'internal')
+    return null;
+  const codeType = codeTypeOf(decoded);
+  // Weighed in-store label: the amount changes on every parcel, the item does not.
+  if (decoded.inStoreKey) return { key: decoded.inStoreKey, codeType };
+  if (decoded.gtin) {
+    // In-store EAN-13 (prefix 2) with no weighed layout: its 13 digits, not a GTIN-14.
+    const inStore = decoded.kind === 'ean13' && decoded.gtin.startsWith('02');
+    return { key: inStore ? decoded.gtin.slice(1) : decoded.gtin, codeType };
+  }
+  if (decoded.kind === 'qr') {
+    return decoded.raw.startsWith('KILO-TICKET:') ? null : { key: decoded.raw, codeType };
+  }
+  const ids = Object.entries(decoded.otherAis ?? {})
+    .filter(([ai]) => IDENTITY_AI.test(ai))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  if (ids.length === 0) return null;
+  return { key: ids.map(([ai, value]) => `(${ai})${value}`).join(''), codeType };
 }

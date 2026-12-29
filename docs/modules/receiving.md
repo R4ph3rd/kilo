@@ -19,6 +19,34 @@ supplier, product, supplier_product, code_alias, delivery, delivery_line, lot, c
 - Proprietary supplier code, QR or internal code: stored as alias after the first manual association
 - No readable code: search by name, or direct product creation
 
+- GS1 Digital Link URL (`http(s)://<host>/01/<gtin>[/10/<lot>][?17=...&3103=...]`): read like GS1. `/01/` follows the host directly. A wrong check digit, or any other URL, is a proprietary QR
+- AIs 240, 241, 250, 251, 400 to 427, 710 to 716 and 90 to 99 are read and drive nothing. An unknown AI after a valid GTIN stops the reading with a warning: the GTIN is kept, no lot or date is invented
+- A code holds up to 512 characters. Accents are allowed in QR and proprietary text; control characters are refused (GS excepted)
+
+### When a text is GS1
+
+A leading GS, or a GS1 symbology identifier (`]C1`, `]d2`, `]Q3`) before a known AI, is enough. Without them the text must start with one of:
+
+- `01` or `02` and 14 digits, `00` and 18 digits, `310x` and 6 digits
+- `11`, `13`, `15`, `16` or `17` and a valid YYMMDD date
+- `10` and a lot of 1 to 20 characters that begins with a letter or digit and has no space
+- a known AI, with a real GS or `<GS>` further on
+
+Anything else is a proprietary code (`10-ABC` is not lot `-ABC`).
+
+### Alias key (`aliasKey`)
+
+The identity remembered for a scan; a lot or a date is never part of it.
+
+| Scan | Key |
+| --- | --- |
+| GTIN (barcode, GS1, Digital Link) | GTIN-14 |
+| In-store EAN-13 beginning with 2, weighed layout | its 13 digits with the amount zeroed and the check digit recomputed |
+| In-store EAN-13 beginning with 2, no weighed layout | the 13 digits |
+| QR or proprietary text | the raw text |
+| GS1 without GTIN | AIs 240, 241, 91 to 99 as `(ai)value`, in AI order; none: no key |
+| Rejected scan, bin or ticket QR | no key |
+
 ## Matching cascade (stop at first match)
 
 1. Exact code in `code_alias` for this supplier
