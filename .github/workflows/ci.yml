@@ -76,6 +76,9 @@ jobs:
       - run: pnpm test
       - name: Scripts tests
         run: node --test scripts/*.test.mjs
+      # rustc is preinstalled on ubuntu-latest. windows-install runs the same script.
+      - name: Rust module tests (std-only modules)
+        run: node scripts/rust-module-tests.mjs
       # The default shop site: schema, contrast, images, allowed files, then the store build.
       - name: Site check (default configuration)
         run: pnpm site:check
@@ -280,7 +283,7 @@ jobs:
           if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then run=true; fi
           if [ "$EVENT" = "pull_request" ]; then
             changed="$(git diff --name-only "$BASE...HEAD")"
-            if grep -qE '^(apps/server-launcher/|apps/desktop/src-tauri/|scripts/installer/|scripts/fetch-postgres|scripts/postgres-binaries|scripts/(build-installer|fetch-vcredist|vcredist|smoke-launcher)|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            if grep -qE '^(apps/server-launcher/|apps/desktop/src-tauri/|scripts/installer/|scripts/fetch-postgres|scripts/postgres-binaries|scripts/rust-module-tests|scripts/(build-installer|fetch-vcredist|vcredist|smoke-launcher)|\.github/workflows/ci\.yml$)' <<<"$changed"; then
               run=true
             fi
           fi
@@ -338,17 +341,10 @@ jobs:
       # `generate_context!` embeds the built web pages.
       - run: pnpm --filter @kilo/server-launcher build
       - run: pnpm --filter @kilo/desktop build:web
-      # A Tauri test binary has no application manifest, so Windows loads the old common
-      # controls and it dies with STATUS_ENTRYPOINT_NOT_FOUND: embed one, for these tests only.
-      - name: Rust tests (launcher and till)
-        shell: pwsh
-        run: |
-          $dependency = "type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
-          $env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'link-arg=/MANIFEST:EMBED', '-C', "link-arg=/MANIFESTDEPENDENCY:$dependency") -join [char]0x1f
-          cargo test --lib --manifest-path apps/server-launcher/src-tauri/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --lib --manifest-path apps/desktop/src-tauri/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The std-only modules, cfg(windows) branches included. The rest of each crate is compiled
+      # by the tauri builds below.
+      - name: Rust module tests (launcher and till)
+        run: node scripts/rust-module-tests.mjs
       - run: pnpm --filter @kilo/server-launcher tauri build --bundles nsis
       - run: pnpm --filter @kilo/desktop tauri build --bundles nsis
       # Fails while scripts/vcredist.json has no SHA-256 pin.
