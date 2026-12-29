@@ -1,0 +1,7 @@
+{
+  "storeName": "Epicerie d'essai CI",
+  "addressLines": ["1 rue de la Halle", "35000 Rennes"],
+  "managerName": "Camille",
+  "managerPin": "482913",
+  "dataset": "empty"
+}

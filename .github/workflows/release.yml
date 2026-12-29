@@ -179,10 +179,24 @@ jobs:
           node scripts/prepare-launcher-resources.mjs --server "unpacked/kilo-server-$VERSION" --platform "$PLATFORM" --node-version "$(node scripts/prepare-launcher-resources.mjs --print-node-version)"
       # Portable PostgreSQL for the embedded database (K-PLT-157), pinned in
       # scripts/postgres-binaries.json. Windows only for now.
+      # Maven Central may answer 429: keep the unpacked binaries between runs.
+      - name: Restore PostgreSQL binaries
+        id: postgres
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: postgres-windows-x64-${{ hashFiles('scripts/postgres-binaries.json', 'scripts/fetch-postgres.mjs', 'scripts/postgresql-licence.txt') }}
       - name: Fetch PostgreSQL binaries
         if: runner.os == 'Windows'
         shell: bash
         run: node scripts/fetch-postgres.mjs
+      - name: Save PostgreSQL binaries
+        if: runner.os == 'Windows' && steps.postgres.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/server-launcher/src-tauri/resources/postgres
+          key: ${{ steps.postgres.outputs.cache-primary-key }}
       - name: Smoke test the bundled pair
         shell: bash
         run: node scripts/smoke-launcher.mjs apps/server-launcher/src-tauri/resources 30
@@ -227,6 +241,8 @@ jobs:
             test "$(printf '%s\n' "$found" | grep -c .)" -eq 1 || { echo "::error::expected one $pattern in $dir, got: $found"; exit 1; }
             cp "$found" "assets/$dest"
           }
+          # The one-file installer, built and install-tested by the windows-install job of ci.yml.
+          pick dl/kilo-installer '*.exe' "Kilo-Installer-$VERSION-windows.exe"
           pick dl/kilo-windows '*-setup.exe' "kilo-$VERSION-windows-setup.exe"
           pick dl/kilo-windows '*.msi' "kilo-$VERSION-windows.msi"
           pick dl/kilo-android '*.apk' "kilo-$VERSION-android-debug.apk"
@@ -240,7 +256,8 @@ jobs:
           test -f dl/kilo-web/index.html
           test -f dl/kilo-web/config.json
           (cd dl/kilo-web && zip -qr "$GITHUB_WORKSPACE/assets/kilo-$VERSION-web.zip" .)
-          (cd assets && sha256sum kilo-* > ../SHA256SUMS && mv ../SHA256SUMS .)
+          # Every asset. Written outside first, so that the list never includes itself.
+          (cd assets && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
           cat assets/SHA256SUMS
       - name: Release notes
         env:
@@ -252,6 +269,7 @@ jobs:
             echo
             echo '---'
             echo
+            echo '- `Kilo-Installer-'"$VERSION"'-windows.exe` : installation complète sous Windows (caisse, Kilo Serveur et base de données), le fichier à télécharger pour un magasin'
             echo '- `kilo-'"$VERSION"'-web.zip` : Boutique en ligne (click & collect, à héberger ou servie par le serveur Kilo à /boutique/)'
             echo
             echo 'Versions pilote non signées : avertissement Windows SmartScreen, APK Android de débogage, application iOS pour simulateur uniquement. Vérifiez les empreintes avec `SHA256SUMS`.'
