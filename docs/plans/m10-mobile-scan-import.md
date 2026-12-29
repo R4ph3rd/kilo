@@ -53,6 +53,8 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-PLT-156 | platform (core, db) | backend-builder | sonnet | K-PLT-151 | Sales history: event, mapping, dry run, idempotent import, use in grid scoring and queries, proof that fiscal totals are unchanged |
 | K-ANA-015 | analytics | analysis-agent | sonnet | K-PLT-151 contract | Synthetic import files (clean, dirty, duplicate, re-import) and expected results. `uv run pytest` |
 | K-PLT-152 | build | build-agent | sonnet | D4 | Decoder installed at a locked version, WASM bundled locally (no CDN), camera permissions kept in both shells, build size reported |
+| K-PLT-158 | platform (src-tauri) | backend-builder | haiku | K-PLT-152 | Desktop CSP allows WebAssembly only (`wasm-unsafe-eval`) |
+| K-PLT-159 | build (scripts) | build-agent | haiku | K-PLT-158 | Script policy test on exact tokens |
 | K-DSY-038 | design system | design-system-agent | sonnet | - | Phone shell layout, narrow line cards, scan overlay (reticle, torch, result), stories and INDEX, 48 px targets |
 | K-RCV-012 | receiving (desktop) | frontend-builder | sonnet | K-PLT-150, K-PLT-152, K-DSY-038 | Continuous camera scan in receiving, D1 behaviour, unknown code: create or link to an existing product, denied-camera fallback, same decoder for pairing |
 | K-RCV-013 | receiving (desktop) | frontend-builder | sonnet | K-RCV-012 | No horizontal overflow at 390 px in the whole receiving flow; « Nouveau produit » no longer a dead end on mobile |
