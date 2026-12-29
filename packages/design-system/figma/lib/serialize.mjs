@@ -223,7 +223,10 @@ export function serialize(root, env) {
     return node;
   }
 
-  const tree = walk(root);
+  // The preview decorator (`<div data-theme style="background: var(--bg)">`) is a host, not a part
+  // of the component: what it holds is walked, its own box and fill are not.
+  const host = root.querySelector(':scope > [data-theme]') || root;
+  const tree = walk(host);
   if (!tree) return null;
   // The story root is only a host: its box becomes the bounds of what is visible inside it.
   let x1 = Infinity;

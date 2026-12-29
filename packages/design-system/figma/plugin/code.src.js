@@ -298,6 +298,11 @@ async function applyFrame(node, data) {
       child.y = ref[2];
     }
   }
+  // Set once the children are in: a hugging axis takes its size from them.
+  if (layout && layout.hug) {
+    if (layout.hug[0]) node.primaryAxisSizingMode = 'AUTO';
+    if (layout.hug[1]) node.counterAxisSizingMode = 'AUTO';
+  }
   if (data.wv) node.setBoundVariable('width', numberVariable(data.wv));
   if (data.hv) node.setBoundVariable('height', numberVariable(data.hv));
 }

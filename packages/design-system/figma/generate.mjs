@@ -104,6 +104,7 @@ async function openStory(page, base, id) {
         return {
           args: JSON.parse(JSON.stringify(r.story.initialArgs || {})),
           viewport: (p.viewport && p.viewport.defaultViewport) || '',
+          layout: p.layout || '',
         };
       },
       null,
@@ -117,6 +118,34 @@ async function openStory(page, base, id) {
   await settle(page);
   return info;
 }
+
+/**
+ * Stories are shrunk to their content before being measured, except `layout: 'fullscreen'` ones
+ * (pages, hero, header), which keep the viewport. Media that fill whatever holds them get the width
+ * of the slot they usually sit in.
+ */
+const STORY_WIDTHS = {
+  CameraPreview: 320,
+  CategoryIllustration: 320,
+  ProductCard: 280,
+  ProductImage: 320,
+};
+
+/** The slot given to a `block` or `fullWidth` variant, so that it shows as a filled column. */
+const FILL_WIDTH = 360;
+
+/** Without a width: a flex column aligned to the start gives each child its fit-content width. */
+const sizeHost = (page, width) =>
+  page.evaluate((w) => {
+    const host = document.querySelector('#storybook-root > [data-theme]');
+    if (!host) return;
+    Object.assign(
+      host.style,
+      w
+        ? { width: `${w}px` }
+        : { display: 'flex', flexDirection: 'column', alignItems: 'flex-start' },
+    );
+  }, width);
 
 async function snapshot(page) {
   const take = (theme) =>
@@ -181,7 +210,8 @@ async function main() {
     const variants = [];
     let shot = false;
     for (const v of planVariants(own, comp.axes)) {
-      if (!(await openStory(page, server.url, v.story))) continue;
+      const info = await openStory(page, server.url, v.story);
+      if (!info) continue;
       if (v.args) {
         // Wait for the re-render itself: under load it can take longer than any fixed delay.
         await page.evaluate(
@@ -196,8 +226,15 @@ async function main() {
         );
         await settle(page);
       }
+      if (info.layout !== 'fullscreen') {
+        const fills = v.props.block === 'true' || v.props.fullWidth === 'true';
+        await sizeHost(page, STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined));
+        await settle(page);
+      }
       const snap = await snapshot(page);
       if (!snap) {
+        // A closed overlay draws nothing: that value has no variant, which is not a failure.
+        if (v.axis === 'open') continue;
         skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
         continue;
       }

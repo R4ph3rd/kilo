@@ -107,6 +107,23 @@ export function createBuilder(matcher) {
     if (s.overflow && s.overflow !== 'visible') out.clip = 1;
   }
 
+  /** [primary, counter]: the axes whose DOM size is exactly content plus padding and gaps. */
+  function hugging(layout, rect, flow) {
+    if (layout.wrap || layout.primary === 'SPACE_BETWEEN' || !flow.length) return null;
+    const H = layout.mode === 'HORIZONTAL';
+    const [pt, pr, pb, pl] = layout.pad;
+    const main = flow.map((k) => (H ? k.c.rect.w : k.c.rect.h));
+    const cross = flow.map((k) => (H ? k.c.rect.h : k.c.rect.w));
+    const usedMain =
+      main.reduce((a, v) => a + v, 0) + layout.gap * (flow.length - 1) + (H ? pl + pr : pt + pb);
+    const usedCross = Math.max(...cross) + (H ? pt + pb : pl + pr);
+    const hug = [
+      Math.abs(usedMain - (H ? rect.w : rect.h)) <= 1,
+      Math.abs(usedCross - (H ? rect.h : rect.w)) <= 1,
+    ];
+    return hug.some(Boolean) ? hug : null;
+  }
+
   const painted = (n) => n.f || n.s || n.sh || n.shx || n.r || n.o !== undefined;
 
   function convert(L, D, component) {
@@ -219,6 +236,8 @@ export function createBuilder(matcher) {
         });
         if (!bindings.pad.some(Boolean)) delete bindings.pad;
       }
+      const hug = hugging(layout, L.rect, flow);
+      if (hug) l.hug = hug;
       if (layout.primary !== 'MIN') l.pa = layout.primary;
       if (layout.cross !== 'MIN') l.ca = layout.cross;
       if (Object.keys(bindings).length) l.b = bindings;
@@ -231,6 +250,13 @@ export function createBuilder(matcher) {
       if (wt) out.wv = wt;
       if (ht) out.hv = ht;
     }
+    // A size bound to a token is fixed, not hugged.
+    if (out.l && out.l.hug) {
+      const H = out.l.m === 'H';
+      const hug = [out.l.hug[0] && !(H ? out.wv : out.hv), out.l.hug[1] && !(H ? out.hv : out.wv)];
+      if (hug.some(Boolean)) out.l.hug = hug.map((v) => (v ? 1 : 0));
+      else delete out.l.hug;
+    }
 
     out.c = kids.map((k) => {
       const node = convert(k.c, k.d, component);
@@ -242,10 +268,23 @@ export function createBuilder(matcher) {
     return out;
   }
 
+  /**
+   * A story holding one box that fills it: that box is the variant itself, so the component gets its
+   * fill, radius, auto layout and size instead of a neutral wrapper around it.
+   */
+  function variantRoot(story) {
+    if (!story.c || story.c.length !== 1) return story;
+    const [ref, x, y] = story.c[0];
+    const child = nodes[ref];
+    const same = (a, b) => Math.abs(a - b) < 1;
+    const fits = x === 0 && y === 0 && same(child.w, story.w) && same(child.h, story.h);
+    return child.t === 'F' && fits ? child : story;
+  }
+
   return {
     nodes,
     svgs,
-    add: (light, dark, component) => intern(convert(light, dark || light, component)),
+    add: (light, dark, component) => intern(variantRoot(convert(light, dark || light, component))),
     ecart,
     ecarts: () =>
       [...gaps.values()]

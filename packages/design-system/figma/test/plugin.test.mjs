@@ -27,6 +27,37 @@ describe('generated data is current', () => {
     expect(data.skipped).toEqual([]);
     expect(data.pages.flatMap((p) => p.components).sort()).toEqual([...exported].sort());
   });
+  it('sizes each variant to the component, not to the story (F1)', () => {
+    const variantsOf = (name) =>
+      data.components
+        .find((c) => c.name === name)
+        .variants.map((v) => ({ props: v.props, node: data.nodes[v.node] }));
+    for (const { props, node } of variantsOf('Button')) {
+      expect(node.n).toBe('kl-btn');
+      // A `block` button fills a 360 px column; the others are as wide as their content.
+      if (props.block === 'true') expect(node.w).toBeLessThan(400);
+      else expect(node.w).toBeLessThan(300);
+    }
+    // The « Set » story is a row of every icon.
+    for (const { node } of variantsOf('Icon').filter((v) => v.props.story !== 'Set')) {
+      expect(node.w).toBeLessThanOrEqual(48);
+      expect(node.h).toBeLessThanOrEqual(48);
+    }
+  });
+  it('leaves the Storybook background out of the variants (F1)', () => {
+    // Only page components paint `bg` themselves.
+    const painted = data.components.flatMap((c) =>
+      c.variants
+        .map((v) => data.nodes[v.node])
+        .filter((n) => n.f && n.f.v === 'bg' && n.n !== 'kl-page')
+        .map(() => c.name),
+    );
+    expect(painted).toEqual([]);
+  });
+  it('lets the auto layout hug where the DOM does', () => {
+    const hugging = data.nodes.filter((n) => n.l && n.l.hug);
+    expect(hugging.length).toBeGreaterThan(100);
+  });
   it('embeds the same data and the current plugin source in code.js', () => {
     expect(read('plugin/code.js')).toBe(bundle(data, read('plugin/code.src.js')));
   });
