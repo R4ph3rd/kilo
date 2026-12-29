@@ -34,7 +34,8 @@ import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
-import { LineEditor, type LineMatch } from './LineEditor';
+import { HeldCodes } from './HeldCodes';
+import { LineEditor, type LineMatch, type ScanFill } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
   initFromLine,
@@ -177,6 +178,23 @@ const REVEAL: Partial<Record<Pending['kind'], string>> = {
 
 type LineIssues = { lot?: string; dlc?: string; other?: string };
 
+/** Screens with something to confirm: a scan arriving then waits. */
+const HOLDING = new Set<Pending['kind']>(['line', 'choose', 'other', 'search', 'name', 'create']);
+
+/** Steps of `scan` that mean the code is already known here. */
+const KNOWN_STEPS = new Set<MatchResult['step']>([
+  'alias',
+  'choose-pack',
+  'gtin-other-supplier',
+  'bin',
+]);
+
+/** Line editor holding a field: one per line being scanned, else the line id. */
+const newEditor = (n: number) => `new-${n}`;
+const EDITOR_ID = 'line-editor-';
+const editorOf = (field: HTMLElement | null): string | null =>
+  field?.closest(`[id^="${EDITOR_ID}"]`)?.id.slice(EDITOR_ID.length) ?? null;
+
 export interface NotRemembered {
   code: string;
   product: string;
@@ -193,6 +211,9 @@ export interface WorkspaceProps {
   /** The delivery was validated on another device: the line could not be removed. */
   onValidatedElsewhere: () => void;
   onClose: () => void;
+  /** Codes scanned while something was waiting for a confirmation, oldest first. */
+  held: string[];
+  onHeld: (codes: string[]) => void;
   onValidated: (counts: { lots: number; labels: number; notRemembered: NotRemembered[] }) => void;
 }
 
@@ -244,16 +265,45 @@ export function Workspace({
   onValidatedElsewhere,
   onClose,
   onValidated,
+  held,
+  onHeld,
 }: WorkspaceProps) {
   const { session } = useServices();
   const deliveryId = info.delivery.id;
   const supplierId = info.delivery.supplierId;
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPendingState] = useState<Pending | null>(null);
+  // Read by the queued scans, which may run before the next render.
+  const pendingRef = useRef<Pending | null>(null);
+  const setPending = useCallback((next: Pending | null) => {
+    pendingRef.current = next;
+    setPendingState(next);
+  }, []);
+  const heldRef = useRef(held);
+  const setHeld = useCallback(
+    (next: string[]) => {
+      heldRef.current = next;
+      onHeld(next);
+    },
+    [onHeld],
+  );
+  /** Parcels and field values a scan gave to an open line editor. */
+  const [scanned, setScanned] = useState<Map<string, { packs: number; fill?: ScanFill }>>(
+    new Map(),
+  );
+  const fillSeq = useRef(0);
   const [scan, setScan] = useState<{ state: 'idle' | 'matched' | 'unknown'; message?: string }>({
     state: 'idle',
   });
   const [editing, setEditing] = useState<string[]>([]);
   const [issues, setIssues] = useState<Map<string, LineIssues>>(new Map());
+  const editorsRef = useRef<string[]>([]);
+  const linesRef = useRef(info.lines);
+  useLayoutEffect(() => {
+    editorsRef.current = [...new Set([...editing, ...issues.keys()])].filter((id) =>
+      info.lines.some((l) => l.id === id),
+    );
+    linesRef.current = info.lines;
+  });
   const [deliveryIssue, setDeliveryIssue] = useState<string | null>(null);
   const [fault, setFault] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -372,176 +422,265 @@ export function Workspace({
     [kilo, deliveryId, autoAdded, setLastAdd],
   );
 
-  const onScan = useCallback(
-    (raw: string) => {
-      enqueue(async () => {
-        const result: ScanResult = await kilo.scan(deliveryId, raw);
-        if (result.complete && result.proposal?.supplierProductId) {
-          await addScanned(result, raw);
+  const processScan = useCallback(
+    async (raw: string, known?: ScanResult) => {
+      const result: ScanResult = known ?? (await kilo.scan(deliveryId, raw));
+      if (result.complete && result.proposal?.supplierProductId) {
+        await addScanned(result, raw);
+        return;
+      }
+      const mine = ++token.current;
+      const s = await kilo.state();
+      const m = result.match;
+      const announce = (status: Outcome['status'], message: string, title?: string) => {
+        setLastAdd(null);
+        setOutcome({ status, message, title, raw });
+        signalScan(status === 'recognised');
+      };
+      const productOf = (spId: string) => {
+        const sp = s.supplierProducts.get(spId);
+        const product = sp ? s.products.get(sp.productId) : undefined;
+        return sp && product ? { sp, product } : null;
+      };
+      const originOf = (p: Product) => s.lastOriginByProduct.get(p.id) ?? p.defaultOrigin ?? '';
+      switch (m.step) {
+        case 'alias': {
+          const hit = productOf(m.supplierProductId);
+          if (!hit) return;
+          setScan({ state: 'matched', message: hit.product.name });
+          announce('recognised', t('receiving.scan.toComplete'), hit.product.name);
+          setPending({
+            kind: 'line',
+            spId: hit.sp.id,
+            product: hit.product.name,
+            packaging: packLabel(hit.sp, hit.product),
+            match: 'alias',
+            init: initFromScan(result.decoded, hit.product, hit.sp, originOf(hit.product)),
+            raw,
+            n: mine,
+            priceReused: result.proposal?.priceFromLastReceipt,
+            missing: result.missing,
+            suggestion: suggestionOf(m),
+            rememberable: result.rememberable,
+          });
           return;
         }
-        const mine = ++token.current;
-        const s = await kilo.state();
-        const m = result.match;
-        const announce = (status: Outcome['status'], message: string, title?: string) => {
-          setLastAdd(null);
-          setOutcome({ status, message, title, raw });
-          signalScan(status === 'recognised');
-        };
-        const productOf = (spId: string) => {
-          const sp = s.supplierProducts.get(spId);
-          const product = sp ? s.products.get(sp.productId) : undefined;
-          return sp && product ? { sp, product } : null;
-        };
-        const originOf = (p: Product) => s.lastOriginByProduct.get(p.id) ?? p.defaultOrigin ?? '';
-        switch (m.step) {
-          case 'alias': {
-            const hit = productOf(m.supplierProductId);
-            if (!hit) return;
-            setScan({ state: 'matched', message: hit.product.name });
-            announce('recognised', t('receiving.scan.toComplete'), hit.product.name);
-            setPending({
-              kind: 'line',
-              spId: hit.sp.id,
-              product: hit.product.name,
-              packaging: packLabel(hit.sp, hit.product),
-              match: 'alias',
-              init: initFromScan(result.decoded, hit.product, hit.sp, originOf(hit.product)),
-              raw,
-              n: mine,
-              priceReused: result.proposal?.priceFromLastReceipt,
-              missing: result.missing,
-              suggestion: suggestionOf(m),
-              rememberable: result.rememberable,
-            });
-            return;
-          }
-          case 'choose-pack': {
-            const products = new Set(m.options.map((o) => o.productId));
-            const text = t(
-              products.size > 1 ? 'receiving.scan.chooseProduct' : 'receiving.scan.choosePack',
-            );
-            setScan({ state: 'matched', message: text });
-            announce('recognised', text);
-            setPending({
-              kind: 'choose',
-              options: m.options,
-              decoded: result.decoded,
-              raw,
-              suggestion: suggestionOf(m),
-            });
-            return;
-          }
-          case 'gtin-other-supplier':
-            setScan({ state: 'matched', message: t('receiving.scan.otherSupplier') });
-            announce('recognised', t('receiving.scan.otherSupplier'));
-            setPending({
-              kind: 'other',
-              gtin: m.gtin,
-              productId: m.productId,
-              sourceIds: m.sourceSupplierProductIds,
-              decoded: result.decoded,
-              raw,
-            });
-            return;
-          case 'lookup': {
-            setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
-            announce('unknown', t('receiving.scan.unknown'));
-            setPending({ kind: 'search', gtin: m.gtin, decoded: result.decoded, raw });
-            // Not awaited: the next scans must not wait for the network.
-            void guard(async () => {
-              const found = await lookup.lookup(m.gtin);
-              if (mine !== token.current) return;
-              const base = defaultsFor(result.decoded);
-              if (found.status === 'found') {
-                const p = found.proposal;
-                setPending({
-                  kind: 'create',
-                  source: 'off',
-                  decoded: result.decoded,
-                  raw,
-                  rememberable: result.rememberable,
-                  gtin: m.gtin,
-                  defaults: {
-                    ...base,
-                    name: p.brand ? `${p.name} (${p.brand})` : p.name,
-                    category: p.categoryHint ?? base.category,
-                    allergens: p.allergens.filter((a) => ALLERGENS.includes(a)),
-                    origin: p.origin ?? '',
-                  },
-                  notice: {
-                    tone: 'info',
-                    title: t('receiving.off.found'),
-                    body: t('receiving.off.foundBody'),
-                  },
-                });
-              } else {
-                setPending({
-                  kind: 'create',
-                  source: 'new',
-                  decoded: result.decoded,
-                  raw,
-                  rememberable: result.rememberable,
-                  gtin: m.gtin,
-                  defaults: base,
-                  notice:
-                    found.status === 'unavailable'
-                      ? {
-                          tone: 'warning',
-                          title: t('receiving.off.unavailable'),
-                          body: t('receiving.off.unavailableBody'),
-                        }
-                      : { tone: 'info', title: t('receiving.off.notFound') },
-                });
-              }
-            });
-            return;
-          }
-          case 'create':
-            setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
-            announce('unknown', t('receiving.scan.unknown'));
-            setPending({
-              rememberable: result.rememberable,
-              kind: 'create',
-              source: 'new',
-              decoded: result.decoded,
-              raw,
-              gtin: m.gtin,
-              defaults: defaultsFor(result.decoded),
-            });
-            return;
-          case 'bin': {
-            const c = data.containers.find((x) => x.qrCode === m.binId || x.id === m.binId);
-            setScan(
-              c
-                ? { state: 'matched', message: t('receiving.bin.found', { code: c.qrCode }) }
-                : { state: 'unknown', message: t('receiving.bin.unknown', { code: m.binId }) },
-            );
-            announce(
-              c ? 'recognised' : 'unknown',
-              c
-                ? t('receiving.bin.found', { code: c.qrCode })
-                : t('receiving.bin.unknown', { code: m.binId }),
-            );
-            setPending({ kind: 'bin', code: m.binId, containerId: c?.id ?? null });
-            return;
-          }
-          case 'rejected':
-            setScan({ state: 'unknown', message: t('receiving.scan.rejected') });
-            announce('error', t('receiving.scan.rejected'));
-            setPending({ kind: 'rejected', errors: m.errors, raw, decoded: result.decoded });
-            return;
+        case 'choose-pack': {
+          const products = new Set(m.options.map((o) => o.productId));
+          const text = t(
+            products.size > 1 ? 'receiving.scan.chooseProduct' : 'receiving.scan.choosePack',
+          );
+          setScan({ state: 'matched', message: text });
+          announce('recognised', text);
+          setPending({
+            kind: 'choose',
+            options: m.options,
+            decoded: result.decoded,
+            raw,
+            suggestion: suggestionOf(m),
+          });
+          return;
         }
-      });
+        case 'gtin-other-supplier':
+          setScan({ state: 'matched', message: t('receiving.scan.otherSupplier') });
+          announce('recognised', t('receiving.scan.otherSupplier'));
+          setPending({
+            kind: 'other',
+            gtin: m.gtin,
+            productId: m.productId,
+            sourceIds: m.sourceSupplierProductIds,
+            decoded: result.decoded,
+            raw,
+          });
+          return;
+        case 'lookup': {
+          setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
+          announce('unknown', t('receiving.scan.unknown'));
+          setPending({ kind: 'search', gtin: m.gtin, decoded: result.decoded, raw });
+          // Not awaited: the next scans must not wait for the network.
+          void guard(async () => {
+            const found = await lookup.lookup(m.gtin);
+            if (mine !== token.current) return;
+            const base = defaultsFor(result.decoded);
+            if (found.status === 'found') {
+              const p = found.proposal;
+              setPending({
+                kind: 'create',
+                source: 'off',
+                decoded: result.decoded,
+                raw,
+                rememberable: result.rememberable,
+                gtin: m.gtin,
+                defaults: {
+                  ...base,
+                  name: p.brand ? `${p.name} (${p.brand})` : p.name,
+                  category: p.categoryHint ?? base.category,
+                  allergens: p.allergens.filter((a) => ALLERGENS.includes(a)),
+                  origin: p.origin ?? '',
+                },
+                notice: {
+                  tone: 'info',
+                  title: t('receiving.off.found'),
+                  body: t('receiving.off.foundBody'),
+                },
+              });
+            } else {
+              setPending({
+                kind: 'create',
+                source: 'new',
+                decoded: result.decoded,
+                raw,
+                rememberable: result.rememberable,
+                gtin: m.gtin,
+                defaults: base,
+                notice:
+                  found.status === 'unavailable'
+                    ? {
+                        tone: 'warning',
+                        title: t('receiving.off.unavailable'),
+                        body: t('receiving.off.unavailableBody'),
+                      }
+                    : { tone: 'info', title: t('receiving.off.notFound') },
+              });
+            }
+          });
+          return;
+        }
+        case 'create':
+          setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
+          announce('unknown', t('receiving.scan.unknown'));
+          setPending({
+            rememberable: result.rememberable,
+            kind: 'create',
+            source: 'new',
+            decoded: result.decoded,
+            raw,
+            gtin: m.gtin,
+            defaults: defaultsFor(result.decoded),
+          });
+          return;
+        case 'bin': {
+          const c = data.containers.find((x) => x.qrCode === m.binId || x.id === m.binId);
+          setScan(
+            c
+              ? { state: 'matched', message: t('receiving.bin.found', { code: c.qrCode }) }
+              : { state: 'unknown', message: t('receiving.bin.unknown', { code: m.binId }) },
+          );
+          announce(
+            c ? 'recognised' : 'unknown',
+            c
+              ? t('receiving.bin.found', { code: c.qrCode })
+              : t('receiving.bin.unknown', { code: m.binId }),
+          );
+          setPending({ kind: 'bin', code: m.binId, containerId: c?.id ?? null });
+          return;
+        }
+        case 'rejected':
+          setScan({ state: 'unknown', message: t('receiving.scan.rejected') });
+          announce('error', t('receiving.scan.rejected'));
+          setPending({ kind: 'rejected', errors: m.errors, raw, decoded: result.decoded });
+          return;
+      }
     },
-    [kilo, deliveryId, lookup, data.containers, guard, enqueue, addScanned, setLastAdd],
+    [kilo, deliveryId, lookup, data.containers, guard, addScanned, setLastAdd, setPending],
   );
 
-  useScanner(onScan, true);
+  const giveToEditor = useCallback((editor: string, more: number, fill?: Omit<ScanFill, 'seq'>) => {
+    const seq = fill ? ++fillSeq.current : 0;
+    setScanned((cur) => {
+      const next = new Map(cur);
+      const was = next.get(editor) ?? { packs: 0 };
+      next.set(editor, {
+        packs: was.packs + more,
+        fill: fill ? { ...fill, seq } : was.fill,
+      });
+      return next;
+    });
+  }, []);
+
+  /**
+   * One scan, whatever read it. With a line or a form waiting for a confirmation, a code is never
+   * applied silently nor lost: it adds a pack to the line made from the same code, fills its lot or
+   * date, or waits.
+   */
+  const onScan = useCallback(
+    (raw: string, field: HTMLElement | null = null) => {
+      enqueue(async () => {
+        const open = pendingRef.current;
+        const editors = editorsRef.current;
+        const holding = open !== null && HOLDING.has(open.kind);
+        if (!holding && editors.length === 0) {
+          await processScan(raw);
+          return;
+        }
+        const result = await kilo.scan(deliveryId, raw);
+        const decoded = result.decoded;
+        const isKnown =
+          decoded.gtin !== undefined ||
+          decoded.embedded !== undefined ||
+          KNOWN_STEPS.has(result.match.step);
+        const inField = editorOf(field);
+        const scanning = open?.kind === 'line' ? newEditor(open.n) : null;
+        const only = [...(scanning ? [scanning] : []), ...editors];
+        const target = inField ?? (only.length === 1 ? only[0]! : null);
+        if (!isKnown && target !== null) {
+          if (decoded.kind === 'gs1' && (decoded.lot || decoded.expiry)) {
+            giveToEditor(target, 0, {
+              ...(decoded.lot ? { lot: decoded.lot } : {}),
+              ...(decoded.expiry
+                ? { dlc: frDate(decoded.expiry.date), dlcKind: decoded.expiry.kind }
+                : {}),
+            });
+            signalScan(true);
+            return;
+          }
+          const unreadable = decoded.errors.some((x) => x === 'invalid_chars' || x === 'too_long');
+          const lotField = inField !== null && field?.dataset['field'] === 'lot';
+          if (lotField && decoded.kind !== 'gs1' && !unreadable) {
+            // Without the symbology identifier a scanner may put in front.
+            giveToEditor(target, 0, { lot: raw.replace(/^\][A-Za-z][0-9A-Za-z]/, '').trim() });
+            signalScan(true);
+            return;
+          }
+        }
+        const same = [
+          ...(open?.kind === 'line' && open.raw === raw ? [scanning!] : []),
+          ...editors.filter((id) => linesRef.current.find((l) => l.id === id)?.scannedCode === raw),
+        ][0];
+        if (same !== undefined) {
+          giveToEditor(same, 1);
+          setOutcome({
+            status: 'recognised',
+            message: t('receiving.held.packAdded'),
+            raw,
+            added: true,
+          });
+          signalScan(true);
+          return;
+        }
+        setHeld([...heldRef.current, raw]);
+        setOutcome({ status: 'recognised', message: t('receiving.held.camera'), raw });
+        // The sound of a refusal: nothing was recorded.
+        signalScan(false);
+      });
+    },
+    [kilo, deliveryId, enqueue, processScan, giveToEditor, setHeld],
+  );
+
+  useScanner(onScan, true, { fields: { self: () => scanInput.current } });
+
+  const continueHeld = () =>
+    enqueue(async () => {
+      const [next, ...rest] = heldRef.current;
+      if (next === undefined) return;
+      setHeld(rest);
+      await processScan(next);
+    });
 
   // ---- line actions ----
+  // Queued with the scans: a code read right after a confirmation sees the line closed.
   const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineConfirm) =>
-    guard(async () => {
+    enqueue(async () => {
       const s = await kilo.state();
       const sp = s.supplierProducts.get(p.spId);
       const product = sp ? s.products.get(sp.productId) : undefined;
@@ -564,6 +703,12 @@ export function Workspace({
     });
 
   const forgetLine = (lineId: string) => {
+    editorsRef.current = editorsRef.current.filter((x) => x !== lineId);
+    setScanned((cur) => {
+      const next = new Map(cur);
+      next.delete(lineId);
+      return next;
+    });
     setEditing((cur) => cur.filter((x) => x !== lineId));
     setIssues((cur) => {
       const next = new Map(cur);
@@ -573,7 +718,7 @@ export function Workspace({
   };
 
   const confirmEdit = (line: DeliveryLine, init: LineInit, v: LineConfirm) =>
-    guard(async () => {
+    enqueue(async () => {
       setLastAdd(null);
       const s = await kilo.state();
       const sp = s.supplierProducts.get(line.supplierProductId);
@@ -948,6 +1093,10 @@ export function Workspace({
     setBusy(true);
     enqueue(async () => {
       try {
+        if (heldRef.current.length > 0) {
+          setDeliveryIssue(t('receiving.held.blocksValidation'));
+          return;
+        }
         const res = await kilo.validateDelivery(deliveryId);
         if (res.ok) {
           const s = await kilo.state();
@@ -1179,6 +1328,16 @@ export function Workspace({
         </Banner>
       )}
 
+      <HeldCodes
+        codes={held}
+        lineOpen={(pending !== null && HOLDING.has(pending.kind)) || editorIds.size > 0}
+        onContinue={continueHeld}
+        onDiscard={() => {
+          setHeld(heldRef.current.slice(1));
+          setDeliveryIssue(null);
+        }}
+      />
+
       {pending?.kind === 'search' && <Banner tone="info" title={t('receiving.off.searching')} />}
       {pending?.kind === 'rejected' && (
         <Banner
@@ -1275,6 +1434,9 @@ export function Workspace({
           kind={productOfLine(pending.spId)?.product.kind ?? 'packaged'}
           saleUnit={productOfLine(pending.spId)?.product.saleUnit ?? 'kg'}
           focusMissing={!camera}
+          id={`${EDITOR_ID}${newEditor(pending.n)}`}
+          scannedPacks={scanned.get(newEditor(pending.n))?.packs}
+          scanFill={scanned.get(newEditor(pending.n))?.fill}
           onWrongProduct={
             pending.raw &&
             isLinkable(pending.raw) &&
@@ -1346,6 +1508,9 @@ export function Workspace({
               {iss?.other && <Banner tone="danger" title={iss.other} />}
               <LineEditor
                 key={l.id}
+                id={`${EDITOR_ID}${l.id}`}
+                scannedPacks={scanned.get(l.id)?.packs}
+                scanFill={scanned.get(l.id)?.fill}
                 product={hit.product.name}
                 packaging={packLabel(hit.sp, hit.product)}
                 match="edit"
@@ -1368,11 +1533,7 @@ export function Workspace({
                     : undefined
                 }
                 onConfirm={(v) => void confirmEdit(l, init, v)}
-                onCancel={
-                  issues.has(l.id)
-                    ? undefined
-                    : () => setEditing((cur) => cur.filter((x) => x !== l.id))
-                }
+                onCancel={issues.has(l.id) ? undefined : () => forgetLine(l.id)}
               />
               <Inline justify="end">
                 <Button

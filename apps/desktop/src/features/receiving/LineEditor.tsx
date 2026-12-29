@@ -34,6 +34,19 @@ export interface LineEditorProps {
   priceReused?: boolean;
   onConfirm: (values: LineConfirm) => void;
   onCancel?: () => void;
+  /** Id of the line card, to tell which editor a scan was typed in. */
+  id?: string;
+  /** Parcels of the same code scanned while the line is open: each adds one pack. */
+  scannedPacks?: number;
+  /** Lot or date read by the scanner for this open line. */
+  scanFill?: ScanFill;
+}
+
+export interface ScanFill {
+  seq: number;
+  lot?: string;
+  dlc?: string;
+  dlcKind?: 'DLC' | 'DDM';
 }
 
 function labels(): Partial<ReceptionLineLabels> {
@@ -83,6 +96,9 @@ export function LineEditor({
   priceReused,
   onConfirm,
   onCancel,
+  id,
+  scannedPacks = 0,
+  scanFill,
 }: LineEditorProps) {
   const [values, setValues] = useState<ReceptionLineValues>({
     packs: init.packs,
@@ -104,6 +120,25 @@ export function LineEditor({
   ];
   const [dlcFormat, setDlcFormat] = useState<string | undefined>();
   const [priceError, setPriceError] = useState<string | undefined>();
+  // What the scanner gave this line, applied while rendering. Counted from zero: an editor shown
+  // again (after a search) gets back the parcels scanned for it.
+  const [countedPacks, setCountedPacks] = useState(0);
+  if (scannedPacks > countedPacks) {
+    setCountedPacks(scannedPacks);
+    setValues((v) => ({ ...v, packs: v.packs + scannedPacks - countedPacks }));
+  }
+  const [filled, setFilled] = useState(0);
+  if (scanFill && scanFill.seq !== filled) {
+    setFilled(scanFill.seq);
+    const { lot, dlc, dlcKind } = scanFill;
+    setValues((v) => ({
+      ...v,
+      ...(lot !== undefined ? { lot } : {}),
+      ...(dlc !== undefined ? { dlc } : {}),
+      ...(dlcKind ? { dlcKind } : {}),
+    }));
+    if (dlc !== undefined) setDlcFormat(undefined);
+  }
 
   const submit = (v: ReceptionLineValues) => {
     const dlcBad = isoFromFr(v.dlc) === null;
@@ -135,6 +170,7 @@ export function LineEditor({
     <Stack gap={2}>
       <ReceptionLine
         data-testid="line-editor"
+        id={id}
         product={product}
         packaging={packaging}
         match={match}

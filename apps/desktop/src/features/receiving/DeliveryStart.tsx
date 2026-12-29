@@ -17,6 +17,9 @@ import type { Kilo } from '@kilo/db';
 import { useState } from 'react';
 import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
+import { signalScan } from '../../lib/scanFeedback';
+import { useScanner } from '../../lib/useScanner';
+import { HeldCodes } from './HeldCodes';
 import { frDate, todayParis } from '../../lib/format';
 import { canOpen, isMobileIdentity } from '../../app/access';
 import { navigate } from '../../app/router';
@@ -33,6 +36,9 @@ export interface DeliveryStartProps {
   /** Success confirmation of the last validation, shown under the start button. */
   feedback?: string | null;
   onFeedbackDismiss?: () => void;
+  /** Parcels scanned before a delivery was open: they wait for it. */
+  held: string[];
+  onHeld: (codes: string[]) => void;
 }
 
 export function DeliveryStart({
@@ -41,6 +47,8 @@ export function DeliveryStart({
   onOpen,
   feedback,
   onFeedbackDismiss,
+  held,
+  onHeld,
 }: DeliveryStartProps) {
   const { session, identity } = useServices();
   const mobile = isMobileIdentity(identity);
@@ -57,6 +65,16 @@ export function DeliveryStart({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+
+  // A parcel scanned here is written in no field: it waits for the delivery.
+  useScanner(
+    (code) => {
+      onHeld([...held, code]);
+      signalScan(true);
+    },
+    true,
+    { fields: {} },
+  );
 
   const run = async (work: () => Promise<void>) => {
     try {
@@ -118,6 +136,7 @@ export function DeliveryStart({
 
   return (
     <Stack gap={6}>
+      <HeldCodes codes={held} onDiscard={() => onHeld(held.slice(1))} />
       <Panel title={t('receiving.start.title')} raised>
         <Stack gap={4}>
           {error && <Banner tone="danger" title={error} />}

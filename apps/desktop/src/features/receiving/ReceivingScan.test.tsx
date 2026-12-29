@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { KiloError } from '@kilo/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { validatedMessage } from './model';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
 import { fakeCamera, removeCamera, view } from '../../test/camera';
@@ -282,7 +283,7 @@ describe('D1: what a scan adds', () => {
     await screen.findByRole('cell', { name: 'LOT42' });
     expect(screen.queryByText(t('receiving.price.reused'))).toBeNull();
     await user.click(screen.getByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
 
     await openDelivery(user, 'BL-D3');
     burst(COMPLETE);
