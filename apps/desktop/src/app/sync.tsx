@@ -8,9 +8,9 @@ export function useSync(): SyncInfo {
 }
 
 /**
- * State for the `TopBar` indicator. It has no « mise à jour nécessaire » state, so while data is
- * waiting for an update it never reads « Synchronisé »; `UpdateNotice` says why.
+ * State for the `TopBar` indicator. Data waiting for a newer app version outranks the network
+ * state: on the till it is the only sign of it (the banner would move the tiles).
  */
-export function shownSyncState({ state, needsUpdate }: SyncInfo): SyncInfo['state'] {
-  return needsUpdate && state === 'synced' ? 'syncing' : state;
+export function shownSyncState({ state, needsUpdate }: SyncInfo): SyncInfo['state'] | 'outdated' {
+  return needsUpdate ? 'outdated' : state;
 }
