@@ -1,5 +1,5 @@
 {
-  "note": "Microsoft Visual C++ 2015-2022 x64 runtime, bundled in the Windows installer. On Windows it must be signed by Microsoft (Authenticode). sha256 is optional there and required elsewhere; when set it is enforced. url defaults to aka.ms, which follows Microsoft's latest build: to pin, use the versioned download.visualstudio.microsoft.com URL it redirects to, and add an optional version label.",
+  "note": "Microsoft Visual C++ 2015-2022 x64 runtime, bundled in the Windows installer. On Windows it must be signed by Microsoft (Authenticode). sha256 is enforced when set, and required outside Windows. Pinned on 2026-12-29 (GitHub Actions run 52545230858, 25635768 bytes): Authenticode status Valid, signer CN=Microsoft Corporation, O=Microsoft Corporation, thumbprint 8F985BE8FD256085C90A95D3C74580511A1DB975, root Microsoft Root Certificate Authority 2011. url is aka.ms, which follows Microsoft's latest build, so a new release fails the pin: check the signature printed by fetch-vcredist.mjs, then update sha256 and this note. A versioned download.visualstudio.microsoft.com URL, with a version label, would avoid this.",
   "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
-  "sha256": ""
+  "sha256": "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"
 }

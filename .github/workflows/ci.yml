@@ -349,6 +349,9 @@ jobs:
       - run: pnpm --filter @kilo/desktop tauri build --bundles nsis
       # Fails unless Microsoft's Authenticode signature (and the pin, when set) checks out.
       - run: node scripts/fetch-vcredist.mjs
+      # Tauri's downloaded NSIS is not on the PATH: say which copy the next step will use.
+      - name: Locate makensis
+        run: node scripts/build-installer.mjs --print-makensis
       - run: node scripts/build-installer.mjs
       - name: Install, set up, upgrade and uninstall
         shell: bash

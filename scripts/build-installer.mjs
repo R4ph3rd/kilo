@@ -5,10 +5,11 @@
 //   pnpm --filter @kilo/desktop tauri build --bundles nsis
 //   node scripts/fetch-vcredist.mjs
 // Usage: node scripts/build-installer.mjs [--out <dir>]   (default dist/installer)
-// makensis: $MAKENSIS, the copy Tauri downloads, an NSIS installation, or the PATH.
+//        node scripts/build-installer.mjs --print-makensis
+// makensis: $KILO_MAKENSIS, the PATH, then on Windows the copy Tauri downloaded.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_OUT as VCREDIST, PIN_FILE, verifyFile } from './fetch-vcredist.mjs';
@@ -40,14 +41,55 @@ export function checkVersions(version, confs) {
   }
 }
 
-export function findMakensis(env = process.env, exists = existsSync) {
-  if (env.MAKENSIS) return env.MAKENSIS;
-  const candidates = [
-    env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'tauri', 'NSIS', 'makensis.exe'),
-    env['ProgramFiles(x86)'] && join(env['ProgramFiles(x86)'], 'NSIS', 'makensis.exe'),
-    env.ProgramFiles && join(env.ProgramFiles, 'NSIS', 'makensis.exe'),
-  ];
-  return candidates.find((p) => p && exists(p)) ?? 'makensis';
+/**
+ * The NSIS folders Tauri may have filled under %LOCALAPPDATA%\\tauri. Its bundler names the folder
+ * after the version (`NSIS-3.13` with Tauri 2.13), older ones used `NSIS`. Newest version first.
+ */
+function tauriNsisDirs(tools, readdir) {
+  let names = [];
+  try {
+    names = readdir(tools);
+  } catch {
+    // No Tauri cache yet: the fixed name below is still tried and listed.
+  }
+  const versioned = names
+    .filter((name) => /^NSIS-\d/i.test(name))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  return [...versioned, 'NSIS'].map((name) => win32.join(tools, name));
+}
+
+/** The path of makensis. Throws, with every place tried, when there is none. */
+export function findMakensis({
+  env = process.env,
+  platform = process.platform,
+  exists = existsSync,
+  readdir = readdirSync,
+} = {}) {
+  const windows = platform === 'win32';
+  const path = windows ? win32 : posix;
+  const exe = windows ? 'makensis.exe' : 'makensis';
+  const onPath = String(env.PATH ?? env.Path ?? '')
+    .split(path.delimiter)
+    .filter(Boolean)
+    .map((dir) => path.join(dir, exe));
+  const inTauriCache =
+    windows && env.LOCALAPPDATA
+      ? tauriNsisDirs(win32.join(env.LOCALAPPDATA, 'tauri'), readdir).flatMap((dir) => [
+          win32.join(dir, exe),
+          win32.join(dir, 'Bin', exe),
+        ])
+      : [];
+  const candidates = [env.KILO_MAKENSIS, ...onPath, ...inTauriCache].filter(Boolean);
+  const found = candidates.find((candidate) => exists(candidate));
+  if (found) return found;
+  throw new Error(
+    [
+      'makensis not found. Set KILO_MAKENSIS to its full path, or add it to the PATH.',
+      `KILO_MAKENSIS: ${env.KILO_MAKENSIS || '(not set)'}`,
+      'Places tried:',
+      ...(candidates.length ? candidates.map((c) => `  ${c}`) : ['  (none: the PATH is empty)']),
+    ].join('\n'),
+  );
 }
 
 export function makensisArgs(defines, script = SCRIPT) {
@@ -63,8 +105,13 @@ export function makensisArgs(defines, script = SCRIPT) {
 }
 
 function main(argv) {
+  if (argv.length === 1 && argv[0] === '--print-makensis') {
+    const found = findMakensis();
+    process.stdout.write(`makensis folder: ${dirname(found)}\nmakensis: ${found}\n`);
+    return;
+  }
   if (argv.length && !(argv.length === 2 && argv[0] === '--out'))
-    throw new Error('usage: build-installer.mjs [--out <dir>]');
+    throw new Error('usage: build-installer.mjs [--out <dir> | --print-makensis]');
   const outDir = resolve(argv[1] ?? join(root, 'dist', 'installer'));
   const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
   const version = read(join(root, 'package.json')).version;
