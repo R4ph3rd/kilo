@@ -66,6 +66,7 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-RCV-013 | receiving (desktop) | frontend-builder | sonnet | K-RCV-012 | No horizontal overflow at 390 px in the whole receiving flow; « Nouveau produit » no longer a dead end on mobile |
 | K-PLT-153 | platform (desktop) | frontend-builder | sonnet | K-PLT-151, K-ANA-015 | Manager-only wizard « Importer depuis GeskoPro »: files, mapping, preview, dry-run report, import, list to complete. No write before confirmation |
 | K-PLT-157 | platform (desktop) | frontend-builder | sonnet | K-PLT-153, K-PLT-156 | Sales history step in the wizard and a read-only « Historique importé » view, labelled as not being Kilo tickets |
+| K-PLT-161 | platform (core, db) | backend-builder | sonnet | K-ANA-015 | Identical stock rows are conflicts, ambiguous expiry dates are not guessed, golden import tests in CI |
 | K-PLT-154 | platform (server) | backend-builder | sonnet | K-PLT-151 | A 3,000-product import syncs to PostgreSQL and to a second device; phone receipt reaches the till |
 | K-PLT-155 | e2e | frontend-builder | sonnet | all | Playwright at 390 px with a fake camera video: known EAN, unknown QR, GS1-128 with lot and date, offline; import then scan an imported product |
 
