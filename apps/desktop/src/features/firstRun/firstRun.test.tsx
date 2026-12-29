@@ -384,6 +384,19 @@ describe('first boot: the server has not written its secrets yet', () => {
     expect(screen.getByRole('heading', { name: t('firstRun.store.title') })).toBeInTheDocument();
   });
 
+  it('« Continuer sans attendre » shows the usual screen at once and ends the wait', async () => {
+    vi.useFakeTimers();
+    const read = localServer({});
+    start(fakeFetch({}).fn);
+    await tick(10);
+    click(t('firstRun.skipWait'));
+    await tick(10);
+    expect(screen.getByRole('heading', { name: t('auth.firstRun.title') })).toBeInTheDocument();
+    await tick(70_000);
+    expect(screen.getByRole('heading', { name: t('auth.firstRun.title') })).toBeInTheDocument();
+    expect(read.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
   it('gives up after 60 s and shows the usual screen', async () => {
     vi.useFakeTimers();
     const read = localServer({});

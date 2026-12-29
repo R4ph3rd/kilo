@@ -50,6 +50,8 @@ export function FirstRunGate({
   const [fromWizard, setFromWizard] = useState(true);
   const decided = useRef(false);
   const alive = useRef(true);
+  // « Continuer sans attendre »: the usual screen now, the wait no longer decides anything.
+  const skipped = useRef(false);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -82,12 +84,13 @@ export function FirstRunGate({
       let info = paired || restoring ? null : await readLocalServer();
       // Only a device that never had an identity: waits for a server that is still starting.
       for (let i = 0; identity === null && i < SECRET_WAIT_TRIES; i++) {
-        if (!info?.url || info.setupSecret || info.localPairSecret || !alive.current) break;
+        if (!info?.url || info.setupSecret || info.localPairSecret) break;
+        if (!alive.current || skipped.current) break;
         setMode({ name: 'deciding', serverStarting: true });
         await sleep(SECRET_WAIT_STEP_MS);
         info = (await readLocalServer()) ?? info;
       }
-      if (!alive.current) return;
+      if (!alive.current || skipped.current) return;
       if (info?.setupSecret && identity === null) setMode({ name: 'wizard' });
       else if (info?.localPairSecret && !info.setupSecret) void pairSilently();
       else setMode({ name: 'off' });
@@ -110,7 +113,17 @@ export function FirstRunGate({
             : 'auth.signin.loading',
         )}
       >
-        {null}
+        {mode.name === 'deciding' && mode.serverStarting ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              skipped.current = true;
+              setMode({ name: 'off' });
+            }}
+          >
+            {t('firstRun.skipWait')}
+          </Button>
+        ) : null}
       </EmptyState>
     </WizardFrame>
   );
