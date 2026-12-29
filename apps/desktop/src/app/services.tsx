@@ -83,6 +83,8 @@ export interface SyncInfo {
   lastSyncAt?: string;
   /** Last failure message while offline. */
   error?: string;
+  /** Store data this version cannot read is waiting for an app update. Never blocks anything. */
+  needsUpdate?: boolean;
   /** Chain conflict: needs a human, not a retry. */
   conflict?: boolean;
   /** Remote events refused on import this session (hash or chain mismatch). */
@@ -665,6 +667,7 @@ export function ServicesProvider({
       ...(status.lastSyncAt ? { lastSyncAt: status.lastSyncAt } : {}),
       ...(status.error ? { error: status.error } : {}),
       ...(status.conflict ? { conflict: true } : {}),
+      ...(status.needsUpdate ? { needsUpdate: true } : {}),
       ...(status.rejected ? { rejected: status.rejected } : {}),
       ...(status.receivedTotal !== undefined ? { receivedTotal: status.receivedTotal } : {}),
     }),

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { homeRoute, canOpen, isMobileIdentity, mobileUser } from '../../app/access';
 import { navigate, parseHash, ROUTES } from '../../app/router';
 import { useServices } from '../../app/services';
-import { useSync } from '../../app/sync';
+import { shownSyncState, useSync } from '../../app/sync';
 import { RestoreScreen } from '../restore/RestoreScreen';
 import { useRestoreActive } from '../restore/restoreSession';
 import { FirstRunScreen } from '../sync/FirstRunScreen';
 import { t } from '../../i18n';
 import { StorageError } from './StorageError';
+import { UpdateNotice } from '../sync/UpdateNotice';
 import { BootstrapScreen } from './BootstrapScreen';
 import { SignInScreen } from './SignInScreen';
 
@@ -46,13 +47,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <TopBar
           title={t('app.name')}
           store={t('app.store')}
-          sync={sync.state}
+          sync={shownSyncState(sync)}
           pending={sync.pending}
         />
       }
     >
       <Stack gap={4}>
         <StorageError />
+        <UpdateNotice />
         {content}
       </Stack>
     </PageLayout>

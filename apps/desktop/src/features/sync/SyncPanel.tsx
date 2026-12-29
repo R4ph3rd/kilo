@@ -8,7 +8,7 @@ import { PairingForm } from './PairingForm';
 export function SyncPanel() {
   const { syncSettings, identity, paired, unpair, syncConfigured, syncNow, sync } = useServices();
   const [notice, setNotice] = useState<'paired' | 'unpaired' | null>(null);
-  const stateText = t(`sync.state.${sync.state}`);
+  const stateText = t(`sync.state.${sync.needsUpdate ? 'needsUpdate' : sync.state}`);
   return (
     <Panel raised title={t('settings.sync.title')}>
       <Stack gap={4}>

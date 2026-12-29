@@ -99,7 +99,7 @@ function ConflictDialog({
       return t('import.choice.link', { name: names.get(c.slice(5)) ?? '' });
     if (c === 'skip') return t('import.choice.skip');
     if (item.reason === 'code_taken') return t('import.choice.withoutCode');
-    if (item.reason === 'product_has_stock') return t('import.choice.addStock');
+    if (item.entity === 'stock') return t('import.choice.addStock');
     return t('import.choice.create');
   };
   const candidates = (item.candidates ?? []).map((id) => names.get(id)).filter(Boolean);
