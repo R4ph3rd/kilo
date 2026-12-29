@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds Kilo-Installer-<v>-windows.exe (K-PLT-162) from the two Tauri NSIS installers and the
-// pinned VC++ runtime, with makensis. Run first, on Windows:
+// checked VC++ runtime, with makensis. Run first, on Windows:
 //   pnpm --filter @kilo/server-launcher tauri build --bundles nsis
 //   pnpm --filter @kilo/desktop tauri build --bundles nsis
 //   node scripts/fetch-vcredist.mjs

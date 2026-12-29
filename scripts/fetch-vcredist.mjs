@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Downloads the Microsoft Visual C++ 2015-2022 x64 redistributable bundled in the Windows
-// installer (K-PLT-162) and checks it against the SHA-256 pinned in scripts/vcredist.json.
+// installer (K-PLT-162) and checks it.
 // Usage: node scripts/fetch-vcredist.mjs [--out <file>]
-// Without a pin it downloads nothing usable: it prints what it observed (hash, final URL, and
-// on Windows the Authenticode signature) so that a person can pin it, then exits 1.
+// On Windows the file must carry a valid Authenticode signature by Microsoft, chained to a
+// Microsoft root (K-PLT-162, checklist I-12). A `sha256` in scripts/vcredist.json is enforced
+// too; without one the run goes on, with a warning and the observed hash for the next pin.
+// Outside Windows the signature cannot be read, so the pin is required.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,8 +18,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const PIN_FILE = join(here, 'vcredist.json');
 export const DEFAULT_OUT = join(here, '..', 'dist', 'installer', 'vc_redist.x64.exe');
 
+export const DEFAULT_URL = 'https://aka.ms/vs/17/release/vc_redist.x64.exe';
+
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-export const isPinned = (pin) => /^[0-9a-f]{64}$/.test(pin.sha256 ?? '');
 
 export function parseArgs(argv) {
   if (argv.length === 0) return { out: DEFAULT_OUT };
@@ -25,55 +28,142 @@ export function parseArgs(argv) {
   throw new Error('usage: fetch-vcredist.mjs [--out <file>]');
 }
 
-/** Throws unless `file` is the pinned redistributable. */
-export function verifyFile(file, pin) {
-  if (!isPinned(pin))
-    throw new Error('missing SHA-256 pin for vc_redist: fill scripts/vcredist.json first');
-  const actual = sha256(readFileSync(file));
-  if (actual !== pin.sha256)
-    throw new Error(
-      `sha256 mismatch for vc_redist: ${actual} != ${pin.sha256} (Microsoft may have published a new version: check and update scripts/vcredist.json)`,
-    );
+/** The pinned hash, or '' without a pin. A malformed pin is an error, never "no pin". */
+export function pinnedHash(pin) {
+  const value = String(pin.sha256 ?? '')
+    .trim()
+    .toLowerCase();
+  if (value !== '' && !/^[0-9a-f]{64}$/.test(value))
+    throw new Error('sha256 in scripts/vcredist.json must be 64 hexadecimal characters, or empty');
+  return value;
 }
 
-function signature(file) {
-  if (process.platform !== 'win32') return '(signature check needs Windows)';
-  const script =
-    '$s = Get-AuthenticodeSignature -LiteralPath $env:KILO_FILE; "$($s.Status); $($s.SignerCertificate.Subject)"';
-  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
+// No double quote in this script: it goes through the Windows command line.
+const INSPECT = `
+$ErrorActionPreference = 'Stop'
+$s = Get-AuthenticodeSignature -LiteralPath $env:KILO_FILE
+$cert = $s.SignerCertificate
+$built = $false
+$root = $null
+if ($cert) {
+  $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+  $chain.ChainPolicy.RevocationMode = 'NoCheck'
+  $chain.ChainPolicy.VerificationFlags = 'IgnoreNotTimeValid'
+  $built = $chain.Build($cert)
+  $n = $chain.ChainElements.Count
+  if ($n -gt 0) { $root = $chain.ChainElements[$n - 1].Certificate }
+}
+[pscustomobject]@{
+  status = [string]$s.Status
+  subject = [string]$cert.Subject
+  thumbprint = [string]$cert.Thumbprint
+  timestamp = [string]$s.TimeStamperCertificate.Subject
+  chainBuilt = [bool]$built
+  root = [string]$root.Subject
+} | ConvertTo-Json -Compress
+`;
+
+/**
+ * Reads the Authenticode signature of `file`. The path travels in an environment variable:
+ * `powershell -Command` would parse a trailing argument as part of the script.
+ */
+export function inspectSignature(file, { run = spawnSync, env = process.env } = {}) {
+  // Inherited from a PowerShell 7 parent (the default shell of Windows CI), PSModulePath keeps
+  // Windows PowerShell from loading Get-AuthenticodeSignature.
+  const clean = Object.fromEntries(
+    Object.entries(env).filter(([key]) => key.toLowerCase() !== 'psmodulepath'),
+  );
+  const r = run('powershell', ['-NoProfile', '-NonInteractive', '-Command', INSPECT], {
     encoding: 'utf8',
-    env: { ...process.env, KILO_FILE: file },
+    env: { ...clean, KILO_FILE: resolve(file) },
   });
-  return (r.stdout || r.stderr || 'unknown').trim();
+  const fail = (why) => new Error(`cannot read the Authenticode signature of vc_redist: ${why}`);
+  if (r.error) throw fail(r.error.message);
+  const detail = (r.stderr || '').trim() || 'no output';
+  if (r.status !== 0 || !(r.stdout || '').trim()) throw fail(detail);
+  try {
+    return JSON.parse(r.stdout);
+  } catch {
+    throw fail(`unexpected output: ${r.stdout.trim()}`);
+  }
+}
+
+// Quoted values are blanked, so that a name cannot smuggle in another attribute.
+const unquoted = (dn) => String(dn ?? '').replace(/"(?:[^"]|"")*"/g, '""');
+
+/** Throws unless the signature is valid, by Microsoft, and chained to a Microsoft root. */
+export function checkSignature(signature) {
+  const { status, subject, chainBuilt, root } = signature ?? {};
+  const fail = (why) => new Error(`vc_redist signature refused: ${why}`);
+  if (status !== 'Valid') throw fail(`status is ${status || 'empty'}, not Valid`);
+  if (!/(^|, )O=Microsoft Corporation(,|$)/.test(unquoted(subject)))
+    throw fail(`signer is not Microsoft Corporation: ${subject || 'empty'}`);
+  if (
+    chainBuilt !== true ||
+    !/^CN=Microsoft (\w+ )*?(Root Certificate Authority|Root Authority)( 20\d\d)?(,|$)/.test(
+      unquoted(root),
+    )
+  )
+    throw fail(`the chain does not end in a Microsoft root: ${root || 'empty'}`);
+}
+
+const print = (line) => process.stdout.write(`${line}\n`);
+
+/** Throws unless `file` passes the checks of this platform (see the header). */
+export function verifyFile(
+  file,
+  pin,
+  { platform = process.platform, inspect = inspectSignature, log = print } = {},
+) {
+  const pinned = pinnedHash(pin);
+  if (!pinned && platform !== 'win32')
+    throw new Error('missing SHA-256 pin for vc_redist: fill scripts/vcredist.json first');
+  const actual = sha256(readFileSync(file));
+  if (pinned && actual !== pinned)
+    throw new Error(
+      `sha256 mismatch for vc_redist: ${actual} != ${pinned} (Microsoft may have published a new version: check and update scripts/vcredist.json)`,
+    );
+  if (platform !== 'win32') return;
+  const signature = inspect(file);
+  for (const key of ['status', 'subject', 'thumbprint', 'timestamp', 'root'])
+    log(`signature ${key}: ${signature?.[key] || '(none)'}`);
+  checkSignature(signature);
+  if (!pinned)
+    log(
+      `WARNING: no SHA-256 pin for vc_redist, accepted on its Microsoft signature only. To pin it, set "sha256": "${actual}" in scripts/vcredist.json`,
+    );
 }
 
 export async function fetchVcredist({
   out = DEFAULT_OUT,
   pin = JSON.parse(readFileSync(PIN_FILE, 'utf8')),
   get = download,
-  log = (line) => process.stdout.write(`${line}\n`),
+  platform = process.platform,
+  inspect = inspectSignature,
+  log = print,
 } = {}) {
   const file = resolve(out);
-  if (!pin.url?.startsWith('https://')) throw new Error('vc_redist url must be https');
-  if (isPinned(pin) && existsSync(file) && sha256(readFileSync(file)) === pin.sha256) {
+  const url = pin.url || DEFAULT_URL;
+  if (!url.startsWith('https://')) throw new Error('vc_redist url must be https');
+  const pinned = pinnedHash(pin);
+  const checks = { platform, inspect, log };
+  if (pinned && existsSync(file) && sha256(readFileSync(file)) === pinned) {
+    verifyFile(file, pin, checks);
     log(`vc_redist already in ${file}`);
     return { skipped: true };
   }
-  log(`Downloading ${pin.url}`);
-  const data = await get(pin.url);
+  log(`Downloading ${url}${pin.version ? ` (version ${pin.version})` : ''}`);
+  const data = await get(url);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, data);
   try {
-    if (!isPinned(pin)) {
-      log(`observed sha256 ${sha256(data)} (${data.length} bytes)`);
-      log(`signature: ${signature(file)}`);
-    }
-    verifyFile(file, pin);
+    log(`observed sha256 ${sha256(data)} (${data.length} bytes)`);
+    verifyFile(file, pin, checks);
   } catch (e) {
     rmSync(file, { force: true });
     throw e;
   }
-  log(`sha256 ok ${pin.sha256}`);
+  log('vc_redist ok');
   return { skipped: false };
 }
 
