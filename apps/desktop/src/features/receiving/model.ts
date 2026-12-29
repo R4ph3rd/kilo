@@ -9,6 +9,7 @@ import {
   type SupplierProduct,
 } from '@kilo/core';
 import type { Kilo } from '@kilo/db';
+import { t } from '../../i18n';
 import { fmtQty, frDate, microsToInput, unitLabel } from '../../lib/format';
 
 export interface ContainerInfo {
@@ -188,4 +189,14 @@ export function isPriceReused(data: ReceivingData, spId: string, priceMicros: nu
       (d) => d.delivery.status === 'validated' && d.lines.some((l) => l.supplierProductId === spId),
     )
   );
+}
+
+/** « 1 lot créé, 2 étiquettes en file »: French keeps the singular for 0 and 1 (R-N2). */
+export function validatedMessage(lots: number, labels: number): string {
+  return t('receiving.validate.done', {
+    lots: t(lots > 1 ? 'receiving.validate.lots' : 'receiving.validate.lot', { count: lots }),
+    labels: t(labels > 1 ? 'receiving.validate.labels' : 'receiving.validate.label', {
+      count: labels,
+    }),
+  });
 }

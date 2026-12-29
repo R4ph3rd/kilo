@@ -74,7 +74,7 @@ test('M1 (b): a packaged line without lot blocks validation until fixed', async 
   await editor.getByLabel('DLC / DDM').fill('31/12/2027');
   await editor.getByRole('button', { name: 'Enregistrer la ligne' }).click();
   await page.getByRole('button', { name: 'Valider la réception' }).click();
-  await expect(page.getByText('1 lots créés, 1 étiquettes en file')).toBeVisible();
+  await expect(page.getByText('1 lot créé, 1 étiquette en file')).toBeVisible();
 });
 
 test('M1 (e): a paired device validates offline, then every event reaches the server once', async ({

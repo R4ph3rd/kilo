@@ -148,6 +148,14 @@ for (const width of [360, 390]) {
     await form.getByRole('button', { name: 'Créer le produit' }).click();
     await editor.getByLabel('N° de lot').fill('LOT-1');
     await editor.getByLabel('DLC / DDM').fill('31/12/2027');
+    // K-RCV-017: a hand scanner while a field has focus writes no code in it.
+    await editor.getByLabel('N° de lot').focus();
+    await page.keyboard.type(EAN);
+    await page.keyboard.press('Enter');
+    await expect(editor.getByLabel('N° de lot')).toHaveValue('LOT-1');
+    await expect(page.getByTestId('held-codes')).toContainText(EAN);
+    await step('held-code');
+    await page.getByRole('button', { name: 'Ignorer ce code' }).click();
     await confirm();
     await expect(cards).toHaveCount(2);
 
@@ -205,7 +213,7 @@ for (const width of [360, 390]) {
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
     await expect(page.getByRole('dialog')).toContainText('non synchronisé');
     await step('unpair-confirm');
-    await page.getByRole('button', { name: 'Désassocier le téléphone' }).click();
+    await page.getByRole('button', { name: 'Désassocier', exact: true }).click();
     await expect(page.getByTestId('mobile-scan')).toBeVisible();
     await step('unpaired');
   });

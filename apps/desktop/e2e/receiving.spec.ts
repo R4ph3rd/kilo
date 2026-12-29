@@ -65,7 +65,7 @@ test('K-RCV-010: the delivery detail shows every figure without sideways scrolli
   await openDelivery(page, 'BL-E2E-D');
   for (const p of parcels.slice(0, 3)) await receive(page, p);
   await page.getByRole('button', { name: 'Valider la réception' }).click();
-  await expect(page.getByText(/lots créés/)).toBeVisible();
+  await expect(page.getByText(/lots? créés?/)).toBeVisible();
   await page.getByRole('navigation').getByRole('button', { name: 'Réception' }).click();
   await page.getByRole('button', { name: 'Détail' }).first().click();
   const dialog = page.getByRole('dialog');

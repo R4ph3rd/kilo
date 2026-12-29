@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ProductLookup } from '@kilo/db';
 import { describe, expect, it, vi } from 'vitest';
+import { validatedMessage } from './model';
 import { t } from '../../i18n';
 import {
   burst,
@@ -43,9 +44,7 @@ describe('receiving flow', () => {
     expect(await seedKilo(store).queries.register({})).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: t('receiving.validate.button') }));
-    expect(
-      await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 })),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(validatedMessage(1, 1))).toBeInTheDocument();
     const rows = await seedKilo(store).queries.register({});
     expect(rows.map((r) => r.lotNumber)).toEqual(['LOT42']);
   });
@@ -85,7 +84,7 @@ describe('receiving flow', () => {
     await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
     await confirm(user);
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
 
     // Second delivery: the alias recorded at validation matches without creation.
     await openDelivery(user, 'Terres du Sud', 'BL-4');
@@ -231,7 +230,7 @@ describe('receiving flow', () => {
     await user.click(line.getByRole('button', { name: t('receiving.lines.save') }));
     await waitFor(() => expect(screen.queryByText(t('receiving.err.lot_required'))).toBeNull());
     await user.click(screen.getByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
     expect(await seedKilo(store).queries.register({})).toHaveLength(1);
   });
 
@@ -268,7 +267,7 @@ describe('receiving flow', () => {
     );
     await waitFor(() => expect(screen.getAllByText('BAC1').length).toBeGreaterThan(0));
     await user.click(screen.getByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
     const bins = await (await seedKilo(store).state()).containers;
     expect([...bins.values()][0]!.fillCount).toBe(1);
   });
@@ -396,7 +395,7 @@ describe('delivery start', () => {
     await user.type(line.getByLabelText(t('receiving.line.price')), '3,4567');
     await confirm(user);
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
     const updates = () =>
       store.all().then((a) => a.filter((e) => e.type === 'supplier_product.price_updated'));
     const first = await updates();
@@ -414,7 +413,7 @@ describe('delivery start', () => {
     // Purchase costs show their sub-cent decimals in the lines table.
     expect(await screen.findByRole('cell', { name: /^3,4567\s€/ })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
     expect(await updates()).toHaveLength(1);
   });
 
@@ -437,7 +436,7 @@ describe('delivery start', () => {
     await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
     await confirm(user);
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
-    await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
+    await screen.findByText(validatedMessage(1, 1));
     expect((await store.all()).filter((e) => e.type === 'code_alias.created')).toHaveLength(0);
   });
 

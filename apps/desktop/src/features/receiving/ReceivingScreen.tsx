@@ -1,12 +1,15 @@
 import { Banner, Button, Inline, Stack } from '@kilo/design-system';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { canOpen, isMobileIdentity } from '../../app/access';
 import { navigate } from '../../app/router';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { DeliveryStart } from './DeliveryStart';
-import { readReceiving } from './model';
+import type { HeldCode } from './HeldCodes';
+import { readReceiving, validatedMessage } from './model';
 import { Workspace, type NotRemembered } from './Workspace';
+
+const NONE: HeldCode[] = [];
 
 export function ReceivingScreen() {
   const { kilo, lookup, session, identity } = useServices();
@@ -19,6 +22,24 @@ export function ReceivingScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [notRemembered, setNotRemembered] = useState<NotRemembered[]>([]);
+  // Scanned codes still to handle, by delivery; '' before any delivery is open.
+  const [held, setHeld] = useState<Record<string, HeldCode[]>>({});
+  const onHeld = useCallback(
+    (key: string, codes: HeldCode[]) => setHeld((cur) => ({ ...cur, [key]: codes })),
+    [],
+  );
+  const heldInDelivery = useCallback(
+    (codes: HeldCode[]) => onHeld(selected ?? '', codes),
+    [onHeld, selected],
+  );
+  const open = (deliveryId: string) => {
+    setHeld((cur) => ({
+      ...cur,
+      '': [],
+      [deliveryId]: [...(cur[deliveryId] ?? []), ...(cur[''] ?? [])],
+    }));
+    setSelected(deliveryId);
+  };
 
   if (!kilo || !data) return null;
   const info = selected ? data.deliveries.find((d) => d.delivery.id === selected) : undefined;
@@ -77,20 +98,25 @@ export function ReceivingScreen() {
           info={info}
           data={data}
           autoAdded={autoAdded}
+          held={held[info.delivery.id] ?? []}
+          onHeld={heldInDelivery}
           onLineRemoved={() => setRemovedIn((c) => [...c, info.delivery.id])}
           onValidatedElsewhere={() => setRefused((c) => [...c, info.delivery.id])}
           onClose={() => setSelected(null)}
           onValidated={({ lots, labels, notRemembered: codes }) => {
             setSelected(null);
+            onHeld(info.delivery.id, []);
             setNotRemembered(codes);
-            setDone(t('receiving.validate.done', { lots, labels }));
+            setDone(validatedMessage(lots, labels));
           }}
         />
       ) : (
         <DeliveryStart
           kilo={kilo}
           data={data}
-          onOpen={setSelected}
+          onOpen={open}
+          held={held[''] ?? NONE}
+          onHeld={(codes) => onHeld('', codes)}
           feedback={done}
           onFeedbackDismiss={() => setDone(null)}
         />
