@@ -13,7 +13,42 @@ test('Tauri CSP connect-src allows http:', () => {
   const connect = csp.split(';').find((d) => d.trim().startsWith('connect-src'));
   assert.ok(connect, 'connect-src present');
   assert.ok(connect.trim().split(/\s+/).includes('http:'), 'connect-src lacks http:');
-  assert.ok(!csp.includes('unsafe-eval'));
+});
+
+// Parses a CSP string into a map of directive name -> source tokens.
+function parseCsp(csp) {
+  const directives = new Map();
+  for (const raw of csp.split(';')) {
+    const tokens = raw.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+    const [name, ...sources] = tokens;
+    assert.ok(!directives.has(name), `duplicate CSP directive ${name}`);
+    directives.set(name, sources);
+  }
+  return directives;
+}
+
+test('Tauri CSP is strict: no unsafe-eval, script-src is exactly self plus wasm-unsafe-eval', () => {
+  const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
+  const directives = parseCsp(conf.app.security.csp);
+
+  for (const [name, sources] of directives) {
+    assert.ok(
+      !sources.includes("'unsafe-eval'"),
+      `CSP directive ${name} must not contain 'unsafe-eval'`,
+    );
+  }
+
+  assert.deepEqual(
+    directives.get('script-src'),
+    ["'self'", "'wasm-unsafe-eval'"],
+    'script-src must be exactly self and wasm-unsafe-eval (no unsafe-inline or remote host)',
+  );
+  assert.deepEqual(
+    directives.get('default-src'),
+    ["'self'"],
+    'default-src must be exactly self',
+  );
 });
 
 test('Capacitor allows cleartext http on Android', () => {
