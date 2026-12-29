@@ -28,6 +28,7 @@ import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
 import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
+import { FirstRunGate } from './features/firstRun/FirstRunGate';
 import { StorageError } from './features/auth/StorageError';
 import { ManagementScreen } from './features/management/ManagementScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
@@ -277,9 +278,11 @@ export function App({
     >
       <PrintProvider>
         <MobileGate>
-          <AuthGate>
-            <Shell />
-          </AuthGate>
+          <FirstRunGate>
+            <AuthGate>
+              <Shell />
+            </AuthGate>
+          </FirstRunGate>
         </MobileGate>
       </PrintProvider>
     </ServicesProvider>

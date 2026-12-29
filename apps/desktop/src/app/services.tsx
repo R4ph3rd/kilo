@@ -26,6 +26,7 @@ import {
   SyncEngine,
   type FetchLike,
   type Kilo,
+  type PairedIdentity,
   type ProductLookup,
   type SyncFetch,
   type SyncStatus,
@@ -142,6 +143,18 @@ export interface Services {
    * already holds events under another store or device id: nothing is re-labelled or deleted.
    */
   pair: (url: string, code: string, expectedStoreId?: string) => Promise<PairOutcome>;
+  /**
+   * Stores credentials the server granted without a code (local setup and pairing, K-PLT-159),
+   * the same way `pair` does. Refuses (`foreign`) a device holding another identity's events.
+   */
+  adoptPairing: (url: string, granted: PairedIdentity) => Promise<PairOutcome>;
+  /** The HTTP fetch of pairing and sync (injected in tests). */
+  request: SyncFetch;
+  /**
+   * A Kilo acting as `user` before any sign-in (the first-run trial load); null while the local
+   * database is closed.
+   */
+  kiloFor: (user: User) => Kilo | null;
   /** Forgets the credentials. The identity and every event stay. */
   unpair: () => void;
   /** True when a valid server URL and a token are set (or a transport is injected). */
@@ -208,6 +221,9 @@ const ServicesContext = createContext<Services>({
   identity: null,
   paired: false,
   pair: async () => ({ ok: false, reason: 'unreachable' }),
+  adoptPairing: async () => ({ ok: false, reason: 'unreachable' }),
+  request: (url, init) => window.fetch(url, init),
+  kiloFor: () => null,
   unpair: () => {},
   syncConfigured: false,
   syncNow: async () => {},
@@ -233,6 +249,8 @@ class ClockOverride {
 }
 
 const SYNC_INTERVAL_MS = 15_000;
+
+const windowRequest: SyncFetch = (url, init) => window.fetch(url, init);
 
 /** A server URL the transport will accept (https, or http on localhost). Never throws. */
 function usableUrl(url: string): boolean {
@@ -456,6 +474,21 @@ export function ServicesProvider({
   useEffect(() => {
     if (current) publishTestHook({ store: current, kilo, scale: devices.scale });
   }, [current, kilo, devices.scale]);
+  const kiloFor = useCallback(
+    (actorUser: User) =>
+      current
+        ? createKilo({
+            store: current,
+            clock: storeClock,
+            actor: actorUser.id,
+            deviceId,
+            role: actorUser.role,
+            softwareVersion: SOFTWARE_VERSION,
+            ...(signer ? { signer } : {}),
+          })
+        : null,
+    [current, deviceId, storeClock, signer],
+  );
   const lookupValue = useMemo(() => lookup ?? defaultLookup(), [lookup]);
 
   const paired = settings.token !== '' && settings.url !== '';
@@ -516,26 +549,8 @@ export function ServicesProvider({
     syncIntervalMs,
   ]);
 
-  const pair = useCallback(
-    async (rawUrl: string, rawCode: string, expectedStoreId?: string): Promise<PairOutcome> => {
-      const url = normalizeServerUrl(rawUrl);
-      if (url === null) return { ok: false, reason: 'badUrl' };
-      if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
-      const code = normalizePairingCode(rawCode);
-      if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
-      let granted;
-      try {
-        granted = await pairDevice(url, code, pairFetch, loadMobileDeviceId() ?? undefined);
-      } catch (e) {
-        const status = e instanceof TransportError ? e.status : 0;
-        if (status === 400) return { ok: false, reason: 'invalid' };
-        if (status === 429) return { ok: false, reason: 'locked' };
-        return { ok: false, reason: 'unreachable' };
-      }
-      // A setup QR names its store: another store's answer is refused before anything is stored.
-      if (expectedStoreId !== undefined && granted.storeId !== expectedStoreId) {
-        return { ok: false, reason: 'storeMismatch' };
-      }
+  const adoptPairing = useCallback(
+    async (url: string, granted: PairedIdentity): Promise<PairOutcome> => {
       // Never re-label: events written under another store or device id stay as they are.
       const events = current ? await current.all() : [];
       const foreign = events.some(
@@ -559,7 +574,31 @@ export function ServicesProvider({
       setSettings(next);
       return { ok: true };
     },
-    [current, identity, pairFetch],
+    [current, identity],
+  );
+  const pair = useCallback(
+    async (rawUrl: string, rawCode: string, expectedStoreId?: string): Promise<PairOutcome> => {
+      const url = normalizeServerUrl(rawUrl);
+      if (url === null) return { ok: false, reason: 'badUrl' };
+      if (!usableUrl(url)) return { ok: false, reason: 'insecure' };
+      const code = normalizePairingCode(rawCode);
+      if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
+      let granted;
+      try {
+        granted = await pairDevice(url, code, pairFetch, loadMobileDeviceId() ?? undefined);
+      } catch (e) {
+        const status = e instanceof TransportError ? e.status : 0;
+        if (status === 400) return { ok: false, reason: 'invalid' };
+        if (status === 429) return { ok: false, reason: 'locked' };
+        return { ok: false, reason: 'unreachable' };
+      }
+      // A setup QR names its store: another store's answer is refused before anything is stored.
+      if (expectedStoreId !== undefined && granted.storeId !== expectedStoreId) {
+        return { ok: false, reason: 'storeMismatch' };
+      }
+      return adoptPairing(url, granted);
+    },
+    [pairFetch, adoptPairing],
   );
   const unpair = useCallback(() => {
     // The identity stays: events already written keep their store and device id.
@@ -690,6 +729,9 @@ export function ServicesProvider({
         identity,
         paired,
         pair,
+        adoptPairing,
+        request: pairFetch ?? windowRequest,
+        kiloFor,
         unpair,
         syncConfigured: configured,
         syncNow,
