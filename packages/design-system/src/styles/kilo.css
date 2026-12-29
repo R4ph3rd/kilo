@@ -102,6 +102,10 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-empty p{color:var(--ink-muted);max-width:32ch}
 .kl-empty__disc{width:72px;height:72px;border-radius:50%;background:var(--blush);color:var(--on-blush);display:grid;place-items:center}
 .kl-sync{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:var(--radius-pill);font-size:var(--text-size-caption);font-weight:600;white-space:nowrap}
+.kl-sync__narrow{display:none}
+/* Below bp-lg (1024px) the outdated state takes its short text, with tighter sides so it is no wider
+   than « Hors ligne »: switching to it never adds a header row. */
+@media (max-width:1023px){.kl-sync__wide{display:none}.kl-sync__narrow{display:inline}.kl-sync--outdated{padding-inline:var(--space-2)}}
 
 .kl-topbar{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-2) var(--space-6);min-height:72px;background:var(--surface);border-bottom:1px solid var(--line)}
 .kl-topbar__mid{flex:1;display:flex;justify-content:center;min-width:0}
