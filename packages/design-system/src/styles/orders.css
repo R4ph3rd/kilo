@@ -37,6 +37,15 @@
   gap: var(--space-6);
   min-width: 0;
 }
+.kl-checkout__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .kl-checkout__pay {
   display: flex;
   align-items: center;
@@ -111,8 +120,13 @@
   border-color: transparent;
   color: var(--ink-muted);
 }
-.kl-slots__slot:disabled {
+/* Struck through means full or past: only a slot disabled by itself, not by a disabled form. */
+.kl-slots__slot[disabled] {
   text-decoration: line-through;
+}
+.kl-slots__day[aria-checked='true']:disabled,
+.kl-slots__slot[aria-checked='true']:disabled {
+  border-color: var(--ink-muted);
 }
 .kl-slots__grid {
   display: grid;

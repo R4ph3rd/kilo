@@ -24,6 +24,7 @@ export interface CheckoutFormProps extends CommonProps {
   onSubmit: () => void;
   /** Request in flight: the button is busy and cannot be pressed twice. */
   loading?: boolean;
+  /** Disables every control of the blocks (native `fieldset`) and the submit button. */
   disabled?: boolean;
   /** Failure of the last attempt: the fact and the way out. */
   error?: string;
@@ -56,7 +57,9 @@ export function CheckoutForm({
       noValidate
       onSubmit={submit}
     >
-      {children}
+      <fieldset className="kl-checkout__fields" disabled={disabled}>
+        {children}
+      </fieldset>
       {error && (
         <Banner tone="danger" title={l.errorTitle}>
           {error}

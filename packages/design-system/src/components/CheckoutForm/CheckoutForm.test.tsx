@@ -38,4 +38,25 @@ describe('CheckoutForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Réessayez.');
     expect(screen.getByRole('button', { name: 'Commander' })).toBeDisabled();
   });
+  it('disabled reaches every control of the blocks, and only then', () => {
+    const blocks = (
+      <>
+        <input aria-label="Nom" />
+        <button type="button">10:30</button>
+      </>
+    );
+    const form = (disabled: boolean) => (
+      <CheckoutForm submitLabel="Commander" onSubmit={() => {}} disabled={disabled}>
+        {blocks}
+      </CheckoutForm>
+    );
+    const { rerender } = render(form(false));
+    const name = screen.getByLabelText('Nom');
+    expect(name).toBeEnabled();
+    rerender(form(true));
+    expect(name).toBeDisabled();
+    expect(screen.getByRole('button', { name: '10:30' })).toBeDisabled();
+    // Toggling keeps the blocks mounted, so what was typed stays.
+    expect(screen.getByLabelText('Nom')).toBe(name);
+  });
 });

@@ -26,3 +26,6 @@ export const ValueLabelOptions: Story = {
     ],
   },
 };
+export const Disabled: Story = {
+  args: { label: 'Fournisseur', options: ['Biovrac Ouest'], disabled: true },
+};

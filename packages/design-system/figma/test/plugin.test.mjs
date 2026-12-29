@@ -61,7 +61,8 @@ describe('generated data is current', () => {
       const n = data.nodes[i];
       return [n.f && n.f.v, ...(n.c || []).flatMap(([k]) => fills(k))];
     };
-    for (const name of ['TextField', 'DateTimeField', 'Checkbox', 'ConsentField', 'SearchField']) {
+    const names = ['TextField', 'DateTimeField', 'Checkbox', 'ConsentField', 'SearchField'];
+    for (const name of [...names, 'TextArea', 'Select']) {
       const set = data.components.find((c) => c.name === name);
       const disabled = set.variants.filter((v) => v.props.disabled === 'true');
       expect(disabled.length, name).toBeGreaterThan(0);
@@ -69,6 +70,13 @@ describe('generated data is current', () => {
       const first = set.variants.find((v) => v.props.disabled === 'false');
       expect(fills(first.node), name).not.toContain('surface-sunken');
     }
+    // Full slots are sunken in any state: the disabled form sinks more layers than the enabled one.
+    const form = data.components.find((c) => c.name === 'CheckoutForm');
+    const sunken = (value) =>
+      fills(form.variants.find((v) => v.props.disabled === value).node).filter(
+        (f) => f === 'surface-sunken',
+      ).length;
+    expect(sunken('true')).toBeGreaterThan(sunken('false'));
   });
   it('lets the auto layout hug where the DOM does', () => {
     const hugging = data.nodes.filter((n) => n.l && n.l.hug);
