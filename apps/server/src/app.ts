@@ -31,6 +31,11 @@ import { verifyDeviceChain } from './verify.js';
 export const BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 export const MAX_PUSH_EVENTS = 1000;
 export const MAX_PULL_LIMIT = 500;
+/**
+ * JSON bytes of events per pull page (imported sales days are large). A single larger event is
+ * still sent alone. Same size as the push batches of `SyncEngine`.
+ */
+export const MAX_PULL_BYTES = 2 * 1024 * 1024;
 /** Wrong admin tokens allowed per client address and window (provisional). */
 export const ADMIN_FAILURE_LIMIT = { max: 10, windowMs: 15 * 60_000 };
 
@@ -40,6 +45,8 @@ export interface AppOptions {
   tokens?: DeviceTokens;
   /** Bearer token for `/admin/*`. Defaults to `KILO_ADMIN_TOKEN`; admin routes are off without it. */
   adminToken?: string;
+  /** Byte cap of a pull page. Default `MAX_PULL_BYTES`. */
+  maxPullBytes?: number;
   /** Injectable clock (epoch ms), for expiry and lockout tests. */
   now?: () => number;
   pairingTtlMs?: number;
@@ -563,6 +570,18 @@ export function buildApp(options: AppOptions = {}) {
           .code(400)
           .send({ error: 'invalid_event', index: forged, reason: 'server only event type' });
       }
+      // Imports are a manager task on a till or back office: a paired phone only creates sheets
+      // and receipts. Its own commands refuse them already; this holds for any mobile token.
+      if (identity.role === 'mobile') {
+        const imported = events.findIndex(isImportEvent);
+        if (imported >= 0) {
+          return reply.code(403).send({
+            error: 'forbidden',
+            index: imported,
+            reason: 'a mobile device cannot import',
+          });
+        }
+      }
       const result = await repo.withDeviceLock(identity.storeId, identity.deviceId, () =>
         ingestEvents(repo, identity.storeId, identity.deviceId, events),
       );
@@ -600,7 +619,13 @@ export function buildApp(options: AppOptions = {}) {
       if (after === undefined || limit === undefined) {
         return reply.code(400).send({ error: 'invalid_query' });
       }
-      const { items, more } = await repo.page(identity.storeId, after, limit);
+      // A short page with `more` is what every client already loops on: no contract change.
+      const { items, more } = await repo.page(
+        identity.storeId,
+        after,
+        limit,
+        options.maxPullBytes ?? MAX_PULL_BYTES,
+      );
       return {
         events: items.map((i) => i.event),
         cursor: items.at(-1)?.serverSeq ?? after,
@@ -629,6 +654,26 @@ function isServerOnly(raw: unknown): boolean {
   if (typeof e?.type !== 'string') return false;
   if (e.type === 'order.placed' || e.type.startsWith('customer.')) return true;
   return e.type === 'order.cancelled' && e.payload?.by === 'customer';
+}
+
+/**
+ * What only an import writes: sales history, links to a former system, opening stock, and new
+ * suppliers, products or references carrying a former system's id.
+ */
+function isImportEvent(raw: unknown): boolean {
+  const e = raw as { type?: unknown; payload?: Record<string, unknown> } | null;
+  if (typeof e?.type !== 'string') return false;
+  if (
+    e.type === 'sales_history.imported' ||
+    e.type === 'external_ref.linked' ||
+    e.type === 'stock.opening_pending'
+  )
+    return true;
+  if (e.type === 'stock.moved') return e.payload?.reason === 'opening';
+  const created = /^(supplier|product|supplier_product)\.created$/.exec(e.type);
+  if (!created) return false;
+  const entity = e.payload?.[created[1] === 'supplier_product' ? 'supplierProduct' : created[1]!];
+  return !!(entity as { externalRef?: unknown } | undefined)?.externalRef;
 }
 
 /** The `store.trial` setting written by the trial data loader before any data (K-PLT-057). */

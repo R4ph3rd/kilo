@@ -317,17 +317,43 @@ export class PostgresRepository implements ServerEventRepository {
     storeId: string,
     after: number,
     limit: number,
+    maxBytes?: number,
   ): Promise<{ items: StoredEvent[]; more: boolean }> {
-    const { rows } = await this.pool.query<{ server_seq: number; event: KiloEvent }>(
-      `SELECT server_seq, event FROM events
-       WHERE store_id = $1 AND server_seq > $2
-       ORDER BY server_seq LIMIT $3`,
-      [storeId, after, limit + 1],
+    if (maxBytes === undefined) {
+      const { rows } = await this.pool.query<{ server_seq: number; event: KiloEvent }>(
+        `SELECT server_seq, event FROM events
+         WHERE store_id = $1 AND server_seq > $2
+         ORDER BY server_seq LIMIT $3`,
+        [storeId, after, limit + 1],
+      );
+      return {
+        items: rows.slice(0, limit).map((r) => ({ serverSeq: r.server_seq, event: r.event })),
+        more: rows.length > limit,
+      };
+    }
+    // The cut is made in the database: events left out of the page are never transferred.
+    // `event::text` is a little longer than the compact JSON sent, so the cap errs low.
+    const { rows } = await this.pool.query<{ server_seq: number; event: KiloEvent | null }>(
+      `SELECT server_seq,
+              CASE WHEN n <= $4 AND (n = 1 OR bytes <= $5) THEN event END AS event
+       FROM (
+         SELECT server_seq, event,
+                row_number() OVER w AS n,
+                sum(octet_length(event::text) + 1) OVER w AS bytes
+         FROM (SELECT server_seq, event FROM events
+               WHERE store_id = $1 AND server_seq > $2
+               ORDER BY server_seq LIMIT $3) candidates
+         WINDOW w AS (ORDER BY server_seq ROWS UNBOUNDED PRECEDING)
+       ) sized
+       ORDER BY server_seq`,
+      [storeId, after, limit + 1, limit, maxBytes],
     );
-    return {
-      items: rows.slice(0, limit).map((r) => ({ serverSeq: r.server_seq, event: r.event })),
-      more: rows.length > limit,
-    };
+    const items: StoredEvent[] = [];
+    for (const r of rows) {
+      if (r.event === null) break;
+      items.push({ serverSeq: r.server_seq, event: r.event });
+    }
+    return { items, more: rows.length > items.length };
   }
 
   async head(storeId: string): Promise<number> {
