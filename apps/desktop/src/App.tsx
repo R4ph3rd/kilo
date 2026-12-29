@@ -29,6 +29,7 @@ import { useTheme } from './app/theme';
 import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
 import { FirstRunGate } from './features/firstRun/FirstRunGate';
+import { JoinGate } from './features/join/JoinGate';
 import { StorageError } from './features/auth/StorageError';
 import { ManagementScreen } from './features/management/ManagementScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
@@ -277,13 +278,15 @@ export function App({
       archiveFetch={archiveFetch}
     >
       <PrintProvider>
-        <MobileGate>
-          <FirstRunGate>
-            <AuthGate>
-              <Shell />
-            </AuthGate>
-          </FirstRunGate>
-        </MobileGate>
+        <JoinGate>
+          <MobileGate>
+            <FirstRunGate>
+              <AuthGate>
+                <Shell />
+              </AuthGate>
+            </FirstRunGate>
+          </MobileGate>
+        </JoinGate>
       </PrintProvider>
     </ServicesProvider>
   );
