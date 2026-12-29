@@ -479,6 +479,11 @@ export interface AliasKey {
   /** What `code_alias.rawCode` should hold, and what a later scan is compared with. */
   key: string;
   codeType: CodeType;
+  /**
+   * In-store weighed label only: the 13 digits with the amount zeroed. It identifies the item,
+   * not the code: a match through it alone is a suggestion, never a certain match.
+   */
+  weighedKey?: string;
 }
 
 const IDENTITY_AI = /^(240|241|9[1-9])$/;
@@ -498,8 +503,12 @@ export function aliasKey(decoded: DecodedScan): AliasKey | null {
   if (decoded.errors.length > 0 || decoded.kind === 'unknown' || decoded.kind === 'internal')
     return null;
   const codeType = codeTypeOf(decoded);
-  // Weighed in-store label: the amount changes on every parcel, the item does not.
-  if (decoded.inStoreKey) return { key: decoded.inStoreKey, codeType };
+  // In-store code that fits the weighed layout: the exact digits are its identity (the same
+  // digits may be a plain article number), the item part is only a hint.
+  if (decoded.inStoreKey) {
+    const key = decoded.raw.replace(SYMBOLOGY, '');
+    return { key, codeType, weighedKey: decoded.inStoreKey };
+  }
   if (decoded.gtin) {
     // In-store EAN-13 (prefix 2) with no weighed layout: its 13 digits, not a GTIN-14.
     const inStore = decoded.kind === 'ean13' && decoded.gtin.startsWith('02');

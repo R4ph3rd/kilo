@@ -65,6 +65,7 @@ import {
   type RefundRecord,
   type SaleRecord,
 } from './state.js';
+import { duplicateCodes } from './codes.js';
 
 /** One row of the print queue. */
 /** An abandoned ticket that can be taken back (see `recoverAbandonedTicket`). */
@@ -1008,6 +1009,7 @@ export function createQueries(
     storeSetup,
     defaultLegalMentions,
     productByItemCode,
+    duplicateCodes: () => duplicateCodes(state),
     nextTicketNumber,
     currentBusinessDay,
     oldestUnclosedDay: (deviceId: string = ctx.deviceId) =>

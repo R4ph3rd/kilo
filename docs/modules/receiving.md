@@ -41,20 +41,31 @@ The identity remembered for a scan; a lot or a date is never part of it.
 | Scan | Key |
 | --- | --- |
 | GTIN (barcode, GS1, Digital Link) | GTIN-14 |
-| In-store EAN-13 beginning with 2, weighed layout | its 13 digits with the amount zeroed and the check digit recomputed |
-| In-store EAN-13 beginning with 2, no weighed layout | the 13 digits |
+| In-store EAN-13 beginning with 2 | its exact 13 digits; with a weighed layout, a separate `weighedKey` |
 | QR or proprietary text | the raw text |
 | GS1 without GTIN | AIs 240, 241, 91 to 99 as `(ai)value`, in AI order; none: no key |
 | Rejected scan, bin or ticket QR | no key |
 
+`weighedKey` is the 13 digits with the amount zeroed and the check digit recomputed. It is never the identity: `2000000000015`, `2000000000022` and `2000000000039` share one `weighedKey` and are three codes. A code with no key is never remembered (`rememberable: false`).
+
 ## Matching cascade (stop at first match)
 
-1. Exact code in `code_alias` for this supplier
-2. Same GTIN on another supplier's reference: product recognized, new supplier reference created after confirmation
-3. GTIN found in Open Food Facts: prefilled product sheet to validate (name, brand, allergens, origin)
-4. No match: minimal creation form (name, category, sales unit, VAT). The scanned code becomes an alias on validation.
+1. The exact code for this supplier: a `code_alias` with the same key (or stored raw by an older version), or a reference of this supplier whose GTIN has that key
+2. This supplier's article code (`supplierCode`), equal to the scanned text or to AI 240 or 241. Several references: a choice
+3. In-store weighed code unknown as such: references of this supplier, sold by weight, whose stored code has the same `weighedKey`. Always a suggestion (`requiresConfirmation`), a choice when several fit
+4. Same GTIN on another supplier's reference: product recognized, new supplier reference created after confirmation
+5. GTIN found in Open Food Facts: prefilled product sheet to validate (name, brand, allergens, origin)
+6. No match: minimal creation form (name, category, sales unit, VAT). The scanned code becomes an alias on validation.
 
 Same GTIN with two pack sizes means two supplier references. Ask for the pack size when the code does not carry it.
+
+### One owner per code
+
+A code or GTIN belongs to one product per supplier. `createSupplierProduct`, `addCodeAlias`, `linkCode` and `createFromScan` refuse another product's code (`code_taken`, naming the owner); `validateDelivery` does not remember it and lists it in `codesNotRemembered`. The same GTIN at another supplier and two pack sizes of one product are allowed. Conflicts made by two offline devices: see `platform.md`, « Code claims ».
+
+### Adding a line without confirmation
+
+`scan` returns `complete: true` only when the match is certain (no `requiresConfirmation`) and lot, date (invariant 9), quantity and purchase price are known. Otherwise `missing` lists the fields (`product` when nothing is identified). `proposal.priceFromLastReceipt` marks a price taken from an earlier validated receipt.
 
 ## Lot rules
 

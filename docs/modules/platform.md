@@ -306,3 +306,12 @@ Code: `apps/store/src/` (`lib/orders.ts` API client, `lib/checkout.ts` rules, `s
 - **Device storage.** Cart; order links `{number, token}` (`kilo.store.orders.v1`, localStorage); the bearer token when the store is on another origin (`kilo.store.session`, sessionStorage). Never a name, phone, e-mail or password.
 - **Baskets** are not orderable (D11): shown with « Panier à composer en magasin » and left out of the request.
 - **Retry.** One `Idempotency-Key` per order content, kept in memory until the content changes.
+
+## Code claims: convergence after offline work (K-PLT-150)
+
+Two offline devices can give the same alias, reference GTIN or item code to two products. No event is rewritten or removed; the projection picks one owner from data carried by the events: earliest event time, then smallest event id. Arrival order never counts.
+
+- Aliases and reference GTINs share one namespace per supplier, compared by key (`codeIdentity`). The matching cascade resolves to the owner and asks for confirmation.
+- `productByItemCode` follows the same rule.
+- `settle()` (after each batch of events, and in `rebuild`) keeps the till's code map in agreement: losing aliases move to `shadowedAliases` (still used in receiving) and the winning reference is iterated after the losing ones. Across suppliers, the till takes the earliest claim too.
+- `queries.duplicateCodes()` lists the conflicts, per supplier and for item codes.

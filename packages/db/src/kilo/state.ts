@@ -1,4 +1,5 @@
 import type {
+  Claim,
   Bps,
   Micros,
   CodeAlias,
@@ -23,9 +24,11 @@ import type {
   User,
   ZTotals,
 } from '@kilo/core';
+import { settleCodes } from './codes.js';
 import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
 import {
   addToGrandTotals,
+  claimBefore,
   emptyStorefrontSource,
   LOW_STOCK_PREFIX,
   reduceStorefrontSource,
@@ -216,6 +219,15 @@ export class KiloState {
   readonly products = new Map<Id, Product>();
   readonly supplierProducts = new Map<Id, SupplierProduct>();
   readonly codeAliases = new Map<Id, CodeAlias>();
+  /** Aliases that lost a code to an earlier claim of another product (see `settleCodes`). */
+  readonly shadowedAliases = new Map<Id, CodeAlias>();
+  /** Event that created each alias and each supplier reference: the order of code claims. */
+  readonly aliasClaims = new Map<Id, Claim>();
+  readonly supplierProductClaims = new Map<Id, Claim>();
+  /** Item code to the products holding it, with the event that gave it to each. */
+  readonly itemCodeClaims = new Map<string, Map<Id, Claim>>();
+  /** True when a reference or an alias was applied since the last `settle()`. */
+  codesDirty = false;
   readonly deliveries = new Map<Id, DeliveryState>();
   readonly lots = new Map<Id, Lot>();
   readonly lotClosedAt = new Map<Id, string>();
@@ -295,7 +307,7 @@ export class KiloState {
    * so the result does not depend on arrival order. Read by `settingsAt`.
    */
   readonly settingsHistory = new Map<string, SettingChange[]>();
-  /** Product id by in-store weighed-label item code (first claim wins). */
+  /** Product id by in-store weighed-label item code (earliest claim by (time, id) wins). */
   readonly productByItemCode = new Map<string, Id>();
   /** Low-stock thresholds from `settings.changed` keys `lowStock:<productId>`. */
   readonly lowStockThreshold = new Map<Id, number>();
@@ -387,6 +399,7 @@ export class KiloState {
   static rebuild(events: Iterable<KiloEvent>): KiloState {
     const s = new KiloState();
     for (const e of events) s.apply(e);
+    s.settle();
     return s;
   }
 
@@ -397,13 +410,37 @@ export class KiloState {
   }
 
   /** Supplier product ids with their raw alias codes, as the matching cascade expects. */
-  aliasContext(): { code: string; supplierProductId: Id; supplierId: Id }[] {
-    const out: { code: string; supplierProductId: Id; supplierId: Id }[] = [];
-    for (const a of this.codeAliases.values()) {
-      const sp = this.supplierProducts.get(a.supplierProductId);
-      if (sp) out.push({ code: a.rawCode, supplierProductId: sp.id, supplierId: sp.supplierId });
+  aliasContext(): { code: string; supplierProductId: Id; supplierId: Id; claim?: Claim }[] {
+    const out: { code: string; supplierProductId: Id; supplierId: Id; claim?: Claim }[] = [];
+    for (const aliases of [this.codeAliases, this.shadowedAliases]) {
+      for (const a of aliases.values()) {
+        const sp = this.supplierProducts.get(a.supplierProductId);
+        const claim = this.aliasClaims.get(a.id);
+        if (sp)
+          out.push({
+            code: a.rawCode,
+            supplierProductId: sp.id,
+            supplierId: sp.supplierId,
+            ...(claim ? { claim } : {}),
+          });
+      }
     }
     return out;
+  }
+
+  /** Supplier references with the claim of each, as the matching cascade expects. */
+  referenceContext(): (SupplierProduct & { claim?: Claim })[] {
+    return [...this.supplierProducts.values()].map((sp) => {
+      const claim = this.supplierProductClaims.get(sp.id);
+      return claim ? { ...sp, claim } : sp;
+    });
+  }
+
+  /** Call after a batch of `apply` and before reading the code maps. */
+  settle(): void {
+    if (!this.codesDirty) return;
+    settleCodes(this);
+    this.codesDirty = false;
   }
 
   private entries(lotId: Id): LotEntry[] {
@@ -496,7 +533,10 @@ export class KiloState {
         break;
       case 'product.created':
         this.products.set(event.payload.product.id, event.payload.product);
-        this.claimItemCode(event.payload.product.id, event.payload.product.itemCode);
+        this.claimItemCode(event.payload.product.id, event.payload.product.itemCode, {
+          at: event.at,
+          eventId: event.id,
+        });
         break;
       case 'product.updated': {
         const p = this.products.get(event.payload.productId);
@@ -506,18 +546,23 @@ export class KiloState {
           if (lowStockThreshold === null) delete next.lowStockThreshold;
           else if (lowStockThreshold !== undefined) next.lowStockThreshold = lowStockThreshold;
           if (itemCode !== undefined) {
-            if (p.itemCode !== undefined && this.productByItemCode.get(p.itemCode) === p.id)
-              this.productByItemCode.delete(p.itemCode);
+            if (p.itemCode !== undefined && p.itemCode !== itemCode)
+              this.releaseItemCode(p.id, p.itemCode);
             if (itemCode === null) delete next.itemCode;
             else next.itemCode = itemCode;
             this.products.set(p.id, next);
-            this.claimItemCode(p.id, itemCode ?? undefined);
+            this.claimItemCode(p.id, itemCode ?? undefined, { at: event.at, eventId: event.id });
           } else this.products.set(p.id, next);
         }
         break;
       }
       case 'supplier_product.created':
         this.supplierProducts.set(event.payload.supplierProduct.id, event.payload.supplierProduct);
+        this.supplierProductClaims.set(event.payload.supplierProduct.id, {
+          at: event.at,
+          eventId: event.id,
+        });
+        this.codesDirty = true;
         break;
       case 'supplier_product.price_updated': {
         const sp = this.supplierProducts.get(event.payload.supplierProductId);
@@ -531,6 +576,8 @@ export class KiloState {
       }
       case 'code_alias.created':
         this.codeAliases.set(event.payload.alias.id, event.payload.alias);
+        this.aliasClaims.set(event.payload.alias.id, { at: event.at, eventId: event.id });
+        this.codesDirty = true;
         break;
       case 'delivery.opened':
         this.deliveries.set(event.payload.delivery.id, {
@@ -919,9 +966,28 @@ export class KiloState {
     }
   }
 
-  private claimItemCode(productId: Id, code: string | undefined): void {
-    if (code !== undefined && !this.productByItemCode.has(code))
-      this.productByItemCode.set(code, productId);
+  private claimItemCode(productId: Id, code: string | undefined, claim: Claim): void {
+    if (code === undefined) return;
+    let holders = this.itemCodeClaims.get(code);
+    if (!holders) this.itemCodeClaims.set(code, (holders = new Map()));
+    if (!holders.has(productId)) holders.set(productId, claim);
+    this.electItemCode(code);
+  }
+
+  private releaseItemCode(productId: Id, code: string): void {
+    this.itemCodeClaims.get(code)?.delete(productId);
+    this.electItemCode(code);
+  }
+
+  private electItemCode(code: string): void {
+    let best: [Id, Claim] | undefined;
+    for (const holder of this.itemCodeClaims.get(code) ?? [])
+      if (!best || claimBefore(holder[1], best[1])) best = holder;
+    if (best) this.productByItemCode.set(code, best[0]);
+    else {
+      this.productByItemCode.delete(code);
+      this.itemCodeClaims.delete(code);
+    }
   }
 
   private resolveSnapshot(proposalId: Id): void {
@@ -962,7 +1028,7 @@ export class KiloState {
       suppliers: sorted(this.suppliers),
       products: sorted(this.products),
       supplierProducts: sorted(this.supplierProducts),
-      codeAliases: sorted(this.codeAliases),
+      codeAliases: sorted(new Map([...this.codeAliases, ...this.shadowedAliases])),
       deliveries: sorted(this.deliveries).map(([k, d]) => [
         k,
         { ...d, replaced: [...d.replaced].sort() },
