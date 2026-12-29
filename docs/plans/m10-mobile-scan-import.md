@@ -68,6 +68,7 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-PLT-157 | platform (desktop) | frontend-builder | sonnet | K-PLT-153, K-PLT-156 | Sales history step in the wizard and a read-only « Historique importé » view, labelled as not being Kilo tickets |
 | K-PLT-161 | platform (core, db) | backend-builder | sonnet | K-ANA-015 | Identical stock rows are conflicts, ambiguous expiry dates are not guessed, golden import tests in CI |
 | K-PLT-154 | platform (server) | backend-builder | sonnet | K-PLT-151 | A 3,000-product import syncs to PostgreSQL and to a second device; phone receipt reaches the till |
+| K-PLT-162 | platform (db, server) | backend-builder | sonnet | K-PLT-154 | A device updated late fetches again the events it had rejected; compressed pulls |
 | K-PLT-155 | e2e | frontend-builder | sonnet | all | Playwright at 390 px with a fake camera video: known EAN, unknown QR, GS1-128 with lot and date, offline; import then scan an imported product |
 
 ## Waves
