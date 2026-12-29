@@ -27,6 +27,7 @@ import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
 import { LoadBlocker } from '../settings/TrialDatasetPanel';
 import { loadTrial, pullUsers, sleep } from './finish';
+import { clearPendingTrial, notePendingTrial } from './pendingTrial';
 import { SetupFailure, autoSetup, localPair } from './setupApi';
 import { WizardFrame } from './WizardFrame';
 
@@ -112,7 +113,7 @@ export function SetupWizard({
   onAdvanced: () => void;
   /** « Ouvrir la caisse ». */
   onDone: (manager: UserRecord) => void;
-  /** Where the backups are written (K-PLT-166 fills it). */
+  /** Where the backups are written (K-PLT-166). */
   backupLine?: ReactNode;
 }) {
   const services = useServices();
@@ -191,6 +192,15 @@ export function SetupWizard({
     setPhase({ name: 'working' });
     try {
       const job = (pending.current ??= await setUp(input));
+      // Noted until the dataset is in: a start that was cut short loads it then (no secret kept).
+      if (job.trialKind) {
+        notePendingTrial({
+          storeId: job.grant.storeId,
+          kind: job.trialKind,
+          storeName: input.storeName,
+          addressLines: input.addressLines,
+        });
+      }
       if (!job.adopted) {
         const outcome = await latest.current.adoptPairing(job.url, job.grant);
         if (!outcome.ok) throw new SetupFailure('fault');
@@ -206,6 +216,7 @@ export function SetupWizard({
         trialFailed = !(await loadTrial(latest, manager, job.trialKind, input, (done, total) =>
           setPhase({ name: 'trial', done, total }),
         ));
+        clearPendingTrial();
       }
       setPhase({ name: 'ready', manager, trialFailed });
     } catch (e) {

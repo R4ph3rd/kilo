@@ -9,6 +9,7 @@ import {
   ProvisionalNotice,
   Stack,
   TextField,
+  Toggle,
   type Tone,
 } from '@kilo/design-system';
 import { useEffect, useRef, useState } from 'react';
@@ -28,7 +29,8 @@ const BADGE: Record<ViewState, { tone: Tone; label: string }> = {
 };
 
 export function App() {
-  const { model, savedPort, start, stop } = useServer();
+  const { model, savedPort, start, stop, startAtLogin, startAtLoginFailed, setStartAtLogin } =
+    useServer();
   const [portText, setPortText] = useState('3000');
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReinstall, setConfirmReinstall] = useState(false);
@@ -155,6 +157,22 @@ export function App() {
             )}
           </Stack>
         </Panel>
+
+        {startAtLogin !== null && (
+          <Panel raised>
+            <Stack gap={3}>
+              <Toggle
+                label={t('launcher.startAtLogin')}
+                checked={startAtLogin}
+                onChange={(on) => void setStartAtLogin(on)}
+              />
+              <small className="caption">{t('launcher.startAtLogin.hint')}</small>
+              {startAtLoginFailed && (
+                <Banner tone="danger" title={t('launcher.startAtLogin.failed')} />
+              )}
+            </Stack>
+          </Panel>
+        )}
 
         {showAddresses && primaryAddress && (
           <Panel raised>

@@ -1943,6 +1943,17 @@ export const fr = {
   'firstRun.ready.trialFailed':
     'Votre magasin est installé, mais le jeu d’essai n’a pas été chargé en entier.',
   'firstRun.ready.open': 'Ouvrir la caisse',
+  'firstRun.serverStarting': 'Kilo Serveur démarre, patientez un instant…',
+  'firstRun.resume.title': 'Nous terminons le chargement du jeu d’essai…',
+  'firstRun.resume.partial':
+    'Le jeu d’essai n’a été chargé qu’en partie. Vos réponses sont bien enregistrées.',
+  'backup.title': 'Sauvegarde automatique',
+  'backup.pending': 'La première sauvegarde automatique va être faite. Dossier : {folder}',
+  'backup.last': 'Dernière sauvegarde automatique le {date}. Dossier : {folder}',
+  'backup.failed':
+    'La dernière sauvegarde a échoué (code {code}). Vérifiez l’espace libre de l’ordinateur principal.',
+  'backup.failedNoCode':
+    'La dernière sauvegarde a échoué. Vérifiez l’espace libre de l’ordinateur principal.',
   'firstRun.error.unreachable':
     'L’application Kilo Serveur ne répond pas. Vérifiez qu’elle est ouverte sur cet ordinateur.',
   'firstRun.error.unauthorized':

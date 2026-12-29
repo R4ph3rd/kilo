@@ -25,6 +25,8 @@ type Reply = { status: number; json?: unknown; retryAfter?: string } | Error;
 function fakeFetch(replies: Record<string, Reply[]>) {
   const calls: { url: string; authorization: string; body?: string }[] = [];
   const fn = (async (url: string, init?: { headers?: Record<string, string>; body?: string }) => {
+    // Réglages also reads the backup status; it is not what these tests count.
+    if (url.endsWith('/backup-status')) return { status: 404, json: async () => ({}) };
     calls.push({ url, authorization: init?.headers?.['authorization'] ?? '', body: init?.body });
     const key = Object.keys(replies).find((path) => url.endsWith(path));
     const queue = key ? replies[key]! : [];
@@ -281,6 +283,24 @@ describe('Ajouter un appareil', () => {
     expect(fetch.calls[1]!.authorization).toBe('Bearer secret-token');
   });
 
+  it('uses the address the server sends with its codes, without browsing the network', async () => {
+    const found = sim([]);
+    const lanUrls = ['http://192.168.1.77:3000', 'http://10.0.0.9:3000'];
+    const expiresAt = new Date(Date.now() + 300_000).toISOString();
+    settings(
+      fakeFetch({
+        '/join-codes': [{ status: 200, json: { code: '482913', expiresAt, lanUrls } }],
+        '/mobile-pairing-codes': [{ status: 200, json: { code: 'ABCD2345', expiresAt, lanUrls } }],
+      }).fn,
+    );
+    await screen.findByTestId('add-device');
+    fireEvent.click(screen.getByRole('radio', { name: t('addDevice.role.phone.title') }));
+    await act(async () => click(t('addDevice.create')));
+    expect(await screen.findByRole('img', { name: t('addDevice.qr.label') })).toBeInTheDocument();
+    expect(screen.getByText('http://192.168.1.77:3000')).toBeInTheDocument();
+    expect(found).not.toHaveBeenCalled();
+  });
+
   it('keeps the code alone for a phone when the LAN address is unknown', async () => {
     sim([]);
     const fetch = fakeFetch({ '/join-codes': [code('482913')] });
@@ -344,5 +364,28 @@ describe('join helpers', () => {
     expect(await lanAddress('http://127.0.0.1:5')).toBeNull();
     expect(await lanAddress('http://192.168.1.9:3000')).toBe('http://192.168.1.9:3000');
     expect(serverUrls({ ...SHOP, addresses: ['fe80::1'] })).toEqual(['http://[fe80::1]:3000']);
+  });
+});
+
+describe('lanUrls sent by the server (K-PLT-174)', () => {
+  it('wins over discovery for the main till, and is checked', async () => {
+    const found = sim([SHOP]);
+    expect(await lanAddress('http://127.0.0.1:3000', ['http://192.168.1.77:3000'])).toBe(
+      'http://192.168.1.77:3000',
+    );
+    expect(found).not.toHaveBeenCalled();
+    // Public, loopback or non-http entries are not shown: discovery answers instead.
+    expect(
+      await lanAddress('http://127.0.0.1:3000', [
+        'http://8.8.8.8:3000',
+        'http://127.0.0.1:3000',
+        'javascript:alert(1)',
+        7,
+      ]),
+    ).toBe('http://192.168.1.20:3000');
+    expect(await lanAddress('http://127.0.0.1:3000', [])).toBe('http://192.168.1.20:3000');
+    expect(await lanAddress('http://192.168.1.9:3000', ['http://192.168.1.77:3000'])).toBe(
+      'http://192.168.1.9:3000',
+    );
   });
 });

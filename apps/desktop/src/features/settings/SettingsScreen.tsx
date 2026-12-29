@@ -24,6 +24,7 @@ import { storybookUrl } from '../../app/storybook';
 import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
+import { BackupPanel } from '../backup/BackupStatusView';
 import { CustomiseSitePanel } from '../customise/CustomiseSitePanel';
 import { AddDevicePanel } from '../join/AddDevicePanel';
 import { SyncPanel } from '../sync/SyncPanel';
@@ -181,6 +182,7 @@ export function SettingsScreen() {
       <StoreSetupGuide />
       <TrialDatasetPanel />
       <SyncPanel />
+      <BackupPanel />
       <AddDevicePanel />
       <MobileSetupPanel />
       <AiImagesPanel />
