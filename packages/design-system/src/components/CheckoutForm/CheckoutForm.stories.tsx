@@ -41,17 +41,20 @@ function Checkout({ loading, error }: { loading?: boolean; error?: string }) {
   );
 }
 
+type CheckoutArgs = Parameters<typeof Checkout>[0];
+
 const meta = {
   title: 'Orders/Checkout',
   parameters: { layout: 'fullscreen' },
-} satisfies Meta;
+  render: (args) => <Checkout {...args} />,
+} satisfies Meta<CheckoutArgs>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<CheckoutArgs>;
 
-export const Desktop: Story = { parameters: desktop, render: () => <Checkout /> };
-export const Mobile: Story = { parameters: mobile, render: () => <Checkout /> };
-export const Sending: Story = { parameters: mobile, render: () => <Checkout loading /> };
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
+export const Sending: Story = { parameters: mobile, args: { loading: true } };
 export const Failed: Story = {
   parameters: mobile,
-  render: () => <Checkout error="Le créneau vient d'être complet. Choisissez-en un autre." />,
+  args: { error: "Le créneau vient d'être complet. Choisissez-en un autre." },
 };

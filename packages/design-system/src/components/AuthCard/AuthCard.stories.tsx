@@ -10,14 +10,18 @@ function Demo(p: Partial<AuthCardProps>) {
   );
 }
 
-const meta = { title: 'Orders/AuthCard' } satisfies Meta;
+// Stories pass their args on, so that the Figma generator can drive every state.
+const meta = {
+  title: 'Orders/AuthCard',
+  render: (args) => <Demo {...args} />,
+} satisfies Meta<Partial<AuthCardProps>>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<Partial<AuthCardProps>>;
 
-export const Desktop: Story = { parameters: desktop, render: () => <Demo /> };
-export const Mobile: Story = { parameters: mobile, render: () => <Demo /> };
-export const SignUp: Story = { render: () => <Demo defaultMode="signUp" /> };
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
+export const SignUp: Story = { args: { defaultMode: 'signUp' } };
 export const Failed: Story = {
-  render: () => <Demo error="E-mail ou mot de passe incorrect. Vérifiez puis réessayez." />,
+  args: { error: 'E-mail ou mot de passe incorrect. Vérifiez puis réessayez.' },
 };
-export const Sending: Story = { render: () => <Demo loading /> };
+export const Sending: Story = { args: { loading: true } };

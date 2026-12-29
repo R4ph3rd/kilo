@@ -7,6 +7,8 @@ import '@kilo/design-system/styles.css'; // once, in the app entry
 import { Button, ProductTile, eur } from '@kilo/design-system';
 ```
 
+A Figma file of these components is built by the plugin in `packages/design-system/figma/` (see `FIGMA.md`); run `pnpm --filter @kilo/design-system figma` after changing a component, its stories or a token.
+
 The first column is parsed by `src/index.test.ts`: every exported component must have exactly one row, and every row must be exported. The internal helpers `Barcode` and `ean13` are not part of the API. All components also take `className`, `id` and `data-testid` unless they spread DOM attributes already.
 
 ## Foundations

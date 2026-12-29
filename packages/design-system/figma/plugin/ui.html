@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body {
+    font:
+      12px/1.4 Inter,
+      sans-serif;
+    margin: 12px;
+  }
+  button {
+    font: inherit;
+    padding: 8px 12px;
+    margin-right: 8px;
+    cursor: pointer;
+  }
+  #log {
+    margin-top: 12px;
+    height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+  [hidden] {
+    display: none;
+  }
+</style>
+<button id="build">Construire le fichier</button>
+<div id="confirm" hidden>
+  <p>
+    Des pages créées par ce plugin existent déjà. Les remplacer ? Vos autres pages ne sont pas
+    touchées.
+  </p>
+  <button id="yes">Remplacer</button>
+  <button id="no">Annuler</button>
+</div>
+<div id="log"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const send = (message) => parent.postMessage({ pluginMessage: message }, '*');
+  $('build').onclick = () => {
+    $('build').disabled = true;
+    send({ type: 'build' });
+  };
+  const answer = (ok) => {
+    $('confirm').hidden = true;
+    send({ type: 'confirm', ok: ok });
+  };
+  $('yes').onclick = () => answer(true);
+  $('no').onclick = () => answer(false);
+  onmessage = (event) => {
+    const m = event.data.pluginMessage;
+    if (!m) return;
+    if (m.type === 'confirm') $('confirm').hidden = false;
+    if (m.type === 'log') {
+      $('log').textContent += m.text + '\n';
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+    if (m.type === 'done') $('build').disabled = false;
+  };
+</script>
