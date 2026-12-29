@@ -16,7 +16,7 @@ const activeLines = (text) =>
 
 const CI = activeLines(read('.github/workflows/ci.yml'));
 const CAMERA_TEXT =
-  "Kilo utilise l'appareil photo pour scanner les codes de configuration et les produits reçus.";
+  "Kilo utilise l'appareil photo pour scanner les codes-barres et QR codes des fournisseurs et les codes de configuration.";
 
 test('CI Android build adds the camera permission and optional camera feature', () => {
   const androidJob = CI.slice(CI.indexOf('build-android:'), CI.indexOf('build-ios:'));
@@ -60,7 +60,7 @@ test('CI iOS build sets NSCameraUsageDescription with plutil and asserts it', ()
   );
   assert.ok(
     CI.includes(`CAM_TEXT='${CAMERA_TEXT.replace("'", "'\"'\"'")}'`),
-    'NSCameraUsageDescription text must match the French string from K-PLT-098',
+    'NSCameraUsageDescription text must match the French string from K-PLT-152',
   );
   assert.match(
     CI,
