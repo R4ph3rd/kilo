@@ -18,6 +18,7 @@ import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import { setupModeBanner } from './setup-banner.js';
 import { findStoreDir, storeDirCandidates, storeUrlLines } from './static-store.js';
+import { parseStorybookSwitch, STORYBOOK_SWITCH_MESSAGE } from './static-storybook.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
 import { ensureSoftwareVersion } from './version.js';
@@ -29,6 +30,15 @@ const launcher = isLauncherMode(process.argv.slice(2), process.env);
 const reporter = new LauncherReporter();
 
 try {
+  // Read first: a wrong value stops the server with one line, no stack trace (F10).
+  let storybook: boolean;
+  try {
+    storybook = parseStorybookSwitch(process.env.KILO_STORYBOOK);
+  } catch {
+    if (launcher) throw new Error(STORYBOOK_SWITCH_MESSAGE);
+    console.error(STORYBOOK_SWITCH_MESSAGE);
+    process.exit(1);
+  }
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
@@ -107,6 +117,7 @@ try {
     repository,
     setup,
     hosted,
+    storybook,
     retentionMonths,
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),

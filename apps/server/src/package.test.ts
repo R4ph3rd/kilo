@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
+import { STORYBOOK_SWITCH_MESSAGE } from './static-storybook';
 
 const win = process.platform === 'win32';
 const pnpmOk = spawnSync('pnpm', ['--version'], { shell: win }).status === 0;
@@ -165,6 +166,17 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(hosted.status).toBe(1);
       expect(hosted.stderr.trim()).toBe(HOSTED_MISSING_DATABASE_MESSAGE);
       expect(hosted.stdout).toBe('');
+
+      // K-PLT-152: an unknown KILO_STORYBOOK value stops with one French line, no stack trace.
+      const badSwitch = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_STORYBOOK: 'peut-etre' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badSwitch.status).toBe(1);
+      expect(badSwitch.stderr.trim()).toBe(STORYBOOK_SWITCH_MESSAGE);
+      expect(badSwitch.stdout).toBe('');
 
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();
