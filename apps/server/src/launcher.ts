@@ -1,8 +1,8 @@
-import { networkInterfaces } from 'node:os';
 import { fstatSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { isLanHost, type BackupStatus } from '@kilo/core';
+import { lanUrls } from './lan-urls.js';
 
 /** Prefix of every machine-readable line, so the launcher can filter it from other logs. */
 export const LAUNCHER_PREFIX = 'KILO_LAUNCHER ';
@@ -34,14 +34,6 @@ export function isLauncherMode(argv: string[], env: NodeJS.ProcessEnv): boolean 
   return argv.includes('--launcher') || env.KILO_LAUNCHER === '1' || env.KILO_LAUNCHER === 'true';
 }
 
-/** Non-internal IPv4 addresses of this computer. */
-export function localAddresses(): string[] {
-  return Object.values(networkInterfaces())
-    .flatMap((list) => list ?? [])
-    .filter((i) => i.family === 'IPv4' && !i.internal)
-    .map((i) => i.address);
-}
-
 export interface StatusInput {
   version: string;
   port: number;
@@ -65,7 +57,7 @@ export function buildStatus(i: StatusInput): LauncherStatus {
     state,
     port: i.port,
     localUrl: `http://localhost:${i.port}`,
-    lanUrls: i.addresses.filter((a) => isLanHost(a)).map((a) => `http://${a}:${i.port}`),
+    lanUrls: lanUrls(i.addresses, i.port),
     otherAddresses: i.addresses.filter((a) => !isLanHost(a)),
     setupToken: state === 'setup' ? (i.token ?? null) : null,
     configPath: i.configPath,

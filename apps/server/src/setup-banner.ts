@@ -1,14 +1,6 @@
 import { isLanHost } from '@kilo/core';
+import { lanUrls, sortByLanRank } from './lan-urls.js';
 import { storeUrlLines } from './static-store.js';
-
-/** Private-range rank: 192.168 and 10 first, then 172.16/12, others, link-local last. */
-function rank(a: string): number {
-  if (a.startsWith('192.168.')) return 0;
-  if (a.startsWith('10.')) return 1;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(a)) return 2;
-  if (a.startsWith('169.254.')) return 4;
-  return 3;
-}
 
 /** Console lines of setup mode. The installer is a screen of the Kilo app, not a web page. */
 export function setupModeBanner(opts: {
@@ -18,13 +10,11 @@ export function setupModeBanner(opts: {
   /** True when the built store is installed: its LAN URL is listed (M8). */
   storeAvailable?: boolean;
 }): string[] {
-  const sorted = opts.addresses
-    .map((a, i) => ({ a, i }))
-    .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i);
+  const sorted = sortByLanRank(opts.addresses);
   // Only store-LAN addresses are usable over plain http (isLanHost, M6-6). Other non-internal
   // addresses (CGNAT / Tailscale, public) need https, so they are listed apart and not as usable.
-  const lan = sorted.filter((x) => isLanHost(x.a)).map((x) => `http://${x.a}:${opts.port}`);
-  const other = sorted.filter((x) => !isLanHost(x.a)).map((x) => x.a);
+  const lan = lanUrls(sorted, opts.port);
+  const other = sorted.filter((a) => !isLanHost(a));
   const lines = [
     'Kilo setup mode. Open the Kilo app and choose « Installer le serveur du magasin » on the first screen.',
     `Server address to enter on this computer (ce poste): http://localhost:${opts.port}`,
@@ -43,7 +33,7 @@ export function setupModeBanner(opts: {
   lines.push(
     ...storeUrlLines({
       port: opts.port,
-      lanAddresses: sorted.filter((x) => isLanHost(x.a)).map((x) => x.a),
+      lanAddresses: sorted.filter((a) => isLanHost(a)),
       available: opts.storeAvailable === true,
     }),
   );

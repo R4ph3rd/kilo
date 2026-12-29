@@ -29,6 +29,11 @@ export interface JoinCodeResult {
   deviceRole: DeviceRole;
   /** UTC ISO 8601. */
   expiresAt: string;
+  /**
+   * `http://<ip>:<port>` of the server on the store network, private ranges first, never
+   * loopback; empty when the server has no LAN address.
+   */
+  lanUrls: string[];
 }
 
 /** Body of `POST /join`. */

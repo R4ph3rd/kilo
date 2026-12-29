@@ -12,9 +12,9 @@ import {
   hasStdinStopChannel,
   isLauncherMode,
   LauncherReporter,
-  localAddresses,
   watchStopRequests,
 } from './launcher.js';
+import { localAddresses } from './lan-urls.js';
 import { LocalSetup } from './local-setup.js';
 import { createAdvertiser, isMdnsEnabled } from './mdns/service.js';
 import { runMigrations } from './migrate.js';
