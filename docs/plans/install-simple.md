@@ -291,3 +291,5 @@ K-PLT-177 merged (ce4c825). Desktop 667 tests, e2e 6/6. Users cannot be disabled
 - K-PLT-180 (frontend-builder, sonnet): `TrialResumeGate` also shows the trial accounts and the public-PIN warning when an interrupted trial load finishes at the next start.
 - K-PLT-181 (build-agent, haiku): `docs/guide/installation.md` gets the new trial wording, the PIN warning and the real lock-out wait, with the strings from the K-PLT-177 report.
 - K-PLT-182 (backend-builder, haiku): the local-pair sentences in `docs/modules/platform.md` (K-PLT-179).
+
+K-PLT-180 merged (5356854). Desktop 668 tests, e2e first-run 3/3. Open MINOR: the partial-load screen (`firstRun.resume.partial`) shows no PIN warning yet (packet).
