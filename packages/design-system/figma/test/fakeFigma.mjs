@@ -105,6 +105,9 @@ export function createFakeFigma({
     getPluginData(key) {
       return this.data[key] || '';
     }
+    async loadAsync() {
+      if (this.type !== 'PAGE') fail('loadAsync is for pages');
+    }
     remove() {
       if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
       this.parent = null;

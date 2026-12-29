@@ -137,6 +137,33 @@ describe('plugin run against the fake Figma API', () => {
 });
 
 describe('Figma Starter limits and missing fonts', () => {
+  const errors = (figma) => logs(figma).filter((l) => l.startsWith('Erreur'));
+
+  it('runs a second time in a file limited to 3 pages, reusing its pages', async () => {
+    const figma = await runPlugin(createFakeFigma({ maxModes: 1, maxPages: 3 }));
+    const pages = figma.root.children.slice();
+    const variables = figma.variableList.length;
+    const created = figma.calls.createPage;
+    await runPlugin(figma);
+    expect(errors(figma)).toEqual([]);
+    expect(logs(figma).filter((l) => l.startsWith('Terminé'))).toHaveLength(2);
+    expect(figma.root.children).toEqual(pages);
+    expect(pages.map((p) => p.name)).toEqual(['Page 1', 'Couverture', 'Tokens']);
+    expect(sets(figma)).toHaveLength(exported.length);
+    expect(figma.variableList).toHaveLength(variables);
+    // The only new attempts are the probes the limit refuses.
+    expect(figma.calls.createPage).toBe(created + 1);
+  }, 120000);
+
+  it('stops with a French message before writing when no page is available', async () => {
+    const figma = await runPlugin(createFakeFigma({ maxPages: 1 }));
+    expect(errors(figma)).toEqual([expect.stringContaining('limite de pages')]);
+    expect(figma.variableList).toHaveLength(0);
+    expect(figma.collections).toHaveLength(0);
+    expect(Object.values(figma.styles).flat()).toHaveLength(0);
+    expect(figma.root.children).toHaveLength(1);
+  });
+
   it('keeps both themes, shares pages and reports replacement fonts', async () => {
     const figma = await runPlugin(
       createFakeFigma({

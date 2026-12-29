@@ -388,18 +388,47 @@ async function build(data) {
 
 const ownPages = () => figma.root.children.filter((p) => p.getPluginData(MARK) === 'page');
 
-function createPage(name, created) {
-  try {
-    const page = figma.createPage();
-    page.name = name;
-    page.setPluginData(MARK, 'page');
-    created.push({ page: page, y: 0 });
-    return created[created.length - 1];
-  } catch (error) {
-    // Figma Starter team files are limited to three pages.
-    if (!created.length) throw error;
+const NO_PAGE =
+  'Aucune page disponible : ce fichier a atteint la limite de pages de votre offre Figma. ' +
+  'Créez un nouveau fichier dans vos brouillons, ou supprimez une page, puis relancez. ' +
+  'Rien n’a été modifié.';
+
+// One target per wanted page, found before anything else is written. The pages this plugin made
+// earlier are reused first; missing ones are created. Figma does not tell the page limit, so the
+// budget is what createPage accepts: beyond it, the remaining sections share the last page.
+function preparePages(names) {
+  const own = ownPages();
+  const targets = [];
+  for (let i = 0; i < names.length; i++) {
+    let page = own[i];
+    if (!page) {
+      try {
+        page = figma.createPage();
+      } catch {
+        if (!targets.length) throw new Error(NO_PAGE);
+        break;
+      }
+      page.name = names[i];
+      page.setPluginData(MARK, 'page');
+    }
+    targets.push({ page: page, name: names[i], y: 0 });
+  }
+  const last = targets[targets.length - 1];
+  for (const name of names.slice(targets.length)) {
     log('Limite de pages atteinte : « ' + name + ' » est ajoutée à la page précédente.');
-    return created[created.length - 1];
+  }
+  return {
+    all: names.map((name, i) => targets[i] || last),
+    unused: own.slice(targets.length),
+  };
+}
+
+async function emptyPages(targets) {
+  for (const target of targets) {
+    // Pages of a dynamic-page plugin must be loaded before their content is read.
+    await target.page.loadAsync();
+    for (const child of target.page.children.slice()) child.remove();
+    target.page.name = target.name;
   }
 }
 
@@ -590,11 +619,13 @@ async function componentSet(target, component) {
 // ---- Run ----------------------------------------------------------------------------------
 
 async function run(confirm) {
-  const previous = ownPages();
-  if (previous.length && !(await confirm())) {
+  if (ownPages().length && !(await confirm())) {
     log('Annulé : rien n’a été modifié.');
     return null;
   }
+  const names = ['Couverture', 'Tokens'].concat(DATA.pages.map((p) => p.name));
+  // Fails here, before any variable or style is touched, when there is no page to write to.
+  const pages = preparePages(names);
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);
   state.loaded[FALLBACK_FONT.family + '/' + FALLBACK_FONT.style] = true;
@@ -602,14 +633,15 @@ async function run(confirm) {
   await buildVariables();
   await buildStyles();
 
-  const created = [];
-  const cover = createPage('Couverture', created);
+  await emptyPages(pages.all.filter((t, i) => pages.all.indexOf(t) === i));
+  const cover = pages.all[0];
+  await figma.setCurrentPageAsync(cover.page);
   await coverPage(cover);
-  await tokensPage(createPage('Tokens', created));
+  await tokensPage(pages.all[1]);
   let sets = 0;
-  for (const section of DATA.pages) {
-    const target = createPage(section.name, created);
-    for (const name of section.components) {
+  for (let i = 0; i < DATA.pages.length; i++) {
+    const target = pages.all[i + 2];
+    for (const name of DATA.pages[i].components) {
       const component = DATA.components.find((c) => c.name === name);
       await componentSet(target, component);
       sets += 1;
@@ -617,9 +649,8 @@ async function run(confirm) {
       await tick();
     }
   }
-  // New pages exist: the previous ones of this plugin can go.
-  await figma.setCurrentPageAsync(cover.page);
-  for (const page of previous) page.remove();
+  // Own pages with no section left (a section was removed from the design system).
+  for (const page of pages.unused) page.remove();
 
   const fallbacks = Object.keys(state.fallbacks);
   if (fallbacks.length) log('Polices de remplacement pour : ' + fallbacks.join(', '));
