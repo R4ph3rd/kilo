@@ -110,3 +110,4 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M10-3 | GeskoPro export format unknown: columns mapped by the user until a real sample is provided | Manual mapping | OPEN |
 | M10-4 | Camera reading to test on real phones with real parcels; iOS needs an Apple Developer account, signed Android a key | Android debug APK | OPEN |
 | M10-5 | Merging products already duplicated | Conflicts listed only | OPEN |
+| M10-6 | New event types (`code_alias.reassigned`, `sales_history.imported`, stock reason `opening`) are rejected by an older server or device: update the server first, then every device, before using them | Update order documented in the release notes | PLACEHOLDER (fiscal: event log extended, tickets and closures untouched) |
