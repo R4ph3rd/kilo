@@ -98,6 +98,25 @@ export function LoadBlocker({ done, total }: { done: number; total: number }) {
   );
 }
 
+/** The accounts of a trial dataset with their PINs (Réglages and the first-run ready screen). */
+export function TrialAccounts({ accounts }: { accounts: PilotDataset['users'] }) {
+  return (
+    <DataTable
+      caption={t('trial.accounts.title')}
+      columns={[
+        { key: 'name', label: t('trial.accounts.name') },
+        { key: 'role', label: t('trial.accounts.role') },
+        { key: 'pin', label: t('trial.accounts.pin') },
+      ]}
+      rows={accounts.map((u) => ({
+        name: u.name,
+        role: t(`auth.role.${u.role}`),
+        pin: u.pin,
+      }))}
+    />
+  );
+}
+
 /** Réglages, manager: loads a pilot dataset into an empty store (« magasin d'essai », M5-4). */
 export function TrialDatasetPanel() {
   const { kilo, store, now, setClockOverride, session } = useServices();
@@ -168,19 +187,7 @@ export function TrialDatasetPanel() {
             >
               {t('provisional.m58')}
             </ProvisionalNotice>
-            <DataTable
-              caption={t('trial.accounts.title')}
-              columns={[
-                { key: 'name', label: t('trial.accounts.name') },
-                { key: 'role', label: t('trial.accounts.role') },
-                { key: 'pin', label: t('trial.accounts.pin') },
-              ]}
-              rows={phase.accounts.map((u) => ({
-                name: u.name,
-                role: t(`auth.role.${u.role}`),
-                pin: u.pin,
-              }))}
-            />
+            <TrialAccounts accounts={phase.accounts} />
           </>
         )}
         {phase.name === 'failed' && (

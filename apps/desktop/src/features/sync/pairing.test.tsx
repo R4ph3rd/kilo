@@ -84,12 +84,28 @@ describe('pairing in Réglages', () => {
 
   it.each([
     ['an invalid code (400)', () => ({ status: 400 }), 'settings.sync.pair.error.invalid'],
-    ['too many attempts (429)', () => ({ status: 429 }), 'settings.sync.pair.error.locked'],
     ['an unreachable server', () => new Error('offline'), 'settings.sync.pair.error.unreachable'],
   ] as const)('reports %s', async (_n, respond, key) => {
     render(<App store={makeStore()} initialUser={MANAGER} fetch={fakeFetch(respond)} />);
     fill(URL_OK, 'ABCDEFGH');
     expect(await screen.findByText(t(key), undefined, waitUi)).toBeInTheDocument();
+    expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+
+  it.each([
+    ['Retry-After', '120', 2],
+    ['15 minutes without it', null, 15],
+  ])('states the wait of %s after too many attempts', async (_n, retryAfter, minutes) => {
+    const fetch = (async () => ({
+      status: 429,
+      headers: { get: () => retryAfter },
+      json: async () => ({}),
+    })) as unknown as SyncFetch;
+    render(<App store={makeStore()} initialUser={MANAGER} fetch={fetch} />);
+    fill(URL_OK, 'ABCDEFGH');
+    expect(
+      await screen.findByText(t('settings.sync.pair.error.locked', { minutes }), undefined, waitUi),
+    ).toBeInTheDocument();
     expect(localStorage.getItem('kilo.sync')).toBeNull();
   });
 

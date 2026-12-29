@@ -223,8 +223,6 @@ export const fr = {
     'Code d’installation incorrect. Recopiez-le depuis la console du serveur, à l’étape Bienvenue.',
   'installer.error.forbidden': 'Ce serveur est déjà installé. Il n’y a plus rien à installer.',
   'installer.error.tooMany': 'Trop de tentatives. Patientez {wait} avant de réessayer.',
-  'installer.error.tooManyUnknown':
-    'Trop de tentatives. Patientez quelques minutes avant de réessayer.',
   'installer.error.busy':
     'Une installation est déjà en cours sur ce serveur. Patientez un instant.',
   'installer.error.invalid': 'Le serveur a refusé ces valeurs. Vérifiez-les puis réessayez.',
@@ -776,7 +774,7 @@ export const fr = {
   'settings.sync.pair.busy': 'Association en cours…',
   'settings.sync.pair.done': 'Appareil associé au serveur.',
   'settings.sync.pair.error.invalid': 'Code d’association invalide ou expiré.',
-  'settings.sync.pair.error.locked': 'Trop de tentatives. Réessayez dans quelques minutes.',
+  'settings.sync.pair.error.locked': 'Trop de tentatives. Réessayez dans {minutes} min.',
   'settings.sync.pair.error.unreachable':
     'Serveur injoignable. Vérifiez l’adresse et la connexion.',
   'settings.sync.pair.error.insecure':
@@ -1486,7 +1484,7 @@ export const fr = {
   'installer.mobile.error.badUrl': 'Adresse du serveur invalide dans ce QR.',
   'installer.mobile.error.invalid':
     'Code expiré ou déjà utilisé. Demandez un nouveau QR dans Réglages.',
-  'installer.mobile.error.locked': 'Trop de tentatives. Réessayez dans quelques minutes.',
+  'installer.mobile.error.locked': 'Trop de tentatives. Réessayez dans {minutes} min.',
   'installer.mobile.error.unreachable':
     'Serveur injoignable. Vérifiez le réseau du téléphone puis scannez à nouveau.',
   'installer.mobile.error.foreign': 'Cet appareil contient déjà des données d’un autre magasin.',
@@ -1928,10 +1926,10 @@ export const fr = {
   'firstRun.data.empty.description': 'Vous saisissez vos propres produits.',
   'firstRun.data.trial-vrac.title': 'Jeu d’essai vrac',
   'firstRun.data.trial-vrac.description':
-    'Une épicerie de vrac fictive, avec ses produits et ses ventes, pour essayer.',
+    'Magasin de démonstration : épicerie de vrac avec des ventes fictives. Il ne pourra pas être vidé ensuite.',
   'firstRun.data.trial-primeur.title': 'Jeu d’essai primeur',
   'firstRun.data.trial-primeur.description':
-    'Un primeur fictif, avec ses produits et ses ventes, pour essayer.',
+    'Magasin de démonstration : primeur avec des ventes fictives. Il ne pourra pas être vidé ensuite.',
   'firstRun.next': 'Continuer',
   'firstRun.back': 'Retour',
   'firstRun.retry': 'Réessayer',
@@ -1942,6 +1940,9 @@ export const fr = {
   'firstRun.ready.body': 'Votre magasin est installé sur cet ordinateur.',
   'firstRun.ready.trialFailed':
     'Votre magasin est installé, mais le jeu d’essai n’a pas été chargé en entier.',
+  'firstRun.ready.pins.title': 'Les codes PIN des comptes d’essai sont publics',
+  'firstRun.ready.pins.body':
+    'Ils figurent dans le code source de Kilo. Utilisez votre propre compte, « {name} ». Si le magasin sert en vrai, changez le code de chaque compte d’essai dans Réglages, « Utilisateurs ».',
   'firstRun.ready.open': 'Ouvrir la caisse',
   'firstRun.serverStarting': 'Kilo Serveur démarre, patientez un instant…',
   'firstRun.resume.title': 'Nous terminons le chargement du jeu d’essai…',
@@ -1958,7 +1959,7 @@ export const fr = {
     'L’application Kilo Serveur ne répond pas. Vérifiez qu’elle est ouverte sur cet ordinateur.',
   'firstRun.error.unauthorized':
     'Kilo Serveur n’a pas reconnu cette caisse. Fermez puis rouvrez Kilo Serveur.',
-  'firstRun.error.locked': 'Trop d’essais. Attendez une minute avant de réessayer.',
+  'firstRun.error.locked': 'Trop d’essais. Réessayez dans {minutes} min.',
   'firstRun.error.inProgress': 'L’installation est déjà en cours. Patientez un instant.',
   'firstRun.error.alreadySetUp': 'Ce magasin est déjà installé.',
   'firstRun.error.invalid': 'Certaines réponses ne sont pas acceptées. Vérifiez-les.',

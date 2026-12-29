@@ -8,6 +8,7 @@ import {
 import type { PairedIdentity, SyncFetch } from '@kilo/db';
 import { serverUrlProblem } from '../installer/api';
 import { normalizeServerUrl } from '../../app/serverUrl';
+import { retryAfterSeconds } from '../../lib/lockout';
 
 /** Port of a Kilo Serveur when the address typed by hand names none. */
 const DEFAULT_SERVER_PORT = 3000;
@@ -45,9 +46,6 @@ export function typedServerUrl(
   return problem === null ? { ok: true, url } : { ok: false, reason: problem };
 }
 
-/** `fetch` answers have headers; the `SyncFetch` type does not say so. */
-type WithHeaders = { headers?: { get(name: string): string | null } };
-
 async function attempt(
   url: string,
   body: JoinRequest,
@@ -75,8 +73,7 @@ async function attempt(
   const json = (await res.json().catch(() => null)) as
     (Partial<JoinResult> & { error?: string }) | null;
   if (res.status === 429) {
-    const wait = Number((res as unknown as WithHeaders).headers?.get('retry-after') ?? '');
-    throw new JoinFailure('locked', Number.isFinite(wait) && wait > 0 ? wait : 15 * 60);
+    throw new JoinFailure('locked', retryAfterSeconds(res));
   }
   if (res.status === 400 && json?.error === 'invalid_code') throw new JoinFailure('invalid');
   if (res.status === 403) throw new JoinFailure('lanOnly');

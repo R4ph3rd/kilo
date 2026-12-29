@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useServices, type PairFailure } from '../../app/services';
 import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { t } from '../../i18n';
+import { lockoutMinutes } from '../../lib/lockout';
 
 /** Server URL and one-time pairing code. On success the credentials are stored by the services. */
 export function PairingForm({
@@ -16,7 +17,9 @@ export function PairingForm({
   const { pair } = useServices();
   const [url, setUrl] = useState('');
   const [code, setCode] = useState('');
-  const [failure, setFailure] = useState<PairFailure | null>(null);
+  const [failure, setFailure] = useState<{ reason: PairFailure; waitSeconds?: number } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
@@ -28,15 +31,20 @@ export function PairingForm({
     if (outcome.ok) {
       setCode('');
       onPaired?.();
-    } else setFailure(outcome.reason);
+    } else setFailure(outcome);
   };
 
   return (
     <Stack gap={4}>
       <small className="caption">{t('settings.sync.pair.intro')}</small>
       {failure && (
-        <Banner tone="danger" title={t(`settings.sync.pair.error.${failure}`)}>
-          {failure === 'foreign' ? t('settings.sync.pair.error.foreignBody') : undefined}
+        <Banner
+          tone="danger"
+          title={t(`settings.sync.pair.error.${failure.reason}`, {
+            minutes: lockoutMinutes(failure.waitSeconds),
+          })}
+        >
+          {failure.reason === 'foreign' ? t('settings.sync.pair.error.foreignBody') : undefined}
         </Banner>
       )}
       <TextField

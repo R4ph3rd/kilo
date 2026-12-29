@@ -51,7 +51,7 @@ export function TrialResumeGate({ children }: { children: ReactNode }) {
           return setPhase(state.trialStore ? { name: 'failed', partial: true } : { name: 'done' });
         }
         setPhase({ name: 'loading', done: 0, total: 0 });
-        const loaded = await loadTrial(latest, manager, pending.kind, pending, (done, total) =>
+        const { loaded } = await loadTrial(latest, manager, pending.kind, pending, (done, total) =>
           setPhase({ name: 'loading', done, total }),
         );
         clearPendingTrial();

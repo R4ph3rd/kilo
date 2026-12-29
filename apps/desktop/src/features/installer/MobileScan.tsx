@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { useServices, type PairFailure } from '../../app/services';
 import { t } from '../../i18n';
+import { lockoutMinutes } from '../../lib/lockout';
 import { serverUrlProblem } from './api';
 
 /** True inside the Capacitor shell of the mobile app (same detection as app/storybook.ts). */
@@ -40,6 +41,7 @@ export function MobileScan() {
   const { pair } = useServices();
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [url, setUrl] = useState('');
@@ -67,8 +69,10 @@ export function MobileScan() {
       setBusy(true);
       const outcome = await pair(payload.url, payload.code, payload.storeId);
       setBusy(false);
-      if (!outcome.ok) setFailure(outcome.reason);
-      else setText('');
+      if (!outcome.ok) {
+        setWaitSeconds(outcome.waitSeconds);
+        setFailure(outcome.reason);
+      } else setText('');
     },
     [pair],
   );
@@ -126,7 +130,14 @@ export function MobileScan() {
   return (
     <Panel raised title={t('installer.mobile.title')} data-testid="mobile-scan">
       <Stack gap={4}>
-        {failure && <Banner tone="danger" title={t(`installer.mobile.error.${failure}`)} />}
+        {failure && (
+          <Banner
+            tone="danger"
+            title={t(`installer.mobile.error.${failure}`, {
+              minutes: lockoutMinutes(waitSeconds),
+            })}
+          />
+        )}
         {hasCamera && !scanning && (
           <Inline justify="start">
             <Button

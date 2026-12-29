@@ -8,7 +8,7 @@ import { useRestoreActive } from '../restore/restoreSession';
 import { FirstRunScreen } from '../sync/FirstRunScreen';
 import { pullUsers, sleep } from './finish';
 import { localServerAvailable, readLocalServer } from './localServer';
-import { localPair, SetupFailure, type SetupFailureKind } from './setupApi';
+import { localPair, SetupFailure, setupFailureText } from './setupApi';
 import { EMPTY_DRAFT, SetupWizard, type WizardDraft } from './SetupWizard';
 import { WizardFrame } from './WizardFrame';
 
@@ -21,7 +21,7 @@ type Mode =
   | { name: 'off' }
   | { name: 'wizard' }
   | { name: 'advanced' }
-  | { name: 'pairing'; failure?: SetupFailureKind };
+  | { name: 'pairing'; failure?: SetupFailure };
 
 /**
  * First start of the till on the computer of Kilo Serveur (Tauri only). Store not set up: the
@@ -72,7 +72,8 @@ export function FirstRunGate({
       await pullUsers(latest);
       setMode({ name: 'off' });
     } catch (e) {
-      setMode({ name: 'pairing', failure: e instanceof SetupFailure ? e.kind : 'fault' });
+      const failure = e instanceof SetupFailure ? e : new SetupFailure('fault');
+      setMode({ name: 'pairing', failure });
     }
   }, []);
 
@@ -169,7 +170,7 @@ export function FirstRunGate({
       <Stack gap={4}>
         <Banner
           tone="danger"
-          title={t(`firstRun.error.${mode.failure}`)}
+          title={setupFailureText(mode.failure)}
           action={
             <Button variant="secondary" icon="sync" onClick={() => void pairSilently()}>
               {t('firstRun.retry')}

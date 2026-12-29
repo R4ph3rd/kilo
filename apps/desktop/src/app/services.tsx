@@ -69,13 +69,17 @@ import { createNewSigner, loadOrCreateSigner, type KeyPairStore } from './signer
 import { SOFTWARE_VERSION } from './version';
 import { publishTestHook } from './testHook';
 import { normalizeServerUrl } from './serverUrl';
+import { DEFAULT_LOCKOUT_S, retryAfterSeconds } from '../lib/lockout';
 
 export type { DeviceIdentity, SyncSettings };
 
 /** Why a pairing attempt did not complete. */
 export type PairFailure =
   'invalid' | 'locked' | 'unreachable' | 'insecure' | 'badUrl' | 'foreign' | 'storeMismatch';
-export type PairOutcome = { ok: true } | { ok: false; reason: PairFailure };
+export type PairOutcome =
+  | { ok: true }
+  /** `waitSeconds`: with `locked`, how long the server asks to wait. */
+  | { ok: false; reason: PairFailure; waitSeconds?: number };
 
 export interface SyncInfo {
   state: 'synced' | 'syncing' | 'offline';
@@ -584,12 +588,20 @@ export function ServicesProvider({
       const code = normalizePairingCode(rawCode);
       if (code.length !== PAIRING_CODE_LENGTH) return { ok: false, reason: 'invalid' };
       let granted;
+      // `pairDevice` keeps the status but not the headers: the wait is read on the way.
+      let waitSeconds = DEFAULT_LOCKOUT_S;
+      const fetchNotingWait: SyncFetch = async (input, init) => {
+        const send: SyncFetch = pairFetch ?? ((u, i) => globalThis.fetch(u, i));
+        const res = await send(input, init);
+        if (res.status === 429) waitSeconds = retryAfterSeconds(res);
+        return res;
+      };
       try {
-        granted = await pairDevice(url, code, pairFetch, loadMobileDeviceId() ?? undefined);
+        granted = await pairDevice(url, code, fetchNotingWait, loadMobileDeviceId() ?? undefined);
       } catch (e) {
         const status = e instanceof TransportError ? e.status : 0;
         if (status === 400) return { ok: false, reason: 'invalid' };
-        if (status === 429) return { ok: false, reason: 'locked' };
+        if (status === 429) return { ok: false, reason: 'locked', waitSeconds };
         return { ok: false, reason: 'unreachable' };
       }
       // A setup QR names its store: another store's answer is refused before anything is stored.

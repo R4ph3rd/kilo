@@ -178,6 +178,14 @@ describe('mobile first run', () => {
     expect(JSON.parse(localStorage.getItem('kilo.sync')!).role).toBe('mobile');
   });
 
+  it('states the wait after too many attempts', async () => {
+    openFirstRun(fakeFetch(() => ({ status: 429 })));
+    await paste(QR);
+    expect(
+      await screen.findByText(t('installer.mobile.error.locked', { minutes: 15 })),
+    ).toBeInTheDocument();
+  });
+
   it('refuses a /pair answer for another store than the QR, storing nothing', async () => {
     const fetch = fakeFetch(() => ({ status: 200, json: { ...GRANT, storeId: 'store-2' } }));
     openFirstRun(fetch);
