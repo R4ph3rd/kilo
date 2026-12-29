@@ -203,6 +203,7 @@ fn server_command(
 fn prepare_database(
     app: &AppHandle,
     database: &mut Option<Postgres>,
+    node: &Path,
     data_dir: &Path,
     port: u16,
 ) -> Result<Option<Vec<(&'static str, OsString)>>, String> {
@@ -228,7 +229,7 @@ fn prepare_database(
         return Ok(None);
     };
     embedded::stop_orphan(&bin, &paths);
-    let password = embedded::ensure_cluster(&bin, &paths)?;
+    let password = embedded::ensure_cluster(&bin, node, &paths)?;
     let pg_port =
         embedded::choose_pg_port(load_settings(app).pg_port, port, embedded::port_is_free)
             .ok_or("base de donnees : aucun port libre")?;
@@ -267,7 +268,7 @@ fn spawn(
     std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
     // Before the secret files exist: the till reads the port next to them.
     update_settings(app, |s| s.port = port);
-    let embedded_env = prepare_database(app, &mut database, &data_dir, port)?;
+    let embedded_env = prepare_database(app, &mut database, &node, &data_dir, port)?;
     let mut cmd = server_command(
         &node,
         &server_dir,

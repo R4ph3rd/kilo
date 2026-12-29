@@ -107,7 +107,7 @@ fn embedded_database_with_the_server() {
     let paths = Paths::new(var("KILO_E2E_DIR").join("data dir é"));
     let http = free_port();
     let first = Instant::now();
-    let password = embedded::ensure_cluster(&bin, &paths).unwrap();
+    let password = embedded::ensure_cluster(&bin, &var("KILO_E2E_NODE"), &paths).unwrap();
     println!("initdb in {:?}", first.elapsed());
     assert!(paths.initialized());
     assert!(!paths.staging().exists());
@@ -125,7 +125,11 @@ fn embedded_database_with_the_server() {
 
     // Second start on another database port: same data, same HTTP port.
     let again = Instant::now();
-    assert_eq!(embedded::ensure_cluster(&bin, &paths).unwrap(), password);
+    let node = var("KILO_E2E_NODE");
+    assert_eq!(
+        embedded::ensure_cluster(&bin, &node, &paths).unwrap(),
+        password
+    );
     let busy = TcpListener::bind(("127.0.0.1", port)).unwrap();
     let port2 = pg_port(Some(port), http);
     assert_ne!(port2, port);
