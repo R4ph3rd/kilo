@@ -55,4 +55,8 @@ describe('TextArea', () => {
     expect(ids).toHaveLength(2);
     for (const id of ids) expect(document.getElementById(id)).not.toBeNull();
   });
+  it('is disabled', () => {
+    render(<TextArea label="D" disabled defaultValue="x" />);
+    expect(screen.getByRole('textbox')).toBeDisabled();
+  });
 });

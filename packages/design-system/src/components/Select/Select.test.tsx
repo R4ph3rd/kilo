@@ -36,4 +36,13 @@ describe('Select', () => {
     await userEvent.selectOptions(sel, 's1');
     expect(onChange).toHaveBeenCalled();
   });
+  it('is disabled: keeps its value and cannot be changed', async () => {
+    const onChange = vi.fn();
+    render(<Select label="F" options={['A', 'B']} disabled onChange={onChange} />);
+    const sel = screen.getByLabelText('F');
+    expect(sel).toBeDisabled();
+    await userEvent.selectOptions(sel, 'B');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(sel).toHaveValue('A');
+  });
 });

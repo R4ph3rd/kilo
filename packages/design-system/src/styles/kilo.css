@@ -55,9 +55,9 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-search{border-radius:var(--radius-pill);min-width:calc(var(--space-16) * 4)}
 .kl-search--full{width:100%;min-width:0}
 .kl-search input{text-overflow:clip}
-/* R-G3 on fields: sunken and muted (K-DSY-043). */
-.kl-input:has(input:disabled),.kl-search:has(input:disabled){background:var(--surface-sunken);border-color:var(--line);color:var(--ink-muted)}
-.kl-input input:disabled,.kl-search input:disabled{color:var(--ink-muted);-webkit-text-fill-color:var(--ink-muted);opacity:1;cursor:not-allowed}
+/* R-G3 on fields: sunken and muted (K-DSY-043, K-DSY-044). */
+.kl-input:has(input:disabled,select:disabled,textarea:disabled),.kl-search:has(input:disabled){background:var(--surface-sunken);border-color:var(--line);color:var(--ink-muted)}
+.kl-input input:disabled,.kl-input select:disabled,.kl-input textarea:disabled,.kl-search input:disabled{color:var(--ink-muted);-webkit-text-fill-color:var(--ink-muted);opacity:1;cursor:not-allowed}
 .kl-qty{display:inline-flex;align-items:center;background:var(--surface);border:1.5px solid var(--line-strong);border-radius:var(--radius-pill);width:max-content}
 .kl-qty output{min-width:40px;text-align:center;font-weight:700;font-size:var(--text-size-body-lg)}
 .kl-toggle{display:inline-flex;align-items:center;gap:var(--space-3);min-height:var(--size-touch);border:0;background:none;padding:0;font-weight:600}
