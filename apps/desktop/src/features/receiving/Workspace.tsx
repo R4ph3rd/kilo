@@ -1,8 +1,10 @@
 import {
+  ActionFeedback,
   Badge,
   Banner,
   Button,
   DataTable,
+  Dialog,
   eurPrecise,
   Inline,
   Panel,
@@ -15,8 +17,15 @@ import {
   Text,
   type DataTableRow,
 } from '@kilo/design-system';
-import type { DecodedScan, MatchResult, Product, SupplierProduct } from '@kilo/core';
-import type { Kilo, ProductLookup, ScanMissingField, ScanResult } from '@kilo/db';
+import { decodeScan } from '@kilo/core';
+import type { DecodedScan, DeliveryLine, MatchResult, Product, SupplierProduct } from '@kilo/core';
+import {
+  KiloError,
+  type Kilo,
+  type ProductLookup,
+  type ScanMissingField,
+  type ScanResult,
+} from '@kilo/db';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { isMobileApp } from '../installer/MobileScan';
 import { useServices } from '../../app/services';
@@ -32,7 +41,9 @@ import {
   isLinkable,
   isPriceReused,
   kindOf,
+  netQuantity,
   packLabel,
+  packQuantity,
   uniqueLabels,
   type DeliveryInfo,
   type LineConfirm,
@@ -45,9 +56,22 @@ import {
   type ReferenceValues,
 } from './SupplierReferenceForm';
 import { ReceivingCamera } from './ReceivingCamera';
+import { cardLabels } from './cardLabels';
+import { correctCode, moveLines, type CorrectionTarget } from './correction';
 import { ALLERGENS, ProductForm, type ProductDefaults, type ProductValues } from './ProductForm';
 
 type PackOption = Extract<MatchResult, { step: 'choose-pack' }>['options'][number];
+
+/** A known code that points to the wrong product: the next choice takes it over. */
+interface Correction {
+  raw: string;
+  fromSpId: string;
+  /** The open line to move, null when the scan is not a line yet. */
+  lineId: string | null;
+  decoded: DecodedScan | null;
+  /** What was on screen, to come back to it when the correction is given up. */
+  back: Pending | null;
+}
 
 /** A code read and not yet attached to a product: it follows the person until the line exists. */
 interface CodeContext {
@@ -87,9 +111,10 @@ type Pending =
       sourceIds: string[];
       decoded: DecodedScan | null;
       raw: string;
+      correction?: Correction;
     }
   | { kind: 'search'; gtin: string; decoded: DecodedScan; raw: string }
-  | { kind: 'name'; code: CodeContext | null; back: Pending | null }
+  | { kind: 'name'; code: CodeContext | null; back: Pending | null; correction?: Correction }
   | {
       kind: 'create';
       source: 'off' | 'new';
@@ -99,6 +124,7 @@ type Pending =
       defaults: ProductDefaults;
       rememberable?: boolean;
       notice?: { tone: 'info' | 'warning'; title: string; body?: string };
+      correction?: Correction;
     }
   | { kind: 'bin'; code: string; containerId: string | null }
   | { kind: 'rejected'; errors: string[]; raw: string; decoded: DecodedScan };
@@ -112,20 +138,14 @@ interface Outcome {
   added?: boolean;
 }
 
+/** The last automatic add, as long as it can be taken back. */
 interface LastAdd {
   product: string;
   detail: string;
   priceReused: boolean;
   lineId: string;
-}
-
-/** A pack added to an existing line: what it was before, to give it back. */
-interface Increment {
-  spId: string;
-  lot: string | null;
-  expiry: string | null;
-  lineAfter: string;
-  before: { packCount: number; netWeightGrams: number | null; netUnits: number | null };
+  /** A pack added to an existing line: what it was. Null: the line itself is new. */
+  before: { packCount: number; netWeightGrams: number | null; netUnits: number | null } | null;
 }
 
 /** The scanned code carried by what is on screen, so that it is never dropped. */
@@ -167,6 +187,11 @@ export interface WorkspaceProps {
   lookup: ProductLookup;
   info: DeliveryInfo;
   data: ReceivingData;
+  /** Ids of the lines added by a scan alone: removing them asks nothing. */
+  autoAdded: Set<string>;
+  onLineRemoved: () => void;
+  /** The delivery was validated on another device: the line could not be removed. */
+  onValidatedElsewhere: () => void;
   onClose: () => void;
   onValidated: (counts: { lots: number; labels: number; notRemembered: NotRemembered[] }) => void;
 }
@@ -178,6 +203,7 @@ function initFromScan(
   origin: string,
 ): LineInit {
   const prefilled: ('lot' | 'dlc')[] = [];
+  const weight = product.saleUnit === 'kg' ? (decoded?.netWeightGrams ?? null) : null;
   if (decoded?.lot) prefilled.push('lot');
   if (decoded?.expiry) prefilled.push('dlc');
   return {
@@ -186,10 +212,12 @@ function initFromScan(
     dlc: decoded?.expiry ? frDate(decoded.expiry.date) : '',
     kind: kindOf(decoded?.expiry?.kind, product.dlcKind),
     origin,
-    price: microsToInput(sp.purchasePriceHtMicros),
+    price: sp.purchasePriceHtMicros ? microsToInput(sp.purchasePriceHtMicros) : '',
     priceMicros: sp.purchasePriceHtMicros,
     prefilled,
-    weightGrams: decoded?.netWeightGrams ?? null,
+    weightGrams: weight,
+    quantity: weight ?? packQuantity(sp, product),
+    fromPackSize: weight === null,
   };
 }
 
@@ -206,7 +234,17 @@ function defaultsFor(decoded: DecodedScan | null, name = ''): ProductDefaults {
   };
 }
 
-export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: WorkspaceProps) {
+export function Workspace({
+  kilo,
+  lookup,
+  info,
+  data,
+  autoAdded,
+  onLineRemoved,
+  onValidatedElsewhere,
+  onClose,
+  onValidated,
+}: WorkspaceProps) {
   const { session } = useServices();
   const deliveryId = info.delivery.id;
   const supplierId = info.delivery.supplierId;
@@ -223,8 +261,15 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const scanInput = useRef<HTMLInputElement>(null);
   const [camera, setCamera] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [lastAdd, setLastAdd] = useState<LastAdd | null>(null);
-  const [increments, setIncrements] = useState<Increment[]>([]);
+  const [lastAdd, setLastAddState] = useState<LastAdd | null>(null);
+  // Read by the queued undo, so two taps never take back twice.
+  const lastAddRef = useRef<LastAdd | null>(null);
+  const setLastAdd = useCallback((next: LastAdd | null) => {
+    lastAddRef.current = next;
+    setLastAddState(next);
+  }, []);
+  const [confirmRemove, setConfirmRemove] = useState<DeliveryLine | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   // Scans and undos run one after the other: two quick reads of one code make two packs.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // On the phone app a focused field raises the on-screen keyboard over the camera button.
@@ -268,8 +313,9 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
             l.supplierProductId === sp.id && l.lotNumber === lot && l.expiry === (p.expiry || null),
         );
       let line;
+      let previous: LastAdd['before'] = null;
       if (same) {
-        const before = {
+        previous = {
           packCount: same.packCount,
           netWeightGrams: same.netWeightGrams,
           netUnits: same.netUnits,
@@ -287,10 +333,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           netUnits:
             same.netUnits !== null && sp.packSizeUnits ? same.netUnits + sp.packSizeUnits : null,
         });
-        setIncrements((cur) => [
-          ...cur,
-          { spId: sp.id, lot, expiry: p.expiry || null, lineAfter: line!.id, before },
-        ]);
+        if (autoAdded.delete(same.id)) autoAdded.add(line.id);
       } else {
         line = await kilo.addLine(deliveryId, {
           supplierProductId: sp.id,
@@ -303,6 +346,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           origin: s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin ?? null,
           scannedCode: p.scannedCode,
         });
+        autoAdded.add(line.id);
       }
       const detail = [
         t('receiving.count.packs', { count: line.packCount }),
@@ -313,6 +357,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         detail,
         priceReused: p.priceFromLastReceipt,
         lineId: line.id,
+        before: previous,
       });
       setScan({ state: 'matched', message: product.name });
       setOutcome({
@@ -324,7 +369,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       });
       signalScan(true);
     },
-    [kilo, deliveryId],
+    [kilo, deliveryId, autoAdded, setLastAdd],
   );
 
   const onScan = useCallback(
@@ -489,7 +534,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         }
       });
     },
-    [kilo, deliveryId, lookup, data.containers, guard, enqueue, addScanned],
+    [kilo, deliveryId, lookup, data.containers, guard, enqueue, addScanned, setLastAdd],
   );
 
   useScanner(onScan, true);
@@ -505,8 +550,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       await kilo.addLine(deliveryId, {
         supplierProductId: sp.id,
         packCount: v.packs,
-        netWeightGrams:
-          p.init.weightGrams && product.saleUnit === 'kg' ? p.init.weightGrams * v.packs : null,
+        ...netQuantity(product, sp, v, p.init),
         priceMicros: v.priceMicros,
         lotNumber: v.lot || null,
         expiry: expiry || null,
@@ -519,27 +563,89 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       setScan({ state: 'idle' });
     });
 
-  const confirmEdit = (lineId: string, packsBefore: number, v: LineConfirm) =>
+  const forgetLine = (lineId: string) => {
+    setEditing((cur) => cur.filter((x) => x !== lineId));
+    setIssues((cur) => {
+      const next = new Map(cur);
+      next.delete(lineId);
+      return next;
+    });
+  };
+
+  const confirmEdit = (line: DeliveryLine, init: LineInit, v: LineConfirm) =>
     guard(async () => {
-      setIncrements([]);
       setLastAdd(null);
+      const s = await kilo.state();
+      const sp = s.supplierProducts.get(line.supplierProductId);
+      const product = sp ? s.products.get(sp.productId) : undefined;
+      if (!sp || !product) return;
       const expiry = isoFromFr(v.dlc) ?? '';
-      await kilo.updateDraftLine(deliveryId, lineId, {
+      const changed = v.quantity !== init.quantity || v.packs !== line.packCount;
+      await kilo.updateDraftLine(deliveryId, line.id, {
         packCount: v.packs,
-        ...(v.packs !== packsBefore ? { netWeightGrams: null } : {}),
+        ...(changed ? netQuantity(product, sp, v, init) : {}),
         priceMicros: v.priceMicros,
         lotNumber: v.lot || null,
         expiry: expiry || null,
         expiryKind: expiry ? v.kind : null,
         origin: v.origin || null,
       });
-      setEditing((cur) => cur.filter((x) => x !== lineId));
-      setIssues((cur) => {
-        const next = new Map(cur);
-        next.delete(lineId);
-        return next;
-      });
+      // Typed by hand from now on: removing it asks first.
+      autoAdded.delete(line.id);
+      forgetLine(line.id);
     });
+
+  /** A line that could not be written because the delivery was validated meanwhile. */
+  const orStale = async (work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch (e) {
+      if (!(e instanceof KiloError && e.code === 'delivery_not_open')) throw e;
+      onValidatedElsewhere();
+    }
+  };
+
+  const remove = (lineId: string) => {
+    setConfirmRemove(null);
+    enqueue(() =>
+      orStale(async () => {
+        await kilo.removeLine({ deliveryId, lineId });
+        onLineRemoved();
+        autoAdded.delete(lineId);
+        forgetLine(lineId);
+        if (lastAddRef.current?.lineId === lineId) setLastAdd(null);
+        setDeliveryIssue(null);
+        setOutcome(null);
+        setScan({ state: 'idle' });
+        setFeedback(t('receiving.lines.removed'));
+      }),
+    );
+  };
+
+  const requestRemove = (line: DeliveryLine) => {
+    setFeedback(null);
+    if (autoAdded.has(line.id)) remove(line.id);
+    else setConfirmRemove(line);
+  };
+
+  const undo = () =>
+    enqueue(() =>
+      orStale(async () => {
+        const last = lastAddRef.current;
+        if (!last) return;
+        setLastAdd(null);
+        if (last.before) {
+          const line = await kilo.updateDraftLine(deliveryId, last.lineId, last.before);
+          if (autoAdded.delete(last.lineId)) autoAdded.add(line.id);
+        } else {
+          await kilo.removeLine({ deliveryId, lineId: last.lineId });
+          onLineRemoved();
+          autoAdded.delete(last.lineId);
+        }
+        setOutcome(null);
+        setScan({ state: 'idle' });
+      }),
+    );
 
   const choosePack = (p: Extract<Pending, { kind: 'choose' }>, spId: string) =>
     guard(async () => {
@@ -579,35 +685,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
     setPending({ kind: 'name', code: codeOf(pending), back: pending });
   };
 
-  const undo = () =>
-    enqueue(async () => {
-      const last = increments[increments.length - 1];
-      if (!last) return;
-      await kilo.updateDraftLine(deliveryId, last.lineAfter, last.before);
-      // The line has a new id: an earlier increment of the same line must point to it.
-      const s = await kilo.state();
-      const now = s
-        .activeLines(deliveryId)
-        .find(
-          (l) =>
-            l.supplierProductId === last.spId &&
-            l.lotNumber === last.lot &&
-            l.expiry === last.expiry,
-        );
-      setIncrements((cur) =>
-        cur
-          .slice(0, -1)
-          .map((x) =>
-            now && x.spId === last.spId && x.lot === last.lot && x.expiry === last.expiry
-              ? { ...x, lineAfter: now.id }
-              : x,
-          ),
-      );
-      setLastAdd(null);
-      setOutcome(null);
-      setScan({ state: 'idle' });
-    });
-
   const suggestFor = (p: Extract<Pending, { kind: 'other' }>): ReferenceSuggestion => {
     const source = data.supplierProducts.get(p.sourceIds[0] ?? '');
     const unit = data.products.get(p.productId)?.saleUnit;
@@ -630,6 +707,10 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         packSizeUnits: product.saleUnit === 'kg' ? null : v.packSizeAmount,
         purchasePriceHtMicros: v.priceMicros,
       };
+      if (p.correction) {
+        await applyCorrection(p.correction, product, { newReference: reference });
+        return;
+      }
       const linked =
         p.raw && isLinkable(p.raw)
           ? await kilo.linkCode({
@@ -683,6 +764,13 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       };
       let product: Product;
       let sp: SupplierProduct;
+      if (p.correction) {
+        product = await kilo.createProduct(newProduct);
+        if (v.lowStockThreshold !== null)
+          await kilo.saveLowStockThreshold(product.id, v.lowStockThreshold);
+        await applyCorrection(p.correction, product, { newReference: reference });
+        return;
+      }
       if (p.raw && isLinkable(p.raw)) {
         // Product, reference and code in one write.
         const res = await kilo.createFromScan({
@@ -717,10 +805,75 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       });
     });
 
-  const pickByName = (hit: NameHit, code: CodeContext | null) =>
+  /** « Ce n'est pas le bon produit »: the code moves, then the open line follows. */
+  const applyCorrection = async (c: Correction, product: Product, target: CorrectionTarget) => {
+    const sp = await correctCode(kilo, {
+      raw: c.raw,
+      supplierId,
+      productId: product.id,
+      ...target,
+    });
+    setLastAdd(null);
+    setOutcome(null);
+    setScan({ state: 'matched', message: product.name });
+    setFeedback(t('receiving.wrongProduct.done', { product: product.name }));
+    if (c.lineId) {
+      const ids = await moveLines(kilo, {
+        deliveryId,
+        raw: c.raw,
+        lineId: c.lineId,
+        fromSupplierProductId: c.fromSpId,
+        product,
+        supplierProduct: sp,
+      });
+      // The receiver checks quantity and price of the right product.
+      setEditing((cur) => [...cur, ...ids]);
+      setPending(null);
+      return;
+    }
+    const s = await kilo.state();
+    setPending({
+      kind: 'line',
+      spId: sp.id,
+      product: product.name,
+      packaging: packLabel(sp, product),
+      match: 'edit',
+      init: initFromScan(
+        c.decoded,
+        product,
+        sp,
+        s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin ?? '',
+      ),
+      raw: c.raw,
+      n: ++token.current,
+    });
+  };
+
+  const startCorrection = (correction: Correction) => {
+    token.current++;
+    setFeedback(null);
+    if (correction.lineId) setEditing((cur) => cur.filter((x) => x !== correction.lineId));
+    setPending({
+      kind: 'name',
+      code: { raw: correction.raw, decoded: correction.decoded },
+      back: correction.back,
+      correction,
+    });
+  };
+
+  const cancelCorrection = (c: Correction) => {
+    if (c.lineId) setEditing((cur) => [...cur, c.lineId!]);
+    setPending(c.back);
+  };
+
+  const pickByName = (hit: NameHit, code: CodeContext | null, correction?: Correction) =>
     guard(async () => {
       const s = await kilo.state();
       const sp = hit.sp;
+      if (correction && sp) {
+        await applyCorrection(correction, hit.product, { supplierProductId: sp.id });
+        return;
+      }
       if (!sp) {
         // Known from another supplier only: the reference is created after the receiver confirms
         // its pack size and price (suggested from the other supplier, never copied silently).
@@ -735,6 +888,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           sourceIds,
           decoded: code?.decoded ?? null,
           raw: code?.raw ?? '',
+          correction,
         });
         return;
       }
@@ -768,7 +922,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       });
     });
 
-  const createByName = (name: string, code: CodeContext | null) => {
+  const createByName = (name: string, code: CodeContext | null, correction?: Correction) => {
     setScan({ state: 'idle' });
     setPending({
       kind: 'create',
@@ -777,17 +931,14 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       raw: code?.raw ?? '',
       gtin: code?.decoded?.gtin,
       defaults: defaultsFor(code?.decoded ?? null, name),
+      correction,
     });
   };
 
   const [pourLine, setPourLine] = useState('');
-  const forgetUndo = () => {
-    setIncrements([]);
-    setLastAdd(null);
-  };
   const pour = (containerId: string, lineId: string) =>
     guard(async () => {
-      forgetUndo();
+      setLastAdd(null);
       await kilo.updateDraftLine(deliveryId, lineId, { toBin: true, binId: containerId });
       setPending(null);
       setScan({ state: 'idle' });
@@ -860,13 +1011,14 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
     return {
       line: l,
       hit,
+      remove: () => requestRemove(l),
       qty: qty === null ? '' : fmtQty(qty, unit),
       bin: l.binId ? data.containers.find((c) => c.id === l.binId) : undefined,
       reused: isPriceReused(data, l.supplierProductId, l.priceMicros),
       edit: () => setEditing((cur) => [...cur, l.id]),
     };
   });
-  const rows: DataTableRow[] = views.map(({ line: l, hit, qty, bin, reused, edit }) => ({
+  const rows: DataTableRow[] = views.map(({ line: l, hit, qty, bin, reused, edit, remove }) => ({
     product: hit?.product.name ?? '',
     packs: l.packCount,
     qty,
@@ -882,9 +1034,18 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
     ),
     bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
     actions: (
-      <Button variant="secondary" icon="edit" onClick={edit}>
-        {t('receiving.lines.edit')}
-      </Button>
+      <Inline gap={2} justify="end">
+        <Button
+          variant="ghost"
+          aria-label={`${t('receiving.lines.remove')} : ${hit?.product.name ?? ''}`}
+          onClick={remove}
+        >
+          {t('receiving.lines.remove')}
+        </Button>
+        <Button variant="secondary" icon="edit" onClick={edit}>
+          {t('receiving.lines.edit')}
+        </Button>
+      </Inline>
     ),
   }));
 
@@ -901,8 +1062,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   );
   const pourSelected = bulkLines.find((_, i) => bulkLabels[i] === pourLine) ?? bulkLines[0];
 
-  const addedUndo =
-    lastAdd !== null && increments[increments.length - 1]?.lineAfter === lastAdd.lineId;
   const decisionPending = pending !== null && outcome !== null && !outcome.added;
   const closeCamera = () => setCamera(false);
   const linkFromCamera = () => {
@@ -916,7 +1075,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           {t('receiving.camera.addPack')}
         </Button>
       )}
-      {outcome.added && addedUndo && (
+      {outcome.added && lastAdd && (
         <Button variant="secondary" size="lg" onClick={undo}>
           {t('receiving.added.undo')}
         </Button>
@@ -1009,11 +1168,9 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           tone="success"
           title={t('receiving.added.title', { product: lastAdd.product })}
           action={
-            addedUndo ? (
-              <Button variant="secondary" onClick={undo}>
-                {t('receiving.added.undo')}
-              </Button>
-            ) : undefined
+            <Button variant="secondary" onClick={undo}>
+              {t('receiving.added.undo')}
+            </Button>
           }
         >
           {lastAdd.priceReused
@@ -1043,10 +1200,12 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           supplierId={supplierId}
           supplierName={info.supplierName}
           linksCode={pending.code !== null && isLinkable(pending.code.raw)}
-          onPick={(h) => void pickByName(h, pending.code)}
-          onCreate={(name) => createByName(name, pending.code)}
+          onPick={(h) => void pickByName(h, pending.code, pending.correction)}
+          onCreate={(name) => createByName(name, pending.code, pending.correction)}
           // The code stays: closing the search comes back to what was on screen.
-          onClose={() => setPending(pending.back)}
+          onClose={() =>
+            pending.correction ? cancelCorrection(pending.correction) : setPending(pending.back)
+          }
         />
       )}
       {pending?.kind === 'choose' && (
@@ -1065,10 +1224,10 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
           suggestion={suggestFor(pending)}
           onSubmit={(v) => void confirmOther(pending, v)}
-          onCancel={dismiss}
+          onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
-      {(pending?.kind === 'create' || pending?.kind === 'search') && (
+      {((pending?.kind === 'create' && !pending.correction) || pending?.kind === 'search') && (
         <Inline justify="end">
           <Button variant="secondary" size="lg" icon="search" onClick={openSearch}>
             {t('receiving.link.open')}
@@ -1089,7 +1248,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           notice={pending.notice}
           showLowStock={session.user?.role === 'manager'}
           onSubmit={(v) => void submitProduct(pending, v)}
-          onCancel={dismiss}
+          onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
       {pending?.kind === 'line' && pending.suggestion && (
@@ -1113,6 +1272,23 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           packaging={pending.packaging}
           match={pending.match}
           init={pending.init}
+          kind={productOfLine(pending.spId)?.product.kind ?? 'packaged'}
+          saleUnit={productOfLine(pending.spId)?.product.saleUnit ?? 'kg'}
+          focusMissing={!camera}
+          onWrongProduct={
+            pending.raw &&
+            isLinkable(pending.raw) &&
+            (pending.match === 'alias' || pending.match === 'gtin' || pending.match === 'edit')
+              ? () =>
+                  startCorrection({
+                    raw: pending.raw,
+                    fromSpId: pending.spId,
+                    lineId: null,
+                    decoded: decodeScan(pending.raw),
+                    back: pending,
+                  })
+              : undefined
+          }
           onConfirm={(v) => void confirmNew(pending, v)}
           onCancel={dismiss}
         />
@@ -1163,43 +1339,67 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           const hit = productOfLine(l.supplierProductId);
           if (!hit) return null;
           const iss = issues.get(l.id);
+          const init = initFromLine(l, hit.product, hit.sp);
+          const code = l.scannedCode;
           return (
             <Stack gap={2} key={l.id}>
               {iss?.other && <Banner tone="danger" title={iss.other} />}
               <LineEditor
+                key={l.id}
                 product={hit.product.name}
                 packaging={packLabel(hit.sp, hit.product)}
                 match="edit"
-                init={initFromLine(l, hit.product)}
+                init={init}
+                kind={hit.product.kind}
+                saleUnit={hit.product.saleUnit}
+                focusMissing={!camera}
                 errors={{ lot: iss?.lot, dlc: iss?.dlc }}
                 confirmLabel={t('receiving.lines.save')}
-                onConfirm={(v) => void confirmEdit(l.id, l.packCount, v)}
+                onWrongProduct={
+                  code && isLinkable(code)
+                    ? () =>
+                        startCorrection({
+                          raw: code,
+                          fromSpId: l.supplierProductId,
+                          lineId: l.id,
+                          decoded: decodeScan(code),
+                          back: null,
+                        })
+                    : undefined
+                }
+                onConfirm={(v) => void confirmEdit(l, init, v)}
                 onCancel={
                   issues.has(l.id)
                     ? undefined
                     : () => setEditing((cur) => cur.filter((x) => x !== l.id))
                 }
               />
+              <Inline justify="end">
+                <Button
+                  variant="ghost"
+                  aria-label={`${t('receiving.lines.remove')} : ${hit.product.name}`}
+                  onClick={() => requestRemove(l)}
+                >
+                  {t('receiving.lines.remove')}
+                </Button>
+              </Inline>
             </Stack>
           );
         })}
 
       <Stack gap={2}>
         <b className="heading">{t('receiving.lines.title', { count: lines.length })}</b>
+        <ActionFeedback message={feedback ?? undefined} onDismiss={() => setFeedback(null)} />
         {tableLines.length > 0 ? (
           <>
             <Show below="md">
               <Stack gap={3}>
-                {views.map(({ line: l, hit, qty, bin, reused, edit }) => (
+                {views.map(({ line: l, hit, qty, bin, reused, edit, remove }) => (
                   <ReceptionLineCard
                     key={l.id}
                     product={hit?.product.name ?? ''}
-                    packaging={[
-                      hit ? packLabel(hit.sp, hit.product) : '',
-                      reused ? t('receiving.price.reusedLong') : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    packaging={hit ? packLabel(hit.sp, hit.product) : ''}
+                    note={reused ? t('receiving.price.reusedLong') : undefined}
                     packs={l.packCount}
                     quantity={qty || undefined}
                     lot={l.lotNumber ?? undefined}
@@ -1209,6 +1409,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
                     priceMicros={l.priceMicros}
                     bin={bin?.qrCode}
                     onEdit={edit}
+                    onRemove={remove}
                     labels={cardLabels()}
                   />
                 ))}
@@ -1240,6 +1441,20 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           {t('receiving.validate.button')}
         </Button>
       </Inline>
+      {confirmRemove && (
+        <Dialog
+          danger
+          title={t('receiving.lines.removeTitle')}
+          confirmLabel={t('receiving.lines.removeConfirm')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => remove(confirmRemove.id)}
+          onCancel={() => setConfirmRemove(null)}
+        >
+          {t('receiving.lines.removeBody', {
+            product: productOfLine(confirmRemove.supplierProductId)?.product.name ?? '',
+          })}
+        </Dialog>
+      )}
       {camera && (
         <ReceivingCamera
           paused={decisionPending}
@@ -1265,20 +1480,6 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       )}
     </Stack>
   );
-}
-
-function cardLabels() {
-  return {
-    packs: t('receiving.lines.packs'),
-    quantity: t('receiving.lines.qty'),
-    lot: t('receiving.line.lot'),
-    dlc: t('receiving.kind.dlc'),
-    ddm: t('receiving.kind.ddm'),
-    origin: t('receiving.line.origin'),
-    price: t('receiving.line.price'),
-    missing: t('receiving.card.missing'),
-    edit: t('receiving.lines.edit'),
-  };
 }
 
 /** Several references fit one code: two pack sizes of a product, or different products. */

@@ -344,7 +344,8 @@ describe('delivery start', () => {
     await user.click(screen.getByRole('button', { name: t('receiving.start.open') }));
     await screen.findByText(t('receiving.step.scan'));
     await user.click(screen.getByRole('button', { name: t('receiving.work.back') }));
-    const resume = await screen.findByRole('button', { name: t('receiving.list.resume') });
+    const table = await screen.findByRole('table');
+    const resume = within(table).getByRole('button', { name: t('receiving.list.resume') });
     await user.click(resume);
     expect(await screen.findByText(t('receiving.step.scan'))).toBeInTheDocument();
   });

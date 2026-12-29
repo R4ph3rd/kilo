@@ -1,8 +1,13 @@
 import {
+  Button,
+  Inline,
   ReceptionLine,
+  Stack,
+  type ReceptionLineField,
   type ReceptionLineLabels,
   type ReceptionLineValues,
 } from '@kilo/design-system';
+import type { ProductKind, SaleUnit } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
 import { isoFromFr, parsePriceMicros } from '../../lib/format';
@@ -16,6 +21,12 @@ export interface LineEditorProps {
   packaging: string;
   match: LineMatch;
   init: LineInit;
+  kind: ProductKind;
+  saleUnit: SaleUnit;
+  /** False while the camera covers the form: nothing takes the focus behind it. */
+  focusMissing?: boolean;
+  /** Shown for a known code: it points to the wrong product. */
+  onWrongProduct?: () => void;
   /** Field errors from the last validation (invariant 9). */
   errors?: { lot?: string; dlc?: string };
   confirmLabel?: string;
@@ -43,6 +54,11 @@ function labels(): Partial<ReceptionLineLabels> {
     origin: t('receiving.line.origin'),
     price: t('receiving.line.price'),
     priceSuffix: t('receiving.line.priceSuffix'),
+    quantityWeight: t('receiving.line.quantityWeight'),
+    quantityPieces: t('receiving.line.quantityPieces'),
+    weightSuffix: t('unit.kg'),
+    piecesSuffix: t('unit.piece.other'),
+    toEnter: t('receiving.line.toEnter'),
     fromCode: t('receiving.line.fromCode'),
     cancel: t('common.cancel'),
     confirm: t('receiving.line.confirm'),
@@ -58,6 +74,10 @@ export function LineEditor({
   packaging,
   match,
   init,
+  kind,
+  saleUnit,
+  focusMissing = true,
+  onWrongProduct,
   errors = {},
   confirmLabel,
   priceReused,
@@ -71,7 +91,17 @@ export function LineEditor({
     dlcKind: init.kind,
     origin: init.origin,
     price: init.price,
+    quantity: init.quantity,
   });
+  const [quantityError, setQuantityError] = useState<string | undefined>();
+  const [originError, setOriginError] = useState<string | undefined>();
+  // Lot and date block a packaged good (invariant 9), origin blocks fruit and vegetables.
+  const required: ReceptionLineField[] = [
+    'quantity',
+    ...(kind === 'packaged' ? (['lot', 'dlc'] as const) : []),
+    ...(kind === 'produce' ? (['origin'] as const) : []),
+    'price',
+  ];
   const [dlcFormat, setDlcFormat] = useState<string | undefined>();
   const [priceError, setPriceError] = useState<string | undefined>();
 
@@ -79,44 +109,68 @@ export function LineEditor({
     const dlcBad = isoFromFr(v.dlc) === null;
     // A price shown and confirmed unchanged keeps its exact value, so no price update is emitted.
     const price =
-      v.price === init.price
+      v.price === init.price && init.price !== ''
         ? ({ ok: true, micros: init.priceMicros } as const)
         : parsePriceMicros(v.price);
     setDlcFormat(dlcBad ? t('receiving.line.dlcFormat') : undefined);
     setPriceError(price.ok ? undefined : priceErrorMessage(price.error));
-    if (dlcBad || !price.ok) return;
+    const origin = v.origin.trim();
+    const noOrigin = kind === 'produce' && origin === '';
+    setOriginError(noOrigin ? t('receiving.line.originRequired') : undefined);
+    setQuantityError(v.quantity ? undefined : t('receiving.line.quantityRequired'));
+    if (dlcBad || !price.ok || noOrigin || !v.quantity) return;
     onConfirm({
       priceMicros: price.micros,
       packs: v.packs,
       lot: v.lot.trim(),
       dlc: v.dlc.trim(),
       kind: v.dlcKind,
-      origin: v.origin.trim(),
+      origin,
       price: v.price,
+      quantity: v.quantity,
     });
   };
 
   return (
-    <ReceptionLine
-      data-testid="line-editor"
-      product={product}
-      packaging={packaging}
-      match={match}
-      values={values}
-      onChange={(v) => {
-        setValues(v);
-        if (dlcFormat) setDlcFormat(undefined);
-        if (priceError) setPriceError(undefined);
-      }}
-      prefilled={init.prefilled}
-      errors={{ lot: errors.lot, dlc: dlcFormat ?? errors.dlc, price: priceError }}
-      labels={{
-        ...labels(),
-        ...(priceReused ? { price: t('receiving.line.priceReused') } : {}),
-      }}
-      confirmLabel={confirmLabel ?? t('receiving.line.confirm')}
-      onConfirm={submit}
-      onCancel={onCancel}
-    />
+    <Stack gap={2}>
+      <ReceptionLine
+        data-testid="line-editor"
+        product={product}
+        packaging={packaging}
+        match={match}
+        values={values}
+        onChange={(v) => {
+          setValues(v);
+          if (dlcFormat) setDlcFormat(undefined);
+          if (priceError) setPriceError(undefined);
+          if (quantityError) setQuantityError(undefined);
+          if (originError) setOriginError(undefined);
+        }}
+        quantityKind={saleUnit === 'kg' ? 'weight' : 'pieces'}
+        missing={focusMissing ? required : []}
+        prefilled={init.prefilled}
+        errors={{
+          lot: errors.lot,
+          dlc: dlcFormat ?? errors.dlc,
+          price: priceError,
+          quantity: quantityError,
+          origin: originError,
+        }}
+        labels={{
+          ...labels(),
+          ...(priceReused ? { price: t('receiving.line.priceReused') } : {}),
+        }}
+        confirmLabel={confirmLabel ?? t('receiving.line.confirm')}
+        onConfirm={submit}
+        onCancel={onCancel}
+      />
+      {onWrongProduct && (
+        <Inline justify="end">
+          <Button variant="secondary" icon="search" onClick={onWrongProduct}>
+            {t('receiving.wrongProduct')}
+          </Button>
+        </Inline>
+      )}
+    </Stack>
   );
 }

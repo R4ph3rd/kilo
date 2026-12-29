@@ -2,10 +2,12 @@ import {
   Badge,
   Banner,
   Button,
+  Dialog,
   EmptyState,
   PageLayout,
   SideNav,
   Stack,
+  Text,
   TopBar,
   type IconName,
 } from '@kilo/design-system';
@@ -130,6 +132,12 @@ function Shell() {
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
   const { printing, ticket } = usePrint();
   useTheme();
+  const [confirmUnpair, setConfirmUnpair] = useState(false);
+  // A phone is the only copy of its receipts until they sync: ask the browser to keep the data.
+  useEffect(() => {
+    if (!mobile) return;
+    void navigator.storage?.persist?.().catch(() => false);
+  }, [mobile]);
   const trialStore = useKiloQuery(async (k) => (await k.state()).trialStore);
   const arrivals = useOrderArrivals();
   const pendingPrices = useKiloQuery(async (k) => (await k.queries.pendingProposals()).length);
@@ -230,8 +238,8 @@ function Shell() {
                   icon="log-out"
                   onClick={() => {
                     // A mobile device holds no PIN session: logging out also drops its device token.
-                    if (mobile) unpair();
-                    session.signOut();
+                    if (mobile) setConfirmUnpair(true);
+                    else session.signOut();
                   }}
                 >
                   {t('auth.logout')}
@@ -240,6 +248,32 @@ function Shell() {
             }
           >
             <Stack gap={4}>
+              {confirmUnpair && (
+                <Dialog
+                  danger
+                  title={t('auth.unpair.title')}
+                  confirmLabel={t('auth.unpair.confirm')}
+                  cancelLabel={t('common.cancel')}
+                  onCancel={() => setConfirmUnpair(false)}
+                  onConfirm={() => {
+                    setConfirmUnpair(false);
+                    unpair();
+                    session.signOut();
+                  }}
+                >
+                  <Stack gap={3}>
+                    <Text as="p">{t('auth.unpair.body')}</Text>
+                    {sync.pending > 0 && (
+                      <Banner
+                        tone="warning"
+                        title={t('auth.unpair.pending', { count: sync.pending })}
+                      >
+                        {t('auth.unpair.pendingBody')}
+                      </Banner>
+                    )}
+                  </Stack>
+                </Dialog>
+              )}
               <StorageError />
               {setup &&
                 setup.missing.length > 0 &&

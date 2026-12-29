@@ -28,7 +28,8 @@ describe('Delivery detail (item 10)', () => {
     await seedDelivered(seedKilo(store));
     const user = userEvent.setup();
     renderApp(store, 'reception');
-    const button = await screen.findByRole('button', { name: t('receiving.list.detail') });
+    const table = await screen.findByRole('table');
+    const button = within(table).getByRole('button', { name: t('receiving.list.detail') });
     button.focus();
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('dialog')).toBeInTheDocument();

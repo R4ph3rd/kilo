@@ -1,14 +1,18 @@
 import {
+  Banner,
   DataTable,
   Dialog,
   EmptyState,
   eurPrecise,
+  ReceptionLineCard,
+  Show,
   Stack,
   type DataTableRow,
 } from '@kilo/design-system';
 import { t } from '../../i18n';
 import { fmtQty, frDate } from '../../lib/format';
-import type { DeliveryInfo, ReceivingData } from './model';
+import { cardLabels } from './cardLabels';
+import { kindOf, type DeliveryInfo, type ReceivingData } from './model';
 
 export interface DeliveryDetailProps {
   info: DeliveryInfo;
@@ -54,20 +58,49 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
     >
       <Stack gap={3}>
         <small className="caption">{frDate(info.delivery.date)}</small>
+        {data.validatedDespiteRemoval.includes(info.delivery.id) && (
+          <Banner tone="warning" title={t('receiving.removedButValidated.title')}>
+            {t('receiving.removedButValidated.body')}
+          </Banner>
+        )}
         {rows.length === 0 ? (
           <EmptyState icon="truck" title={t('receiving.detail.empty')}>
             {t('receiving.detail.emptyBody')}
           </EmptyState>
         ) : (
-          <DataTable
-            caption={t('receiving.detail.lines')}
-            columns={[
-              { key: 'product', label: t('receiving.detail.productLotDlc') },
-              { key: 'qty', label: t('receiving.lines.qty'), num: true },
-              { key: 'price', label: t('receiving.lines.price'), num: true },
-            ]}
-            rows={rows}
-          />
+          <>
+            <Show below="md">
+              <Stack gap={3}>
+                {info.lines.map((l) => {
+                  const sp = data.supplierProducts.get(l.supplierProductId);
+                  const product = sp ? data.products.get(sp.productId) : undefined;
+                  return (
+                    <ReceptionLineCard
+                      key={l.id}
+                      product={product?.name ?? ''}
+                      packs={l.packCount}
+                      lot={l.lotNumber ?? undefined}
+                      dlc={l.expiry ? frDate(l.expiry) : undefined}
+                      dlcKind={kindOf(l.expiryKind, product?.dlcKind ?? 'DLC')}
+                      priceMicros={l.priceMicros}
+                      labels={cardLabels()}
+                    />
+                  );
+                })}
+              </Stack>
+            </Show>
+            <Show above="md">
+              <DataTable
+                caption={t('receiving.detail.lines')}
+                columns={[
+                  { key: 'product', label: t('receiving.detail.productLotDlc') },
+                  { key: 'qty', label: t('receiving.lines.qty'), num: true },
+                  { key: 'price', label: t('receiving.lines.price'), num: true },
+                ]}
+                rows={rows}
+              />
+            </Show>
+          </>
         )}
       </Stack>
     </Dialog>

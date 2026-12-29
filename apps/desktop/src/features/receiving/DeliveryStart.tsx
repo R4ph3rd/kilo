@@ -8,6 +8,7 @@ import {
   Inline,
   Panel,
   Select,
+  Show,
   Stack,
   TextField,
   type DataTableRow,
@@ -17,7 +18,11 @@ import { useState } from 'react';
 import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
 import { frDate, todayParis } from '../../lib/format';
+import { canOpen, isMobileIdentity } from '../../app/access';
 import { navigate } from '../../app/router';
+import { useServices } from '../../app/services';
+import { DuplicateCodes } from './DuplicateCodes';
+import { useUnsyncedReceipts } from './useUnsyncedReceipts';
 import { DeliveryDetail } from './DeliveryDetail';
 import { uniqueLabels, type ReceivingData } from './model';
 
@@ -37,6 +42,12 @@ export function DeliveryStart({
   feedback,
   onFeedbackDismiss,
 }: DeliveryStartProps) {
+  const { session, identity } = useServices();
+  const mobile = isMobileIdentity(identity);
+  const role = session.user?.role;
+  // A phone only receives: the product sheet of Stock is closed to it.
+  const canCreateProduct = role !== undefined && canOpen(role, 'stock', mobile);
+  const unsynced = useUnsyncedReceipts();
   const labels = uniqueLabels(data.suppliers.map((s) => s.name));
   const placeholder = t('receiving.start.choose');
   const [supplier, setSupplier] = useState(placeholder);
@@ -76,29 +87,32 @@ export function DeliveryStart({
       onOpen(d.id);
     });
 
+  const statusBadge = (status: string) =>
+    status === 'open' ? (
+      <Badge tone="amber">{t('receiving.status.open')}</Badge>
+    ) : (
+      <Badge tone="leaf" icon="check">
+        {t('receiving.status.validated')}
+      </Badge>
+    );
+  const rowAction = (d: ReceivingData['deliveries'][number]) =>
+    d.delivery.status === 'open' ? (
+      <Button variant="secondary" onClick={() => onOpen(d.delivery.id)}>
+        {t('receiving.list.resume')}
+      </Button>
+    ) : (
+      <Button variant="secondary" icon="file-text" onClick={() => setDetail(d.delivery.id)}>
+        {t('receiving.list.detail')}
+      </Button>
+    );
+
   const rows: DataTableRow[] = data.deliveries.map((d) => ({
     number: d.delivery.deliveryNoteNumber,
     supplier: d.supplierName,
     date: frDate(d.delivery.date),
     lines: d.lines.length,
-    status:
-      d.delivery.status === 'open' ? (
-        <Badge tone="amber">{t('receiving.status.open')}</Badge>
-      ) : (
-        <Badge tone="leaf" icon="check">
-          {t('receiving.status.validated')}
-        </Badge>
-      ),
-    actions:
-      d.delivery.status === 'open' ? (
-        <Button variant="secondary" onClick={() => onOpen(d.delivery.id)}>
-          {t('receiving.list.resume')}
-        </Button>
-      ) : (
-        <Button variant="secondary" icon="file-text" onClick={() => setDetail(d.delivery.id)}>
-          {t('receiving.list.detail')}
-        </Button>
-      ),
+    status: statusBadge(d.delivery.status),
+    actions: rowAction(d),
     id: d.delivery.id,
   }));
 
@@ -145,44 +159,82 @@ export function DeliveryStart({
             <Button variant="primary" size="lg" icon="truck" onClick={() => void open()}>
               {t('receiving.start.open')}
             </Button>
-            <Button
-              variant="secondary"
-              icon="plus"
-              onClick={() => navigate('stock', 'new')}
-              data-testid="rcv-new-product"
-            >
-              {t('receiving.start.newProduct')}
-            </Button>
+            {canCreateProduct && (
+              <Button
+                variant="secondary"
+                icon="plus"
+                onClick={() => navigate('stock', 'new')}
+                data-testid="rcv-new-product"
+              >
+                {t('receiving.start.newProduct')}
+              </Button>
+            )}
           </Inline>
           <ActionFeedback message={feedback ?? undefined} onDismiss={onFeedbackDismiss} />
         </Stack>
       </Panel>
+      {mobile && unsynced > 0 && (
+        <Banner tone="info" title={t('receiving.unsynced', { count: unsynced })} />
+      )}
+      {role === 'manager' && <DuplicateCodes kilo={kilo} />}
       {rows.length === 0 ? (
         <EmptyState icon="truck" title={t('empty.reception.title')}>
           {t('empty.reception.body')}
         </EmptyState>
       ) : (
-        <DataTable
-          caption={t('receiving.list.title')}
-          columns={[
-            { key: 'number', label: t('receiving.list.number') },
-            { key: 'supplier', label: t('receiving.list.supplier') },
-            { key: 'date', label: t('receiving.list.date') },
-            { key: 'lines', label: t('receiving.list.lines'), num: true },
-            { key: 'status', label: t('receiving.list.status') },
-            { key: 'actions', label: '' },
-          ]}
-          rows={rows}
-          rowLabel={(r) =>
-            t('receiving.list.rowLabel', { number: String(r.number), supplier: String(r.supplier) })
-          }
-          onRow={(r) => {
-            const id = String(r.id);
-            const d = data.deliveries.find((x) => x.delivery.id === id);
-            if (d?.delivery.status === 'open') onOpen(id);
-            else if (d) setDetail(id);
-          }}
-        />
+        <>
+          <Show below="md">
+            <Stack gap={3}>
+              <b className="heading">{t('receiving.list.title')}</b>
+              {data.deliveries.map((d) => (
+                <Panel key={d.delivery.id} data-testid="delivery-card">
+                  <Stack gap={2}>
+                    <Inline justify="between" align="center">
+                      <b className="body-lg">{d.delivery.deliveryNoteNumber}</b>
+                      {statusBadge(d.delivery.status)}
+                    </Inline>
+                    <small className="caption">
+                      {[
+                        d.supplierName,
+                        frDate(d.delivery.date),
+                        t(d.lines.length > 1 ? 'receiving.count.lines' : 'receiving.count.line', {
+                          count: d.lines.length,
+                        }),
+                      ].join(' · ')}
+                    </small>
+                    {rowAction(d)}
+                  </Stack>
+                </Panel>
+              ))}
+            </Stack>
+          </Show>
+          <Show above="md">
+            <DataTable
+              caption={t('receiving.list.title')}
+              columns={[
+                { key: 'number', label: t('receiving.list.number') },
+                { key: 'supplier', label: t('receiving.list.supplier') },
+                { key: 'date', label: t('receiving.list.date') },
+                { key: 'lines', label: t('receiving.list.lines'), num: true },
+                { key: 'status', label: t('receiving.list.status') },
+                { key: 'actions', label: '' },
+              ]}
+              rows={rows}
+              rowLabel={(r) =>
+                t('receiving.list.rowLabel', {
+                  number: String(r.number),
+                  supplier: String(r.supplier),
+                })
+              }
+              onRow={(r) => {
+                const id = String(r.id);
+                const d = data.deliveries.find((x) => x.delivery.id === id);
+                if (d?.delivery.status === 'open') onOpen(id);
+                else if (d) setDetail(id);
+              }}
+            />
+          </Show>
+        </>
       )}
       {detail && data.deliveries.find((d) => d.delivery.id === detail) && (
         <DeliveryDetail
