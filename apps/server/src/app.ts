@@ -10,6 +10,7 @@ import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
 import { ingestEvents } from './ingest.js';
+import type { LocalSetup } from './local-setup.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import {
   FailureLimiter,
@@ -52,6 +53,8 @@ export interface AppOptions {
   softwareVersion?: string;
   /** Guided installer (`/setup/*`). Its generated admin token is used when none is configured. */
   setup?: SetupController;
+  /** Embedded-database mode only: `/setup/auto` and `/setup/local-pair` (loopback). */
+  localSetup?: LocalSetup;
   /**
    * Extra CORS origins beyond the app shells (`*` allows all). Defaults to `KILO_ALLOWED_ORIGINS`
    * (comma-separated); `kilo-server.json` `allowedOrigins` is merged in by `main.ts`.
@@ -116,6 +119,7 @@ export function buildApp(options: AppOptions = {}) {
   const currentAdminToken = (): string | undefined =>
     options.adminToken ?? process.env.KILO_ADMIN_TOKEN ?? options.setup?.adminToken();
   if (options.setup) registerSetupRoutes(app, options.setup);
+  options.localSetup?.register(app);
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const mobileTtl = options.mobilePairingTtlMs ?? MOBILE_PAIRING_TTL_MS;

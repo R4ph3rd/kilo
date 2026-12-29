@@ -195,3 +195,5 @@ export const RECOMMENDED_DATABASE = 'kilo';
 export const RECOMMENDED_OWNER_ROLE = 'kilo_owner';
 export const RECOMMENDED_APP_ROLE = 'kilo_app';
 export const MIN_POSTGRES_MAJOR = 14;
+
+export * from './auto.js';

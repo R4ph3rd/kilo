@@ -3,6 +3,7 @@ import pg from 'pg';
 import { aiOptionsFromEnv } from './ai/env.js';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
+import { embeddedSettings, ensureEmbeddedDatabase, isEmbeddedMode } from './embedded.js';
 import {
   buildStatus,
   hasResetConfigFlag,
@@ -12,6 +13,7 @@ import {
   localAddresses,
   watchStopRequests,
 } from './launcher.js';
+import { LocalSetup } from './local-setup.js';
 import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
@@ -32,7 +34,11 @@ try {
   const ai = aiOptionsFromEnv(process.env);
   if (ai) console.warn('WARNING: KILO_AI_FAKE_PROVIDER=1, AI images are fake (tests only).');
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
-  const cfgPath = configPath();
+  // K-PLT-156: `--embedded-db` sets up its own database on first start.
+  const embedded = isEmbeddedMode(process.argv.slice(2), process.env)
+    ? embeddedSettings(process.env)
+    : undefined;
+  const cfgPath = embedded?.configPath ?? configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
     // K-PLT-124: the database or its account is gone; archive (rename, never delete) the config
     // so the server starts in setup mode and the installer can run again.
@@ -41,7 +47,15 @@ try {
       archived ? `config archived: ${archived}` : 'config reset requested: no config file found',
     );
   }
-  const fileConfig = await readConfig(cfgPath);
+  let fileConfig = await readConfig(cfgPath);
+  if (embedded) {
+    fileConfig = await ensureEmbeddedDatabase({
+      ...embedded,
+      port: Number(process.env.PORT ?? fileConfig?.port ?? 3000),
+      version: process.env.KILO_SOFTWARE_VERSION ?? 'dev',
+      ...(process.env.KILO_ADMIN_TOKEN ? { envAdminToken: process.env.KILO_ADMIN_TOKEN } : {}),
+    });
+  }
   const { appUrl: url, ownerUrl: migrationUrlSetting } = resolveDatabaseSettings(
     process.env,
     fileConfig,
@@ -95,15 +109,25 @@ try {
     ...(process.env.KILO_ADMIN_TOKEN ? { envAdminToken: process.env.KILO_ADMIN_TOKEN } : {}),
   });
 
+  const localSetup = embedded
+    ? new LocalSetup({
+        dataDir: embedded.dataDir,
+        repository,
+        storeId: fileConfig?.storeId ?? 'store-1',
+      })
+    : undefined;
+
   const storeAvailable = (): boolean => findStoreDir(storeDirCandidates(undefined)) !== undefined;
   const app = buildApp({
     repository,
     setup,
+    ...(localSetup ? { localSetup } : {}),
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
     ...(ai ? { ai } : {}),
   });
   await app.listen({ port, host: '0.0.0.0' });
+  await localSetup?.publish();
   if (launcher) {
     // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
     // R2-F1: only when stdin is a pipe open at start; /dev/null, a TTY or a closed stdin never stop.
