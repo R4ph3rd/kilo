@@ -25,6 +25,7 @@ import { useTheme } from '../../app/theme';
 import { t } from '../../i18n';
 import { PinPad } from '../auth/PinPad';
 import { CustomiseSitePanel } from '../customise/CustomiseSitePanel';
+import { AddDevicePanel } from '../join/AddDevicePanel';
 import { SyncPanel } from '../sync/SyncPanel';
 import { AboutPanel } from './AboutPanel';
 import { AiImagesPanel } from './AiImagesPanel';
@@ -180,6 +181,7 @@ export function SettingsScreen() {
       <StoreSetupGuide />
       <TrialDatasetPanel />
       <SyncPanel />
+      <AddDevicePanel />
       <MobileSetupPanel />
       <AiImagesPanel />
       <CustomiseSitePanel />

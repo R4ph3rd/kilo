@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { normalizeServerUrl } from '../../app/serverUrl';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
+import { lanAddress } from '../join/lanAddress';
 
 interface Issued {
   payload: string;
@@ -87,13 +88,20 @@ export function MobileSetupPanel({
       if (res.status < 200 || res.status >= 300 || !body?.code || !body.expiresAt) {
         return setProblem('fault');
       }
+      // The main till reaches its own server over loopback: the phone needs the LAN address.
+      const address = (await lanAddress(base)) ?? base;
       try {
         const payload = encodeSetupPayload({
-          url: base,
+          url: address,
           code: body.code,
           storeId: body.storeId ?? syncSettings.storeId,
         });
-        setIssued({ payload, url: base, code: body.code, expiresAt: Date.parse(body.expiresAt) });
+        setIssued({
+          payload,
+          url: address,
+          code: body.code,
+          expiresAt: Date.parse(body.expiresAt),
+        });
         setTick(nowMs());
         setFeedback(t('settings.mobile.created'));
       } catch {

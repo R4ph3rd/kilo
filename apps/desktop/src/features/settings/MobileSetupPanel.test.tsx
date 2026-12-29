@@ -42,6 +42,25 @@ function open() {
 }
 
 describe('Application mobile panel in Réglages', () => {
+  it('puts the store network address in the QR when the till talks to its own server', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ ...GRANT, url: 'http://127.0.0.1:3000' }));
+    answer(200, { code: 'ABCD2345', storeId: 'store-1', role: 'mobile' });
+    vi.stubGlobal('__kiloDiscoverServers', () => [
+      {
+        instance: 'a',
+        storeName: 'Vrac',
+        version: '1',
+        port: 3000,
+        addresses: ['192.168.1.20'],
+      },
+    ]);
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.mobile.show') }));
+    const text = (await screen.findByTestId('mobile-setup-text')) as HTMLElement;
+    const value = text.querySelector('input')?.value ?? (text as HTMLInputElement).value;
+    expect(parseSetupPayload(value).url).toBe('http://192.168.1.20:3000');
+  });
+
   it('requests a code with the manager token and shows the QR, countdown and provisional hint', async () => {
     localStorage.setItem('kilo.sync', JSON.stringify(GRANT));
     const fetch = answer(200, { code: 'ABCD2345', storeId: 'store-1', role: 'mobile' });

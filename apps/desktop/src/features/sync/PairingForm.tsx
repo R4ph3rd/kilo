@@ -5,7 +5,14 @@ import { LanHttpNotice } from '../../app/LanHttpNotice';
 import { t } from '../../i18n';
 
 /** Server URL and one-time pairing code. On success the credentials are stored by the services. */
-export function PairingForm({ onPaired }: { onPaired?: () => void }) {
+export function PairingForm({
+  onPaired,
+  secondary,
+}: {
+  onPaired?: () => void;
+  /** Another action of the screen is the main one. */
+  secondary?: boolean;
+}) {
   const { pair } = useServices();
   const [url, setUrl] = useState('');
   const [code, setCode] = useState('');
@@ -56,7 +63,7 @@ export function PairingForm({ onPaired }: { onPaired?: () => void }) {
       />
       <Inline justify="end">
         <Button
-          variant="primary"
+          variant={secondary ? 'secondary' : 'primary'}
           icon="sync"
           disabled={busy || url.trim() === '' || code.trim() === ''}
           onClick={() => void submit()}
