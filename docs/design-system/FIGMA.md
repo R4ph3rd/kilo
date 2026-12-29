@@ -50,11 +50,13 @@ Le plugin n'utilise pas le réseau.
 2. Committez les deux fichiers générés.
 3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation, puis vide et réutilise les pages qu'il avait créées : n'y rangez rien à vous. Il ne touche jamais à une page qu'il n'a pas créée. Les variables et les styles existants sont mis à jour par leur nom.
 
-La CI refuse des fichiers générés périmés : elle les régénère et échoue à la moindre différence (`node scripts/package-figma-plugin.mjs --check`), et la publication d'une version fait le même contrôle avant de créer l'archive du plugin. Les fichiers contiennent le numéro de version : après un changement de version (`package.json` à la racine), relancez la génération et committez le résultat.
+La CI refuse des fichiers générés périmés : elle les régénère et compare ce qui vient des sources (version, jetons, styles, composants, variantes, textes, icônes, couleurs et liaisons aux jetons), avec `node scripts/package-figma-plugin.mjs --check`. Les dimensions mesurées ne sont pas comparées, car elles varient d'une machine à l'autre. La publication d'une version fait le même contrôle, puis crée l'archive du plugin à partir de fichiers fraîchement générés. Les fichiers contiennent le numéro de version : après un changement de version (`package.json` à la racine), relancez la génération et committez le résultat.
+
+La CI compare aussi l'empreinte des sources (`meta.sources` dans `kilo-ds.json`) : tout changement d'une source, même de dimensions seulement, demande de relancer la génération.
 
 La date inscrite dans les fichiers générés est celle du dernier commit qui a touché les sources (et non celle du jour), pour que deux générations identiques ne produisent aucune différence. `KILO_FIGMA_DATE=AAAA-MM-JJ` la remplace.
 
-Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI, elle, le détecte) : relancez la commande après tout changement visuel.
+Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI le détecte grâce à l'empreinte des sources) : relancez la commande après tout changement visuel.
 
 Options : `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
 

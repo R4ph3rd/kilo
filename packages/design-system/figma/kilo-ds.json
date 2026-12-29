@@ -1,5 +1,11 @@
 {
-  "meta": { "name": "Kilo", "version": "0.1.1", "date": "2026-12-29", "storybook": "/storybook/" },
+  "meta": {
+    "name": "Kilo",
+    "version": "0.1.1",
+    "date": "2026-12-29",
+    "storybook": "/storybook/",
+    "sources": "6c74617a3be1de9f1bb3827b390a6276ef8d62fceaf90cb84b5c7c7a1e0e593b"
+  },
   "tokens": {
     "collections": [
       {
