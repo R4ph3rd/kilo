@@ -2,6 +2,7 @@ import { DEVICE_ROLES, auditEvents, type DeviceRole, isTrialOrderEvent } from '@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
+import { sendJson } from './compress.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
 import { parseHostedMode } from './hosted.js';
 import { ingestEvents } from './ingest.js';
@@ -626,11 +627,12 @@ export function buildApp(options: AppOptions = {}) {
         limit,
         options.maxPullBytes ?? MAX_PULL_BYTES,
       );
-      return {
+      // K-PLT-162: a phone's first download is tens of megabytes of JSON.
+      return sendJson(req, reply, {
         events: items.map((i) => i.event),
         cursor: items.at(-1)?.serverSeq ?? after,
         more,
-      };
+      });
     },
   );
 
