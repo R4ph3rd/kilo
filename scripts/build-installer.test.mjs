@@ -20,12 +20,13 @@ const tmp = () => mkdtempSync(join(scratch, 'case-'));
 const url = 'https://example.invalid/vc_redist.x64.exe';
 const get = async () => Buffer.from('runtime');
 const log = () => {};
+const platform = 'linux';
 
 test('a pinned runtime is written once', async () => {
   const out = join(tmp(), 'vc.exe');
   const pin = { url, sha256: sha256(Buffer.from('runtime')) };
-  assert.deepEqual(await fetchVcredist({ out, pin, get, log }), { skipped: false });
-  assert.deepEqual(await fetchVcredist({ out, pin, get, log }), { skipped: true });
+  assert.deepEqual(await fetchVcredist({ out, pin, get, platform, log }), { skipped: false });
+  assert.deepEqual(await fetchVcredist({ out, pin, get, platform, log }), { skipped: true });
 });
 
 test('without a pin, or with another hash, nothing is kept', async () => {
@@ -34,8 +35,9 @@ test('without a pin, or with another hash, nothing is kept', async () => {
     ['0'.repeat(64), /sha256 mismatch/],
   ]) {
     const out = join(tmp(), 'vc.exe');
-    await assert.rejects(fetchVcredist({ out, pin: { url, sha256: sum }, get, log }), (e) =>
-      message.test(e.message),
+    await assert.rejects(
+      fetchVcredist({ out, pin: { url, sha256: sum }, get, platform, log }),
+      (e) => message.test(e.message),
     );
     assert.equal(existsSync(out), false);
   }
@@ -44,7 +46,7 @@ test('without a pin, or with another hash, nothing is kept', async () => {
 test('the build refuses a file without a pin', () => {
   const file = join(tmp(), 'vc.exe');
   writeFileSync(file, 'runtime');
-  assert.throws(() => verifyFile(file, { sha256: '' }), /missing SHA-256 pin/);
+  assert.throws(() => verifyFile(file, { sha256: '' }, { platform }), /missing SHA-256 pin/);
 });
 
 test('exactly one installer of the version', () => {

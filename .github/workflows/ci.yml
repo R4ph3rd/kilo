@@ -347,7 +347,7 @@ jobs:
         run: node scripts/rust-module-tests.mjs
       - run: pnpm --filter @kilo/server-launcher tauri build --bundles nsis
       - run: pnpm --filter @kilo/desktop tauri build --bundles nsis
-      # Fails while scripts/vcredist.json has no SHA-256 pin.
+      # Fails unless Microsoft's Authenticode signature (and the pin, when set) checks out.
       - run: node scripts/fetch-vcredist.mjs
       - run: node scripts/build-installer.mjs
       - name: Install, set up, upgrade and uninstall
