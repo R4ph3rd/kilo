@@ -208,3 +208,21 @@ describe('HttpTransport', () => {
     await expect(down.pull('S', 0, 1)).rejects.toMatchObject({ status: 0 });
   });
 });
+
+describe('SyncEngine push size', () => {
+  it('splits a push by bytes and still sends an oversized event alone', async () => {
+    const { store, transport, engine } = setup({ maxBatchBytes: 1_000 });
+    const big = (n: number) => ({
+      type: 'settings.changed' as const,
+      actor: 'u',
+      payload: { key: `k${n}`, value: 'x'.repeat(n === 3 ? 2_000 : 200) },
+    });
+    await store.appendMany([1, 2, 3, 4].map(big));
+    expect(await engine.syncNow()).toMatchObject({ state: 'synced', pending: 0 });
+    expect(transport.pushed.map((b) => b.map((e) => e.seq))).toEqual([[1], [2], [3], [4]]);
+    const roomy = setup({ maxBatchBytes: 1_100 });
+    await roomy.store.appendMany([1, 2, 4].map(big));
+    await roomy.engine.syncNow();
+    expect(roomy.transport.pushed.map((b) => b.length)).toEqual([2, 1]);
+  });
+});

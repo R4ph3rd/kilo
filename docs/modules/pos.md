@@ -80,3 +80,7 @@ Fiscal closure logic. Scale protocol or model choice. A missing design-system co
 - Abandoned-ticket banner: « Récupérer le ticket » (`recoverAbandonedTicket`, lines with a changed price get « Prix modifié depuis ») or « Ignorer ». Décision provisoire M8-15 (NF525 treatment to confirm).
 - Weighing: « Sac kraft » and « Sac plastique » next to « Sans contenant » (grams from Gestion > Sacs de pesée, 0 to 200, defaults 8 g and 3 g, Décision provisoire M8-16); the manual-entry icon button sits next to the weight value.
 - Catalogue pin edit uses the `pin-edit` icon; a tap on a tile only flashes, `selected` is for pin-edit mode.
+
+## Imported sales history in the dynamic grid (K-PLT-156)
+
+The grid data layer adds the imported history of the former till (`sales_history.imported`) to Kilo sales: quantities per product and Europe/Paris day, and the first day of activity. Scoring rules are unchanged. Rows without a product, or in another unit than the product's, are ignored; a product-day with more refunds than sales counts zero. A day with Kilo sales counts Kilo sales only, unless the user included the imported day. Low-stock flags still use Kilo sales only. An import writes no `grid.computed` event: an open ticket never sees the grid move (invariant 7); the next recompute uses the history.

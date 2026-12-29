@@ -9,6 +9,10 @@
 3. Role check: a mobile or receiver identity can create products and receipts but cannot import a catalogue, sales history or opening stock.
 4. An older client receiving the new events does not break: state what it does.
 
+5. Volume through the server: a pull page is 500 events, up to about 27 MB with sales history. Cap pull pages by bytes too (contract kept for older clients). Measure push, ingest and pull of 3 years of history with PostgreSQL, and check that a phone paired as mobile is not blocked by it: report the size it downloads and propose, without building it, a way to spare it if it exceeds 10 MB.
+6. Backup and restore (server scripts), archive build of the month of the import, and the audit accept `code_alias.reassigned`, `delivery.line_cancelled`, `external_ref.linked`, `stock.opening_pending`, `stock.moved` with reason `opening`, and `sales_history.imported`.
+7. Two devices: a line removed on the phone while the till validates the delivery. The lots received stay visible in the receiving register and recalls, consistent with stock.
+
 ## Acceptance
 
 Server suites with `KILO_TEST_DATABASE_URL` set on a local PostgreSQL 16, zero PostgreSQL tests skipped.

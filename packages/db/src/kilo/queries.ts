@@ -66,6 +66,7 @@ import {
   type SaleRecord,
   type OpeningPending,
 } from './state.js';
+import { importedSalesHistoryOf, type ImportedSalesHistory } from './sales-history.js';
 import { duplicateCodes } from './codes.js';
 
 /** One row of the print queue. */
@@ -320,6 +321,18 @@ export function createQueries(
         };
       })
       .sort((a, b) => cmp(a.productName, b.productName) || cmp(a.pendingId, b.pendingId));
+  }
+
+  /** Products whose allergens are not given (imported from a file that did not say), by name. */
+  function productsWithoutAllergens(): Product[] {
+    return [...state.products.values()]
+      .filter((p) => p.allergensUnknown === true)
+      .sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
+  }
+
+  /** FISCAL: imported history of the former till, per month and product. Not Kilo tickets. */
+  function importedSalesHistory(range: { from?: string; to?: string } = {}): ImportedSalesHistory {
+    return importedSalesHistoryOf(state, range);
   }
 
   function register(filter: RegisterFilter = {}): RegisterRow[] {
@@ -1007,6 +1020,8 @@ export function createQueries(
     marginByWeek,
     register,
     openingStockToComplete,
+    productsWithoutAllergens,
+    importedSalesHistory,
     traceLot,
     traceSale,
     dlcAlerts,

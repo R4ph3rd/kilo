@@ -68,6 +68,7 @@ import { createPriceCommands } from './price-commands.js';
 import { createStorefrontCommands } from './storefront-commands.js';
 import { createOrderCommands } from './order-commands.js';
 import { createImportCommands } from './import-commands.js';
+import { createSalesCommands } from './sales-commands.js';
 import { approachBps, effectiveRule, referenceCost } from './pricing.js';
 import { createQueries, type KiloQueries } from './queries.js';
 import { KiloState, projectionVersion } from './state.js';
@@ -125,6 +126,8 @@ export interface KiloConfig {
    */
   softwareVersion?: string;
 }
+
+export type AllergenChoice = { none: true } | { allergens: string[] };
 
 export interface CreateSupplierInput {
   name: string;
@@ -874,6 +877,37 @@ export function createKilo(config: KiloConfig) {
         if ((p.itemCode ?? null) === itemCode) return p;
         await emit([
           { type: 'product.updated', actor, payload: { productId, changes: { itemCode } } },
+        ]);
+        return s.products.get(productId)!;
+      });
+    },
+
+    /**
+     * Records the allergens of an existing product (legal information), through
+     * `product.updated`, and clears « non renseigné ». « Aucun allergène » is its own choice: an
+     * empty list is refused. Manager only.
+     */
+    saveProductAllergens(productId: Id, choice: AllergenChoice): Promise<Product> {
+      return command(async (s) => {
+        needSettings(s, 'settings');
+        const p = s.products.get(productId);
+        if (!p) throw new KiloError('not_found', `product ${productId}`);
+        let allergens: string[] = [];
+        if (!('none' in choice && choice.none === true)) {
+          const list = 'allergens' in choice ? choice.allergens : undefined;
+          if (!Array.isArray(list) || list.length === 0 || list.length > 50)
+            bad('give the allergens, or choose « aucun allergène »');
+          allergens = [...new Set(list.map((a) => nonEmpty(a, 'allergen')))];
+          if (allergens.some((a) => a.length > 100)) bad('allergen name too long');
+        }
+        if (!p.allergensUnknown && JSON.stringify(p.allergens) === JSON.stringify(allergens))
+          return p;
+        await emit([
+          {
+            type: 'product.updated',
+            actor,
+            payload: { productId, changes: { allergens, allergensUnknown: false } },
+          },
         ]);
         return s.products.get(productId)!;
       });
@@ -1750,6 +1784,17 @@ export function createKilo(config: KiloConfig) {
     role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
   });
 
+  const salesHistory = createSalesCommands({
+    command,
+    emit,
+    store,
+    makeId,
+    actor,
+    clock,
+    deviceId,
+    role: (s) => config.role ?? s.users.get(actor)?.role ?? null,
+  });
+
   const labels = createLabelCommands({
     command,
     emit,
@@ -1771,6 +1816,7 @@ export function createKilo(config: KiloConfig) {
     ...orders,
     ...labels,
     ...imports,
+    ...salesHistory,
     /** Passthrough to the store: notified after local appends and remote imports. */
     subscribe: (listener: Parameters<typeof store.subscribe>[0]): (() => void) =>
       store.subscribe(listener),

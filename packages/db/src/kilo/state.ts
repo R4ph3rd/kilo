@@ -21,6 +21,7 @@ import type {
   PrintJob,
   Product,
   Sale,
+  SaleUnit,
   Supplier,
   SupplierProduct,
   TechEventKind,
@@ -43,6 +44,7 @@ import {
   type SettingValue,
 } from '@kilo/core';
 import { parisDay } from './dates.js';
+import { salesDayDigest } from './sales-history.js';
 
 export type RefundRecord = EventPayloads['sale.refunded'] & {
   at: string;
@@ -221,6 +223,32 @@ export type OpeningPending = EventPayloads['stock.opening_pending'] & { at: stri
 export const externalKey = (entity: ExternalEntity, source: string, id: string): string =>
   `${entity}\u0000${source}\u0000${id}`;
 
+export const salesHistoryKey = (source: string, day: string): string => `${source}\u0000${day}`;
+
+/** Imported sales row, compact: the projection keeps years of them. */
+export type ImportedRow = [
+  productId: Id | null,
+  unit: SaleUnit,
+  quantity: number,
+  totalTtcMicros: number,
+  /** Kept for unmatched rows only. */
+  label: string | null,
+];
+
+/** The winning `sales_history.imported` of one (source, day). FISCAL: statistics only. */
+export interface ImportedSalesDay {
+  source: string;
+  day: string;
+  importId: Id;
+  at: string;
+  eventId: Id;
+  ticketCount: number | null;
+  withKiloSales: boolean;
+  /** `salesDayDigest` of the event content. */
+  digest: string;
+  rows: ImportedRow[];
+}
+
 export const openingKey = (productId: Id, source: string): string => `${productId}\u0000${source}`;
 
 /** Events that can change what an import plan would do: a plan older than one of them is stale. */
@@ -305,6 +333,10 @@ export class KiloState {
   readonly lotIndex = new Map<Id, LotEntry[]>();
   /** Index `${productId}|${day}` -> sale allocations (Europe/Paris day). */
   readonly salesByProductDay = new Map<string, SaleEntry[]>();
+  /** Europe/Paris days with at least one Kilo sale. */
+  readonly kiloSaleDays = new Set<string>();
+  /** Imported history by `salesHistoryKey`. Never read by tickets, closures or stock. */
+  readonly salesHistory = new Map<string, ImportedSalesDay>();
   /** Lots per product, in creation order. */
   readonly lotsByProduct = new Map<Id, Id[]>();
   /** Latest container fill time per lot. */
@@ -776,6 +808,30 @@ export class KiloState {
           this.lowStockThreshold.set(key.slice(LOW_STOCK_PREFIX.length), value);
         break;
       }
+      case 'sales_history.imported': {
+        const p = event.payload;
+        const key = salesHistoryKey(p.source, p.day);
+        const cur = this.salesHistory.get(key);
+        if (cur && (cur.at > event.at || (cur.at === event.at && cur.eventId > event.id))) break;
+        this.salesHistory.set(key, {
+          source: p.source,
+          day: p.day,
+          importId: p.importId,
+          at: event.at,
+          eventId: event.id,
+          ticketCount: p.ticketCount ?? null,
+          withKiloSales: p.withKiloSales === true,
+          digest: salesDayDigest(p),
+          rows: p.rows.map((r) => [
+            r.productId,
+            r.unit,
+            r.quantity,
+            r.totalTtcMicros,
+            r.productId === null ? r.label : null,
+          ]),
+        });
+        break;
+      }
       case 'price.proposed': {
         const p = event.payload;
         if (!this.proposals.has(p.proposalId)) {
@@ -933,6 +989,7 @@ export class KiloState {
             this.ticketCounter.set(deviceId, sale.ticketNumber ?? 0);
         }
         const day = parisDay(sale.at);
+        this.kiloSaleDays.add(day);
         for (const line of sale.lines) {
           if (line.ean13) this.soldEans.add(line.ean13);
           const key = `${line.productId}|${day}`;
@@ -1179,6 +1236,8 @@ export class KiloState {
       latestSnapshotByProduct: sorted(this.latestSnapshotByProduct),
       lotIndex: sorted(this.lotIndex),
       salesByProductDay: sorted(this.salesByProductDay),
+      kiloSaleDays: [...this.kiloSaleDays].sort(),
+      salesHistory: sorted(this.salesHistory),
       grid: this.gridState.current,
       storefront: this.storefront,
       orders: projectOrders(this.orders),

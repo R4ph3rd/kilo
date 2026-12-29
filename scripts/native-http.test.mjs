@@ -44,11 +44,7 @@ test('Tauri CSP is strict: no unsafe-eval, script-src is exactly self plus wasm-
     ["'self'", "'wasm-unsafe-eval'"],
     'script-src must be exactly self and wasm-unsafe-eval (no unsafe-inline or remote host)',
   );
-  assert.deepEqual(
-    directives.get('default-src'),
-    ["'self'"],
-    'default-src must be exactly self',
-  );
+  assert.deepEqual(directives.get('default-src'), ["'self'"], 'default-src must be exactly self');
 });
 
 test('Capacitor allows cleartext http on Android', () => {
