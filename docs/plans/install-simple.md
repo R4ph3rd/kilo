@@ -284,3 +284,5 @@ VC++ check merged (b018297). On Windows it requires an Authenticode status of Va
 - Question for the human, from F2: should embedded mode get « Repartir de zéro », archiving the trial database (never deleting it)? This touches invariant 10 and the fiscal chain.
 
 K-PLT-176 merged (eb20351). makensis is now resolved from `%LOCALAPPDATA%\tauri\NSIS-*`. The VC++ runtime is pinned to `cc0ff0eb…713b`. A new Microsoft runtime release will turn `windows-install` red until someone checks the printed signature and re-pins it (I-12).
+
+K-PLT-179 merged (0aa2d74). Server 605 tests, e2e 6/6. Doc follow-up (backend-builder, with the next platform.md edit): update the local-pair secret sentences at lines 207 and 208 of platform.md (text in the K-PLT-179 report: the secret works once and is replaced after each successful pairing).
