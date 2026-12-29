@@ -6,25 +6,31 @@ import {
   eurPrecise,
   Inline,
   Panel,
+  ReceptionLineCard,
   ScanField,
-  SegmentedControl,
   Select,
+  Show,
   Stack,
   StepIndicator,
+  Text,
   type DataTableRow,
 } from '@kilo/design-system';
 import type { DecodedScan, MatchResult, Product, SupplierProduct } from '@kilo/core';
-import type { Kilo, ProductLookup, ScanResult } from '@kilo/db';
+import type { Kilo, ProductLookup, ScanMissingField, ScanResult } from '@kilo/db';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { isMobileApp } from '../installer/MobileScan';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
+import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
 import { LineEditor, type LineMatch } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
   initFromLine,
+  isLinkable,
+  isPriceReused,
   kindOf,
   packLabel,
   uniqueLabels,
@@ -38,9 +44,16 @@ import {
   type ReferenceSuggestion,
   type ReferenceValues,
 } from './SupplierReferenceForm';
+import { ReceivingCamera } from './ReceivingCamera';
 import { ALLERGENS, ProductForm, type ProductDefaults, type ProductValues } from './ProductForm';
 
 type PackOption = Extract<MatchResult, { step: 'choose-pack' }>['options'][number];
+
+/** A code read and not yet attached to a product: it follows the person until the line exists. */
+interface CodeContext {
+  raw: string;
+  decoded: DecodedScan | null;
+}
 
 type Pending =
   | {
@@ -52,19 +65,31 @@ type Pending =
       init: LineInit;
       raw: string;
       n: number;
+      priceReused?: boolean;
+      /** Fields `scan` found missing. */
+      missing?: ScanMissingField[];
+      /** Why the match is only a suggestion. */
+      suggestion?: string;
+      rememberable?: boolean;
     }
-  | { kind: 'choose'; options: PackOption[]; decoded: DecodedScan; raw: string }
+  | {
+      kind: 'choose';
+      options: PackOption[];
+      decoded: DecodedScan;
+      raw: string;
+      suggestion?: string;
+    }
   | {
       kind: 'other';
-      /** Null when the product was picked by name: the reference then carries no code. */
+      /** Null when the product was picked by name: the reference then has no scanned GTIN. */
       gtin: string | null;
       productId: string;
       sourceIds: string[];
       decoded: DecodedScan | null;
       raw: string;
     }
-  | { kind: 'search'; gtin: string }
-  | { kind: 'name' }
+  | { kind: 'search'; gtin: string; decoded: DecodedScan; raw: string }
+  | { kind: 'name'; code: CodeContext | null; back: Pending | null }
   | {
       kind: 'create';
       source: 'off' | 'new';
@@ -72,12 +97,70 @@ type Pending =
       raw: string;
       gtin?: string;
       defaults: ProductDefaults;
+      rememberable?: boolean;
       notice?: { tone: 'info' | 'warning'; title: string; body?: string };
     }
   | { kind: 'bin'; code: string; containerId: string | null }
-  | { kind: 'rejected'; errors: string[] };
+  | { kind: 'rejected'; errors: string[]; raw: string; decoded: DecodedScan };
+
+/** What the last scan did, for the camera overlay. */
+interface Outcome {
+  status: 'recognised' | 'unknown' | 'error';
+  message: string;
+  title?: string;
+  raw: string;
+  added?: boolean;
+}
+
+interface LastAdd {
+  product: string;
+  detail: string;
+  priceReused: boolean;
+  lineId: string;
+}
+
+/** A pack added to an existing line: what it was before, to give it back. */
+interface Increment {
+  spId: string;
+  lot: string | null;
+  expiry: string | null;
+  lineAfter: string;
+  before: { packCount: number; netWeightGrams: number | null; netUnits: number | null };
+}
+
+/** The scanned code carried by what is on screen, so that it is never dropped. */
+function codeOf(p: Pending | null): CodeContext | null {
+  if (!p) return null;
+  if (p.kind === 'name') return p.code;
+  if (p.kind === 'create' || p.kind === 'search' || p.kind === 'rejected' || p.kind === 'other') {
+    return p.raw ? { raw: p.raw, decoded: p.decoded } : null;
+  }
+  return null;
+}
+
+function suggestionOf(m: MatchResult): string | undefined {
+  if (m.step !== 'alias' && m.step !== 'choose-pack') return undefined;
+  if (!m.requiresConfirmation) return undefined;
+  if (m.via === 'weighed') return t('receiving.suggestion.weighed');
+  if (m.via === 'supplier-code') return t('receiving.suggestion.supplierCode');
+  return t('receiving.suggestion.other');
+}
+
+/** Overlay button that closes the camera to show what waits behind it. */
+const REVEAL: Partial<Record<Pending['kind'], string>> = {
+  create: 'receiving.camera.create',
+  line: 'receiving.camera.complete',
+  choose: 'receiving.camera.choose',
+  other: 'receiving.camera.confirmReference',
+  bin: 'receiving.camera.bin',
+};
 
 type LineIssues = { lot?: string; dlc?: string; other?: string };
+
+export interface NotRemembered {
+  code: string;
+  product: string;
+}
 
 export interface WorkspaceProps {
   kilo: Kilo;
@@ -85,7 +168,7 @@ export interface WorkspaceProps {
   info: DeliveryInfo;
   data: ReceivingData;
   onClose: () => void;
-  onValidated: (counts: { lots: number; labels: number }) => void;
+  onValidated: (counts: { lots: number; labels: number; notRemembered: NotRemembered[] }) => void;
 }
 
 function initFromScan(
@@ -138,11 +221,19 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   const [busy, setBusy] = useState(false);
   const token = useRef(0);
   const scanInput = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [lastAdd, setLastAdd] = useState<LastAdd | null>(null);
+  const [increments, setIncrements] = useState<Increment[]>([]);
+  // Scans and undos run one after the other: two quick reads of one code make two packs.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // On the phone app a focused field raises the on-screen keyboard over the camera button.
+  const keyboardFirst = !isMobileApp();
   // Focus before the first paint so a scan typed right after the screen appears never splits
   // between the global scanner hook and the field.
   useLayoutEffect(() => {
-    scanInput.current?.focus();
-  }, []);
+    if (keyboardFirst) scanInput.current?.focus();
+  }, [keyboardFirst]);
 
   const guard = useCallback(async (work: () => Promise<void>) => {
     try {
@@ -153,14 +244,105 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
     }
   }, []);
 
+  const enqueue = useCallback(
+    (work: () => Promise<void>) => {
+      queue.current = queue.current.then(() => guard(work));
+    },
+    [guard],
+  );
+
+  /** D1: a complete scan is a line at once; the same code, lot and date again is one pack more. */
+  const addScanned = useCallback(
+    async (result: ScanResult, raw: string) => {
+      const p = result.proposal!;
+      const s = await kilo.state();
+      const sp = s.supplierProducts.get(p.supplierProductId!);
+      const product = sp ? s.products.get(sp.productId) : undefined;
+      if (!sp || !product || p.priceMicros === null) return;
+      const byWeight = product.saleUnit === 'kg';
+      const lot = p.lotNumber?.trim() || null;
+      const same = s
+        .activeLines(deliveryId)
+        .find(
+          (l) =>
+            l.supplierProductId === sp.id && l.lotNumber === lot && l.expiry === (p.expiry || null),
+        );
+      let line;
+      if (same) {
+        const before = {
+          packCount: same.packCount,
+          netWeightGrams: same.netWeightGrams,
+          netUnits: same.netUnits,
+        };
+        const perPack = byWeight ? (p.netWeightGrams ?? sp.packSizeGrams) : null;
+        let netWeightGrams: number | null = null;
+        if (same.netWeightGrams !== null) {
+          netWeightGrams = perPack ? same.netWeightGrams + perPack : null;
+        } else if (byWeight && p.netWeightGrams && sp.packSizeGrams) {
+          netWeightGrams = sp.packSizeGrams * same.packCount + p.netWeightGrams;
+        }
+        line = await kilo.updateDraftLine(deliveryId, same.id, {
+          packCount: same.packCount + 1,
+          netWeightGrams,
+          netUnits:
+            same.netUnits !== null && sp.packSizeUnits ? same.netUnits + sp.packSizeUnits : null,
+        });
+        setIncrements((cur) => [
+          ...cur,
+          { spId: sp.id, lot, expiry: p.expiry || null, lineAfter: line!.id, before },
+        ]);
+      } else {
+        line = await kilo.addLine(deliveryId, {
+          supplierProductId: sp.id,
+          packCount: 1,
+          netWeightGrams: byWeight ? p.netWeightGrams : null,
+          priceMicros: p.priceMicros,
+          lotNumber: lot,
+          expiry: p.expiry,
+          expiryKind: p.expiry ? kindOf(p.expiryKind, product.dlcKind) : null,
+          origin: s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin ?? null,
+          scannedCode: p.scannedCode,
+        });
+      }
+      const detail = [
+        t('receiving.count.packs', { count: line.packCount }),
+        ...(lot ? [t('receiving.added.lot', { lot })] : []),
+      ].join(' · ');
+      setLastAdd({
+        product: product.name,
+        detail,
+        priceReused: p.priceFromLastReceipt,
+        lineId: line.id,
+      });
+      setScan({ state: 'matched', message: product.name });
+      setOutcome({
+        status: 'recognised',
+        title: product.name,
+        message: t('receiving.added.message'),
+        raw,
+        added: true,
+      });
+      signalScan(true);
+    },
+    [kilo, deliveryId],
+  );
+
   const onScan = useCallback(
     (raw: string) => {
-      const mine = ++token.current;
-      void guard(async () => {
+      enqueue(async () => {
         const result: ScanResult = await kilo.scan(deliveryId, raw);
-        if (mine !== token.current) return;
+        if (result.complete && result.proposal?.supplierProductId) {
+          await addScanned(result, raw);
+          return;
+        }
+        const mine = ++token.current;
         const s = await kilo.state();
         const m = result.match;
+        const announce = (status: Outcome['status'], message: string, title?: string) => {
+          setLastAdd(null);
+          setOutcome({ status, message, title, raw });
+          signalScan(status === 'recognised');
+        };
         const productOf = (spId: string) => {
           const sp = s.supplierProducts.get(spId);
           const product = sp ? s.products.get(sp.productId) : undefined;
@@ -172,6 +354,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
             const hit = productOf(m.supplierProductId);
             if (!hit) return;
             setScan({ state: 'matched', message: hit.product.name });
+            announce('recognised', t('receiving.scan.toComplete'), hit.product.name);
             setPending({
               kind: 'line',
               spId: hit.sp.id,
@@ -181,15 +364,32 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
               init: initFromScan(result.decoded, hit.product, hit.sp, originOf(hit.product)),
               raw,
               n: mine,
+              priceReused: result.proposal?.priceFromLastReceipt,
+              missing: result.missing,
+              suggestion: suggestionOf(m),
+              rememberable: result.rememberable,
             });
             return;
           }
-          case 'choose-pack':
-            setScan({ state: 'matched', message: t('receiving.scan.choosePack') });
-            setPending({ kind: 'choose', options: m.options, decoded: result.decoded, raw });
+          case 'choose-pack': {
+            const products = new Set(m.options.map((o) => o.productId));
+            const text = t(
+              products.size > 1 ? 'receiving.scan.chooseProduct' : 'receiving.scan.choosePack',
+            );
+            setScan({ state: 'matched', message: text });
+            announce('recognised', text);
+            setPending({
+              kind: 'choose',
+              options: m.options,
+              decoded: result.decoded,
+              raw,
+              suggestion: suggestionOf(m),
+            });
             return;
+          }
           case 'gtin-other-supplier':
             setScan({ state: 'matched', message: t('receiving.scan.otherSupplier') });
+            announce('recognised', t('receiving.scan.otherSupplier'));
             setPending({
               kind: 'other',
               gtin: m.gtin,
@@ -201,54 +401,62 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
             return;
           case 'lookup': {
             setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
-            setPending({ kind: 'search', gtin: m.gtin });
-            const found = await lookup.lookup(m.gtin);
-            if (mine !== token.current) return;
-            const base = defaultsFor(result.decoded);
-            if (found.status === 'found') {
-              const p = found.proposal;
-              setPending({
-                kind: 'create',
-                source: 'off',
-                decoded: result.decoded,
-                raw,
-                gtin: m.gtin,
-                defaults: {
-                  ...base,
-                  name: p.brand ? `${p.name} (${p.brand})` : p.name,
-                  category: p.categoryHint ?? base.category,
-                  allergens: p.allergens.filter((a) => ALLERGENS.includes(a)),
-                  origin: p.origin ?? '',
-                },
-                notice: {
-                  tone: 'info',
-                  title: t('receiving.off.found'),
-                  body: t('receiving.off.foundBody'),
-                },
-              });
-            } else {
-              setPending({
-                kind: 'create',
-                source: 'new',
-                decoded: result.decoded,
-                raw,
-                gtin: m.gtin,
-                defaults: base,
-                notice:
-                  found.status === 'unavailable'
-                    ? {
-                        tone: 'warning',
-                        title: t('receiving.off.unavailable'),
-                        body: t('receiving.off.unavailableBody'),
-                      }
-                    : { tone: 'info', title: t('receiving.off.notFound') },
-              });
-            }
+            announce('unknown', t('receiving.scan.unknown'));
+            setPending({ kind: 'search', gtin: m.gtin, decoded: result.decoded, raw });
+            // Not awaited: the next scans must not wait for the network.
+            void guard(async () => {
+              const found = await lookup.lookup(m.gtin);
+              if (mine !== token.current) return;
+              const base = defaultsFor(result.decoded);
+              if (found.status === 'found') {
+                const p = found.proposal;
+                setPending({
+                  kind: 'create',
+                  source: 'off',
+                  decoded: result.decoded,
+                  raw,
+                  rememberable: result.rememberable,
+                  gtin: m.gtin,
+                  defaults: {
+                    ...base,
+                    name: p.brand ? `${p.name} (${p.brand})` : p.name,
+                    category: p.categoryHint ?? base.category,
+                    allergens: p.allergens.filter((a) => ALLERGENS.includes(a)),
+                    origin: p.origin ?? '',
+                  },
+                  notice: {
+                    tone: 'info',
+                    title: t('receiving.off.found'),
+                    body: t('receiving.off.foundBody'),
+                  },
+                });
+              } else {
+                setPending({
+                  kind: 'create',
+                  source: 'new',
+                  decoded: result.decoded,
+                  raw,
+                  rememberable: result.rememberable,
+                  gtin: m.gtin,
+                  defaults: base,
+                  notice:
+                    found.status === 'unavailable'
+                      ? {
+                          tone: 'warning',
+                          title: t('receiving.off.unavailable'),
+                          body: t('receiving.off.unavailableBody'),
+                        }
+                      : { tone: 'info', title: t('receiving.off.notFound') },
+                });
+              }
+            });
             return;
           }
           case 'create':
             setScan({ state: 'unknown', message: t('receiving.scan.unknown') });
+            announce('unknown', t('receiving.scan.unknown'));
             setPending({
+              rememberable: result.rememberable,
               kind: 'create',
               source: 'new',
               decoded: result.decoded,
@@ -264,17 +472,24 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
                 ? { state: 'matched', message: t('receiving.bin.found', { code: c.qrCode }) }
                 : { state: 'unknown', message: t('receiving.bin.unknown', { code: m.binId }) },
             );
+            announce(
+              c ? 'recognised' : 'unknown',
+              c
+                ? t('receiving.bin.found', { code: c.qrCode })
+                : t('receiving.bin.unknown', { code: m.binId }),
+            );
             setPending({ kind: 'bin', code: m.binId, containerId: c?.id ?? null });
             return;
           }
           case 'rejected':
             setScan({ state: 'unknown', message: t('receiving.scan.rejected') });
-            setPending({ kind: 'rejected', errors: m.errors });
+            announce('error', t('receiving.scan.rejected'));
+            setPending({ kind: 'rejected', errors: m.errors, raw, decoded: result.decoded });
             return;
         }
       });
     },
-    [kilo, deliveryId, lookup, data.containers, guard],
+    [kilo, deliveryId, lookup, data.containers, guard, enqueue, addScanned],
   );
 
   useScanner(onScan, true);
@@ -306,6 +521,8 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
 
   const confirmEdit = (lineId: string, packsBefore: number, v: LineConfirm) =>
     guard(async () => {
+      setIncrements([]);
+      setLastAdd(null);
       const expiry = isoFromFr(v.dlc) ?? '';
       await kilo.updateDraftLine(deliveryId, lineId, {
         packCount: v.packs,
@@ -344,7 +561,51 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         ),
         raw: p.raw,
         n: ++token.current,
+        priceReused: isPriceReused(data, sp.id, sp.purchasePriceHtMicros),
+        suggestion: p.suggestion,
       });
+    });
+
+  /** Drop what is on screen and go back to scanning. */
+  const dismiss = () => {
+    token.current++;
+    setPending(null);
+    setOutcome(null);
+    setScan({ state: 'idle' });
+  };
+
+  const openSearch = () => {
+    token.current++;
+    setPending({ kind: 'name', code: codeOf(pending), back: pending });
+  };
+
+  const undo = () =>
+    enqueue(async () => {
+      const last = increments[increments.length - 1];
+      if (!last) return;
+      await kilo.updateDraftLine(deliveryId, last.lineAfter, last.before);
+      // The line has a new id: an earlier increment of the same line must point to it.
+      const s = await kilo.state();
+      const now = s
+        .activeLines(deliveryId)
+        .find(
+          (l) =>
+            l.supplierProductId === last.spId &&
+            l.lotNumber === last.lot &&
+            l.expiry === last.expiry,
+        );
+      setIncrements((cur) =>
+        cur
+          .slice(0, -1)
+          .map((x) =>
+            now && x.spId === last.spId && x.lot === last.lot && x.expiry === last.expiry
+              ? { ...x, lineAfter: now.id }
+              : x,
+          ),
+      );
+      setLastAdd(null);
+      setOutcome(null);
+      setScan({ state: 'idle' });
     });
 
   const suggestFor = (p: Extract<Pending, { kind: 'other' }>): ReferenceSuggestion => {
@@ -364,20 +625,35 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       const product = s.products.get(p.productId);
       if (!product) return;
       // The receiver confirmed or edited the suggested pack size and price: they are not copied.
-      const sp = await kilo.createSupplierProduct({
-        supplierId,
-        productId: product.id,
-        gtin: p.gtin,
+      const reference = {
         packSizeGrams: product.saleUnit === 'kg' ? v.packSizeAmount : null,
         packSizeUnits: product.saleUnit === 'kg' ? null : v.packSizeAmount,
         purchasePriceHtMicros: v.priceMicros,
-      });
+      };
+      const linked =
+        p.raw && isLinkable(p.raw)
+          ? await kilo.linkCode({
+              raw: p.raw,
+              supplierId,
+              productId: product.id,
+              newReference: reference,
+            })
+          : null;
+      const sp =
+        linked?.supplierProduct ??
+        (await kilo.createSupplierProduct({
+          ...reference,
+          supplierId,
+          productId: product.id,
+          gtin: p.gtin,
+        }));
       setPending({
         kind: 'line',
         spId: sp.id,
         product: product.name,
         packaging: packLabel(sp, product),
         match: 'gtin',
+        rememberable: linked?.rememberable,
         init: initFromScan(
           p.decoded,
           product,
@@ -391,7 +667,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
 
   const submitProduct = (p: Extract<Pending, { kind: 'create' }>, v: ProductValues) =>
     guard(async () => {
-      const product = await kilo.createProduct({
+      const newProduct = {
         name: v.name,
         category: v.category,
         kind: v.kind,
@@ -399,15 +675,33 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         vatBps: v.vatBps,
         allergens: v.allergens,
         defaultOrigin: v.origin || null,
-      });
-      const sp = await kilo.createSupplierProduct({
-        supplierId,
-        productId: product.id,
-        gtin: p.gtin ?? null,
+      };
+      const reference = {
         packSizeGrams: v.saleUnit === 'kg' ? v.packSizeAmount : null,
         packSizeUnits: v.saleUnit === 'piece' ? v.packSizeAmount : null,
         purchasePriceHtMicros: v.priceMicros,
-      });
+      };
+      let product: Product;
+      let sp: SupplierProduct;
+      if (p.raw && isLinkable(p.raw)) {
+        // Product, reference and code in one write.
+        const res = await kilo.createFromScan({
+          raw: p.raw,
+          supplierId,
+          product: newProduct,
+          reference,
+        });
+        product = res.product;
+        sp = res.supplierProduct;
+      } else {
+        product = await kilo.createProduct(newProduct);
+        sp = await kilo.createSupplierProduct({
+          ...reference,
+          supplierId,
+          productId: product.id,
+          gtin: p.gtin ?? null,
+        });
+      }
       if (v.lowStockThreshold !== null)
         await kilo.saveLowStockThreshold(product.id, v.lowStockThreshold);
       setPending({
@@ -419,10 +713,11 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         init: initFromScan(p.decoded, product, sp, v.origin),
         raw: p.raw,
         n: ++token.current,
+        rememberable: p.rememberable,
       });
     });
 
-  const pickByName = (hit: NameHit) =>
+  const pickByName = (hit: NameHit, code: CodeContext | null) =>
     guard(async () => {
       const s = await kilo.state();
       const sp = hit.sp;
@@ -435,14 +730,24 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         setScan({ state: 'matched', message: hit.product.name });
         setPending({
           kind: 'other',
-          gtin: null,
+          gtin: code?.decoded?.gtin ?? null,
           productId: hit.product.id,
           sourceIds,
-          decoded: null,
-          raw: '',
+          decoded: code?.decoded ?? null,
+          raw: code?.raw ?? '',
         });
         return;
       }
+      // The scanned code is attached to the chosen product now; a misread one cannot be.
+      const linked =
+        code && isLinkable(code.raw)
+          ? await kilo.linkCode({
+              raw: code.raw,
+              supplierId,
+              productId: hit.product.id,
+              supplierProductId: sp.id,
+            })
+          : null;
       setScan({ state: 'matched', message: hit.product.name });
       setPending({
         kind: 'line',
@@ -451,30 +756,38 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
         packaging: packLabel(sp, hit.product),
         match: 'edit',
         init: initFromScan(
-          null,
+          code?.decoded ?? null,
           hit.product,
           sp,
           s.lastOriginByProduct.get(hit.product.id) ?? hit.product.defaultOrigin ?? '',
         ),
-        raw: '',
+        raw: code?.raw ?? '',
         n: ++token.current,
+        priceReused: isPriceReused(data, sp.id, sp.purchasePriceHtMicros),
+        rememberable: linked?.rememberable,
       });
     });
 
-  const createByName = (name: string) => {
+  const createByName = (name: string, code: CodeContext | null) => {
     setScan({ state: 'idle' });
     setPending({
       kind: 'create',
       source: 'new',
-      decoded: null,
-      raw: '',
-      defaults: defaultsFor(null, name),
+      decoded: code?.decoded ?? null,
+      raw: code?.raw ?? '',
+      gtin: code?.decoded?.gtin,
+      defaults: defaultsFor(code?.decoded ?? null, name),
     });
   };
 
   const [pourLine, setPourLine] = useState('');
+  const forgetUndo = () => {
+    setIncrements([]);
+    setLastAdd(null);
+  };
   const pour = (containerId: string, lineId: string) =>
     guard(async () => {
+      forgetUndo();
       await kilo.updateDraftLine(deliveryId, lineId, { toBin: true, binId: containerId });
       setPending(null);
       setScan({ state: 'idle' });
@@ -482,13 +795,18 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
 
   const validate = () => {
     setBusy(true);
-    void guard(async () => {
+    enqueue(async () => {
       try {
         const res = await kilo.validateDelivery(deliveryId);
         if (res.ok) {
+          const s = await kilo.state();
           onValidated({
             lots: res.events.filter((e) => e.type === 'lot.created').length,
             labels: res.events.filter((e) => e.type === 'label.queued').length,
+            notRemembered: res.codesNotRemembered.map((c) => ({
+              code: c.code,
+              product: s.products.get(c.ownerProductId)?.name ?? '',
+            })),
           });
           return;
         }
@@ -532,29 +850,43 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
   );
   const step = lines.length === 0 ? 0 : issues.size > 0 || editing.length > 0 ? 1 : 2;
 
-  const rows: DataTableRow[] = tableLines.map((l) => {
+  const views = tableLines.map((l) => {
     const hit = productOfLine(l.supplierProductId);
     const unit = hit?.product.saleUnit ?? 'kg';
     const qty =
       unit === 'kg'
         ? (l.netWeightGrams ?? (hit?.sp.packSizeGrams ? hit.sp.packSizeGrams * l.packCount : null))
         : (l.netUnits ?? (hit?.sp.packSizeUnits ? hit.sp.packSizeUnits * l.packCount : null));
-    const bin = l.binId ? data.containers.find((c) => c.id === l.binId) : undefined;
     return {
-      product: hit?.product.name ?? '',
-      packs: l.packCount,
+      line: l,
+      hit,
       qty: qty === null ? '' : fmtQty(qty, unit),
-      lot: l.lotNumber ?? '',
-      dlc: l.expiry ? frDate(l.expiry) : '',
-      price: eurPrecise(l.priceMicros),
-      bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
-      actions: (
-        <Button variant="secondary" icon="edit" onClick={() => setEditing((cur) => [...cur, l.id])}>
-          {t('receiving.lines.edit')}
-        </Button>
-      ),
+      bin: l.binId ? data.containers.find((c) => c.id === l.binId) : undefined,
+      reused: isPriceReused(data, l.supplierProductId, l.priceMicros),
+      edit: () => setEditing((cur) => [...cur, l.id]),
     };
   });
+  const rows: DataTableRow[] = views.map(({ line: l, hit, qty, bin, reused, edit }) => ({
+    product: hit?.product.name ?? '',
+    packs: l.packCount,
+    qty,
+    lot: l.lotNumber ?? '',
+    dlc: l.expiry ? frDate(l.expiry) : '',
+    price: reused ? (
+      <Stack gap={1}>
+        <Text as="span">{eurPrecise(l.priceMicros)}</Text>
+        <Badge tone="info">{t('receiving.price.reused')}</Badge>
+      </Stack>
+    ) : (
+      eurPrecise(l.priceMicros)
+    ),
+    bin: bin ? <Badge tone="lilac">{bin.qrCode}</Badge> : '',
+    actions: (
+      <Button variant="secondary" icon="edit" onClick={edit}>
+        {t('receiving.lines.edit')}
+      </Button>
+    ),
+  }));
 
   const errorCount = issues.size;
   const container =
@@ -568,6 +900,49 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
     ),
   );
   const pourSelected = bulkLines.find((_, i) => bulkLabels[i] === pourLine) ?? bulkLines[0];
+
+  const addedUndo =
+    lastAdd !== null && increments[increments.length - 1]?.lineAfter === lastAdd.lineId;
+  const decisionPending = pending !== null && outcome !== null && !outcome.added;
+  const closeCamera = () => setCamera(false);
+  const linkFromCamera = () => {
+    openSearch();
+    closeCamera();
+  };
+  const overlayActions = outcome && (
+    <Inline gap={3} justify="center">
+      {outcome.added && (
+        <Button variant="secondary" size="lg" onClick={() => onScan(outcome.raw)}>
+          {t('receiving.camera.addPack')}
+        </Button>
+      )}
+      {outcome.added && addedUndo && (
+        <Button variant="secondary" size="lg" onClick={undo}>
+          {t('receiving.added.undo')}
+        </Button>
+      )}
+      {pending && REVEAL[pending.kind] && (
+        <Button variant="primary" size="lg" onClick={closeCamera}>
+          {t(REVEAL[pending.kind]!)}
+        </Button>
+      )}
+      {(pending?.kind === 'create' || pending?.kind === 'search') && (
+        <Button variant="secondary" size="lg" onClick={linkFromCamera}>
+          {t('receiving.link.open')}
+        </Button>
+      )}
+      {pending?.kind === 'rejected' && (
+        <Button variant="secondary" size="lg" onClick={linkFromCamera}>
+          {t('receiving.search.open')}
+        </Button>
+      )}
+      {decisionPending && (
+        <Button variant="secondary" size="lg" onClick={dismiss}>
+          {t('receiving.camera.skip')}
+        </Button>
+      )}
+    </Inline>
+  );
 
   return (
     <Stack gap={4}>
@@ -585,12 +960,25 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           {t('receiving.work.back')}
         </Button>
       </Inline>
+      <Button
+        variant="secondary"
+        size="xl"
+        block
+        icon="scan"
+        onClick={() => {
+          setOutcome(null);
+          setCamera(true);
+        }}
+      >
+        {t('receiving.camera.open')}
+      </Button>
       <StepIndicator
         steps={[t('receiving.step.scan'), t('receiving.step.check'), t('receiving.step.validate')]}
         current={step}
       />
       <ScanField
         inputRef={scanInput}
+        autoFocus={keyboardFirst}
         state={scan.state}
         message={scan.message}
         labels={{
@@ -606,7 +994,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       />
       {pending?.kind !== 'name' && pending?.kind !== 'rejected' && (
         <Inline justify="end">
-          <Button variant="secondary" icon="search" onClick={() => setPending({ kind: 'name' })}>
+          <Button variant="secondary" icon="search" onClick={openSearch}>
             {t('receiving.search.open')}
           </Button>
         </Inline>
@@ -616,6 +1004,23 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           {fault}
         </Banner>
       )}
+      {lastAdd && (
+        <Banner
+          tone="success"
+          title={t('receiving.added.title', { product: lastAdd.product })}
+          action={
+            addedUndo ? (
+              <Button variant="secondary" onClick={undo}>
+                {t('receiving.added.undo')}
+              </Button>
+            ) : undefined
+          }
+        >
+          {lastAdd.priceReused
+            ? `${lastAdd.detail} · ${t('receiving.price.reusedLong')}`
+            : lastAdd.detail}
+        </Banner>
+      )}
 
       {pending?.kind === 'search' && <Banner tone="info" title={t('receiving.off.searching')} />}
       {pending?.kind === 'rejected' && (
@@ -623,7 +1028,7 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           tone="warning"
           title={t('receiving.scan.rejectedTitle')}
           action={
-            <Button icon="search" onClick={() => setPending({ kind: 'name' })}>
+            <Button icon="search" onClick={openSearch}>
               {t('receiving.search.open')}
             </Button>
           }
@@ -637,30 +1042,20 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           supplierProducts={data.supplierProducts}
           supplierId={supplierId}
           supplierName={info.supplierName}
-          onPick={(h) => void pickByName(h)}
-          onCreate={createByName}
-          onClose={() => setPending(null)}
+          linksCode={pending.code !== null && isLinkable(pending.code.raw)}
+          onPick={(h) => void pickByName(h, pending.code)}
+          onCreate={(name) => createByName(name, pending.code)}
+          // The code stays: closing the search comes back to what was on screen.
+          onClose={() => setPending(pending.back)}
         />
       )}
       {pending?.kind === 'choose' && (
-        <Panel raised>
-          <Stack gap={3}>
-            <b className="heading">{t('receiving.choosePack.title')}</b>
-            <small className="caption">{t('receiving.choosePack.body')}</small>
-            <SegmentedControl
-              label={t('receiving.choosePack.title')}
-              options={pending.options.map((o) => {
-                const hit = productOfLine(o.id);
-                return {
-                  value: o.id,
-                  label: hit ? `${hit.product.name} · ${packLabel(hit.sp, hit.product)}` : o.id,
-                };
-              })}
-              value=""
-              onChange={(id) => void choosePack(pending, id)}
-            />
-          </Stack>
-        </Panel>
+        <ChoosePanel
+          options={pending.options}
+          suggestion={pending.suggestion}
+          productOfLine={productOfLine}
+          onChoose={(id) => void choosePack(pending, id)}
+        />
       )}
       {pending?.kind === 'other' && (
         <SupplierReferenceForm
@@ -670,12 +1065,22 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
           suggestion={suggestFor(pending)}
           onSubmit={(v) => void confirmOther(pending, v)}
-          onCancel={() => {
-            setPending(null);
-            setScan({ state: 'idle' });
-          }}
+          onCancel={dismiss}
         />
       )}
+      {(pending?.kind === 'create' || pending?.kind === 'search') && (
+        <Inline justify="end">
+          <Button variant="secondary" size="lg" icon="search" onClick={openSearch}>
+            {t('receiving.link.open')}
+          </Button>
+        </Inline>
+      )}
+      {(pending?.kind === 'create' || pending?.kind === 'line') &&
+        pending.rememberable === false && (
+          <Banner tone="warning" title={t('receiving.notRememberable.title')}>
+            {t('receiving.notRememberable.body')}
+          </Banner>
+        )}
       {pending?.kind === 'create' && (
         <ProductForm
           key={pending.raw || 'manual'}
@@ -684,24 +1089,32 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           notice={pending.notice}
           showLowStock={session.user?.role === 'manager'}
           onSubmit={(v) => void submitProduct(pending, v)}
-          onCancel={() => {
-            setPending(null);
-            setScan({ state: 'idle' });
-          }}
+          onCancel={dismiss}
+        />
+      )}
+      {pending?.kind === 'line' && pending.suggestion && (
+        <Banner tone="warning" title={t('receiving.suggestion.title')}>
+          {pending.suggestion}
+        </Banner>
+      )}
+      {pending?.kind === 'line' && (pending.missing?.length ?? 0) > 0 && (
+        <Banner
+          tone="info"
+          title={t('receiving.missing', {
+            fields: pending.missing!.map((f) => t(`receiving.missing.${f}`)).join(', '),
+          })}
         />
       )}
       {pending?.kind === 'line' && (
         <LineEditor
+          priceReused={pending.priceReused}
           key={pending.n}
           product={pending.product}
           packaging={pending.packaging}
           match={pending.match}
           init={pending.init}
           onConfirm={(v) => void confirmNew(pending, v)}
-          onCancel={() => {
-            setPending(null);
-            setScan({ state: 'idle' });
-          }}
+          onCancel={dismiss}
         />
       )}
       {pending?.kind === 'bin' && (
@@ -774,20 +1187,50 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
       <Stack gap={2}>
         <b className="heading">{t('receiving.lines.title', { count: lines.length })}</b>
         {tableLines.length > 0 ? (
-          <DataTable
-            caption={t('receiving.lines.title', { count: lines.length })}
-            columns={[
-              { key: 'product', label: t('receiving.lines.product') },
-              { key: 'packs', label: t('receiving.lines.packs'), num: true },
-              { key: 'qty', label: t('receiving.lines.qty'), num: true },
-              { key: 'lot', label: t('receiving.lines.lot') },
-              { key: 'dlc', label: t('receiving.lines.dlc') },
-              { key: 'price', label: t('receiving.lines.price'), num: true },
-              { key: 'bin', label: t('receiving.lines.bin') },
-              { key: 'actions', label: '' },
-            ]}
-            rows={rows}
-          />
+          <>
+            <Show below="md">
+              <Stack gap={3}>
+                {views.map(({ line: l, hit, qty, bin, reused, edit }) => (
+                  <ReceptionLineCard
+                    key={l.id}
+                    product={hit?.product.name ?? ''}
+                    packaging={[
+                      hit ? packLabel(hit.sp, hit.product) : '',
+                      reused ? t('receiving.price.reusedLong') : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    packs={l.packCount}
+                    quantity={qty || undefined}
+                    lot={l.lotNumber ?? undefined}
+                    dlc={l.expiry ? frDate(l.expiry) : undefined}
+                    dlcKind={kindOf(l.expiryKind, hit?.product.dlcKind ?? 'DLC')}
+                    origin={l.origin ?? ''}
+                    priceMicros={l.priceMicros}
+                    bin={bin?.qrCode}
+                    onEdit={edit}
+                    labels={cardLabels()}
+                  />
+                ))}
+              </Stack>
+            </Show>
+            <Show above="md">
+              <DataTable
+                caption={t('receiving.lines.title', { count: lines.length })}
+                columns={[
+                  { key: 'product', label: t('receiving.lines.product') },
+                  { key: 'packs', label: t('receiving.lines.packs'), num: true },
+                  { key: 'qty', label: t('receiving.lines.qty'), num: true },
+                  { key: 'lot', label: t('receiving.lines.lot') },
+                  { key: 'dlc', label: t('receiving.lines.dlc') },
+                  { key: 'price', label: t('receiving.lines.price'), num: true },
+                  { key: 'bin', label: t('receiving.lines.bin') },
+                  { key: 'actions', label: '' },
+                ]}
+                rows={rows}
+              />
+            </Show>
+          </>
         ) : (
           lines.length === 0 && <small className="caption">{t('receiving.lines.empty')}</small>
         )}
@@ -797,6 +1240,84 @@ export function Workspace({ kilo, lookup, info, data, onClose, onValidated }: Wo
           {t('receiving.validate.button')}
         </Button>
       </Inline>
+      {camera && (
+        <ReceivingCamera
+          paused={decisionPending}
+          status={outcome?.status ?? 'searching'}
+          message={outcome?.message}
+          lastResult={
+            outcome?.title
+              ? { title: outcome.title, detail: outcome.added ? lastAdd?.detail : undefined }
+              : undefined
+          }
+          count={t(lines.length > 1 ? 'receiving.count.lines' : 'receiving.count.line', {
+            count: lines.length,
+          })}
+          actions={fault ? <Banner tone="danger" title={fault} /> : (overlayActions ?? undefined)}
+          onCode={onScan}
+          onClose={closeCamera}
+          onManualEntry={() => {
+            closeCamera();
+            // After the overlay gave the focus back.
+            setTimeout(() => scanInput.current?.focus(), 0);
+          }}
+        />
+      )}
     </Stack>
+  );
+}
+
+function cardLabels() {
+  return {
+    packs: t('receiving.lines.packs'),
+    quantity: t('receiving.lines.qty'),
+    lot: t('receiving.line.lot'),
+    dlc: t('receiving.kind.dlc'),
+    ddm: t('receiving.kind.ddm'),
+    origin: t('receiving.line.origin'),
+    price: t('receiving.line.price'),
+    missing: t('receiving.card.missing'),
+    edit: t('receiving.lines.edit'),
+  };
+}
+
+/** Several references fit one code: two pack sizes of a product, or different products. */
+function ChoosePanel({
+  options,
+  suggestion,
+  productOfLine,
+  onChoose,
+}: {
+  options: PackOption[];
+  suggestion?: string;
+  productOfLine: (spId: string) => { sp: SupplierProduct; product: Product } | null;
+  onChoose: (spId: string) => void;
+}) {
+  const several = new Set(options.map((o) => o.productId)).size > 1;
+  const title = t(several ? 'receiving.chooseProduct.title' : 'receiving.choosePack.title');
+  return (
+    <Panel raised>
+      <Stack gap={3}>
+        <b className="heading">{title}</b>
+        <small className="caption">
+          {t(several ? 'receiving.chooseProduct.body' : 'receiving.choosePack.body')}
+        </small>
+        {suggestion && (
+          <Banner tone="warning" title={t('receiving.suggestion.title')}>
+            {suggestion}
+          </Banner>
+        )}
+        <Stack gap={2}>
+          {options.map((o) => {
+            const hit = productOfLine(o.id);
+            return (
+              <Button key={o.id} variant="secondary" size="lg" block onClick={() => onChoose(o.id)}>
+                {hit ? `${hit.product.name} · ${packLabel(hit.sp, hit.product)}` : o.id}
+              </Button>
+            );
+          })}
+        </Stack>
+      </Stack>
+    </Panel>
   );
 }

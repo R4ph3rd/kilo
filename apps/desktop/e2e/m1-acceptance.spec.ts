@@ -6,7 +6,7 @@ import {
   packagedEan13,
   parcels,
   receive,
-  scan,
+  scanParcel,
   signInAsManager,
   syncServerOf,
 } from './helpers';
@@ -39,12 +39,12 @@ test('M1 (a, c, d): 20-line delivery by scanner, aliases on the second delivery,
   await nav(page, 'Réception');
   await openDelivery(page, 'BL-M1-2');
   for (const p of parcels) {
-    await scan(page, p.raw_code);
-    const editor = page.getByTestId('line-editor');
-    await expect(editor).toBeVisible();
-    await expect(page.getByTestId('product-form')).toHaveCount(0);
-    await expect(editor.getByText('Code connu')).toBeVisible();
-    await confirmLine(page, p.kind === 'packaged');
+    const outcome = await scanParcel(page, p.raw_code);
+    expect(outcome).not.toBe('form');
+    if (outcome === 'editor') {
+      await expect(page.getByTestId('line-editor').getByText('Code connu')).toBeVisible();
+      await confirmLine(page, p.kind === 'packaged');
+    }
   }
   await page.getByRole('button', { name: 'Valider la réception' }).click();
   await expect(page.getByText('20 lots créés, 20 étiquettes en file')).toBeVisible();

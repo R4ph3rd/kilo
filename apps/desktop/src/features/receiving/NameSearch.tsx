@@ -18,6 +18,8 @@ export interface NameSearchProps {
   supplierProducts: Map<string, SupplierProduct>;
   supplierId: string;
   supplierName: string;
+  /** A scanned code is waiting: the chosen product gets it. */
+  linksCode?: boolean;
   onPick: (hit: NameHit) => void;
   onCreate: (name: string) => void;
   onClose: () => void;
@@ -25,14 +27,15 @@ export interface NameSearchProps {
 
 /**
  * Search by product name in the catalogue (accent and case insensitive), for a parcel whose code
- * is unreadable, rejected or typed by hand. Picking a product never records the scanned text as a
- * code alias; « create » opens the product form with the typed name.
+ * is unknown, unreadable, rejected or typed by hand. The caller links the scanned code to the
+ * picked product when it can; « create » opens the product form with the typed name.
  */
 export function NameSearch({
   products,
   supplierProducts,
   supplierId,
   supplierName,
+  linksCode = false,
   onPick,
   onCreate,
   onClose,
@@ -87,7 +90,9 @@ export function NameSearch({
             </Button>
           ))}
         </Stack>
-        <small className="caption">{t('receiving.search.noCode')}</small>
+        <small className="caption">
+          {t(linksCode ? 'receiving.search.withCode' : 'receiving.search.noCode')}
+        </small>
         <Inline justify="end">
           <Button variant="secondary" icon="plus" onClick={() => onCreate(name)}>
             {name === ''

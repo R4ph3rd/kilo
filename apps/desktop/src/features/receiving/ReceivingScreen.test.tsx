@@ -28,7 +28,7 @@ const confirm = (user: User) =>
   user.click(screen.getByRole('button', { name: t('receiving.line.confirm') }));
 
 describe('receiving flow', () => {
-  it('alias scan prefills lot and DLC from the code, then validates', async () => {
+  it('a complete scan adds its line at once, then validates', async () => {
     const store = makeStore();
     await seedCatalogue(seedKilo(store));
     const user = userEvent.setup();
@@ -36,15 +36,11 @@ describe('receiving flow', () => {
     await openDelivery(user, 'Terres du Sud', 'BL-1');
 
     burst(gs1(GTIN_A14, '270818', 'LOT42'));
-    const line = within(await editor());
-    expect(line.getByText('Lentilles vertes 500 g')).toBeInTheDocument();
-    expect(line.getByLabelText(t('receiving.line.lot'))).toHaveValue('LOT42');
-    expect(line.getByLabelText(t('receiving.line.dlc'))).toHaveValue('18/08/2027');
-    expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('12,50');
-    expect(line.getAllByText(t('receiving.line.fromCode'))).toHaveLength(2);
-
-    await confirm(user);
     expect(await screen.findByRole('cell', { name: 'LOT42' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '18/08/2027' })).toBeInTheDocument();
+    expect(screen.queryByTestId('line-editor')).toBeNull();
+    // Nothing reaches the stock before the validation.
+    expect(await seedKilo(store).queries.register({})).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: t('receiving.validate.button') }));
     expect(
@@ -204,8 +200,8 @@ describe('receiving flow', () => {
     await openDelivery(user, 'Terres du Sud', 'BL-6');
 
     burst(GTIN_A);
-    const choice = await screen.findByRole('group', { name: t('receiving.choosePack.title') });
-    await user.click(within(choice).getByRole('button', { name: /24 pièces/ }));
+    expect(await screen.findByText(t('receiving.choosePack.title'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /24 pièces/ }));
     const line = within(await editor());
     expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('23,00');
   });
@@ -264,8 +260,6 @@ describe('receiving flow', () => {
     await openDelivery(user, 'Terres du Sud', 'BL-8');
 
     burst('4006381333931');
-    await editor();
-    await confirm(user);
     await screen.findByRole('cell', { name: 'Riz basmati vrac' });
 
     burst('KILO-BIN:BAC1');
@@ -369,7 +363,7 @@ describe('delivery start', () => {
     const user = userEvent.setup();
     renderApp(store, 'reception');
     await openDelivery(user, 'Terres du Sud', 'BL-P1');
-    burst(gs1(GTIN_A14, '270818', 'LOTP'));
+    burst(GTIN_A);
     const line = within(await editor());
     const price = line.getByLabelText(t('receiving.line.price'));
     for (const [text, msg] of [
@@ -393,8 +387,10 @@ describe('delivery start', () => {
     const user = userEvent.setup();
     renderApp(store, 'reception');
     await openDelivery(user, 'Terres du Sud', 'BL-P2');
-    burst(gs1(GTIN_A14, '270818', 'LOTA'));
+    burst(GTIN_A);
     let line = within(await editor());
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'LOTA');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '18/08/2027');
     await user.clear(line.getByLabelText(t('receiving.line.price')));
     await user.type(line.getByLabelText(t('receiving.line.price')), '3,4567');
     await confirm(user);
@@ -408,12 +404,14 @@ describe('delivery start', () => {
 
     // Same price shown and confirmed unchanged: no new event.
     await openDelivery(user, 'Terres du Sud', 'BL-P3');
-    burst(gs1(GTIN_A14, '270818', 'LOTB'));
+    burst(GTIN_A);
     line = within(await editor());
-    expect(line.getByLabelText(t('receiving.line.price'))).toHaveValue('3,4567');
+    expect(line.getByLabelText(t('receiving.line.priceReused'))).toHaveValue('3,4567');
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'LOTB');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '18/08/2027');
     await confirm(user);
     // Purchase costs show their sub-cent decimals in the lines table.
-    expect(await screen.findByRole('cell', { name: /^3,4567\s€$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: /^3,4567\s€/ })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: t('receiving.validate.button') }));
     await screen.findByText(t('receiving.validate.done', { lots: 1, labels: 1 }));
     expect(await updates()).toHaveLength(1);

@@ -5,7 +5,7 @@ import {
   openDelivery,
   parcels,
   receive,
-  scan,
+  scanParcel,
   signInAsManager,
 } from './helpers';
 
@@ -39,11 +39,13 @@ test('receive 20 parcels by scanner, validate, find them in the register, then r
   await page.getByRole('navigation').getByRole('button', { name: 'Réception' }).click();
   await openDelivery(page, 'BL-E2E-2');
   for (const p of parcels) {
-    await scan(page, p.raw_code);
-    await expect(page.getByTestId('line-editor')).toBeVisible();
-    await expect(page.getByTestId('product-form')).toHaveCount(0);
-    await expect(page.getByTestId('line-editor').getByText('Code connu')).toBeVisible();
-    await confirmLine(page, p.kind === 'packaged');
+    // Known codes: a complete one is a line at once, the others open the prefilled line.
+    const outcome = await scanParcel(page, p.raw_code);
+    expect(outcome).not.toBe('form');
+    if (outcome === 'editor') {
+      await expect(page.getByTestId('line-editor').getByText('Code connu')).toBeVisible();
+      await confirmLine(page, p.kind === 'packaged');
+    }
   }
   await page.getByRole('button', { name: 'Valider la réception' }).click();
   await expect(page.getByText('20 lots créés, 20 étiquettes en file')).toBeVisible();

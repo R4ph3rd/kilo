@@ -47,8 +47,35 @@ export async function confirmLine(page: Page, packaged: boolean, skipLot = false
   if (!skipLot && (await lot.inputValue()) === '') await lot.fill(`INT-${Date.now() % 100000}`);
   const dlc = editor.getByLabel('DLC / DDM');
   if (!skipLot && packaged && (await dlc.inputValue()) === '') await dlc.fill('31/12/2027');
+  const before = await lineCount(page);
   await editor.getByRole('button', { name: 'Confirmer la ligne' }).click();
   await expect(editor).toBeHidden();
+  // The list refreshes after the editor closes: the next scan must not count this line as its own.
+  await expect.poll(() => lineCount(page)).toBeGreaterThan(before);
+}
+
+async function lineCount(page: Page): Promise<number> {
+  const title = page.locator('b.heading', { hasText: /^Lignes de la réception/ });
+  return Number(/\((\d+)\)/.exec(await title.innerText())?.[1]);
+}
+
+/**
+ * Scans a parcel and waits for what it leads to: a creation form, a line to complete, or (D1, a
+ * complete code) a line added at once.
+ */
+export async function scanParcel(page: Page, code: string): Promise<'form' | 'editor' | 'added'> {
+  const before = await lineCount(page);
+  await scan(page, code);
+  let outcome: 'form' | 'editor' | 'added' | null = null;
+  await expect
+    .poll(async () => {
+      if (await page.getByTestId('product-form').isVisible()) outcome = 'form';
+      else if (await page.getByTestId('line-editor').isVisible()) outcome = 'editor';
+      else if ((await lineCount(page)) > before) outcome = 'added';
+      return outcome;
+    })
+    .not.toBeNull();
+  return outcome!;
 }
 
 /** Scans one parcel; creates the product when the code is unknown. Returns true when created. */
@@ -57,12 +84,12 @@ export async function receive(
   p: Parcel,
   opts: { skipLot?: boolean } = {},
 ): Promise<boolean> {
-  await scan(page, p.raw_code);
+  const outcome = await scanParcel(page, p.raw_code);
+  if (outcome === 'added') return false;
   const form = page.getByTestId('product-form');
   const editor = page.getByTestId('line-editor');
-  await expect(form.or(editor)).toBeVisible();
   let created = false;
-  if (await form.isVisible()) {
+  if (outcome === 'form') {
     created = true;
     await form.getByLabel('Nom du produit').fill(p.product);
     await form.getByRole('button', { name: KIND_LABEL[p.kind], exact: true }).click();
