@@ -7,7 +7,7 @@ export const codePath = resolve(import.meta.dirname, '../plugin/code.js');
 
 export async function runPlugin(
   figma,
-  { answer = true, source = readFileSync(codePath, 'utf8') } = {},
+  { answer = true, domain = '', source = readFileSync(codePath, 'utf8') } = {},
 ) {
   new Function('figma', '__html__', 'setTimeout', source)(figma, '<p></p>', setTimeout);
   const original = figma.ui.postMessage;
@@ -16,7 +16,7 @@ export async function runPlugin(
     if (m.type === 'confirm')
       queueMicrotask(() => figma.ui.onmessage({ type: 'confirm', ok: answer }));
   };
-  await figma.ui.onmessage({ type: 'build' });
+  await figma.ui.onmessage({ type: 'build', domain });
   figma.ui.postMessage = original;
   return figma;
 }

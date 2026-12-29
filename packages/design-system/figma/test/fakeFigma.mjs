@@ -16,6 +16,7 @@ const BINDABLE = new Set([
   'bottomLeftRadius',
   'bottomRightRadius',
 ]);
+const TEXT_BINDABLE = new Set(['fontSize', 'lineHeight', 'fontWeight']);
 const AUTO_ONLY = new Set([
   'itemSpacing',
   'paddingTop',
@@ -56,6 +57,13 @@ export function createFakeFigma({
       this.layoutMode = 'NONE';
       this.strokes = [];
     }
+    set strokesIncludedInLayout(v) {
+      if (this.layoutMode === 'NONE') fail('strokesIncludedInLayout needs auto layout');
+      this._strokesIncluded = v;
+    }
+    get strokesIncludedInLayout() {
+      return !!this._strokesIncluded;
+    }
     get fills() {
       return this._fills;
     }
@@ -86,7 +94,9 @@ export function createFakeFigma({
       this.resize(w, h);
     }
     setBoundVariable(field, variable) {
-      if (!BINDABLE.has(field)) fail(`cannot bind ${field}`);
+      const textField = this.type === 'TEXT' && TEXT_BINDABLE.has(field);
+      if (textField) needFont(this.fontName);
+      else if (!BINDABLE.has(field)) fail(`cannot bind ${field}`);
       if (AUTO_ONLY.has(field) && this.layoutMode === 'NONE') fail(`${field} needs auto layout`);
       if (!variable || variable.resolvedType !== 'FLOAT') fail(`bad variable for ${field}`);
       this.boundVariables[field] = variable;
@@ -334,6 +344,10 @@ export function defaultFonts() {
   return [
     { family: 'Inter', style: 'Regular' },
     ...weights.map((style) => ({ family: 'Figtree', style })),
+    ...weights.map((w) => ({
+      family: 'Figtree',
+      style: w === 'Regular' ? 'Italic' : `${w} Italic`,
+    })),
     ...weights.map((w) => ({ family: 'Bricolage Grotesque', style: `SemiCondensed ${w}` })),
   ];
 }

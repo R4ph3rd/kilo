@@ -2,6 +2,7 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
+//   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the last commit of the inputs.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
 import { bundle } from './lib/bundle.mjs';
+import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
-import { createBuilder, prune } from './lib/model.mjs';
+import { createBuilder, prune, totals } from './lib/model.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
 import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
@@ -291,11 +293,12 @@ async function main() {
     .map((s) => ({ name: s.name, components: s.components.filter((n) => names.has(n)) }))
     .filter((p) => p.components.length);
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
+  const ecarts = builder.ecarts();
   const data = {
     meta: {
       name: tokens.name,
       version,
-      date: new Date().toISOString().slice(0, 10),
+      date: generatedDate(repo, process.env.KILO_FIGMA_DATE),
       storybook: '/storybook/',
     },
     tokens: buildTokenModel(tokens),
@@ -303,7 +306,8 @@ async function main() {
     components,
     nodes,
     svgs,
-    ecarts: builder.ecarts(),
+    totals: totals(ecarts),
+    ecarts,
     skipped,
   };
   if (only) {
@@ -317,11 +321,13 @@ async function main() {
     bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
   );
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
-  const gapCount = data.ecarts.reduce((a, e) => a + e.count, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
-      `${data.ecarts.length} écarts distincts (${gapCount} occurrences), ${skipped.length} ignorés`,
+      `${data.totals.distinct} écarts distincts (${data.totals.occurrences} occurrences), ` +
+      `${skipped.length} ignorés`,
   );
+  for (const [kind, t] of Object.entries(data.totals.byKind))
+    console.log(`  ${kind}: ${t.distinct} distincts, ${t.occurrences} occurrences`);
   for (const s of skipped) console.log('ignoré:', s);
   for (const s of inert) console.log('sans effet sur le rendu:', s);
 }

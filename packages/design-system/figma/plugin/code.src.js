@@ -1,6 +1,7 @@
 /* global figma, __html__, DATA, setTimeout */
 // Kilo design system builder. `DATA` is prepended by figma/generate.mjs.
-// Plain ES2017: the plugin sandbox is not guaranteed to parse optional chaining or object spread.
+// ES2019 at most (optional catch binding): the plugin sandbox is not guaranteed to parse optional
+// chaining, nullish coalescing or object spread.
 
 const MARK = 'kilo';
 const WEIGHTS = {
@@ -24,7 +25,7 @@ const state = {
   fonts: [],
   loaded: {},
   fallbacks: {},
-  unbound: 0,
+  storybook: '', // "https://domain" once given in the plugin window, else links stay relative
 };
 
 const log = (text) => figma.ui.postMessage({ type: 'log', text: text });
@@ -33,22 +34,24 @@ const norm = (s) => String(s).replace(/[\s-]/g, '').toLowerCase();
 
 // ---- Fonts --------------------------------------------------------------------------------
 
-function pickFont(family, weight) {
+function pickFont(family, weight, italic) {
   const rounded = Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
   const name = WEIGHTS[rounded];
-  const wanted = family === 'Bricolage Grotesque' ? ['SemiCondensed ' + name, name] : [name];
+  const face = !italic ? name : name === 'Regular' ? 'Italic' : name + ' Italic';
+  const wanted = family === 'Bricolage Grotesque' ? ['SemiCondensed ' + face, face] : [face];
   const styles = state.fonts.filter((f) => f.fontName.family === family);
   for (const w of wanted) {
     const hit = styles.find((f) => norm(f.fontName.style) === norm(w));
     if (hit) return hit.fontName;
   }
+  state.fallbacks[family + ' ' + face] = true;
+  if (italic) return pickFont(family, weight, false);
   const regular = styles.find((f) => norm(f.fontName.style) === 'regular');
-  state.fallbacks[family + ' ' + name] = true;
   return regular ? regular.fontName : FALLBACK_FONT;
 }
 
-async function font(family, weight) {
-  const chosen = pickFont(family, weight);
+async function font(family, weight, italic) {
+  const chosen = pickFont(family, weight, italic);
   const key = chosen.family + '/' + chosen.style;
   if (!state.loaded[key]) {
     await figma.loadFontAsync(chosen);
@@ -161,10 +164,7 @@ function solid(paint) {
     color: { r: rgba[0], g: rgba[1], b: rgba[2] },
     opacity: rgba[3] === undefined ? 1 : rgba[3],
   };
-  if (!paint.v) {
-    state.unbound += 1;
-    return base;
-  }
+  if (!paint.v) return base;
   return figma.variables.setBoundVariableForPaint(base, 'color', colorVariable(paint.v));
 }
 
@@ -253,14 +253,10 @@ async function decorate(node, data) {
       const token = typeof r === 'string';
       node[RADII[i]] = token ? tokenValue(r) : r;
       if (token) node.setBoundVariable(RADII[i], numberVariable(r));
-      else if (r > 0) state.unbound += 1;
     });
   }
   if (data.sh) await node.setEffectStyleIdAsync(state.effectStyles[data.sh].id);
-  if (data.shx) {
-    node.effects = effectsOf(data.shx);
-    state.unbound += 1;
-  }
+  if (data.shx) node.effects = effectsOf(data.shx);
   if (data.o !== undefined) node.opacity = data.o;
 }
 
@@ -283,6 +279,8 @@ async function applyFrame(node, data) {
       node.counterAxisSpacing = layout.cg;
       if (bound.cg) node.setBoundVariable('counterAxisSpacing', numberVariable(bound.cg));
     }
+    // A CSS border takes room inside the box; an outline does not.
+    if (data.bd) node.strokesIncludedInLayout = true;
     PADS.forEach((key, i) => {
       node[key] = layout.pad ? layout.pad[i] : 0;
       if (bound.pad && bound.pad[i]) node.setBoundVariable(key, numberVariable(bound.pad[i]));
@@ -307,15 +305,27 @@ async function applyFrame(node, data) {
   if (data.hv) node.setBoundVariable('height', numberVariable(data.hv));
 }
 
+const TYPE_FIELDS = { fontSize: 'taille', lineHeight: 'interligne', fontWeight: 'graisse' };
+
+// A text that misses a whole style still follows the variables of the values it shares with one.
+function bindTypography(node, data) {
+  for (const field of Object.keys(data.tb)) {
+    // Binding the weight picks the family's default face: it would undo italic or semi condensed.
+    if (field === 'fontWeight' && /Italic|Condensed/.test(node.fontName.style)) continue;
+    const name = 'Typographie/typo/' + data.tb[field] + '/' + TYPE_FIELDS[field];
+    node.setBoundVariable(field, state.variables[name]);
+  }
+}
+
 async function buildText(data) {
   const node = figma.createText();
-  node.fontName = await font(data.ff, data.fw);
+  node.fontName = await font(data.ff, data.fw, !!data.it);
   node.characters = data.s;
   node.fontSize = data.fs;
   if (data.lh) node.lineHeight = { unit: 'PIXELS', value: data.lh };
   if (data.ls) node.letterSpacing = { unit: 'PIXELS', value: data.ls };
   if (data.ts) await node.setTextStyleIdAsync(state.textStyles[data.ts].id);
-  else state.unbound += 1;
+  else if (data.tb) bindTypography(node, data);
   node.fills = data.f ? [solid(data.f)] : [];
   if (data.al) node.textAlignHorizontal = data.al;
   if (data.up) node.textCase = 'UPPER';
@@ -342,10 +352,7 @@ function recolor(node, map) {
       if (p.type !== 'SOLID') return p;
       const paint = map[hex(p.color)];
       if (!paint) return p;
-      if (!paint.v) {
-        state.unbound += 1;
-        return p;
-      }
+      if (!paint.v) return p;
       return figma.variables.setBoundVariableForPaint(p, 'color', colorVariable(paint.v));
     });
   }
@@ -457,18 +464,43 @@ function stack(name, horizontal, gap) {
   return node;
 }
 
+const KINDS = {
+  typographie:
+    'Texte hors d’un style complet (souvent l’interligne de 24 px hérité, une autre graisse ou ' +
+    'une taille hors échelle). Taille, interligne et graisse restent liés aux variables quand la ' +
+    'valeur existe.',
+  'épaisseur de trait': 'tokens.json n’a pas de jeton d’épaisseur de trait.',
+  espacement: 'Espacement hors de l’échelle des jetons.',
+  rayon: 'Arrondi hors de l’échelle des jetons.',
+  couleur: 'Couleur qui ne correspond à aucun jeton dans les deux thèmes.',
+  ombre: 'Ombre hors des jetons.',
+  dégradé: 'Les dégradés ne sont pas reproduits.',
+};
+
+const storybookUrl = (path) => state.storybook + path;
+
+const totalsLine = () =>
+  DATA.totals.distinct + ' écarts distincts (' + DATA.totals.occurrences + ' occurrences)';
+
 async function coverPage(target) {
   const meta = DATA.meta;
   place(target, await label(meta.name + ' : design system', 800, 64, 'Bricolage Grotesque'));
   place(target, await label('Version ' + meta.version, 600, 22));
   place(target, await label('Généré le ' + meta.date, 500, 18));
-  const link = await label('Storybook : ' + meta.storybook, 500, 18);
+  const url = storybookUrl(meta.storybook);
+  const link = await label('Storybook : ' + url, 500, 18);
+  if (state.storybook) link.hyperlink = { type: 'URL', value: url };
   place(target, link, 48);
-  place(target, await label('Écarts (valeurs sans jeton)', 700, 22));
+  place(target, await label('Écarts (valeurs sans jeton) : ' + totalsLine(), 700, 22));
+  const kinds = Object.keys(DATA.totals.byKind).map((kind) => {
+    const t = DATA.totals.byKind[kind];
+    return kind + ' : ' + t.distinct + ' (' + t.occurrences + '). ' + (KINDS[kind] || '');
+  });
+  place(target, await label(kinds.join('\n') || 'Aucun', 600, 14));
   const lines = DATA.ecarts.slice(0, 80).map((e) => e.kind + ' ' + e.value + ' : ' + e.count);
   if (DATA.ecarts.length > 80)
     lines.push('… liste complète dans kilo-ds.json (' + DATA.ecarts.length + ')');
-  place(target, await label(lines.join('\n') || 'Aucun', 500, 14));
+  place(target, await label(lines.join('\n'), 500, 14));
 }
 
 async function swatches(modeName, modeId, colours) {
@@ -588,7 +620,8 @@ async function componentSet(target, component) {
   }
   const set = figma.combineAsVariants(nodes, target.page);
   set.name = component.name;
-  set.description = component.description + '\nStorybook : ' + component.storyPath;
+  set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
+  if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
   // combineAsVariants leaves the variants on top of each other: lay them out in rows.
   const gap = 32;
   let x = gap;
@@ -615,7 +648,17 @@ async function componentSet(target, component) {
 
 // ---- Run ----------------------------------------------------------------------------------
 
-async function run(confirm) {
+/** "kilo.example.fr", "https://kilo.example.fr/storybook/" -> "https://kilo.example.fr". */
+function originOf(input) {
+  const text = String(input || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/storybook$/, '');
+  if (!text) return '';
+  return /^https?:\/\//i.test(text) ? text : 'https://' + text;
+}
+
+async function run(confirm, domain) {
   if (ownPages().length && !(await confirm())) {
     log('Annulé : rien n’a été modifié.');
     return null;
@@ -626,7 +669,8 @@ async function run(confirm) {
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);
   state.loaded[FALLBACK_FONT.family + '/' + FALLBACK_FONT.style] = true;
-  state.unbound = 0;
+  state.storybook = originOf(domain);
+  figma.root.setPluginData('domain', state.storybook);
   await buildVariables();
   await buildStyles();
 
@@ -651,8 +695,8 @@ async function run(confirm) {
 
   const fallbacks = Object.keys(state.fallbacks);
   if (fallbacks.length) log('Polices de remplacement pour : ' + fallbacks.join(', '));
-  log('Terminé : ' + sets + ' composants, ' + state.unbound + ' valeurs non liées.');
-  return { sets: sets, unbound: state.unbound, fallbacks: fallbacks };
+  log('Terminé : ' + sets + ' composants, ' + totalsLine() + '.');
+  return { sets: sets, fallbacks: fallbacks };
 }
 
 let answer = null;
@@ -662,12 +706,14 @@ const askReplace = () =>
     figma.ui.postMessage({ type: 'confirm' });
   });
 
-figma.showUI(__html__, { width: 420, height: 380 });
+figma.showUI(__html__, { width: 420, height: 440 });
+// The address given last time, in this file.
+figma.ui.postMessage({ type: 'init', domain: figma.root.getPluginData('domain') });
 figma.ui.onmessage = async (message) => {
   if (message.type === 'confirm' && answer) answer(message.ok);
   if (message.type !== 'build') return;
   try {
-    await run(askReplace);
+    await run(askReplace, message.domain);
   } catch (error) {
     log('Erreur : ' + (error && error.message ? error.message : error));
     figma.notify('La construction a échoué, voir le journal.', { error: true });

@@ -59,6 +59,7 @@ export function serialize(root, env) {
     'fontFamily',
     'fontSize',
     'fontWeight',
+    'fontStyle',
     'lineHeight',
     'letterSpacing',
     'textAlign',
@@ -71,6 +72,40 @@ export function serialize(root, env) {
     for (const k of KEYS) out[k] = cs[k] === undefined ? '' : String(cs[k]);
     return out;
   };
+  // Chromium computes a 1.5 px border as 1 px. The declared width is read back from the style rules,
+  // which keep it: `border: 1.5px solid var(--line)` has no longhand, so the rule text is read.
+  const fractional = [];
+  const collect = (rules) => {
+    for (const rule of Array.from(rules || [])) {
+      if (rule.media) {
+        const view = root.ownerDocument.defaultView;
+        if (!view.matchMedia || view.matchMedia(rule.media.mediaText).matches)
+          collect(rule.cssRules);
+        continue;
+      }
+      if (rule.cssRules && !rule.selectorText) collect(rule.cssRules);
+      if (!rule.selectorText) continue;
+      const re =
+        /(?:^|[;{\s])border(?:-(top|right|bottom|left))?(?:-width)?\s*:[^;}]*?(?<![\d.])(\d+\.\d+)px/g;
+      for (const m of rule.style.cssText.matchAll(re))
+        fractional.push({ selector: rule.selectorText, side: m[1] || '', width: +m[2] });
+    }
+  };
+  for (const sheet of Array.from((root.ownerDocument && root.ownerDocument.styleSheets) || []))
+    collect(sheet.cssRules);
+  const declareBorders = (el, style) => {
+    for (const rule of fractional) {
+      if (!el.matches(rule.selector)) continue;
+      for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+        if (rule.side && rule.side !== side.toLowerCase()) continue;
+        // Only when the rule is the one in force: the computed width is its rounded-down value.
+        if (parseFloat(style[`border${side}Width`]) === Math.max(1, Math.floor(rule.width)))
+          style[`declared${side}Width`] = `${rule.width}px`;
+      }
+    }
+    return style;
+  };
+
   const box = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
   const invisible = (cs) =>
     cs.display === 'none' || cs.visibility === 'hidden' || (cs.opacity !== '' && +cs.opacity === 0);
@@ -160,7 +195,8 @@ export function serialize(root, env) {
         style: pick(cs),
       };
     }
-    const node = { type: 'box', name: nameOf(el), rect: box(r), style: pick(cs), children: [] };
+    const style = declareBorders(el, pick(cs));
+    const node = { type: 'box', name: nameOf(el), rect: box(r), style, children: [] };
     const before = pseudo(el, '::before', node.rect);
     if (before) node.children.push(before);
 
