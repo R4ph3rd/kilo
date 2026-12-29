@@ -132,7 +132,7 @@ export function PagedTable({
 }: {
   columns: DataTableColumn[];
   rows: DataTableRow[] | (() => DataTableRow[]);
-  caption: string;
+  caption?: string;
 }) {
   const [page, setPage] = useState(0);
   const all = typeof rows === 'function' ? rows() : rows;

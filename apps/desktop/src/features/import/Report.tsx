@@ -181,7 +181,6 @@ export function Report({
     <Stack gap={5}>
       <Panel title={t('import.report.summary')}>
         <DataTable
-          caption={t('import.report.summary')}
           columns={[
             { key: 'entity', label: t('import.col.entity') },
             ...ACTIONS.map((a) => ({ key: a, label: t(`import.action.${a}`), num: true })),
@@ -285,7 +284,6 @@ export function Report({
         >
           <Banner tone="warning" title={t('import.prices.warning')} />
           <PagedTable
-            caption={t('import.prices.title', { count: priceChanges.length })}
             columns={[
               { key: 'line', label: t('import.col.line'), num: true },
               { key: 'label', label: t('import.col.label') },
@@ -332,7 +330,6 @@ export function Report({
         />
         <PagedTable
           key={active}
-          caption={t(`import.action.${active}`)}
           columns={[
             { key: 'line', label: t('import.col.line'), num: true },
             { key: 'file', label: t('import.col.file') },

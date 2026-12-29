@@ -178,7 +178,6 @@ export function ToComplete({ source }: { source?: OpeningPending['source'] }) {
           <>
             <Text>{t('import.todo.stock.body')}</Text>
             <PagedTable
-              caption={t('import.todo.stock.title', { count: pending.length })}
               columns={[
                 { key: 'product', label: t('import.col.label') },
                 { key: 'quantity', label: t('import.field.quantity'), num: true },
@@ -206,7 +205,6 @@ export function ToComplete({ source }: { source?: OpeningPending['source'] }) {
           </EmptyState>
         ) : (
           <PagedTable
-            caption={t('import.todo.allergens.title', { count: data.unknown.length })}
             columns={[
               { key: 'product', label: t('import.col.label') },
               { key: 'allergens', label: t('import.field.allergens') },
