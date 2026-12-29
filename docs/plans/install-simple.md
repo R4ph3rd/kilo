@@ -244,3 +244,9 @@ K-PLT-172 merged (8be962b). Desktop 635 tests, launcher 25, e2e 5/5. Follow-ups:
 - A « Continuer sans attendre » button on the 60 s first-boot wait, for tills next to a guided (non-embedded) server. Added to K-PLT-165.
 - A trial load interrupted after its first chunk cannot be completed, because the loader needs an empty store and nothing is deleted. The manager sees a warning. Checklist I-10.
 - The backup folder shown is the hidden app data path, with no way to open it (I-6, I-8).
+
+K-PLT-163 and K-PLT-164 merged (cbc9d5a, 614ee81). Script tests pass 72/72, PowerShell 7 on Linux with stubs, and the `/install/` Playwright check 5/5. Windows PowerShell 5.1 and the real installer are untested (ENV). For the human packet:
+- The AI path needs `install/` on `main` and a published release with the installer. The VC++ pin still blocks that release.
+- `release.yml` gives the `ci` call `contents: write`, so the new job can see draft releases. Accept this, or test pre-releases only.
+- The AI path shows no SmartScreen warning: a file fetched with `Invoke-WebRequest` carries no Internet mark. The only check is `SHA256SUMS` from the same release. It catches a damaged file, not a compromised release, while builds are unsigned (decisions 4 and 5).
+- Follow-up: publish an extra unversioned asset `Kilo-Installer-windows.exe` for a stable direct link.
