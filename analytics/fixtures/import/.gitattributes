@@ -1,0 +1,2 @@
+# CSV bytes (encodings, CRLF, BOM) are part of the fixtures: no line ending conversion.
+* -text
