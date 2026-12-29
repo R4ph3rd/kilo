@@ -1,6 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { ReceptionLine } from './ReceptionLine';
 
+const at = (width: number) => ({
+  viewport: {
+    viewports: {
+      phone: { name: `Phone ${width}`, styles: { width: `${width}px`, height: '740px' } },
+    },
+    defaultViewport: 'phone',
+  },
+});
+
 const meta = {
   title: 'Receiving/ReceptionLine',
   component: ReceptionLine,
@@ -64,4 +73,23 @@ export const AllFieldErrors: Story = {
 };
 export const Disabled: Story = {
   args: { ...Prefilled.args, disabled: true },
+};
+export const ToEnterWeight: Story = {
+  parameters: at(390),
+  args: {
+    product: 'Pommes Gala',
+    packaging: 'Cagette · Vergers du Lac',
+    quantityKind: 'weight',
+    price: '18,00',
+    missing: ['quantity', 'lot', 'origin'],
+  },
+};
+export const ToEnterPieces: Story = {
+  parameters: at(390),
+  args: {
+    product: 'Yaourt fermier',
+    packaging: 'Carton',
+    quantityKind: 'pieces',
+    missing: ['quantity', 'dlc', 'price'],
+  },
 };

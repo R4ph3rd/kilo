@@ -171,6 +171,22 @@
 }
 
 /* Reception line card */
+.kl-rcard__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-size-caption);
+}
+.kl-rcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.kl-rcard__actions > * {
+  flex: 1 1 var(--size-touch-xl);
+}
 .kl-rcard {
   min-width: 0;
   overflow-wrap: anywhere;

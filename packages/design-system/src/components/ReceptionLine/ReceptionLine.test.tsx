@@ -130,4 +130,82 @@ describe('ReceptionLine', () => {
     expect(screen.getByText('EUR')).toBeInTheDocument();
     expect(screen.queryByText('€')).toBeNull();
   });
+
+  it('has no quantity field and no mark without the new props', () => {
+    render(<ReceptionLine {...props} />);
+    expect(screen.queryByLabelText('Poids par colis')).toBeNull();
+    expect(screen.queryByLabelText('Pièces par colis')).toBeNull();
+    expect(screen.queryByText('À saisir')).toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+  it.each([
+    ['12,5', 12500],
+    ['0,005', 5],
+    ['1.234', 1234],
+    ['25', 25000],
+  ])('weight %s kg is reported as %i grams', async (text, grams) => {
+    const onConfirm = vi.fn();
+    render(<ReceptionLine {...props} quantityKind="weight" onConfirm={onConfirm} />);
+    await userEvent.type(screen.getByLabelText('Poids par colis'), text);
+    expect(screen.getByLabelText('Poids par colis')).toHaveValue(text);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer la ligne' }));
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ quantity: grams }));
+  });
+  it('refuses characters that are not a quantity; empty or zero is undefined', async () => {
+    const onChange = vi.fn();
+    render(<ReceptionLine {...props} quantityKind="pieces" onChange={onChange} />);
+    const field = screen.getByLabelText('Pièces par colis');
+    await userEvent.type(field, 'a1,2');
+    expect(field).toHaveValue('12');
+    await userEvent.clear(field);
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ quantity: undefined }));
+    await userEvent.type(field, '0');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ quantity: undefined }));
+  });
+  it('controlled quantity follows the parent values', () => {
+    const { rerender } = render(
+      <ReceptionLine {...props} quantityKind="weight" values={{ ...initial, quantity: 10000 }} />,
+    );
+    expect(screen.getByLabelText('Poids par colis')).toHaveValue('10');
+    rerender(
+      <ReceptionLine {...props} quantityKind="weight" values={{ ...initial, quantity: 2050 }} />,
+    );
+    expect(screen.getByLabelText('Poids par colis')).toHaveValue('2,05');
+  });
+  it('marks missing fields with text and focuses the first one in screen order', () => {
+    render(
+      <ReceptionLine {...props} quantityKind="weight" missing={['origin', 'quantity', 'lot']} />,
+    );
+    expect(screen.getAllByText('À saisir')).toHaveLength(3);
+    expect(screen.getByLabelText('Poids par colis')).toHaveFocus();
+    expect(screen.getByLabelText('Origine')).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByLabelText('Origine')).toHaveAccessibleDescription('À saisir');
+    expect(screen.getByLabelText('DLC / DDM')).not.toHaveAttribute('data-missing');
+  });
+  it.each([
+    ['lot', 'N° de lot'],
+    ['dlc', 'DLC / DDM'],
+    ['origin', 'Origine'],
+    ['price', 'Prix du colis HT'],
+  ] as const)('focuses a missing %s', (field, label) => {
+    render(<ReceptionLine {...props} missing={[field]} />);
+    expect(screen.getByLabelText(label)).toHaveFocus();
+  });
+  it('drops the mark once filled without stealing the focus', async () => {
+    render(<ReceptionLine {...props} missing={['lot', 'origin']} />);
+    await userEvent.type(screen.getByLabelText('N° de lot'), 'L1');
+    expect(screen.getAllByText('À saisir')).toHaveLength(1);
+    expect(screen.getByLabelText('N° de lot')).toHaveFocus();
+  });
+  it('focuses again for another product, and an error replaces the mark', () => {
+    const { rerender } = render(<ReceptionLine {...props} missing={['origin']} />);
+    screen.getByLabelText('Origine').blur();
+    rerender(<ReceptionLine {...props} missing={['origin']} />);
+    expect(screen.getByLabelText('Origine')).not.toHaveFocus();
+    rerender(<ReceptionLine {...props} product="Pommes" missing={['origin']} />);
+    expect(screen.getByLabelText('Origine')).toHaveFocus();
+    rerender(<ReceptionLine {...props} missing={['origin']} errors={{ origin: 'Obligatoire' }} />);
+    expect(screen.getByText('Obligatoire')).toBeInTheDocument();
+    expect(screen.queryByText('À saisir')).toBeNull();
+  });
 });
