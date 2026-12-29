@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decodeScan, gtinCheckDigitValid, parseGs1Date, WEIGHT_LAYOUT } from './decode.js';
+import {
+  aliasKey,
+  decodeScan,
+  gtinCheckDigitValid,
+  parseGs1Date,
+  WEIGHT_LAYOUT,
+} from './decode.js';
 import { withCheck } from './helpers.test-util.js';
 
 const GS = '\x1d';
@@ -102,7 +108,7 @@ describe('GS1 element strings', () => {
   });
   it('parenthesised malformed', () => {
     expect(decodeScan('(01)abc').kind).toBe('unknown');
-    expect(decodeScan('(99)123').errors).toContain('unknown_ai');
+    expect(decodeScan('(89)123').errors).toContain('unknown_ai');
   });
   it.each([
     ['<GS>', '<GS>'],
@@ -161,7 +167,9 @@ describe('GS1 element strings', () => {
     expect(decodeScan(`01${G14}10A${GS}10B`).errors).toContain('duplicate_ai_10');
   });
   it('unknown AI stops parsing', () => {
-    expect(decodeScan(`01${G14}99XYZ`).errors).toContain('unknown_ai');
+    expect(decodeScan('89XYZ' + GS).errors).toEqual([]);
+    expect(decodeScan(`]C189XYZ`).kind).toBe('qr');
+    expect(decodeScan(`${GS}89XYZ`).errors).toContain('unknown_ai');
   });
 });
 
@@ -217,12 +225,9 @@ describe('input validation', () => {
     expect(decodeScan('abc\r\n').errors).toContain('invalid_chars');
     expect(decodeScan('\x1b[31m').kind).toBe('unknown');
   });
-  it('non-ASCII', () => {
-    expect(decodeScan('café').errors).toContain('invalid_chars');
-  });
-  it('129 chars rejected, 128 accepted length-wise', () => {
-    expect(decodeScan('1'.repeat(129)).errors).toContain('too_long');
-    expect(decodeScan('1'.repeat(128)).errors).not.toContain('too_long');
+  it('513 chars rejected, 512 accepted length-wise', () => {
+    expect(decodeScan('1'.repeat(513)).errors).toContain('too_long');
+    expect(decodeScan('1'.repeat(512)).errors).not.toContain('too_long');
   });
   it('10 KB string', () => {
     const d = decodeScan('A'.repeat(10_240));
@@ -237,5 +242,155 @@ describe('input validation', () => {
   });
   it('lone symbology id', () => {
     expect(decodeScan(']C1').errors).toContain('empty');
+  });
+});
+
+describe('GS1 Digital Link', () => {
+  it('extracts GTIN, lot, dates and weight', () => {
+    const d = decodeScan(`https://brand.example/01/${G14}/10/AB%2F12?17=261231&3103=001500`);
+    expect(d).toMatchObject({
+      kind: 'gs1',
+      digitalLink: true,
+      gtin: G14,
+      lot: 'AB/12',
+      expiry: { date: '2026-12-31', kind: 'DLC' },
+      netWeightGrams: 1500,
+      errors: [],
+    });
+  });
+  it('accepts a 13-digit GTIN, an upper-case URL and foreign parameters', () => {
+    expect(decodeScan(`HTTPS://ID.EXAMPLE/01/${EAN13}?utm_source=x&linkType=all`)).toMatchObject({
+      gtin: '0' + EAN13,
+      errors: [],
+    });
+    expect(decodeScan(`]Q1https://a.fr/01/${EAN13}/`).gtin).toBe('0' + EAN13);
+  });
+  it('rejects bad attributes like an element string', () => {
+    expect(decodeScan(`https://a.fr/01/${G14}?17=261331`).errors).toContain('bad_date_ai_17');
+    expect(decodeScan(`https://a.fr/01/${G14}/10/${'A'.repeat(21)}`).errors).toContain(
+      'bad_length_ai_10',
+    );
+    expect(decodeScan(`https://a.fr/01/${G14}/10/A?10=B`).errors).toContain('duplicate_ai_10');
+  });
+  it('keeps a wrong check digit or any other URL as a proprietary QR', () => {
+    const bad = decodeScan('https://a.fr/01/4006381333932');
+    expect(bad).toMatchObject({ kind: 'qr', errors: [], warnings: ['bad_check_digit'] });
+    expect(bad.gtin).toBeUndefined();
+    for (const url of ['https://a.fr/p/123', 'https://a.fr/01/12', `https://a.fr/x/01/${G14}`]) {
+      expect(decodeScan(url)).toMatchObject({ kind: 'qr', errors: [] });
+    }
+  });
+});
+
+describe('tolerated and unknown AIs', () => {
+  it.each(['240', '241', '250', '251', '400', '420', '427', '710', '716', '90', '91', '99'])(
+    'AI %s does not reject the GTIN',
+    (ai) => {
+      const d = decodeScan(`01${G14}${ai}123${GS}10LOT`);
+      expect(d).toMatchObject({ kind: 'gs1', gtin: G14, lot: 'LOT', errors: [] });
+      expect(d.otherAis).toEqual({ [ai]: '123' });
+      expect(d.warnings).toBeUndefined();
+    },
+  );
+  it('reads fixed-length 4xx AIs without a separator', () => {
+    const d = decodeScan(`01${G14}4101234567890128422250` + `17261231`);
+    expect(d.otherAis).toEqual({ '410': '1234567890128', '422': '250' });
+    expect(d.expiry?.date).toBe('2026-12-31');
+  });
+  it('keeps the GTIN on an unknown AI and invents no lot or date', () => {
+    for (const code of [`01${G14}89XX10LOT17261231`, `(01)${G14}(89)XX(10)LOT`]) {
+      const d = decodeScan(code);
+      expect(d).toMatchObject({ kind: 'gs1', gtin: G14, errors: [], warnings: ['unknown_ai'] });
+      expect(d.lot).toBeUndefined();
+      expect(d.expiry).toBeUndefined();
+    }
+  });
+  it('an over-long tolerated AI after the GTIN is only a warning', () => {
+    const d = decodeScan(`01${G14}240${'A'.repeat(31)}`);
+    expect(d).toMatchObject({ kind: 'gs1', gtin: G14, warnings: ['bad_length_ai_240'] });
+  });
+});
+
+describe('leading raw GS', () => {
+  it('is GS1 without a symbology identifier', () => {
+    expect(decodeScan(`${GS}01${G14}10L1`)).toMatchObject({ kind: 'gs1', gtin: G14, lot: 'L1' });
+    expect(decodeScan(`${GS}10-ABC`)).toMatchObject({ kind: 'gs1', lot: '-ABC' });
+  });
+});
+
+describe('GS1 evidence', () => {
+  it.each(['10-ABC', '10 ABC', '10/22', '1012 bis', '21XYZ', '(A) carton', '3012345', '01-2345'])(
+    '%s is a proprietary code',
+    (code) => {
+      const d = decodeScan(code);
+      expect(d).toMatchObject({ kind: 'qr', errors: [] });
+      expect(d.lot).toBeUndefined();
+    },
+  );
+  it('still reads a lot or a date barcode', () => {
+    expect(decodeScan('10LOT42')).toMatchObject({ kind: 'gs1', lot: 'LOT42' });
+    expect(decodeScan('1726123110LOT').expiry?.date).toBe('2026-12-31');
+    expect(decodeScan(`240REF${GS}10L`)).toMatchObject({ kind: 'gs1', lot: 'L' });
+  });
+});
+
+describe('long and accented QR text', () => {
+  it('accepts 512 characters with accents', () => {
+    const code = 'Crème brûlée - '.padEnd(512, 'é');
+    expect(decodeScan(code)).toMatchObject({ kind: 'qr', raw: code, errors: [] });
+  });
+  it('still refuses control characters', () => {
+    for (const c of ['\t', '\n', '\x7f', '\x85', '\u2028', '\ud800']) {
+      expect(decodeScan(`café${c}`).errors).toContain('invalid_chars');
+    }
+  });
+  it('refuses accents inside a GS1 element string', () => {
+    expect(decodeScan(`01${G14}10é`).errors).toContain('invalid_chars');
+  });
+});
+
+describe('aliasKey', () => {
+  const key = (raw: string) => aliasKey(decodeScan(raw));
+
+  it('is the GTIN-14 when there is one, whatever the lot or date', () => {
+    expect(key(EAN13)).toEqual({ key: '0' + EAN13, codeType: 'EAN-13' });
+    expect(key(`01${G14}10A`)).toEqual({ key: G14, codeType: 'GS1-128' });
+    expect(key(`]d201${G14}10B`)).toEqual({ key: G14, codeType: 'DataMatrix' });
+    expect(key(`https://a.fr/01/${G14}/10/C`)).toEqual({ key: G14, codeType: 'QR' });
+  });
+  it('is the raw text of a QR or proprietary code', () => {
+    expect(key('https://a.fr/p/é')).toEqual({ key: 'https://a.fr/p/é', codeType: 'QR' });
+    expect(key('10-ABC')).toEqual({ key: '10-ABC', codeType: 'QR' });
+  });
+  it('excludes the amount of a weighed in-store label', () => {
+    const a = key(withCheck('212345000799'));
+    expect(a).toEqual({ key: withCheck('212345000000'), codeType: 'EAN-13' });
+    expect(key(withCheck('212345001250'))).toEqual(a);
+    expect(key(withCheck('212346000799'))).not.toEqual(a);
+  });
+  it('is the 13 digits of a prefix-2 code when no weighed layout applies', () => {
+    const code = withCheck('212345000799');
+    const d = decodeScan(code, { weighedLayout: { pattern: 'none' } });
+    expect(aliasKey(d)).toEqual({ key: code, codeType: 'EAN-13' });
+  });
+  it('uses the stable AIs of GS1 without GTIN', () => {
+    expect(key(`]C191ZZ${GS}240REF${GS}10LOT`)).toEqual({
+      key: '(240)REF(91)ZZ',
+      codeType: 'GS1-128',
+    });
+    expect(key('(10)L(240)REF(91)ZZ')?.key).toBe('(240)REF(91)ZZ');
+  });
+  it('is null without a stable identity', () => {
+    for (const raw of [
+      '10LOT42',
+      '1726123110LOT',
+      `]C1400PO1`,
+      '4006381333932',
+      'KILO-BIN:b1',
+      'KILO-TICKET:abc',
+      '',
+    ]) {
+      expect(key(raw)).toBeNull();
+    }
   });
 });
