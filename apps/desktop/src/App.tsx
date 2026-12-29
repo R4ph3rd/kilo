@@ -35,7 +35,8 @@ import type { KeyPairStore } from './app/signer';
 import type { ArchiveFetch } from './features/compliance/archives';
 import type { Signer } from '@kilo/core';
 import { ServicesProvider, useKiloQuery, useServices } from './app/services';
-import { useSync } from './app/sync';
+import { shownSyncState, useSync } from './app/sync';
+import { UpdateNotice } from './features/sync/UpdateNotice';
 import { useTheme } from './app/theme';
 import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
@@ -222,7 +223,7 @@ function Shell() {
                 title={t(`nav.${route}` as MessageKey)}
                 store={t('app.store')}
                 user={session.user?.name}
-                sync={sync.state}
+                sync={shownSyncState(sync)}
                 pending={sync.pending}
               >
                 {arrivals.latest && route !== 'orders' && role !== undefined && (
@@ -275,6 +276,7 @@ function Shell() {
                 </Dialog>
               )}
               <StorageError />
+              <UpdateNotice />
               {setup &&
                 setup.missing.length > 0 &&
                 route !== 'settings' &&

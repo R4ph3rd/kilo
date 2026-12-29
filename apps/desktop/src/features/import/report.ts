@@ -94,6 +94,10 @@ export function choicesOf(item: ImportItem, input: ImportInput, known: Set<strin
   switch (item.reason) {
     case 'dependency':
       return ownRow ? ['skip'] : [];
+    case 'duplicate_in_file':
+      // A repeated stock line may be a real second pallet: the person decides.
+      if (item.entity === 'stock') return ['create', 'skip'];
+      return item.entity === 'product' ? [...links, 'create', 'skip'] : [];
     case 'code_taken':
       return ownRow ? ['create', 'skip'] : ['create'];
     case 'product_has_stock':

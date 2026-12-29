@@ -342,6 +342,10 @@ export const fr = {
   'sync.state.synced': 'synchronisé',
   'sync.state.syncing': 'synchronisation en cours',
   'sync.state.offline': 'hors ligne',
+  'sync.state.needsUpdate': 'mise à jour nécessaire',
+  'sync.needsUpdate.title': 'Mise à jour nécessaire',
+  'sync.needsUpdate.body':
+    'Certaines données du magasin ne peuvent pas être lues par cette version : mettez l’application à jour, rien n’est perdu.',
   'settings.title': 'Réglages',
   'settings.theme.dark': 'Thème sombre',
   'about.title': 'À propos',
