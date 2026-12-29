@@ -68,3 +68,15 @@
 - Blockers before any release:
   - the VC++ runtime SHA-256 pin;
   - a release that contains the installer, needed for the AI path.
+
+## Windows CI after the round 1 fixes (run 52550191549, bdfb5c1)
+
+Every job is green, `windows-install` included. That job:
+- builds `Kilo-Installer-<v>-windows.exe`, an artifact of 75 MB;
+- installs it silently;
+- runs the automatic setup: the store is created, a second setup is refused, and the setup secret is retired;
+- reinstalls while the server is running (the upgrade path), and the store is still there;
+- uninstalls silently: the apps, the firewall rules and the start-at-login entry are removed, and the server is stopped;
+- checks that the database folder and the server configuration are still there.
+
+The VC++ runtime is verified by its pinned SHA-256 and its Microsoft Authenticode signature.
