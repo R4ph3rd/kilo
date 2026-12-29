@@ -40,9 +40,10 @@ export interface RunningServer {
 
 export async function startServer(
   env: Record<string, string | undefined> = {},
-  opts: { adminToken?: string } = {},
+  opts: { adminToken?: string; port?: number } = {},
 ): Promise<RunningServer> {
-  const port = await freePort();
+  // A fixed port lets a restarted server keep the address the tills stored at pairing.
+  const port = opts.port ?? (await freePort());
   const dir = mkdtempSync(join(tmpdir(), 'kilo-e2e-'));
   const adminToken = opts.adminToken ?? `admin-${port}-${Date.now()}`;
   const child: ChildProcess = spawn(process.execPath, ['dist/main.js'], {
