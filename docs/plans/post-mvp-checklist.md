@@ -107,3 +107,6 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - I-3 SECURITY: on Windows, owner-only secret and config files rely on the AppData folder ACL (file mode ignored). Check on a real PC.
 - I-4 PostgreSQL binary source: Maven Central repackaging (zonky) by default, EnterpriseDB as the alternative; confirm.
 - I-5 FISCAL/AUDIT: device pairing (`/pair`, `/join`, local pairing) writes no journal event, only the device token record. Decide whether pairing needs an audit event.
+- I-6 FISCAL/SECURITY: automatic local backups are not encrypted and hold the server signing private key and the device token hashes. Provisional: they are kept in the app data folder, not Documents (OneDrive sync). Decide on encryption and its recovery key, or accept the risk.
+- I-7 Retention: backups beyond the 30 newest move to `anciennes/` and are never deleted (invariant 10). Keep them all, or amend invariant 10 to allow pruning old backup files.
+- I-8 Off-machine copy and a restore screen for owners (« J'ai déjà une sauvegarde » in the wizard). Today restoring needs the CLI.
