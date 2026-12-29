@@ -5,7 +5,7 @@
 
 ## Deliver
 
-1. Append-only event `delivery.line_removed` `{ deliveryId, lineId, reason: string | null }` (closed payload guard). The earlier events stay in the log.
+1. Append-only event `delivery.line_cancelled` (renamed during the task: the fiscal chain audit rejects type names containing `removed`, and that control is not loosened) `{ deliveryId, lineId, reason: string | null }` (closed payload guard). The earlier events stay in the log.
 2. `removeLine({ deliveryId, lineId, reason? })`: open deliveries only (typed error once validated; stock corrections remain the existing path). Removing twice writes nothing.
 3. A removed line creates no lot, stock, price, alias or label at validation and does not block it. It never comes back through a late `delivery.line_added` for the same line id, whatever the arrival order between devices. A delivery already validated on another device keeps its result: state the rule and test it.
 4. `scan` / `complete`: a fruit or vegetable (`produce`) with no origin, neither in the code nor known from the last receipt or the product, is not complete; `missing` gains `'origin'`. Origin is mandatory information for produce.
