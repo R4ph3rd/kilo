@@ -100,6 +100,13 @@ Synthetic files for the catalogue and sales history import, with `expected.json`
 | `dirtySales` | `dirty/ventes.csv` | after the clean catalogue, without the clean sales |
 | `lostZeros` | `dirty/produits_zeros_perdus.csv` | after the clean catalogue |
 
+Stock rules applied by `expected.json` (decided for K-PLT-161; the TypeScript may lag behind):
+
+1. A stock line identical to an earlier one of the same import (article, quantity, unit, lot, expiry; quantities compared as numbers) is a `conflict` `duplicate_in_file`. The first is kept; the repeat is recorded only if resolved with `create`. A different lot, expiry or quantity is a legitimate line.
+2. If a stock file shows a month-first expiry date, a date readable both ways is `ambiguous_date` (warning). The quantity is kept: a packaged product goes to the opening stock to complete, bulk and produce get a lot without date. In a file with no month-first date, dates are read day first.
+
+`sets.clean.expiryRead` covers the all day-first file; `sets.dirty.openingLots` and `resolutionCases` cover both rules.
+
 Sizes: 4 suppliers (5 after re-import), 40 products (41), 79 sales days (July to September 2026), about 400 kB in total. In `expected.json` products are keyed by their code article, unmatched articles by `unmatched:<label>`; money is integer micro-euros, quantities grams or milli-units.
 
 ## Synthetic data

@@ -275,8 +275,8 @@ def reference_records(products: list[dict]) -> tuple[list[dict], int]:
     return second + restated, len(restated)
 
 
-def stock_records(products: list[dict], rng: random.Random) -> tuple[list[dict], list[str]]:
-    rows, reasons = [], []
+def stock_records(products: list[dict], rng: random.Random) -> tuple[list[dict], list[str], dict[str, str]]:
+    rows, reasons, expiries = [], [], {}
     packaged = 0
     for p in products:
         r = {"externalId": p["ext"], "gtin": p["gtin"], "name": p["name"], "unit": p["unit"], "dlcKind": p["dlcKind"]}
@@ -290,10 +290,12 @@ def stock_records(products: list[dict], rng: random.Random) -> tuple[list[dict],
                 reason = "to_complete"
             else:
                 r["lotNumber"] = f"L{p['ext']}"
-                r["expiry"] = fr_date(date(2027, 1, 15) + timedelta(days=packaged * 11))
+                expiry = date(2027, 1, 15) + timedelta(days=packaged * 11)
+                r["expiry"] = fr_date(expiry)
+                expiries[p["ext"]] = expiry.isoformat()
         rows.append(r)
         reasons.append(reason)
-    return rows, reasons
+    return rows, reasons, expiries
 
 
 def supplier_records() -> list[dict]:
@@ -427,7 +429,7 @@ def clean_and_reimport(rng: random.Random) -> tuple[dict[str, bytes], dict, list
     products = build_catalogue(rng)
     suppliers = supplier_records()
     references, restated = reference_records(products)
-    stock, stock_reasons = stock_records(products, rng)
+    stock, stock_reasons, expiry_read = stock_records(products, rng)
     with_ref = [p for p in products if p["supplier"]]
     code_only = [p for p in products if not p["supplier"] and p["gtin"]]
 
@@ -449,6 +451,7 @@ def clean_and_reimport(rng: random.Random) -> tuple[dict[str, bytes], dict, list
         "files": entries,
         "plan": counts,
         "stockReasons": stock_truth,
+        "expiryRead": expiry_read,
         "sales": aggregate(sales) | {"rejected": [], "rejectedTotalTtcMicros": 0},
     }
 
@@ -612,6 +615,7 @@ def dirty_catalogue() -> tuple[dict[str, bytes], dict, dict]:
 
     lot = {"lotNumber": "LOT-7"}
     new = [("stock", "create", "new")]
+    duplicate = [("stock", "conflict", "duplicate_in_file")]
     todo = [("stock", "create", "to_complete")]
 
     def refused(reason):
@@ -619,28 +623,74 @@ def dirty_catalogue() -> tuple[dict[str, bytes], dict, dict]:
 
     emit("stock.csv", STOCK_COLS, [
         (stock("D001", "12,500"), [], new),
-        (stock("D001", "12,500"), [], new),  # duplicate row: read as a second lot (see report)
+        (stock("D001", "12,500"), [], duplicate),  # identical to line 2
         (stock("D002", "-3"), [], refused("negative_stock")),
         (stock("D003", "0"), [], refused("zero_stock")),
         (stock("D010", "12,3456"), [("quantity", "too_many_decimals", "error")], refused("invalid_row")),
         (stock("D006", "6", "pièce", expiry="31/02/2027", **lot), [("expiry", "invalid_date", "warning")], todo),
         (stock("D011", "6", "pièce", expiry="04/23/2027", **lot), [("expiry", "invalid_date", "warning")], todo),
-        (stock("D012", "6", "pièce", expiry="03/04/2027", **lot), [], new),
+        # Line 8 shows this file has month-first dates: 03/04 reads both ways.
+        (stock("D012", "6", "pièce", expiry="03/04/2027", **lot), [("expiry", "ambiguous_date", "warning")], todo),
         (stock("D404", "2"), [], refused("product_not_found")),
         (stock("", "2", gtin="9,52200E+12", name="Inconnu"), [("gtin", "scientific_notation", "warning")], refused("product_not_found")),
         (stock("D015", "2", "pièce"), [], refused("unit_mismatch")),
         (stock("D013", ""), [], []),
         (stock("D013", "1.234,5"), [], new),
         (stock("D008", "2"), [], [("stock", "conflict", "dependency")]),
+        # Lines 16 to 19: one product, lines that differ by lot, then date, then quantity.
+        (stock("D005", "4", "pièce", lotNumber="A1", expiry="23/04/2027"), [], new),
+        (stock("D005", "4", "pièce", lotNumber="A2", expiry="23/04/2027"), [], new),
+        (stock("D005", "4", "pièce", lotNumber="A2", expiry="24/04/2027"), [], new),
+        (stock("D005", "5", "pièce", lotNumber="A2", expiry="24/04/2027"), [], new),
+        (stock("D005", "5", "pièce", lotNumber="A2", expiry="24/04/2027"), [], duplicate),
+        (stock("D001", "12,5"), [], duplicate),  # line 2, the same quantity written differently
+        (stock("D001", "12,500", lotNumber="B"), [], new),
+        # Bulk: the lot is recorded without the unreadable date.
+        (stock("D015", "2", lotNumber="M1", expiry="05/06/2027"), [("expiry", "ambiguous_date", "warning")], new),
+        (stock("D010", "1", expiry="06/06/2027"), [], new),  # day equals month
+        (stock("D010", "1", expiry="2027-04-03"), [], new),  # ISO
     ])
-    stock_quantities = {"D001": [12500, 12500], "D006": [6000], "D011": [6000], "D012": [6000], "D013": [1234500]}
+    # Recorded lines: (article, quantity in grams or milli-units, lot, expiry read).
+    opening = {
+        2: ("D001", 12500, None, None),
+        7: ("D006", 6000, "LOT-7", None),
+        8: ("D011", 6000, "LOT-7", None),
+        9: ("D012", 6000, "LOT-7", None),
+        14: ("D013", 1234500, None, None),
+        16: ("D005", 4000, "A1", "2027-04-23"),
+        17: ("D005", 4000, "A2", "2027-04-23"),
+        18: ("D005", 4000, "A2", "2027-04-24"),
+        19: ("D005", 5000, "A2", "2027-04-24"),
+        22: ("D001", 12500, "B", None),
+        23: ("D015", 2000, "M1", None),
+        24: ("D010", 1000, None, "2027-06-06"),
+        25: ("D010", 1000, None, "2027-04-03"),
+    }
+    lots = [
+        {"line": n, "externalId": a, "quantity": q, "lotNumber": lot, "expiry": expiry}
+        for n, (a, q, lot, expiry) in sorted(opening.items())
+    ]
+    quantities: dict[str, list[int]] = {}
+    for x in lots:
+        quantities.setdefault(x["externalId"], []).append(x["quantity"])
+    # The person records the repeated line 3 anyway.
+    resolved = {e: dict(a) for e, a in counts.items()}
+    resolved["stock"]["create"] += 1
+    resolved["stock"]["conflict"] -= 1
     catalogue = {
         "appliesTo": "empty catalogue, the four files in one import",
         "files": entries,
         "plan": counts,
         "planLines": reasons,
-        "openingQuantities": stock_quantities,
-        "expiryRead": {"D012": "2027-04-03"},
+        "openingLots": lots,
+        "openingQuantities": quantities,
+        "resolutionCases": [
+            {
+                "resolutions": [{"entity": "stock", "file": "stock.csv", "line": 3, "action": "create"}],
+                "plan": resolved,
+                "openingQuantities": quantities | {"D001": [12500, 12500, 12500]},
+            }
+        ],
     }
     return files, catalogue, {}
 
