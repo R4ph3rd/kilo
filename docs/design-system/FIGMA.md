@@ -4,16 +4,39 @@ Un plugin Figma, versionné dans le dépôt, construit un fichier Figma complet 
 
 Fichiers : `packages/design-system/figma/`.
 
+## Récupérer le plugin (sans git)
+
+1. Ouvrez la page du projet : <https://github.com/R4ph3rd/kilo>. Si la page est introuvable, le dépôt est privé : connectez-vous à GitHub avec un compte qui y a accès.
+2. Au choix :
+   - bouton vert **Code**, puis **Download ZIP** : la version en cours de la branche principale ;
+   - ou onglet **Releases**, puis, sous la version voulue, **Source code (zip)** : une version publiée. Une version publiée avant l'arrivée du plugin ne le contient pas.
+3. Décompressez l'archive dans un dossier que vous gardez (par exemple « Documents/kilo »). Ne laissez pas le fichier à l'intérieur du ZIP.
+4. Le fichier à choisir dans Figma est, dans ce dossier : `packages/design-system/figma/plugin/manifest.json`. Les fichiers `code.js` et `ui.html` qui l'accompagnent doivent rester à côté de lui.
+
+Il n'y a rien à installer ni à compiler : les fichiers générés sont dans le dépôt.
+
+## Installer les polices
+
+Le design system utilise **Figtree** et **Bricolage Grotesque** (licence SIL OFL, gratuites). Figma propose en général les deux dans sa liste de polices (catalogue Google Fonts) : dans ce cas, rien à faire.
+
+Sinon, téléchargez-les depuis leur source officielle, Google Fonts :
+
+- <https://fonts.google.com/specimen/Figtree>
+- <https://fonts.google.com/specimen/Bricolage+Grotesque>
+
+Sur chaque page, **Get font** puis **Download all**. Décompressez, sélectionnez les fichiers `.ttf` (ceux du dossier `static`, qui contient aussi les versions « SemiCondensed » de Bricolage Grotesque), clic droit puis **Installer**. Redémarrez Figma Desktop.
+
+Les fichiers `.woff2` présents dans le dépôt sont ceux de l'application : Windows et macOS ne les installent pas, ne les utilisez pas ici.
+
 ## Lancer le plugin dans Figma Desktop
 
 1. Installez Figma Desktop et connectez-vous. Le navigateur ne permet pas d'importer un plugin local.
-2. Installez les polices **Figtree** et **Bricolage Grotesque** si Figma ne les propose pas déjà (toutes deux sont sur Google Fonts, les fichiers sont aussi dans `packages/design-system/src/fonts/`).
-3. Récupérez le dépôt à jour sur votre ordinateur.
-4. Dans Figma, créez un **nouveau fichier de design dans vos brouillons** (voir « Limites » pour l'offre gratuite).
-5. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez `packages/design-system/figma/plugin/manifest.json`. Cette étape ne se fait qu'une fois.
-6. Menu Plugins, Développement, **Kilo Design System**.
-7. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. La construction peut durer quelques minutes. Laissez la fenêtre ouverte.
-8. Le journal se termine par « Terminé : … composants, … valeurs non liées ».
+2. Dans Figma, créez un **nouveau fichier de design dans vos brouillons** (voir « Limites » pour l'offre gratuite).
+3. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez le `manifest.json` ci-dessus. Cette étape ne se fait qu'une fois.
+4. Menu Plugins, Développement, **Kilo Design System**.
+5. Facultatif : saisissez l'adresse de votre Kilo (par exemple `kilo.example.fr`). Les liens vers Storybook deviennent alors cliquables (`https://kilo.example.fr/storybook/`). Sans adresse, ils restent relatifs (`/storybook/`). L'adresse est retenue dans le fichier Figma.
+6. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. La construction peut durer quelques minutes. Laissez la fenêtre ouverte.
+7. Le journal se termine par « Terminé : … composants, … écarts distincts (… occurrences) ». Ce sont les mêmes nombres que sur la page « Couverture » : voir « Écarts ».
 
 Le plugin n'utilise pas le réseau.
 
@@ -21,7 +44,9 @@ Le plugin n'utilise pas le réseau.
 
 1. Dans le dépôt : `pnpm --filter @kilo/design-system figma`. La commande construit Storybook, ouvre les stories dans Chromium et réécrit `figma/kilo-ds.json` et `figma/plugin/code.js`. Chromium doit être disponible pour Playwright (`PW_CHROMIUM_PATH` pour en désigner un autre). Comptez quelques minutes.
 2. Committez les deux fichiers générés.
-3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation avant de remplacer les pages qu'il avait créées. Il ne supprime jamais une page qu'il n'a pas créée. Les variables et les styles existants sont mis à jour par leur nom.
+3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation, puis vide et réutilise les pages qu'il avait créées : n'y rangez rien à vous. Il ne touche jamais à une page qu'il n'a pas créée. Les variables et les styles existants sont mis à jour par leur nom.
+
+La date inscrite dans les fichiers générés est celle du dernier commit qui a touché les sources (et non celle du jour), pour que deux générations identiques ne produisent aucune différence. `KILO_FIGMA_DATE=AAAA-MM-JJ` la remplace.
 
 Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story : relancez la commande après tout changement visuel.
 
@@ -31,17 +56,23 @@ Options : `--static <dossier>` réutilise un Storybook déjà construit, `--shot
 
 - **Variables** : collections « Couleurs » (modes Clair et Sombre), « Espacements », « Rayons », « Tailles », « Cibles tactiles », « Typographie », « Points de rupture ». Les descriptions reprennent l'usage de chaque jeton.
 - **Styles** : un style de texte par style typographique, un style de couleur par jeton (lié à la variable), les ombres en styles d'effet, une grille par point de rupture.
-- **Pages** : « Couverture » (version, date, lien `/storybook/`, liste des écarts), « Tokens », puis une page par section de `INDEX.md`.
+- **Pages** : « Couverture » (version, date, lien Storybook, écarts par sorte), « Tokens », puis une page par section de `INDEX.md`.
 - **Composants** : un ensemble de variantes par composant exporté. La propriété `story` reprend les stories. Les autres propriétés portent le nom et les valeurs des props (`variant`, `size`, `stock`, `disabled`…). Seule la première story est croisée avec chaque valeur, une prop à la fois : toutes les combinaisons n'existent pas. La description donne le résumé de l'index et le lien Storybook.
 
-Les couleurs, rayons, espacements et textes sont liés aux variables et aux styles quand la valeur rendue est celle d'un jeton (les deux thèmes doivent concorder pour une couleur). Les autres valeurs sont gardées telles quelles et listées dans `ecarts` (`kilo-ds.json` et page de couverture).
+Les couleurs, rayons, espacements et textes sont liés aux variables et aux styles quand la valeur rendue est celle d'un jeton (les deux thèmes doivent concorder pour une couleur). Quand un texte ne suit pas un style entier, sa taille, son interligne et sa graisse sont liés un par un aux variables « Typographie » qui ont la même valeur.
+
+## Écarts
+
+Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaque occurrence dans les rendus (« occurrences ») et chaque valeur différente (« distincts »). La page de couverture les donne par sorte (typographie, épaisseur de trait, espacement, rayon, couleur, ombre), avec une explication, puis la liste. Le détail complet est dans `ecarts` et `totals` (`kilo-ds.json`). Pour la typographie, chaque ligne nomme le style le plus proche.
 
 ## Limites connues
 
-- **Offre gratuite (Starter)** : un seul mode par collection. Le plugin crée alors une seconde collection « Couleurs (Sombre) » et les composants restent en clair. Dans une équipe, le nombre de pages est limité à 3 : travaillez dans vos brouillons, sinon les pages sont regroupées.
-- **Polices** : une police absente est remplacée et signalée dans le journal. Les chiffres tabulaires et la version semi-condensée de Bricolage Grotesque peuvent manquer selon la version installée : certaines largeurs de texte diffèrent alors de Storybook.
+- **Offre gratuite (Starter)** : un seul mode par collection. Le plugin crée alors une seconde collection « Couleurs (Sombre) » et les composants restent en clair. Dans une équipe, le nombre de pages est limité à 3 : le plugin regroupe alors les sections sur la dernière page possible, et une reconstruction fonctionne. S'il n'y a aucune page disponible, il s'arrête avec un message avant d'écrire quoi que ce soit.
+- **Polices** : une police absente est remplacée et signalée dans le journal. Bricolage Grotesque n'a pas d'italique : les titres en italique de la boutique apparaissent droits dans Figma (le navigateur les incline lui-même). Les chiffres tabulaires et la version semi-condensée de Bricolage Grotesque peuvent manquer selon la version installée : certaines largeurs de texte diffèrent alors de Storybook.
 - **Photos** : remplacées par un cadre gris nommé « photo : … ».
+- **Traits** : les bordures de 1,5 px sont reprises à 1,5 px. Les traits n'ont pas de jeton d'épaisseur.
 - **États non rendus** : survol, pression, focus et animations ne sont pas capturés. Les cases à cocher sont dessinées à partir du rendu HTML.
 - **Mise en page** : l'auto layout n'est posé que lorsqu'il reproduit exactement les positions. Sinon les calques sont placés en absolu.
+- **Dimensions** : chaque variante a la taille de son contenu. Les pages et bandeaux plein écran gardent la largeur de leur story, les variantes `block` ou `fullWidth` une colonne de 360 px.
 - **Instances** : une reconstruction remplace les ensembles de composants. Les instances placées ailleurs dans votre fichier ne sont pas rattachées aux nouveaux. Pour des maquettes durables, publiez la bibliothèque dans un fichier séparé et ne la reconstruisez pas sur un fichier de maquettes.
 - **Thème sombre** : il est porté par les variables. Les valeurs hors jeton gardent leur couleur claire.

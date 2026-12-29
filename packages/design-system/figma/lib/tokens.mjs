@@ -235,6 +235,27 @@ export function createMatcher(tokens) {
       const hit = sizes.find((s) => s.v === v && !skip.test(s.name) && !/nav-compact/.test(s.name));
       return hit ? hit.name : null;
     },
+    /**
+     * For a text that matches no whole style: the closest role, and for each property the role whose
+     * variable holds exactly its value (the closest one when it does, else any role that does).
+     */
+    typography({ family, size, weight, lineHeight }) {
+      const distance = (s) =>
+        (s.family === family ? 0 : 1000) +
+        Math.abs(s.size - size) * 100 +
+        Math.abs(s.weight - weight) / 10 +
+        Math.abs(s.lineHeight - lineHeight);
+      const ranked = styles.slice().sort((a, b) => distance(a) - distance(b));
+      const bind = {};
+      const pick = (field, matches) => {
+        const hit = ranked.find(matches);
+        if (hit) bind[field] = hit.token;
+      };
+      pick('fontSize', (s) => s.size === size);
+      pick('lineHeight', (s) => Math.abs(s.lineHeight - lineHeight) < 0.5);
+      pick('fontWeight', (s) => s.weight === weight);
+      return { nearest: ranked[0].name, bind };
+    },
     textStyle({ family, size, weight, lineHeight, letterSpacing }) {
       const hit = styles.find(
         (s) =>

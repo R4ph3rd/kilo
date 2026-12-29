@@ -95,8 +95,9 @@ describe('serializer', () => {
     const root = fixture();
     const builder = createBuilder(createMatcher(tokens));
     const index = builder.add(serialize(root, env('light')), serialize(root, env('dark')), 'Card');
-    const story = builder.nodes[index];
-    const card = builder.nodes[story.c[0][0]];
+    // The card fills the story: it is the variant itself.
+    const card = builder.nodes[index];
+    expect(card.n).toBe('kl-card');
     expect(card.f).toEqual({ v: 'surface' });
     expect(card.r).toEqual(['radius-md', 'radius-md', 'radius-md', 'radius-md']);
     expect(card.hv).toBe('size-touch');
@@ -107,6 +108,14 @@ describe('serializer', () => {
     });
     const text = builder.nodes[card.c[1][0]];
     expect(text).toMatchObject({ t: 'T', s: 'Bonjour', ts: 'Text/body', f: { v: 'ink' } });
+  });
+
+  it('walks past the preview decorator and keeps its background out', () => {
+    const root = fixture();
+    root.innerHTML = `<div data-theme="light" data-rect="0,0,400,100" data-style='{"backgroundColor":"rgb(250, 248, 242)"}'>${root.innerHTML}</div>`;
+    const tree = serialize(root, env('light'));
+    expect(tree.rect).toEqual({ x: 0, y: 0, w: 200, h: 48 });
+    expect(tree.children.map((c) => c.name)).toEqual(['kl-card']);
   });
 
   it('counts values without a token', () => {

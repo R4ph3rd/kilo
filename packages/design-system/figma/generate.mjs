@@ -2,6 +2,7 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
+//   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the last commit of the inputs.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
 import { bundle } from './lib/bundle.mjs';
+import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
-import { createBuilder, prune } from './lib/model.mjs';
+import { createBuilder, prune, totals } from './lib/model.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
 import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
@@ -104,6 +106,7 @@ async function openStory(page, base, id) {
         return {
           args: JSON.parse(JSON.stringify(r.story.initialArgs || {})),
           viewport: (p.viewport && p.viewport.defaultViewport) || '',
+          layout: p.layout || '',
         };
       },
       null,
@@ -117,6 +120,34 @@ async function openStory(page, base, id) {
   await settle(page);
   return info;
 }
+
+/**
+ * Stories are shrunk to their content before being measured, except `layout: 'fullscreen'` ones
+ * (pages, hero, header), which keep the viewport. Media that fill whatever holds them get the width
+ * of the slot they usually sit in.
+ */
+const STORY_WIDTHS = {
+  CameraPreview: 320,
+  CategoryIllustration: 320,
+  ProductCard: 280,
+  ProductImage: 320,
+};
+
+/** The slot given to a `block` or `fullWidth` variant, so that it shows as a filled column. */
+const FILL_WIDTH = 360;
+
+/** Without a width: a flex column aligned to the start gives each child its fit-content width. */
+const sizeHost = (page, width) =>
+  page.evaluate((w) => {
+    const host = document.querySelector('#storybook-root > [data-theme]');
+    if (!host) return;
+    Object.assign(
+      host.style,
+      w
+        ? { width: `${w}px` }
+        : { display: 'flex', flexDirection: 'column', alignItems: 'flex-start' },
+    );
+  }, width);
 
 async function snapshot(page) {
   const take = (theme) =>
@@ -181,7 +212,8 @@ async function main() {
     const variants = [];
     let shot = false;
     for (const v of planVariants(own, comp.axes)) {
-      if (!(await openStory(page, server.url, v.story))) continue;
+      const info = await openStory(page, server.url, v.story);
+      if (!info) continue;
       if (v.args) {
         // Wait for the re-render itself: under load it can take longer than any fixed delay.
         await page.evaluate(
@@ -196,8 +228,15 @@ async function main() {
         );
         await settle(page);
       }
+      if (info.layout !== 'fullscreen') {
+        const fills = v.props.block === 'true' || v.props.fullWidth === 'true';
+        await sizeHost(page, STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined));
+        await settle(page);
+      }
       const snap = await snapshot(page);
       if (!snap) {
+        // A closed overlay draws nothing: that value has no variant, which is not a failure.
+        if (v.axis === 'open') continue;
         skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
         continue;
       }
@@ -254,11 +293,12 @@ async function main() {
     .map((s) => ({ name: s.name, components: s.components.filter((n) => names.has(n)) }))
     .filter((p) => p.components.length);
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
+  const ecarts = builder.ecarts();
   const data = {
     meta: {
       name: tokens.name,
       version,
-      date: new Date().toISOString().slice(0, 10),
+      date: generatedDate(repo, process.env.KILO_FIGMA_DATE),
       storybook: '/storybook/',
     },
     tokens: buildTokenModel(tokens),
@@ -266,7 +306,8 @@ async function main() {
     components,
     nodes,
     svgs,
-    ecarts: builder.ecarts(),
+    totals: totals(ecarts),
+    ecarts,
     skipped,
   };
   if (only) {
@@ -280,11 +321,13 @@ async function main() {
     bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
   );
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
-  const gapCount = data.ecarts.reduce((a, e) => a + e.count, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
-      `${data.ecarts.length} écarts distincts (${gapCount} occurrences), ${skipped.length} ignorés`,
+      `${data.totals.distinct} écarts distincts (${data.totals.occurrences} occurrences), ` +
+      `${skipped.length} ignorés`,
   );
+  for (const [kind, t] of Object.entries(data.totals.byKind))
+    console.log(`  ${kind}: ${t.distinct} distincts, ${t.occurrences} occurrences`);
   for (const s of skipped) console.log('ignoré:', s);
   for (const s of inert) console.log('sans effet sur le rendu:', s);
 }

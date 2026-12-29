@@ -61,12 +61,17 @@ export function createBuilder(matcher) {
     );
     const side = SIDES[widths.findIndex((w) => w > 0)];
     if (side) {
+      const declared = SIDES.map((x, i) =>
+        widths[i] && s[`declared${x}Width`] ? num(s[`declared${x}Width`]) : widths[i],
+      );
       const stroke = paint(s[`border${side}Color`], d[`border${side}Color`], 'stroke', component);
+      // A transparent border draws nothing but takes room: an invisible stroke keeps that room.
+      out.s = stroke || { c: [0, 0, 0, 0], x: 1 };
+      out.sw = declared.every((w) => w === declared[0]) ? declared[0] : declared;
+      out.bd = 1;
       if (stroke) {
-        out.s = stroke;
-        out.sw = widths.every((w) => w === widths[0]) ? widths[0] : widths;
         if (s[`border${side}Style`] === 'dashed') out.dash = 1;
-        ecart('épaisseur de trait', `${widths.find((w) => w > 0)}px`, component);
+        ecart('épaisseur de trait', `${declared.find((w) => w > 0)}px`, component);
       }
     } else if (s.outlineStyle && s.outlineStyle !== 'none' && num(s.outlineWidth) > 0) {
       const stroke = paint(s.outlineColor, d.outlineColor, 'stroke', component);
@@ -107,7 +112,24 @@ export function createBuilder(matcher) {
     if (s.overflow && s.overflow !== 'visible') out.clip = 1;
   }
 
-  const painted = (n) => n.f || n.s || n.sh || n.shx || n.r || n.o !== undefined;
+  /** [primary, counter]: the axes whose DOM size is exactly content plus padding and gaps. */
+  function hugging(layout, rect, flow) {
+    if (layout.wrap || layout.primary === 'SPACE_BETWEEN' || !flow.length) return null;
+    const H = layout.mode === 'HORIZONTAL';
+    const [pt, pr, pb, pl] = layout.pad;
+    const main = flow.map((k) => (H ? k.c.rect.w : k.c.rect.h));
+    const cross = flow.map((k) => (H ? k.c.rect.h : k.c.rect.w));
+    const usedMain =
+      main.reduce((a, v) => a + v, 0) + layout.gap * (flow.length - 1) + (H ? pl + pr : pt + pb);
+    const usedCross = Math.max(...cross) + (H ? pt + pb : pl + pr);
+    const hug = [
+      Math.abs(usedMain - (H ? rect.w : rect.h)) <= 1,
+      Math.abs(usedCross - (H ? rect.h : rect.w)) <= 1,
+    ];
+    return hug.some(Boolean) ? hug : null;
+  }
+
+  const painted = (n) => n.f || (n.s && !n.s.x) || n.sh || n.shx || n.r || n.o !== undefined;
 
   function convert(L, D, component) {
     const w = r1(Math.max(0.01, L.rect.w));
@@ -121,14 +143,27 @@ export function createBuilder(matcher) {
       const weight = num(s.fontWeight) || 400;
       const lineHeight = s.lineHeight === 'normal' ? 0 : num(s.lineHeight);
       const letterSpacing = num(s.letterSpacing);
-      const style = matcher.textStyle({ family, size, weight, lineHeight, letterSpacing });
-      if (!style) {
-        ecart('typographie', `${family} ${size}/${r1(lineHeight)} ${weight}`, component);
+      const italic = /italic|oblique/.test(s.fontStyle || '');
+      const spec = { family, size, weight, lineHeight, letterSpacing };
+      // A text style would set the upright face back.
+      const style = italic ? null : matcher.textStyle(spec);
+      const partial = style ? null : matcher.typography(spec);
+      if (partial) {
+        const em = Math.round((letterSpacing / size) * 1000) / 1000;
+        const detail = [em ? `${em}em` : '', italic ? 'italique' : ''].filter(Boolean);
+        ecart(
+          'typographie',
+          [`${family} ${size}/${r1(lineHeight)} ${weight}`, ...detail].join(' ') +
+            `, proche de ${partial.nearest}`,
+          component,
+        );
       }
       const out = { t: 'T', s: L.text, w, h, ff: family, fs: size, fw: weight };
       if (lineHeight) out.lh = r1(lineHeight);
       if (letterSpacing) out.ls = r1(letterSpacing);
       if (style) out.ts = style;
+      else if (Object.keys(partial.bind).length) out.tb = partial.bind;
+      if (italic) out.it = 1;
       const fill = paint(s.color, dark.style.color, 'text', component);
       if (fill) out.f = fill;
       if (/center/.test(s.textAlign)) out.al = 'CENTER';
@@ -209,16 +244,22 @@ export function createBuilder(matcher) {
         const t = space(layout.crossGap, component, css);
         if (t) bindings.cg = t;
       }
-      if (layout.pad.some((p) => p > 0)) {
-        l.pad = layout.pad.map(r1);
-        // Declared padding only: the border width is not part of the token.
+      // Figma adds the border itself (strokesIncludedInLayout): the padding is the declared one.
+      const borders = SIDES.map((side) =>
+        out.bd && L.style[`border${side}Style`] !== 'none' ? num(L.style[`border${side}Width`]) : 0,
+      );
+      const pad = layout.pad.map((p, i) => Math.max(0, p - borders[i]));
+      if (pad.some((p) => p > 0)) {
+        l.pad = pad.map(r1);
         const declared = SIDES.map((side) => (css ? num(L.style[`padding${side}`]) : 0));
-        bindings.pad = layout.pad.map((p, i) => {
+        bindings.pad = pad.map((p, i) => {
           const t = space(declared[i] || p, component, css && declared[i] > 0);
           return t && (!declared[i] || declared[i] === p) ? t : null;
         });
         if (!bindings.pad.some(Boolean)) delete bindings.pad;
       }
+      const hug = hugging(layout, L.rect, flow);
+      if (hug) l.hug = hug;
       if (layout.primary !== 'MIN') l.pa = layout.primary;
       if (layout.cross !== 'MIN') l.ca = layout.cross;
       if (Object.keys(bindings).length) l.b = bindings;
@@ -231,6 +272,13 @@ export function createBuilder(matcher) {
       if (wt) out.wv = wt;
       if (ht) out.hv = ht;
     }
+    // A size bound to a token is fixed, not hugged.
+    if (out.l && out.l.hug) {
+      const H = out.l.m === 'H';
+      const hug = [out.l.hug[0] && !(H ? out.wv : out.hv), out.l.hug[1] && !(H ? out.hv : out.wv)];
+      if (hug.some(Boolean)) out.l.hug = hug.map((v) => (v ? 1 : 0));
+      else delete out.l.hug;
+    }
 
     out.c = kids.map((k) => {
       const node = convert(k.c, k.d, component);
@@ -242,10 +290,23 @@ export function createBuilder(matcher) {
     return out;
   }
 
+  /**
+   * A story holding one box that fills it: that box is the variant itself, so the component gets its
+   * fill, radius, auto layout and size instead of a neutral wrapper around it.
+   */
+  function variantRoot(story) {
+    if (!story.c || story.c.length !== 1) return story;
+    const [ref, x, y] = story.c[0];
+    const child = nodes[ref];
+    const same = (a, b) => Math.abs(a - b) < 1;
+    const fits = x === 0 && y === 0 && same(child.w, story.w) && same(child.h, story.h);
+    return child.t === 'F' && fits ? child : story;
+  }
+
   return {
     nodes,
     svgs,
-    add: (light, dark, component) => intern(convert(light, dark || light, component)),
+    add: (light, dark, component) => intern(variantRoot(convert(light, dark || light, component))),
     ecart,
     ecarts: () =>
       [...gaps.values()]
@@ -254,6 +315,21 @@ export function createBuilder(matcher) {
           (a, b) =>
             a.kind.localeCompare(b.kind) || b.count - a.count || a.value.localeCompare(b.value),
         ),
+  };
+}
+
+/** The one écart total, used by the data, the cover page and the plugin log. */
+export function totals(ecarts) {
+  const byKind = {};
+  for (const e of ecarts) {
+    const k = (byKind[e.kind] = byKind[e.kind] || { distinct: 0, occurrences: 0 });
+    k.distinct += 1;
+    k.occurrences += e.count;
+  }
+  return {
+    distinct: ecarts.length,
+    occurrences: ecarts.reduce((a, e) => a + e.count, 0),
+    byKind,
   };
 }
 

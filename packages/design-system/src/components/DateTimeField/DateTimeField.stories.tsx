@@ -31,3 +31,4 @@ function Range() {
 export const Default: Story = {};
 export const Error: Story = { args: { error: 'Choisissez une date future.' } };
 export const OfferRange: Story = { render: () => <Range /> };
+export const Disabled: Story = { args: { disabled: true } };
