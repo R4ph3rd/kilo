@@ -159,3 +159,9 @@ K-PLT-157 merged (3a336f3). PostgreSQL 16.16.0 comes from Maven (zonky), pinned 
 - K-PLT-162 makes the installer bundle or install the Microsoft Visual C++ runtime.
 - The release job may hit a Maven 429; cache `resources/postgres` if it does.
 - The human compares `scripts/postgresql-licence.txt` with postgresql.org.
+
+K-PLT-171 merged (30d8998). PARTIAL accepted:
+- The module tests pass (12/12), and a live loopback browse found a Node server.
+- Not tested here: real multicast between two machines, and whole-app `cargo check` (ENV). The Windows CI job (K-PLT-162) runs `cargo test`; the human tests discovery on a real LAN.
+- Added to K-PLT-162: check that the Windows firewall on a joining computer lets the unicast mDNS replies reach the till app.
+- K-PLT-161 waits for K-PLT-159, because both change the desktop first-run flow. It builds `http://<address>:<port>` and tries each address in turn.
