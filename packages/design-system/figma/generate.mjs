@@ -15,6 +15,7 @@ import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { serialize } from './lib/serialize.mjs';
+import { sourcesFingerprint } from './lib/sources.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
 import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
 
@@ -300,6 +301,7 @@ async function main() {
       version,
       date: generatedDate(repo, process.env.KILO_FIGMA_DATE),
       storybook: '/storybook/',
+      sources: sourcesFingerprint(repo),
     },
     tokens: buildTokenModel(tokens),
     pages,
