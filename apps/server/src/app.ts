@@ -1,4 +1,10 @@
-import { DEVICE_ROLES, SERVER_DEVICE_ID, auditEvents, type DeviceRole } from '@kilo/core';
+import {
+  DEVICE_ROLES,
+  SERVER_DEVICE_ID,
+  auditEvents,
+  type BackupStatus,
+  type DeviceRole,
+} from '@kilo/core';
 import Fastify, {
   type FastifyReply,
   type FastifyRequest,
@@ -6,6 +12,7 @@ import Fastify, {
 } from 'fastify';
 import { registerAiImageRoutes } from './ai/routes.js';
 import { AiImageService, type AiImageOptions } from './ai/service.js';
+import type { AutoBackup } from './auto-backup.js';
 import { parseAllowedOrigins, registerCors } from './cors.js';
 import { DeviceTokens, type DeviceIdentity } from './auth.js';
 import { ensureMissingArchives, loadServerSigner } from './archive.js';
@@ -55,6 +62,8 @@ export interface AppOptions {
   setup?: SetupController;
   /** Embedded-database mode only: `/setup/auto` and `/setup/local-pair` (loopback). */
   localSetup?: LocalSetup;
+  /** Embedded-database mode only: the daily local backup (stopped with the app). */
+  autoBackup?: AutoBackup;
   /**
    * Extra CORS origins beyond the app shells (`*` allows all). Defaults to `KILO_ALLOWED_ORIGINS`
    * (comma-separated); `kilo-server.json` `allowedOrigins` is merged in by `main.ts`.
@@ -120,6 +129,7 @@ export function buildApp(options: AppOptions = {}) {
     options.adminToken ?? process.env.KILO_ADMIN_TOKEN ?? options.setup?.adminToken();
   if (options.setup) registerSetupRoutes(app, options.setup);
   options.localSetup?.register(app);
+  app.addHook('onClose', async () => options.autoBackup?.stop());
   const now = options.now ?? Date.now;
   const ttl = options.pairingTtlMs ?? PAIRING_TTL_MS;
   const mobileTtl = options.mobilePairingTtlMs ?? MOBILE_PAIRING_TTL_MS;
@@ -257,6 +267,28 @@ export function buildApp(options: AppOptions = {}) {
     }
     return true;
   }
+
+  // K-PLT-166: the folder holds the OS user name, so never on the unauthenticated setup status.
+  app.get<{ Params: { storeId: string } }>(
+    '/v1/stores/:storeId/backup-status',
+    async (req, reply) => {
+      const identity = await authenticate(req, reply);
+      if (!identity) return reply;
+      if (identity.role !== 'manager') {
+        return reply.code(403).send({ error: 'forbidden', reason: 'manager role required' });
+      }
+      return (
+        options.autoBackup?.status() ??
+        ({
+          enabled: false,
+          folder: null,
+          lastSuccessAt: null,
+          lastResult: null,
+          errorCode: null,
+        } satisfies BackupStatus)
+      );
+    },
+  );
 
   app.post<{ Params: { deviceId: string }; Body: unknown }>(
     '/admin/devices/:deviceId/revoke',

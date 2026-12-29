@@ -197,3 +197,4 @@ export const RECOMMENDED_APP_ROLE = 'kilo_app';
 export const MIN_POSTGRES_MAJOR = 14;
 
 export * from './auto.js';
+export * from './backup.js';

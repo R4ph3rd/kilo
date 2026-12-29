@@ -1,6 +1,8 @@
+import { join, resolve } from 'node:path';
 import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { aiOptionsFromEnv } from './ai/env.js';
+import { AutoBackup, postgresSnapshot } from './auto-backup.js';
 import { buildApp } from './app.js';
 import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
 import { embeddedSettings, ensureEmbeddedDatabase, isEmbeddedMode } from './embedded.js';
@@ -85,6 +87,16 @@ try {
   }
 
   const repository = switchableRepository(initial);
+  // K-PLT-166: one local backup a day, embedded-database mode only.
+  const ownerUrl = migrationUrlSetting ?? url;
+  const autoBackup: AutoBackup | undefined =
+    embedded && ownerUrl
+      ? new AutoBackup({
+          folder: resolve(process.env.KILO_BACKUP_DIR || join(embedded.dataDir, 'backups')),
+          snapshot: postgresSnapshot(ownerUrl),
+          onChange: () => reportStatus(),
+        })
+      : undefined;
   const reportStatus = (): void => {
     if (!launcher) return;
     reporter.status(
@@ -95,6 +107,7 @@ try {
         token: setup.token,
         addresses: localAddresses(),
         configPath: cfgPath,
+        ...(autoBackup ? { backup: autoBackup.status() } : {}),
       }),
     );
   };
@@ -122,12 +135,15 @@ try {
     repository,
     setup,
     ...(localSetup ? { localSetup } : {}),
+    ...(autoBackup ? { autoBackup } : {}),
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
     ...(ai ? { ai } : {}),
   });
   await app.listen({ port, host: '0.0.0.0' });
   await localSetup?.publish();
+  // After listen: a second instance failing on a busy port never runs a backup.
+  await autoBackup?.start();
   if (launcher) {
     // K-PLT-110: `stop` on stdin (or its end) closes Fastify and the database pool, then exits 0.
     // R2-F1: only when stdin is a pipe open at start; /dev/null, a TTY or a closed stdin never stop.

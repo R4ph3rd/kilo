@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os';
 import { fstatSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
-import { isLanHost } from '@kilo/core';
+import { isLanHost, type BackupStatus } from '@kilo/core';
 
 /** Prefix of every machine-readable line, so the launcher can filter it from other logs. */
 export const LAUNCHER_PREFIX = 'KILO_LAUNCHER ';
@@ -17,6 +17,8 @@ export interface LauncherStatus {
   otherAddresses: string[];
   setupToken: string | null;
   configPath: string;
+  /** K-PLT-166: present in embedded-database mode only. */
+  backup?: BackupStatus;
 }
 
 export interface LauncherError {
@@ -47,6 +49,7 @@ export interface StatusInput {
   token: string | undefined;
   addresses: string[];
   configPath: string;
+  backup?: BackupStatus;
 }
 
 /**
@@ -66,6 +69,7 @@ export function buildStatus(i: StatusInput): LauncherStatus {
     otherAddresses: i.addresses.filter((a) => !isLanHost(a)),
     setupToken: state === 'setup' ? (i.token ?? null) : null,
     configPath: i.configPath,
+    ...(i.backup ? { backup: i.backup } : {}),
   };
 }
 
