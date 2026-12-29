@@ -1,0 +1,1 @@
+import{i as e}from"./iframe-3GeUkZ47.js";import{t}from"./react-dom-BD8KacWv.js";var n=e((e=>{var n=t();e.createRoot=n.createRoot,e.hydrateRoot=n.hydrateRoot}));export{n as t};

@@ -1,0 +1,1 @@
+var e=e=>`var(--space-${e})`,t=e=>{let t={};for(let n of Object.keys(e)){let r=e[n];r!==void 0&&(t[n]=r)}return t};export{t as n,e as t};

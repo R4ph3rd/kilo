@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../apps/store/src/site/site.config.schema.json",
+  "version": 1,
+  "theme": {
+    "preset": "primeur"
+  },
+  "sections": [
+    {
+      "id": "accueil",
+      "type": "hero",
+      "visible": true,
+      "headline": ["Frais", "Local", "En vrac"],
+      "kicker": [
+        "Nouveau : préparez votre panier en ligne",
+        "Retrait en magasin",
+        "Du vrac à la pesée"
+      ],
+      "ctaLabel": "Découvrir la boutique",
+      "note": "Sans compte. Retrait en magasin.",
+      "stamp": "Miam"
+    },
+    {
+      "id": "coups-de-coeur",
+      "type": "featured",
+      "visible": true,
+      "title": "Nos coups de cœur"
+    },
+    {
+      "id": "presentation",
+      "type": "text",
+      "visible": true,
+      "headline": "Des fruits et des légumes choisis chaque matin",
+      "text": "Ceci est un exemple de site personnalisé : thème primeur, sections réorganisées et texte libre.",
+      "eyebrow": "Au fil des saisons"
+    },
+    {
+      "id": "rayons",
+      "type": "categories",
+      "visible": true,
+      "title": "Nos rayons"
+    },
+    {
+      "id": "offres",
+      "type": "offers",
+      "visible": true,
+      "title": "Offres et paniers en cours"
+    },
+    {
+      "id": "bannieres",
+      "type": "banners",
+      "visible": true,
+      "autoplaySeconds": 7
+    },
+    {
+      "id": "conseil",
+      "type": "text",
+      "visible": true,
+      "headline": "Venez avec vos sacs et vos bocaux",
+      "text": "Nous pesons devant vous la quantité exacte, sans emballage inutile."
+    },
+    {
+      "id": "horaires",
+      "type": "hours",
+      "visible": true,
+      "title": "Horaires d’ouverture",
+      "showAddress": true,
+      "showPickup": true
+    },
+    {
+      "id": "histoire",
+      "type": "story",
+      "visible": true,
+      "bulkTitle": "Le vrac, c’est moins d’emballages et plus de goût",
+      "bulkText": "Servez-vous la quantité exacte et repartez avec votre contenant. Le prix affiché est au kilo, le prix réel est celui de la pesée.",
+      "bulkStat": "produits en vrac, vendus à la pesée",
+      "pickupTitle": "Préparez ici, retirez en magasin",
+      "pickupText": "Composez votre panier sans créer de compte. Nous vous attendons à la caisse, avec vos contenants.",
+      "pickupStat": "produits à retrouver en rayon"
+    },
+    {
+      "id": "pied-de-page",
+      "type": "footer",
+      "visible": true,
+      "addressTitle": "Adresse",
+      "hoursTitle": "Horaires d’ouverture",
+      "pickupTitle": "Retrait en magasin",
+      "showPickup": true
+    }
+  ]
+}
