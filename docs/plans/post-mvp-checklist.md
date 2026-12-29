@@ -106,3 +106,4 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 - I-2 FISCAL: the server's `kilo-server` chain now also carries the setup events (`settings.changed`, `user.created`), unsigned. Confirm with the certification route.
 - I-3 SECURITY: on Windows, owner-only secret and config files rely on the AppData folder ACL (file mode ignored). Check on a real PC.
 - I-4 PostgreSQL binary source: Maven Central repackaging (zonky) by default, EnterpriseDB as the alternative; confirm.
+- I-5 FISCAL/AUDIT: device pairing (`/pair`, `/join`, local pairing) writes no journal event, only the device token record. Decide whether pairing needs an audit event.

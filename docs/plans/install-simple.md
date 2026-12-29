@@ -143,3 +143,13 @@ The official Windows binaries (EnterpriseDB zip) are on a host this build enviro
 | K-PLT-170 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-156 | `cargo test` where it builds (ENV here: GTK missing; pure path and file functions tested in a std-only module that compiles with `rustc --test`), plus the command registered. `local_server()` as above, Windows `%APPDATA%\fr.kilo.serveur`, macOS `~/Library/Application Support/fr.kilo.serveur`, Linux `~/.local/share/fr.kilo.serveur`; no new crate |
 
 K-PLT-170 merged (4057e05). PARTIAL accepted: std-only tests pass (7/7), whole-app `cargo check` is ENV here. Added to K-PLT-158: the launcher passes `--embedded-db`, `KILO_DATA_DIR` = its `app_data_dir()`, and the embedded PostgreSQL URL. Added to K-PLT-162: the Windows CI job also compiles and tests `apps/desktop/src-tauri` (`cargo test`). Note: build.rs now declares an app manifest, so every new desktop command must be listed there and in `capabilities/default.json`.
+
+K-PLT-160 merged (96bc3ba). PARTIAL accepted. Orchestrator decisions:
+- No audit event for `/join`, the same as `/pair` today (the device token record is the trace). Checklist I-5 asks whether pairing needs a journal event (likely FISCAL).
+- The extra limit of 20 wrong tries per code across all peers is kept. At 3 live codes, a new code retires the oldest.
+- Added to K-PLT-162: the installer adds Windows firewall rules for inbound UDP 5353 and the server's TCP port, on the main till only.
+- New task K-PLT-171, needed by K-PLT-161, because a web view cannot open UDP sockets:
+
+| ID | Module | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-171 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-160 | `rustc --edition 2021 --test` on a std-only module (DNS encode and decode, browse with `std::net::UdpSocket` multicast, timeout), plus the Tauri command `discover_servers({ timeoutMs })` → `DiscoveredServer[]` (same shape as `@kilo/core` mdns), registered in build.rs and the capability. No new crate. Whole-app `cargo check` is ENV here |
