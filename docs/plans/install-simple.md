@@ -239,3 +239,8 @@ Plan (orchestrator):
 3. Dispatch again.
 
 Checklist I-9: the firewall rules cover private networks only, and Windows often marks a new network as public. The finish page tells the owner to set it to « Privé ».
+
+K-PLT-172 merged (8be962b). Desktop 635 tests, launcher 25, e2e 5/5. Follow-ups:
+- A « Continuer sans attendre » button on the 60 s first-boot wait, for tills next to a guided (non-embedded) server. Added to K-PLT-165.
+- A trial load interrupted after its first chunk cannot be completed, because the loader needs an empty store and nothing is deleted. The manager sees a warning. Checklist I-10.
+- The backup folder shown is the hidden app data path, with no way to open it (I-6, I-8).
