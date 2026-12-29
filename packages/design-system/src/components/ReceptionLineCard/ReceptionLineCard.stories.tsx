@@ -41,3 +41,6 @@ export const Incomplete: Story = {
     errors: ['Lot obligatoire', 'DLC obligatoire'],
   },
 };
+export const RemovableWithNote: Story = {
+  args: { note: 'Prix de la dernière réception', onRemove: () => {} },
+};

@@ -220,6 +220,8 @@ small{font-size:var(--text-size-caption);line-height:18px;font-weight:500}
 .kl-recline header>div{display:flex;flex-direction:column}
 .kl-recline__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-4);align-items:start}
 .kl-recline footer{display:flex;justify-content:flex-end;gap:var(--space-3)}
+.kl-recline .kl-input:has(input[data-missing]){border:2px dashed var(--ink)}
+.kl-recline .kl-field:has(input[data-missing]) .kl-field__hint{color:var(--ink);font-weight:700}
 .kl-bin{max-width:340px;height:100%}
 .kl-bin>header{display:flex;justify-content:space-between;align-items:center;min-height:var(--size-touch)}
 .kl-bin__name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2lh}

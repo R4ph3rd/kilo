@@ -134,6 +134,8 @@ export type {
   ReceptionLineValues,
   ReceptionLineLabels,
   ReceptionLineErrors,
+  ReceptionLineField,
+  ReceptionQuantityKind,
 } from './components/ReceptionLine/ReceptionLine';
 export { BinCard } from './components/BinCard/BinCard';
 export type { BinCardProps, BinCardLabels } from './components/BinCard/BinCard';

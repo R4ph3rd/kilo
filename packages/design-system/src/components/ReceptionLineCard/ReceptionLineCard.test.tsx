@@ -49,4 +49,22 @@ describe('ReceptionLineCard', () => {
     render(<ReceptionLineCard {...full} onEdit={() => {}} disabled labels={{ edit: 'Edit' }} />);
     expect(screen.getByRole('button', { name: 'Edit : Lentilles vertes' })).toBeDisabled();
   });
+  it('shows the note', () => {
+    render(<ReceptionLineCard {...full} note="Prix de la dernière réception" />);
+    expect(screen.getByText('Prix de la dernière réception')).toBeInTheDocument();
+  });
+  it('removes by its own action named after the product, without editing', async () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    render(<ReceptionLineCard {...full} onEdit={onEdit} onRemove={onRemove} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer : Lentilles vertes' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+  it('offers removal without edit, and disabled blocks it', () => {
+    render(<ReceptionLineCard {...full} onRemove={() => {}} disabled />);
+    expect(screen.getByRole('button', { name: 'Supprimer : Lentilles vertes' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Modifier/ })).toBeNull();
+  });
 });

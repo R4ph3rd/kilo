@@ -15,6 +15,7 @@ export interface ReceptionLineCardLabels {
   price: string;
   missing: string;
   edit: string;
+  remove: string;
 }
 
 const DEFAULT_LABELS: ReceptionLineCardLabels = {
@@ -27,6 +28,7 @@ const DEFAULT_LABELS: ReceptionLineCardLabels = {
   price: 'Prix du colis HT',
   missing: 'Non renseigné',
   edit: 'Modifier',
+  remove: 'Supprimer',
 };
 
 export interface ReceptionLineCardProps extends CommonProps {
@@ -49,6 +51,10 @@ export interface ReceptionLineCardProps extends CommonProps {
   errors?: string[];
   /** Edit action; no button when omitted. */
   onEdit?: () => void;
+  /** Removal action, apart from edit; no button when omitted. The app confirms or offers undo. */
+  onRemove?: () => void;
+  /** Short remark on the line, already translated (« Prix de la dernière réception »). */
+  note?: string;
   disabled?: boolean;
   labels?: Partial<ReceptionLineCardLabels>;
 }
@@ -67,6 +73,8 @@ export function ReceptionLineCard({
   bin,
   errors = [],
   onEdit,
+  onRemove,
+  note,
   disabled,
   labels,
   className,
@@ -95,6 +103,12 @@ export function ReceptionLineCard({
           item('price', l.price, priceMicros === undefined ? l.missing : eurPrecise(priceMicros)),
         ]}
       />
+      {note && (
+        <p className="kl-rcard__note">
+          <Icon name="info" size={16} />
+          {note}
+        </p>
+      )}
       {errors.length > 0 && (
         <ul className="kl-rcard__errors">
           {errors.map((e) => (
@@ -105,18 +119,29 @@ export function ReceptionLineCard({
           ))}
         </ul>
       )}
-      {onEdit && (
-        <footer>
-          <Button
-            variant="secondary"
-            icon="edit"
-            block
-            aria-label={`${l.edit} : ${product}`}
-            disabled={disabled}
-            onClick={onEdit}
-          >
-            {l.edit}
-          </Button>
+      {(onEdit || onRemove) && (
+        <footer className="kl-rcard__actions">
+          {onRemove && (
+            <Button
+              variant="ghost"
+              aria-label={`${l.remove} : ${product}`}
+              disabled={disabled}
+              onClick={onRemove}
+            >
+              {l.remove}
+            </Button>
+          )}
+          {onEdit && (
+            <Button
+              variant="secondary"
+              icon="edit"
+              aria-label={`${l.edit} : ${product}`}
+              disabled={disabled}
+              onClick={onEdit}
+            >
+              {l.edit}
+            </Button>
+          )}
         </footer>
       )}
     </article>
