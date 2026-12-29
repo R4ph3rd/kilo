@@ -3,7 +3,7 @@
 - Slug: install-simple
 - Date: 2026-12-27
 - Branch: kilo/install-simple, cut from kilo/storefront-ai (merges after it)
-- Status: DRAFT, waiting for human approval
+- Status: APPROVED (human, 2026-12-29: « Oui », default choice for all 9 decisions)
 
 ## Goal
 
@@ -116,3 +116,16 @@ PostgreSQL alone stops a novice. The guided installer (M5, K-PLT-055/058), the p
 - All tasks DONE and verified, including the Windows CI job that installs silently, boots, sets up and uninstalls without deleting data.
 - `/test` green, and `/review` APPROVE.
 - Human review packet written, with a 5-minute install video script or a screenshot walkthrough to try on a real Windows PC.
+
+## Working rules
+
+- Integration branch `kilo/install-simple`, cut from `kilo/storefront-ai` at 4575100. Subagents set up their worktree with `git fetch origin kilo/install-simple && git switch -C $(git branch --show-current) origin/kilo/install-simple`, then `pnpm install --frozen-lockfile`. They commit `K-<MOD>-<NNN>: <summary>` with the trailers `Co-Authored-By: <their model> <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_01L4vZEZfT5atLX8PxwSLJCg`, never push, and report in `docs/harness/templates/agent-report.md` format.
+- Edit only owned paths (CLAUDE.md roster). Anything else is an escalation.
+- No new npm package or Rust crate. PostgreSQL binaries are release assets, not a dependency of the code (decision 9).
+- Windows-only behaviour that this Linux host cannot run (installer, Run key, `postgres.exe`) gets a Windows CI job, plus Linux tests of the same logic where possible. Mark it ENV in the report when it cannot run here.
+- Test databases: `KILO_TEST_DATABASE_URL=postgres://kilo_test:kilo_test@localhost:5432/kilo_test`, `KILO_TEST_ADMIN_DATABASE_URL=postgres://kilo_setup_admin:kilo_setup_admin@localhost:5432/postgres` (`pg_ctlcluster 16 main start` if down). Linux PostgreSQL 16 binaries are in `/usr/lib/postgresql/16/bin` for initdb tests.
+- Scratch only under `/tmp/claude-0/s/073107486196/scratchpad/<task-id>/`.
+
+## Orchestrator note: PostgreSQL binary source (K-PLT-157)
+
+The official Windows binaries (EnterpriseDB zip) are on a host this build environment cannot reach. The script supports two sources, chosen by a flag, each with a SHA-256 pinned in the repo: (a) the EnterpriseDB zip, and (b) the `io.zonky.test.postgres:embedded-postgres-binaries-windows-amd64` jar on Maven Central (Apache-2.0 packaging of unmodified PostgreSQL binaries, reachable here, used by CI by default). Human check in the packet.
