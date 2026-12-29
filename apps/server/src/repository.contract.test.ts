@@ -30,6 +30,23 @@ describeRepos('repository contract', () => {
     expect((await repo.page('S', 5, 10)).items).toEqual([]);
   });
 
+  it('cuts a page by bytes but always returns at least one event', async () => {
+    const repo = await newRepo();
+    await repo.addAll('S', await makeChain('A', 6));
+    const seqs = async (after: number, limit: number, maxBytes: number) => {
+      const p = await repo.page('S', after, limit, maxBytes);
+      return [p.items.map((i) => i.serverSeq), p.more];
+    };
+    expect(await seqs(0, 500, 1)).toEqual([[1], true]);
+    expect(await seqs(5, 500, 1)).toEqual([[6], false]);
+    expect(await seqs(0, 500, 1_000_000)).toEqual([[1, 2, 3, 4, 5, 6], false]);
+    expect(await seqs(0, 2, 1_000_000)).toEqual([[1, 2], true]);
+    const two = (await repo.page('S', 0, 500, 900)).items.length;
+    expect(two).toBeGreaterThan(1);
+    expect(two).toBeLessThan(6);
+    expect((await repo.page('S', 6, 500, 1)).items).toEqual([]);
+  });
+
   it('refuses a duplicate id or slot and stores nothing from the failed batch', async () => {
     const repo = await newRepo();
     const [e1, e2, e3] = await makeChain('A', 3);

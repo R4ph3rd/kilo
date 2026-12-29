@@ -111,11 +111,16 @@ export interface ServerEventRepository
   bySlot(storeId: string, deviceId: string, seq: number): Promise<KiloEvent | undefined>;
   /** Atomically append a validated batch. Returns the serverSeq assigned to each, in order. */
   addAll(storeId: string, events: KiloEvent[]): Promise<number[]>;
-  /** Events with serverSeq > after, ascending, at most `limit`, plus whether more remain. */
+  /**
+   * Events with serverSeq > after, ascending, at most `limit`, plus whether more remain. With
+   * `maxBytes`, the page also stops before the events' JSON exceeds it, but always holds at least
+   * one event when any remains, so a puller always advances.
+   */
   page(
     storeId: string,
     after: number,
     limit: number,
+    maxBytes?: number,
   ): Promise<{ items: StoredEvent[]; more: boolean }>;
   /** Highest serverSeq of the store (0 when empty). */
   head(storeId: string): Promise<number>;
@@ -292,12 +297,16 @@ export class MemoryServerEventRepository
     storeId: string,
     after: number,
     limit: number,
+    maxBytes?: number,
   ): Promise<{ items: StoredEvent[]; more: boolean }> {
     const items: StoredEvent[] = [];
     let more = false;
+    let bytes = 0;
     for (const row of this.log) {
       if (row.storeId !== storeId || row.serverSeq <= after) continue;
-      if (items.length >= limit) {
+      if (maxBytes !== undefined) bytes += Buffer.byteLength(JSON.stringify(row.event)) + 1;
+      const overBytes = maxBytes !== undefined && bytes > maxBytes && items.length > 0;
+      if (items.length >= limit || overBytes) {
         more = true;
         break;
       }

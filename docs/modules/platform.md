@@ -354,3 +354,11 @@ FISCAL: imported sales are never Kilo tickets. They do not enter ticket numberin
 ### Allergens after an import
 
 `saveProductAllergens(productId, { allergens: [...] } | { none: true })` (manager only, append-only `product.updated`) clears `allergensUnknown`. `productsWithoutAllergens()` lists what remains.
+
+## Import and phone receipts through the server (K-PLT-154)
+
+- Pull pages are capped at 500 events **and** 2 MiB of event JSON (`MAX_PULL_BYTES`); a single larger event is sent alone. The answer is unchanged (`events`, `cursor`, `more`): clients, older ones included, already loop while `more`. `ServerEventRepository.page(storeId, after, limit, maxBytes?)`.
+- Push: a token of role `mobile` cannot write imports (403 `forbidden`, the whole batch): `sales_history.imported`, `external_ref.linked`, `stock.opening_pending`, `stock.moved` with reason `opening`, and suppliers, products or references carrying an `externalRef`. The phone's own commands already refuse them (user role `receiver`).
+- Measured once on PostgreSQL 16 (4 shared cores, in-process HTTP, no network): 3,000 products plus 900 days of 300 rows make 18,604 events, 51.0 MB (sales history 41.1 MB). Till push 17 s (109 batches, server 13.8 s); a phone's first pull 5.9 s (57 pages, largest 1.9 MB, server 2.2 s) and replay 0.8 s with in-memory storage; month archive 51.1 MB, built in 2.2 s; audit 2.2 s; backup and restore 9 s.
+- Open proposal, not built: a paired phone downloads the whole log (51 MB). To spare it, the server could leave `sales_history.imported` out of pulls made with a `mobile` token (the cursor still advances; about 10 MB would remain). The phone must then stop writing `grid.computed` at delivery validation, or the till must ignore the phone's: a grid computed without the history must not replace the till's.
+- Older clients (release 0.1.1) receiving the new events keep syncing and stay usable, but refuse `external_ref.linked`, `stock.opening_pending`, `stock.moved` `opening`, `sales_history.imported`, `code_alias.reassigned` and `delivery.line_cancelled` (counted in `SyncStatus.rejected`). Their pull cursor moves past them: updating the app later does **not** fetch them again. Update every device before using these features. An older server refuses the whole push batch (400), which then stays pending until the server is updated.
