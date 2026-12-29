@@ -315,3 +315,18 @@ Two offline devices can give the same alias, reference GTIN or item code to two 
 - `productByItemCode` follows the same rule.
 - `settle()` (after each batch of events, and in `rebuild`) keeps the till's code map in agreement: losing aliases move to `shadowedAliases` (still used in receiving) and the winning reference is iterated after the losing ones. Across suppliers, the till takes the earliest claim too.
 - `queries.duplicateCodes()` lists the conflicts, per supplier and for item codes.
+
+## Catalogue import and opening stock (K-PLT-151)
+
+No vendor layout is assumed: CSV only, and the user chooses the column of each field.
+
+- Core (`packages/core/src/import/`): `parseCsv`, `suggestMapping`, `buildSupplierRows`, `buildProductRows`, `buildReferenceRows`, `buildStockRows`. Cells stay text. Columns that look like customer data are never suggested.
+- `planImport(input, options)` writes nothing. Products match by `externalRef`, then GTIN, then item code; a name is only a proposed conflict, resolved through `options.resolutions`. Suppliers have no code, so a same-name supplier is a conflict unless its `externalRef` is known.
+- `applyImport(plan)` refuses a plan computed before a catalogue change (`stale_plan`), appends in atomic batches and can be run again after an interruption.
+- A barcode whose supplier is unknown is held by a reference of « Fournisseur non renseigné » (`externalRef kilo/unknown-supplier`), so that a scan at a real supplier proposes the product.
+- `allergensUnknown` on a product means « non renseigné »; shelf and repack labels print that text.
+- Imported selling prices are `price.validated` with origin `manual`; shelf labels are queued only with `queueLabels`.
+- Opening stock is `stock.moved` with reason `opening` and `refId` `opening:<source>`. A packaged product without lot and DLC/DDM gets `stock.opening_pending` instead, listed by `openingStockToComplete()` (invariant 9).
+- New events `external_ref.linked` and `stock.opening_pending`. **Every device and the server must run this version before an import**: older ones reject the new events and reason.
+- Run an import on one device and let it sync: two offline devices importing the same file create the catalogue twice.
+- FISCAL: no ticket, signature, closure or grand total is read or written.

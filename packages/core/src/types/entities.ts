@@ -15,7 +15,15 @@ export type DlcKind = 'DLC' | 'DDM' | 'none';
 export type ProductKind = 'packaged' | 'produce' | 'bulk';
 export type UserRole = 'manager' | 'cashier' | 'receiver';
 
+/** Identity of an entity in the system it was imported from (K-PLT-151). */
+export interface ExternalRef {
+  source: string;
+  id: string;
+}
+
 export interface Supplier {
+  /** Set on creation by an import. */
+  externalRef?: ExternalRef;
   id: Id;
   name: string;
   siret: string | null;
@@ -24,6 +32,12 @@ export interface Supplier {
 
 export interface Product {
   id: Id;
+  externalRef?: ExternalRef;
+  /**
+   * Allergen data is missing (« non renseigné »), which is not « no allergen »: `allergens` is
+   * then empty and means nothing. Absent: `allergens` is the full list.
+   */
+  allergensUnknown?: boolean;
   name: string;
   category: string;
   kind: ProductKind;
@@ -45,6 +59,7 @@ export interface Product {
 
 export interface SupplierProduct {
   id: Id;
+  externalRef?: ExternalRef;
   supplierId: Id;
   productId: Id;
   supplierCode: string | null;

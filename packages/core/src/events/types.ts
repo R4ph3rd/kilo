@@ -21,6 +21,8 @@ import type {
 } from '../storefront/types.js';
 import type {
   CodeAlias,
+  DlcKind,
+  ExternalRef,
   Container,
   ContainerFill,
   Delivery,
@@ -66,7 +68,8 @@ export const TECH_EVENT_KINDS = [
 ] as const;
 export type TechEventKind = (typeof TECH_EVENT_KINDS)[number];
 
-export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return';
+/** `opening`: stock taken over from a former system (K-PLT-151), `refId` = `opening:<source>`. */
+export type StockReason = 'reception' | 'sale' | 'loss' | 'inventory' | 'return' | 'opening';
 
 /** Payload per event type. Single source of truth for the KiloEvent union. */
 export interface EventPayloads {
@@ -74,7 +77,7 @@ export interface EventPayloads {
   'product.created': { product: Product };
   'product.updated': {
     productId: Id;
-    changes: Partial<Omit<Product, 'id' | 'itemCode' | 'lowStockThreshold'>> & {
+    changes: Partial<Omit<Product, 'id' | 'itemCode' | 'lowStockThreshold' | 'externalRef'>> & {
       itemCode?: string | null;
       /** null clears the threshold. */
       lowStockThreshold?: number | null;
@@ -103,6 +106,28 @@ export interface EventPayloads {
     refId: Id | null;
     /** Free text, e.g. the reason of a loss. */
     note?: string | null;
+    /** Reason `opening`: the « to complete » entry this movement resolves. */
+    pendingId?: Id;
+  };
+  /** An existing entity is recognised as an entity of a former system (K-PLT-151). */
+  'external_ref.linked': {
+    entity: 'supplier' | 'product' | 'supplier_product';
+    entityId: Id;
+    externalRef: ExternalRef;
+  };
+  /**
+   * Opening stock of a packaged product that lacks its lot or DLC/DDM: nothing is in stock until
+   * they are entered (invariant 9).
+   */
+  'stock.opening_pending': {
+    pendingId: Id;
+    productId: Id;
+    source: string;
+    /** Grams or milli-units. */
+    quantity: Grams | MilliUnits;
+    lotNumber: string | null;
+    expiry: IsoDate | null;
+    expiryKind: DlcKind | null;
   };
   'price.proposed': {
     proposalId: Id;
@@ -328,6 +353,8 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'container.created': true,
   'container.filled': true,
   'stock.moved': true,
+  'external_ref.linked': true,
+  'stock.opening_pending': true,
   'price.proposed': true,
   'price_rule.set': true,
   'price.validated': true,

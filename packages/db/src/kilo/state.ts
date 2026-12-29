@@ -7,6 +7,7 @@ import type {
   ContainerFill,
   Delivery,
   DeliveryLine,
+  ExternalRef,
   GrandTotals,
   Id,
   KiloEvent,
@@ -210,6 +211,19 @@ export interface SaleEntry {
   quantity: number;
 }
 
+export type ExternalEntity = EventPayloads['external_ref.linked']['entity'];
+
+export type OpeningPending = EventPayloads['stock.opening_pending'] & { at: string };
+
+/** Key of the external identity index. NUL cannot appear in a name typed or read from a file. */
+export const externalKey = (entity: ExternalEntity, source: string, id: string): string =>
+  `${entity}\u0000${source}\u0000${id}`;
+
+export const openingKey = (productId: Id, source: string): string => `${productId}\u0000${source}`;
+
+/** Events that can change what an import plan would do: a plan older than one of them is stale. */
+const CATALOGUE_EVENT = /^(supplier|product|supplier_product|code_alias|external_ref|price)[._]/;
+
 /**
  * The single read model. Derived only from events; `apply` is deterministic and
  * idempotent by event id. `KiloState.rebuild(events)` equals incremental application.
@@ -226,6 +240,15 @@ export class KiloState {
   readonly supplierProductClaims = new Map<Id, Claim>();
   /** Item code to the products holding it, with the event that gave it to each. */
   readonly itemCodeClaims = new Map<string, Map<Id, Claim>>();
+  /** External identity (see `externalKey`) to the entity holding it; earliest claim wins. */
+  readonly externalRefs = new Map<string, { entityId: Id; claim: Claim }>();
+  /** Opening stock recorded (see `openingKey`). */
+  readonly openingStock = new Set<string>();
+  /** Opening stock waiting for lot and DLC/DDM, by pending id. */
+  readonly openingPending = new Map<Id, OpeningPending>();
+  readonly openingResolved = new Set<Id>();
+  /** Counts the events an import plan depends on (not sales, not technical events). */
+  catalogRevision = 0;
   /** True when a reference or an alias was applied since the last `settle()`. */
   codesDirty = false;
   readonly deliveries = new Map<Id, DeliveryState>();
@@ -527,12 +550,31 @@ export class KiloState {
 
   private applyValid(event: KiloEvent): void {
     const pos = this.position++;
+    if (
+      CATALOGUE_EVENT.test(event.type) ||
+      (event.type === 'stock.moved' &&
+        (event.payload.reason === 'reception' || event.payload.reason === 'opening')) ||
+      event.type === 'stock.opening_pending'
+    )
+      this.catalogRevision++;
     switch (event.type) {
       case 'supplier.created':
         this.suppliers.set(event.payload.supplier.id, event.payload.supplier);
+        this.claimExternal('supplier', event.payload.supplier, event);
+        break;
+      case 'external_ref.linked':
+        this.claimExternal(
+          event.payload.entity,
+          { id: event.payload.entityId, externalRef: event.payload.externalRef },
+          event,
+        );
+        break;
+      case 'stock.opening_pending':
+        this.openingPending.set(event.payload.pendingId, { ...event.payload, at: event.at });
         break;
       case 'product.created':
         this.products.set(event.payload.product.id, event.payload.product);
+        this.claimExternal('product', event.payload.product, event);
         this.claimItemCode(event.payload.product.id, event.payload.product.itemCode, {
           at: event.at,
           eventId: event.id,
@@ -543,6 +585,9 @@ export class KiloState {
         if (p) {
           const { itemCode, lowStockThreshold, ...rest } = event.payload.changes;
           const next: Product = { ...p, ...rest };
+          // A new allergen list is data: it replaces « non renseigné ».
+          if (rest.allergens !== undefined && rest.allergensUnknown === undefined)
+            delete next.allergensUnknown;
           if (lowStockThreshold === null) delete next.lowStockThreshold;
           else if (lowStockThreshold !== undefined) next.lowStockThreshold = lowStockThreshold;
           if (itemCode !== undefined) {
@@ -562,6 +607,7 @@ export class KiloState {
           at: event.at,
           eventId: event.id,
         });
+        this.claimExternal('supplier_product', event.payload.supplierProduct, event);
         this.codesDirty = true;
         break;
       case 'supplier_product.price_updated': {
@@ -634,7 +680,12 @@ export class KiloState {
         const { lotId, productId, quantity, reason, refId } = event.payload;
         this.stockByLot.set(lotId, (this.stockByLot.get(lotId) ?? 0) + quantity);
         this.stockByProduct.set(productId, (this.stockByProduct.get(productId) ?? 0) + quantity);
-        if (reason === 'reception') {
+        if (reason === 'opening') {
+          if (refId?.startsWith('opening:'))
+            this.openingStock.add(openingKey(productId, refId.slice('opening:'.length)));
+          if (event.payload.pendingId) this.openingResolved.add(event.payload.pendingId);
+        }
+        if (reason === 'reception' || reason === 'opening') {
           this.receivedByLot.set(lotId, (this.receivedByLot.get(lotId) ?? 0) + quantity);
         }
         this.entries(lotId).push({
@@ -966,6 +1017,20 @@ export class KiloState {
     }
   }
 
+  private claimExternal(
+    entity: ExternalEntity,
+    holder: { id: Id; externalRef?: ExternalRef },
+    event: KiloEvent,
+  ): void {
+    const ref = holder.externalRef;
+    if (!ref) return;
+    const key = externalKey(entity, ref.source, ref.id);
+    const claim = { at: event.at, eventId: event.id };
+    const cur = this.externalRefs.get(key);
+    if (!cur || claimBefore(claim, cur.claim))
+      this.externalRefs.set(key, { entityId: holder.id, claim });
+  }
+
   private claimItemCode(productId: Id, code: string | undefined, claim: Claim): void {
     if (code === undefined) return;
     let holders = this.itemCodeClaims.get(code);
@@ -1048,6 +1113,10 @@ export class KiloState {
       stockByLot: sorted(this.stockByLot),
       stockByProduct: sorted(this.stockByProduct),
       receivedByLot: sorted(this.receivedByLot),
+      externalRefs: sorted(this.externalRefs),
+      openingStock: [...this.openingStock].sort(),
+      openingPending: sorted(this.openingPending),
+      openingResolved: [...this.openingResolved].sort(),
       latestSnapshotByProduct: sorted(this.latestSnapshotByProduct),
       lotIndex: sorted(this.lotIndex),
       salesByProductDay: sorted(this.salesByProductDay),

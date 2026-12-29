@@ -38,3 +38,20 @@ export type {
   SaveOfferInput,
   SetProductOnlineInput,
 } from './storefront-commands.js';
+export {
+  type ImportAction,
+  type ImportCounts,
+  type ImportEntity,
+  type ImportItem,
+  type ImportOptions,
+  type ImportPlan,
+  type ImportReason,
+  type ImportResolution,
+  type OpeningLot,
+} from './import-plan.js';
+export {
+  type ApplyImportOptions,
+  type ApplyImportResult,
+  type RecordOpeningStockInput,
+  type RecordOpeningStockResult,
+} from './import-commands.js';

@@ -58,6 +58,9 @@ function checkSnapshot(s: PriceSnapshot, p: Product): LabelBuildError | null {
   return null;
 }
 
+/** French, like the allergen names it replaces on the printed label. */
+export const ALLERGENS_UNKNOWN_TEXT = 'non renseigné';
+
 function base(
   kind: LabelKind,
   s: PriceSnapshot,
@@ -71,7 +74,8 @@ function base(
     lotId: lot?.id ?? null,
     name: p.name,
     origin: lot?.origin ?? p.defaultOrigin ?? s.origin ?? null,
-    allergens: [...p.allergens],
+    // Missing data is stated on the label, never left to read as « no allergen ».
+    allergens: p.allergensUnknown ? [ALLERGENS_UNKNOWN_TEXT] : [...p.allergens],
     ingredients: null,
     unitPriceMicros: s.unitPriceMicros,
     unit: p.saleUnit,

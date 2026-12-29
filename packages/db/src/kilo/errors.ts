@@ -42,7 +42,11 @@ export type KiloErrorCode =
   /** An order price refused on a ticket line (M9). */
   | 'order_price_invalid'
   /** The order is not in a state that allows the action (M9). */
-  | 'order_state';
+  | 'order_state'
+  /** The catalogue changed since the import plan was computed: plan again. */
+  | 'stale_plan'
+  /** Opening stock of this product from this source is already recorded. */
+  | 'already_recorded';
 
 export class KiloError extends Error {
   constructor(

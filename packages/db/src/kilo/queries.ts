@@ -64,6 +64,7 @@ import {
   type PrintRecord,
   type RefundRecord,
   type SaleRecord,
+  type OpeningPending,
 } from './state.js';
 import { duplicateCodes } from './codes.js';
 
@@ -294,10 +295,33 @@ const fold = (s: string): string =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
+export type OpeningToComplete = OpeningPending & {
+  productName: string;
+  saleUnit: SaleUnit;
+  /** Kind of date to ask for. */
+  dlcKind: DlcKind;
+};
+
 export function createQueries(
   state: KiloState,
   ctx: QueryContext = { deviceId: 'local', now: () => new Date().toISOString() },
 ) {
+  /** Opening stock of packaged products waiting for lot and DLC/DDM, oldest first. */
+  function openingStockToComplete(): OpeningToComplete[] {
+    return [...state.openingPending.values()]
+      .filter((p) => !state.openingResolved.has(p.pendingId))
+      .map((p) => {
+        const product = state.products.get(p.productId);
+        return {
+          ...p,
+          productName: product?.name ?? '',
+          saleUnit: product?.saleUnit ?? 'piece',
+          dlcKind: p.expiryKind ?? product?.dlcKind ?? 'DLC',
+        };
+      })
+      .sort((a, b) => cmp(a.productName, b.productName) || cmp(a.pendingId, b.pendingId));
+  }
+
   function register(filter: RegisterFilter = {}): RegisterRow[] {
     const needle = filter.lotNumber?.toLowerCase();
     const rows: RegisterRow[] = [];
@@ -982,6 +1006,7 @@ export function createQueries(
     priceHistory,
     marginByWeek,
     register,
+    openingStockToComplete,
     traceLot,
     traceSale,
     dlcAlerts,
