@@ -5,10 +5,11 @@ import { navigate } from '../../app/router';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { DeliveryStart } from './DeliveryStart';
+import type { HeldCode } from './HeldCodes';
 import { readReceiving, validatedMessage } from './model';
 import { Workspace, type NotRemembered } from './Workspace';
 
-const NONE: string[] = [];
+const NONE: HeldCode[] = [];
 
 export function ReceivingScreen() {
   const { kilo, lookup, session, identity } = useServices();
@@ -22,13 +23,13 @@ export function ReceivingScreen() {
   const [done, setDone] = useState<string | null>(null);
   const [notRemembered, setNotRemembered] = useState<NotRemembered[]>([]);
   // Scanned codes still to handle, by delivery; '' before any delivery is open.
-  const [held, setHeld] = useState<Record<string, string[]>>({});
+  const [held, setHeld] = useState<Record<string, HeldCode[]>>({});
   const onHeld = useCallback(
-    (key: string, codes: string[]) => setHeld((cur) => ({ ...cur, [key]: codes })),
+    (key: string, codes: HeldCode[]) => setHeld((cur) => ({ ...cur, [key]: codes })),
     [],
   );
   const heldInDelivery = useCallback(
-    (codes: string[]) => onHeld(selected ?? '', codes),
+    (codes: HeldCode[]) => onHeld(selected ?? '', codes),
     [onHeld, selected],
   );
   const open = (deliveryId: string) => {

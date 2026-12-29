@@ -19,7 +19,7 @@ import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
-import { HeldCodes } from './HeldCodes';
+import { HeldCodes, type HeldCode } from './HeldCodes';
 import { frDate, todayParis } from '../../lib/format';
 import { canOpen, isMobileIdentity } from '../../app/access';
 import { navigate } from '../../app/router';
@@ -37,8 +37,8 @@ export interface DeliveryStartProps {
   feedback?: string | null;
   onFeedbackDismiss?: () => void;
   /** Parcels scanned before a delivery was open: they wait for it. */
-  held: string[];
-  onHeld: (codes: string[]) => void;
+  held: HeldCode[];
+  onHeld: (codes: HeldCode[]) => void;
 }
 
 export function DeliveryStart({
@@ -69,7 +69,7 @@ export function DeliveryStart({
   // A parcel scanned here is written in no field: it waits for the delivery.
   useScanner(
     (code) => {
-      onHeld([...held, code]);
+      onHeld([...held, { raw: code }]);
       signalScan(true);
     },
     true,

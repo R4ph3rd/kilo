@@ -25,9 +25,13 @@ function scanInto(field: HTMLElement, code: string) {
   const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
   try {
     act(() => {
-      el.focus();
+      el.focus?.();
       for (const ch of code) {
-        if (!fireEvent.keyDown(el, { key: ch })) continue;
+        if (ch === '\x1d') {
+          fireEvent.keyDown(el, { key: ']', code: 'BracketRight', ctrlKey: true });
+          continue;
+        }
+        if (!fireEvent.keyDown(el, { key: ch }) || el === document.body) continue;
         const at = el.selectionStart ?? el.value.length;
         const end = el.selectionEnd ?? at;
         fireEvent.input(el, {
@@ -87,13 +91,77 @@ describe('scanner bursts in the fields of receiving', () => {
     expect(screen.queryByTestId('held-codes')).toBeNull();
   });
 
-  it('fills lot and date from a GS1 code carrying only those', async () => {
+  it.each(['10245', '17261231', '1727081810LOT9', '10ABC'])(
+    'writes « %s » in « N° de lot » exactly as read, without evidence that it is GS1',
+    async (code) => {
+      const { user } = await setup();
+      const line = await openLine(user);
+      const lot = field(line, t('receiving.line.lot'));
+      scanInto(lot, code);
+      await waitFor(() => expect(lot).toHaveValue(code));
+      expect(field(line, t('receiving.line.dlc'))).toHaveValue('');
+      expect(screen.queryByTestId('held-codes')).toBeNull();
+    },
+  );
+
+  it.each([
+    ['a symbology identifier', ']C11727081810LOT9'],
+    ['a GS separator', '1727081810LOT9\x1d'],
+    ['a literal <GS>', '1727081810LOT9<GS>'],
+    ['a substitute separator', '1727081810LOT9|'],
+    ['the parenthesised form', '(17)270818(10)LOT9'],
+  ])('fills lot and date from a GS1 code with %s', async (_, code) => {
     const { user } = await setup();
     const line = await openLine(user);
-    scanInto(field(line, t('receiving.line.origin')), '1727081810LOT9');
+    scanInto(field(line, t('receiving.line.lot')), code);
     await waitFor(() => expect(field(line, t('receiving.line.lot'))).toHaveValue('LOT9'));
     expect(field(line, t('receiving.line.dlc'))).toHaveValue('18/08/2027');
-    expect(field(line, t('receiving.line.origin'))).toHaveValue('');
+  });
+
+  it('fills the open line from a scan outside any field only when it is certainly GS1', async () => {
+    const { user } = await setup();
+    const line = await openLine(user);
+    (document.activeElement as HTMLElement).blur();
+    scanInto(document.body, '10245');
+    const held = await screen.findByTestId('held-codes');
+    expect(held).toHaveTextContent('10245');
+    expect(field(line, t('receiving.line.lot'))).toHaveValue('');
+    expect(within(held).queryByRole('button', { name: t('receiving.held.useAsLot') })).toBeNull();
+    (document.activeElement as HTMLElement).blur();
+    scanInto(document.body, ']C110LOT9');
+    await waitFor(() => expect(field(line, t('receiving.line.lot'))).toHaveValue('LOT9'));
+  });
+
+  it('does not fill the open line from a camera read without GS1 evidence', async () => {
+    fakeCamera();
+    const { user } = await setup();
+    const line = await openLine(user);
+    await user.click(screen.getByRole('button', { name: t('receiving.camera.open') }));
+    await screen.findByTestId('receiving-camera');
+    view.code = '1727081810LOT9';
+    const held = await screen.findByTestId('held-codes');
+    expect(held).toHaveTextContent('1727081810LOT9');
+    expect(field(line, t('receiving.line.lot'))).toHaveValue('');
+    expect(field(line, t('receiving.line.dlc'))).toHaveValue('');
+  });
+
+  it('lets a held code read in « N° de lot » be used as the lot, as read', async () => {
+    const { user } = await setup();
+    const line = await openLine(user);
+    const lot = field(line, t('receiving.line.lot'));
+    scanInto(lot, UNKNOWN);
+    expect(lot).toHaveValue('');
+    await user.click(await screen.findByRole('button', { name: t('receiving.held.useAsLot') }));
+    await waitFor(() => expect(lot).toHaveValue(UNKNOWN));
+    expect(screen.queryByTestId('held-codes')).toBeNull();
+  });
+
+  it('offers « Utiliser comme n° de lot » only for a code read in that field', async () => {
+    const { user } = await setup();
+    const line = await openLine(user);
+    scanInto(field(line, t('receiving.line.origin')), UNKNOWN);
+    await screen.findByTestId('held-codes');
+    expect(screen.queryByRole('button', { name: t('receiving.held.useAsLot') })).toBeNull();
   });
 
   it.each([

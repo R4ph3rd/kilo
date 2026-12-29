@@ -34,7 +34,7 @@ import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
-import { HeldCodes } from './HeldCodes';
+import { HeldCodes, type HeldCode } from './HeldCodes';
 import { LineEditor, type LineMatch, type ScanFill } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
@@ -189,6 +189,17 @@ const KNOWN_STEPS = new Set<MatchResult['step']>([
   'bin',
 ]);
 
+/**
+ * GS1 beyond doubt: a symbology identifier, a separator, the parenthesised form, a Digital Link or
+ * a valid GTIN. The decoder also reads bare text such as « 10245 » as a lot: not enough to cut it.
+ */
+function certainlyGs1(decoded: DecodedScan): boolean {
+  if (decoded.kind !== 'gs1') return false;
+  if (decoded.digitalLink || decoded.gtin !== undefined) return true;
+  // eslint-disable-next-line no-control-regex
+  return /^\](C1|d2|Q3)|^\(\d{2,4}\)|\x1d|<GS>|[|~]/.test(decoded.raw);
+}
+
 /** Line editor holding a field: one per line being scanned, else the line id. */
 const newEditor = (n: number) => `new-${n}`;
 const EDITOR_ID = 'line-editor-';
@@ -212,8 +223,8 @@ export interface WorkspaceProps {
   onValidatedElsewhere: () => void;
   onClose: () => void;
   /** Codes scanned while something was waiting for a confirmation, oldest first. */
-  held: string[];
-  onHeld: (codes: string[]) => void;
+  held: HeldCode[];
+  onHeld: (codes: HeldCode[]) => void;
   onValidated: (counts: { lots: number; labels: number; notRemembered: NotRemembered[] }) => void;
 }
 
@@ -280,7 +291,7 @@ export function Workspace({
   }, []);
   const heldRef = useRef(held);
   const setHeld = useCallback(
-    (next: string[]) => {
+    (next: HeldCode[]) => {
       heldRef.current = next;
       onHeld(next);
     },
@@ -592,7 +603,7 @@ export function Workspace({
       const was = next.get(editor) ?? { packs: 0 };
       next.set(editor, {
         packs: was.packs + more,
-        fill: fill ? { ...fill, seq } : was.fill,
+        fill: fill ? { ...was.fill, ...fill, seq } : was.fill,
       });
       return next;
     });
@@ -623,8 +634,10 @@ export function Workspace({
         const scanning = open?.kind === 'line' ? newEditor(open.n) : null;
         const only = [...(scanning ? [scanning] : []), ...editors];
         const target = inField ?? (only.length === 1 ? only[0]! : null);
+        const lotField = inField !== null && field?.dataset['field'] === 'lot';
         if (!isKnown && target !== null) {
-          if (decoded.kind === 'gs1' && (decoded.lot || decoded.expiry)) {
+          const gs1 = certainlyGs1(decoded);
+          if (gs1 && (decoded.lot || decoded.expiry)) {
             giveToEditor(target, 0, {
               ...(decoded.lot ? { lot: decoded.lot } : {}),
               ...(decoded.expiry
@@ -635,10 +648,9 @@ export function Workspace({
             return;
           }
           const unreadable = decoded.errors.some((x) => x === 'invalid_chars' || x === 'too_long');
-          const lotField = inField !== null && field?.dataset['field'] === 'lot';
-          if (lotField && decoded.kind !== 'gs1' && !unreadable) {
-            // Without the symbology identifier a scanner may put in front.
-            giveToEditor(target, 0, { lot: raw.replace(/^\][A-Za-z][0-9A-Za-z]/, '').trim() });
+          if (lotField && !gs1 && !unreadable) {
+            // Exactly as read: nothing is cut off a lot number.
+            giveToEditor(target, 0, { lot: raw });
             signalScan(true);
             return;
           }
@@ -658,7 +670,7 @@ export function Workspace({
           signalScan(true);
           return;
         }
-        setHeld([...heldRef.current, raw]);
+        setHeld([...heldRef.current, { raw, ...(lotField ? { lotEditor: inField } : {}) }]);
         setOutcome({ status: 'recognised', message: t('receiving.held.camera'), raw });
         // The sound of a refusal: nothing was recorded.
         signalScan(false);
@@ -674,8 +686,18 @@ export function Workspace({
       const [next, ...rest] = heldRef.current;
       if (next === undefined) return;
       setHeld(rest);
-      await processScan(next);
+      await processScan(next.raw);
     });
+
+  /** The person knows better: a code read in « N° de lot » is the lot number, as read. */
+  const takeHeldAsLot = (editor: string) => {
+    const [first, ...rest] = heldRef.current;
+    if (!first) return;
+    giveToEditor(editor, 0, { lot: first.raw });
+    setHeld(rest);
+    setOutcome(null);
+    setDeliveryIssue(null);
+  };
 
   // ---- line actions ----
   // Queued with the scans: a code read right after a confirmation sees the line closed.
@@ -1211,6 +1233,13 @@ export function Workspace({
   );
   const pourSelected = bulkLines.find((_, i) => bulkLabels[i] === pourLine) ?? bulkLines[0];
 
+  const heldEditor = held[0]?.lotEditor;
+  // Offered only while the line whose « N° de lot » read the code is still on screen.
+  const heldEditorShown =
+    heldEditor !== undefined &&
+    ((pending?.kind === 'line' && newEditor(pending.n) === heldEditor) ||
+      editorIds.has(heldEditor));
+
   const decisionPending = pending !== null && outcome !== null && !outcome.added;
   const closeCamera = () => setCamera(false);
   const linkFromCamera = () => {
@@ -1332,6 +1361,7 @@ export function Workspace({
         codes={held}
         lineOpen={(pending !== null && HOLDING.has(pending.kind)) || editorIds.size > 0}
         onContinue={continueHeld}
+        onUseAsLot={heldEditorShown ? () => takeHeldAsLot(heldEditor) : undefined}
         onDiscard={() => {
           setHeld(heldRef.current.slice(1));
           setDeliveryIssue(null);

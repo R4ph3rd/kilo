@@ -609,6 +609,7 @@ export const fr = {
   'receiving.held.ready': 'Code {code}. Il n’est pas encore enregistré.',
   'receiving.held.start': 'Code {code}. Ouvrez la réception : ce code vous sera proposé ensuite.',
   'receiving.held.continue': 'Continuer avec ce code',
+  'receiving.held.useAsLot': 'Utiliser comme n° de lot',
   'receiving.held.discard': 'Ignorer ce code',
   'receiving.held.packAdded': 'Colis ajouté à la ligne en cours',
   'receiving.held.camera': 'Code lu, en attente de la ligne en cours',
