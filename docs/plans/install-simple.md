@@ -250,3 +250,13 @@ K-PLT-163 and K-PLT-164 merged (cbc9d5a, 614ee81). Script tests pass 72/72, Powe
 - `release.yml` gives the `ci` call `contents: write`, so the new job can see draft releases. Accept this, or test pre-releases only.
 - The AI path shows no SmartScreen warning: a file fetched with `Invoke-WebRequest` carries no Internet mark. The only check is `SHA256SUMS` from the same release. It catches a damaged file, not a compromised release, while builds are unsigned (decisions 4 and 5).
 - Follow-up: publish an extra unversioned asset `Kilo-Installer-windows.exe` for a stable direct link.
+
+K-PLT-165 merged (fc40445). Desktop 660 tests. PARTIAL: the Rust command `install_update` does not exist yet. New task:
+
+| ID | Module | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-PLT-175 | platform (desktop src-tauri) | backend-builder | sonnet | K-PLT-165 | std-only modules tested with `rustc --test` and `scripts/rust-module-tests.mjs`. `install_update({ url, sha256 })` follows the contract in the K-PLT-165 report: strict URL check, download with `%SystemRoot%\System32\curl.exe` to a unique temp folder with timeouts, std-only SHA-256. The command also fetches the release's `SHA256SUMS` itself, because GitHub serves release files without CORS. The file hash must match both that line and the TS `sha256`. It then starts `/S` detached, with a helper that relaunches the till when the installer ends, and calls `app.exit(0)`. French errors. Registered in build.rs and the capability. No new crate |
+
+Notes:
+- The banner never shows on the sale screen. It shows in other sections and in Réglages, for managers only.
+- Merge note: this branch's root package.json says 0.0.3 while main says 0.1.1. Reconcile it when merging to main, or the app would offer 0.1.1 as an update.
