@@ -60,6 +60,9 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-PLT-159 | build (scripts) | build-agent | haiku | K-PLT-158 | Script policy test on exact tokens |
 | K-DSY-038 | design system | design-system-agent | sonnet | - | Phone shell layout, narrow line cards, scan overlay (reticle, torch, result), stories and INDEX, 48 px targets |
 | K-RCV-012 | receiving (desktop) | frontend-builder | sonnet | K-PLT-150, K-PLT-152, K-DSY-038 | Continuous camera scan in receiving, D1 behaviour, unknown code: create or link to an existing product, denied-camera fallback, same decoder for pairing |
+| K-RCV-015 | receiving (core, db) | backend-builder | sonnet | K-RCV-012 | Remove a line of an open delivery by a new event; produce without origin is not complete |
+| K-DSY-040 | design system | design-system-agent | sonnet | K-RCV-012 | Receiving line: note, removal, quantity, missing fields |
+| K-RCV-016 | receiving (desktop) | frontend-builder | sonnet | K-RCV-015, K-DSY-040 | Undo and removal of scanned lines (D1), missing fields |
 | K-RCV-013 | receiving (desktop) | frontend-builder | sonnet | K-RCV-012 | No horizontal overflow at 390 px in the whole receiving flow; « Nouveau produit » no longer a dead end on mobile |
 | K-PLT-153 | platform (desktop) | frontend-builder | sonnet | K-PLT-151, K-ANA-015 | Manager-only wizard « Importer depuis GeskoPro »: files, mapping, preview, dry-run report, import, list to complete. No write before confirmation |
 | K-PLT-157 | platform (desktop) | frontend-builder | sonnet | K-PLT-153, K-PLT-156 | Sales history step in the wizard and a read-only « Historique importé » view, labelled as not being Kilo tickets |
