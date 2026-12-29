@@ -184,3 +184,29 @@ K-PLT-159 merged (b0e0271): desktop 599 tests, e2e `first-run.spec.ts` 2/2, type
   - pass `backupLine` to `FirstRunGate` from the backup-status route;
   - when `local_server()` reports a running Kilo Serveur but no secret file yet (first boot), wait and check again instead of falling back to the pairing screen;
   - resume an interrupted trial load.
+
+K-PLT-158 merged (140251c). PARTIAL accepted.
+- **Tested here:** Rust unit tests 14, plus a Linux end-to-end run with the system PostgreSQL 16. A first start takes about 0.7 s on this VM: initdb, migrations, server ready.
+- **Not run here:**
+  - `cargo test`, which cannot link on this host;
+  - anything on Windows or macOS;
+  - the NSIS hooks.
+- **Follow-ups:**
+  - **K-PLT-173**, new task (backend-builder, sonnet, apps/server-launcher/src-tauri):
+    - the PostgreSQL superuser password on Windows comes from std's hasher, which is not a cryptographic random generator;
+    - generate it instead with the bundled Node runtime (`node -e` with `crypto.randomBytes(24)`, read on stdout, never logged), keeping `/dev/urandom` on Unix;
+    - add a test.
+  - **K-PLT-162**:
+    - apply `docs/plans/install-simple/smoke-launcher.diff` to `scripts/smoke-launcher.mjs`;
+    - run `node scripts/fetch-postgres.mjs` before the smoke step in the ci.yml Windows job;
+    - add `cargo test` for `apps/server-launcher/src-tauri` and `apps/desktop/src-tauri` on Windows;
+    - keep `installer-hooks.nsh`: never delete app data, and stop PostgreSQL before install or uninstall;
+    - ship the VC++ runtime.
+  - **K-PLT-172**, added: the start-at-login toggle in the Kilo Serveur window (`set_start_at_login`, `launcher_settings().startAtLogin`).
+- **Human check on a real Windows PC:**
+  - tray;
+  - start at login;
+  - a user folder name with accents;
+  - an administrator account;
+  - upgrade while running;
+  - uninstall keeps the data.
