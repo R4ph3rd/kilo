@@ -18,7 +18,9 @@ import {
   InProcessTransport,
   KiloState,
   MemoryEventStore,
+  PULL_CURSOR_KEY,
   SyncEngine,
+  type ImportResult,
   type PullResult,
   type PushResult,
   type SyncTransport,
@@ -552,4 +554,106 @@ describeRepos('a line removed on the phone while the till validates the delivery
       expect(await projection(phone)).toEqual(await projection(till));
     },
   );
+});
+
+/* ---- a device updated after the new events were sent (K-PLT-162) ---- */
+
+/**
+ * A till on release 0.1.1: it refuses what it does not know, and its pull moves the cursor past
+ * the refused events without recording anything. `update()` turns it into the current build.
+ */
+class OldTill extends MemoryEventStore {
+  old = true;
+  override async importRemote(events: KiloEvent[]): Promise<ImportResult> {
+    if (!this.old) return super.importRemote(events);
+    const unknown = events.filter((e) => NEW_EVENTS.some(([, is]) => is(e)));
+    const res = await super.importRemote(events.filter((e) => !unknown.includes(e)));
+    const refused = unknown.map((e) => ({ id: e.id, reason: 'malformed event: unknown type' }));
+    return { ...res, rejected: [...res.rejected, ...refused] };
+  }
+  async oldPull(transport: SyncTransport) {
+    let cursor = Number((await this.getMeta(PULL_CURSOR_KEY)) ?? 0);
+    for (;;) {
+      const page = await transport.pull(STORE, cursor, 500);
+      await this.importRemote(page.events.filter((e) => e.deviceId !== this.deviceId));
+      cursor = page.cursor;
+      await this.saveMeta(PULL_CURSOR_KEY, String(cursor));
+      if (!page.more) return;
+    }
+  }
+}
+
+describeRepos('an old till updated after the import', () => {
+  it('fetches what it had refused and matches a till that was up to date', async () => {
+    const { app, till, supplier, reference } = await storeWithTill();
+    const upToDate = register(app, await pairTill(app, 'U'));
+    const paired = await pairTill(app, 'O');
+    const store = new OldTill({ storeId: STORE, deviceId: paired.deviceId });
+    const net = new Net(new InProcessTransport(app, paired.token));
+
+    // an existing product found again by barcode gets the former system's id
+    await till.kilo.createFromScan({
+      raw: ean(1),
+      supplierId: supplier.id,
+      product: { ...newProduct('Produit 1'), saleUnit: 'kg', kind: 'bulk' },
+      reference: { purchasePriceHtMicros: 1_000_000 },
+    });
+    await importAll(till, catalogueFiles(12), salesFiles(3, 4));
+    await till.kilo.linkCode({
+      raw: 'QR-FAUX',
+      supplierId: supplier.id,
+      productId: 'pk',
+      supplierProductId: reference.id,
+    });
+    const other = await till.kilo.createFromScan({
+      raw: ean(600),
+      supplierId: supplier.id,
+      product: newProduct('Autre'),
+      reference: { purchasePriceHtMicros: 1_000_000 },
+    });
+    await till.kilo.reassignCode({
+      raw: 'QR-FAUX',
+      supplierId: supplier.id,
+      productId: other.product.id,
+      supplierProductId: other.supplierProduct.id,
+    });
+    const delivery = await till.kilo.openDelivery({
+      supplierId: supplier.id,
+      number: 'BL-1',
+      date: '2026-03-10',
+    });
+    const line = await till.kilo.addLine(delivery.id, {
+      ...parcel,
+      expiryKind: 'DDM',
+      supplierProductId: reference.id,
+      lotNumber: 'X',
+    });
+    await till.kilo.removeLine({ deliveryId: delivery.id, lineId: line.id });
+    await drain(till);
+    const sent = await till.store.all();
+    for (const [name, is] of NEW_EVENTS) expect(sent.some(is), name).toBe(true);
+
+    await store.oldPull(net);
+    await drain(upToDate);
+    const missing = sent.filter((e) => NEW_EVENTS.some(([, is]) => is(e))).length;
+    expect((await store.all()).length).toBe(sent.length - missing);
+    // the old build's own cursor is at the end: it would never ask again
+    expect(Number(await store.getMeta(PULL_CURSOR_KEY))).toBe(sent.length);
+
+    store.old = false;
+    const engine = new SyncEngine({
+      store,
+      transport: net,
+      storeId: STORE,
+      deviceId: paired.deviceId,
+      intervalMs: 1000,
+    });
+    const status = await engine.syncNow();
+    expect(status).toMatchObject({ state: 'synced', received: missing, rejected: 0 });
+    expect(status.needsUpdate).toBeUndefined();
+    const all = await store.all();
+    expect(all.map((e) => e.id).sort()).toEqual(sent.map((e) => e.id).sort());
+    const rebuilt = await projection({ ...upToDate, store });
+    expect(rebuilt).toEqual(await projection(upToDate));
+  }, 60_000);
 });
