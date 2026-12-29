@@ -61,7 +61,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 - **R-G1b** A tab-like control (`SegmentedControl`, `CategoryTabs`) moves its active pill to the new tab with a short spring bounce (`--kl-spring`, `--kl-slide-ms`). It does not animate on first paint, follows resizes, and is static under reduced motion.
 - **R-G2** Focus ring is 3px solid `focus`, never removed.
 - **R-G3** Disabled controls use `surface-sunken` with `ink-muted`.
-- **R-G4** State vocabulary is fixed: default, hover, pressed, focus, disabled, selected, error. Domain states: stock `ok|low|out`, sync `synced|syncing|offline`, scale `stable|settling`, expiry neutral, `J-n`, `Dépassée`, print `pending|printed|error`.
+- **R-G4** State vocabulary is fixed: default, hover, pressed, focus, disabled, selected, error. Domain states: stock `ok|low|out`, sync `synced|syncing|offline|outdated`, scale `stable|settling`, expiry neutral, `J-n`, `Dépassée`, print `pending|printed|error`.
 - **R-G5** The dynamic product grid never reorders while a ticket is open. Out-of-stock tiles never take a top dynamic slot and stay tappable behind a `Dialog` confirmation.
 - **R-G6** A row action that is secondary (line discount, line removal) hides behind a sideways swipe with a keyboard path (ArrowLeft, Escape) and never as a selected state or a trash icon on every row. Tap feedback on a tile is a transient flash (about 250 ms), never a stroke that stays. Reduced motion keeps the function and drops the stretch and bounce.
 

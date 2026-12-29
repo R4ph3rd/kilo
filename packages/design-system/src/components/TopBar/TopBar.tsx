@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cx, type CommonProps } from '../../internal/cx';
 import { Icon } from '../Icon/Icon';
-import { SyncStatus, type SyncState } from '../SyncStatus/SyncStatus';
+import { SyncStatus, type SyncState, type SyncStatusProps } from '../SyncStatus/SyncStatus';
 
 export interface TopBarProps extends CommonProps {
   title: string;
@@ -9,6 +9,10 @@ export interface TopBarProps extends CommonProps {
   user?: string;
   sync?: SyncState;
   pending?: number;
+  /** `SyncStatus` text overrides, one per state. */
+  syncLabels?: SyncStatusProps['labels'];
+  /** `SyncStatus` pending count text. */
+  syncPendingLabel?: SyncStatusProps['pendingLabel'];
   children?: ReactNode;
 }
 
@@ -18,6 +22,8 @@ export function TopBar({
   user,
   sync = 'synced',
   pending,
+  syncLabels,
+  syncPendingLabel,
   children,
   className,
   id,
@@ -28,7 +34,12 @@ export function TopBar({
       <b className="heading">{title}</b>
       {store && <span className="caption">{store}</span>}
       <div className="kl-topbar__mid">{children}</div>
-      <SyncStatus state={sync} pending={pending} />
+      <SyncStatus
+        state={sync}
+        pending={pending}
+        labels={syncLabels}
+        pendingLabel={syncPendingLabel}
+      />
       {user && (
         <span className="kl-user">
           <Icon name="user" />

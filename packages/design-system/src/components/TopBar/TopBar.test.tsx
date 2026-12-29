@@ -27,4 +27,16 @@ describe('TopBar', () => {
     );
     expect(screen.getByText('milieu')).toBeInTheDocument();
   });
+  it('passes the outdated state and its texts to SyncStatus', () => {
+    render(
+      <TopBar
+        title="Caisse"
+        sync="outdated"
+        pending={4}
+        syncLabels={{ outdated: 'Update required' }}
+        syncPendingLabel={(n) => `${n} queued`}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe('Update required · 4 queued');
+  });
 });

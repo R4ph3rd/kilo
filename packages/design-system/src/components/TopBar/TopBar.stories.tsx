@@ -22,3 +22,6 @@ export const Offline: Story = {
 export const Synced: Story = {
   args: { title: 'Stock', store: 'Épicerie du Marché', user: 'Camille' },
 };
+export const Outdated: Story = {
+  args: { ...Offline.args, sync: 'outdated', pending: 12 },
+};
