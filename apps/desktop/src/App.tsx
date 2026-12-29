@@ -28,7 +28,9 @@ import { useSync } from './app/sync';
 import { useTheme } from './app/theme';
 import { canOpen, isMobileIdentity } from './app/access';
 import { AuthGate } from './features/auth/AuthGate';
+import { BackupLine } from './features/backup/BackupStatusView';
 import { FirstRunGate } from './features/firstRun/FirstRunGate';
+import { TrialResumeGate } from './features/firstRun/TrialResumeGate';
 import { JoinGate } from './features/join/JoinGate';
 import { StorageError } from './features/auth/StorageError';
 import { ManagementScreen } from './features/management/ManagementScreen';
@@ -280,10 +282,12 @@ export function App({
       <PrintProvider>
         <JoinGate>
           <MobileGate>
-            <FirstRunGate>
-              <AuthGate>
-                <Shell />
-              </AuthGate>
+            <FirstRunGate backupLine={<BackupLine />}>
+              <TrialResumeGate>
+                <AuthGate>
+                  <Shell />
+                </AuthGate>
+              </TrialResumeGate>
             </FirstRunGate>
           </MobileGate>
         </JoinGate>

@@ -1,5 +1,5 @@
 import { STORE_SETTING_KEYS, type AutoSetupRequest, type AutoSetupResult } from '@kilo/core';
-import { listUsers, loadPilotDataset, type UserRecord } from '@kilo/db';
+import { listUsers, loadPilotDataset, type Kilo, type UserRecord } from '@kilo/db';
 import type { MutableRefObject } from 'react';
 import type { Services } from '../../app/services';
 import { loadTrialFixture } from '../settings/pilotFixtures';
@@ -49,7 +49,7 @@ export async function loadTrial(
   latest: Latest,
   manager: UserRecord,
   kind: NonNullable<AutoSetupResult['trialKind']>,
-  input: AutoSetupRequest,
+  input: Pick<AutoSetupRequest, 'storeName' | 'addressLines'>,
   onProgress: (done: number, total: number) => void,
 ): Promise<boolean> {
   await signerReady(latest);
@@ -74,8 +74,15 @@ export async function loadTrial(
       setClockOverride(null);
     }
   }
-  await kilo.setSetting(STORE_SETTING_KEYS.name, input.storeName);
-  await kilo.setSetting(STORE_SETTING_KEYS.address, input.addressLines.join('\n'));
+  await writeStoreIdentity(kilo, input);
   void latest.current.syncNow();
   return loaded;
+}
+
+export async function writeStoreIdentity(
+  kilo: Kilo,
+  input: Pick<AutoSetupRequest, 'storeName' | 'addressLines'>,
+): Promise<void> {
+  await kilo.setSetting(STORE_SETTING_KEYS.name, input.storeName);
+  await kilo.setSetting(STORE_SETTING_KEYS.address, input.addressLines.join('\n'));
 }

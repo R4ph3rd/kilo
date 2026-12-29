@@ -10,6 +10,10 @@ export const fr = {
   'launcher.state.error': 'Erreur',
   'launcher.start': 'Démarrer le serveur',
   'launcher.stop': 'Arrêter le serveur',
+  'launcher.startAtLogin': 'Démarrer avec l’ordinateur',
+  'launcher.startAtLogin.hint':
+    'Les caisses peuvent se synchroniser dès que l’ordinateur est allumé.',
+  'launcher.startAtLogin.failed': 'Le réglage n’a pas pu être modifié. Réessayez.',
   'launcher.port': 'Port',
   'launcher.port.hint': 'Modifiable seulement quand le serveur est arrêté.',
   'launcher.port.invalid': 'Saisissez un port entre 1 et 65535.',

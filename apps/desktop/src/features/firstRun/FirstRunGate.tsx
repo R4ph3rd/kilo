@@ -6,14 +6,18 @@ import { useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { useRestoreActive } from '../restore/restoreSession';
 import { FirstRunScreen } from '../sync/FirstRunScreen';
-import { pullUsers } from './finish';
+import { pullUsers, sleep } from './finish';
 import { localServerAvailable, readLocalServer } from './localServer';
 import { localPair, SetupFailure, type SetupFailureKind } from './setupApi';
 import { EMPTY_DRAFT, SetupWizard, type WizardDraft } from './SetupWizard';
 import { WizardFrame } from './WizardFrame';
 
+/** First boot: Kilo Serveur answers its address before it has written its secret files. */
+export const SECRET_WAIT_STEP_MS = 2000;
+export const SECRET_WAIT_TRIES = 30;
+
 type Mode =
-  | { name: 'deciding' }
+  | { name: 'deciding'; serverStarting?: boolean }
   | { name: 'off' }
   | { name: 'wizard' }
   | { name: 'advanced' }
@@ -45,6 +49,13 @@ export function FirstRunGate({
   const [draft, setDraft] = useState<WizardDraft>(EMPTY_DRAFT);
   const [fromWizard, setFromWizard] = useState(true);
   const decided = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const pairSilently = useCallback(async () => {
     setMode({ name: 'pairing' });
@@ -67,12 +78,20 @@ export function FirstRunGate({
   useEffect(() => {
     if (mode.name !== 'deciding' || decided.current || !store) return;
     decided.current = true;
-    const asked = paired || restoring ? Promise.resolve(null) : readLocalServer();
-    void asked.then((info) => {
+    void (async () => {
+      let info = paired || restoring ? null : await readLocalServer();
+      // Only a device that never had an identity: waits for a server that is still starting.
+      for (let i = 0; identity === null && i < SECRET_WAIT_TRIES; i++) {
+        if (!info?.url || info.setupSecret || info.localPairSecret || !alive.current) break;
+        setMode({ name: 'deciding', serverStarting: true });
+        await sleep(SECRET_WAIT_STEP_MS);
+        info = (await readLocalServer()) ?? info;
+      }
+      if (!alive.current) return;
       if (info?.setupSecret && identity === null) setMode({ name: 'wizard' });
       else if (info?.localPairSecret && !info.setupSecret) void pairSilently();
       else setMode({ name: 'off' });
-    });
+    })();
   }, [mode.name, store, identity, paired, restoring, pairSilently]);
 
   const open = (manager: UserRecord) => {
@@ -83,7 +102,14 @@ export function FirstRunGate({
 
   const loading = (
     <WizardFrame>
-      <EmptyState icon="lock" title={t('auth.signin.loading')}>
+      <EmptyState
+        icon="lock"
+        title={t(
+          mode.name === 'deciding' && mode.serverStarting
+            ? 'firstRun.serverStarting'
+            : 'auth.signin.loading',
+        )}
+      >
         {null}
       </EmptyState>
     </WizardFrame>

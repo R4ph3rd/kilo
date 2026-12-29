@@ -102,6 +102,7 @@ test('empty store: three answers, the till opens, then another profile pairs sil
   await page.goto('/?sim=1');
   await answerWizard(page, 'Magasin vide');
   await expect(page.getByRole('heading', { name: 'Tout est prêt' })).toBeVisible();
+  await expect(page.getByTestId('setup-ready')).toContainText('sauvegarde automatique');
   // Nothing technical on screen.
   await expect(page.locator('body')).not.toContainText(/127\.0\.0\.1|setup-secret|246813/);
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click();
@@ -142,5 +143,30 @@ test('trial store: the dataset loads and the store keeps the name typed in the w
   await expect(page.getByTestId('trial-badge')).toBeVisible();
   await expect.poll(async () => (await tillSettings(page))?.['store.name']).toBe('Vrac des Halles');
   expect((await tillSettings(page))?.['store.address']).toBe('2 place des Halles\n44000 Nantes');
+  await context.close();
+});
+
+test('a trial load cut short is finished at the next start', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { server, dataDir } = await embeddedServer('resume');
+  const context = await browser.newContext();
+  await fakeTauri(context, server, dataDir);
+  const page = await context.newPage();
+  // The dataset file never arrives, so the start is cut before anything of it is written.
+  await page.route(/pilot_bulk/, () => {});
+  await page.goto('/?sim=1');
+  await answerWizard(page, 'Jeu d’essai vrac');
+  await expect(page.getByTestId('trial-blocker')).toBeVisible({ timeout: 60_000 });
+  await page.unroute(/pilot_bulk/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible({
+    timeout: 200_000,
+  });
+  // The wizard's account is listed first; the trial accounts come with the dataset.
+  await page.getByText('Camille').first().click();
+  await digits(page, PIN);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.getByTestId('trial-badge')).toBeVisible();
+  await expect.poll(async () => (await tillSettings(page))?.['store.name']).toBe('Vrac des Halles');
   await context.close();
 });

@@ -15,12 +15,29 @@ export interface ServerApi {
   savedPort: number | null;
   start(port: number, opts?: { resetConfig?: boolean }): Promise<void>;
   stop(): Promise<void>;
+  /** Start at login; null where the computer cannot do it (the switch is then hidden). */
+  startAtLogin: boolean | null;
+  /** True after the last change failed. */
+  startAtLoginFailed: boolean;
+  setStartAtLogin(enabled: boolean): Promise<void>;
 }
+
+interface Settings {
+  port?: unknown;
+  autoStart?: unknown;
+  startAtLogin?: unknown;
+  startAtLoginSupported?: unknown;
+}
+
+const startAtLoginOf = (s: Settings): boolean | null =>
+  s.startAtLoginSupported === true ? s.startAtLogin === true : null;
 
 /** Server state of the launcher: Tauri commands plus the status and exit events. */
 export function useServer(): ServerApi {
   const [model, setModel] = useState<ServerModel>(INITIAL_MODEL);
   const [savedPort, setSavedPort] = useState<number | null>(null);
+  const [startAtLogin, setStartAtLoginState] = useState<boolean | null>(null);
+  const [startAtLoginFailed, setStartAtLoginFailed] = useState(false);
   const alive = useRef(true);
   const booted = useRef(false);
 
@@ -116,9 +133,9 @@ export function useServer(): ServerApi {
     if (!b || booted.current) return;
     booted.current = true;
     void (async () => {
-      let settings: { port?: unknown; autoStart?: unknown } = {};
+      let settings: Settings;
       try {
-        settings = ((await b.core.invoke('launcher_settings')) ?? {}) as typeof settings;
+        settings = ((await b.core.invoke('launcher_settings')) ?? {}) as Settings;
       } catch {
         /* settings are best effort: default port, no auto start */
         return;
@@ -129,6 +146,7 @@ export function useServer(): ServerApi {
           : 3000;
       if (!alive.current) return;
       setSavedPort(port);
+      setStartAtLoginState(startAtLoginOf(settings));
       if (settings.autoStart !== true) return;
       try {
         const snap = (await b.core.invoke('server_state')) as ServerSnapshot | undefined;
@@ -155,5 +173,25 @@ export function useServer(): ServerApi {
     setModel((m) => ({ ...m, error: null }));
   }, [refresh]);
 
-  return { model, savedPort, start, stop };
+  const setStartAtLogin = useCallback(async (enabled: boolean) => {
+    const b = bridge();
+    if (!b) return;
+    setStartAtLoginFailed(false);
+    try {
+      const settings = (await b.core.invoke('set_start_at_login', { enabled })) as Settings;
+      setStartAtLoginState(startAtLoginOf(settings ?? {}));
+    } catch {
+      setStartAtLoginFailed(true);
+    }
+  }, []);
+
+  return {
+    model,
+    savedPort,
+    start,
+    stop,
+    startAtLogin,
+    startAtLoginFailed,
+    setStartAtLogin,
+  };
 }

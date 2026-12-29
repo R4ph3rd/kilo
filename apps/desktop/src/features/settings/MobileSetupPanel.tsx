@@ -84,12 +84,13 @@ export function MobileSetupPanel({
         code?: string;
         storeId?: string;
         expiresAt?: string;
+        lanUrls?: unknown;
       } | null;
       if (res.status < 200 || res.status >= 300 || !body?.code || !body.expiresAt) {
         return setProblem('fault');
       }
       // The main till reaches its own server over loopback: the phone needs the LAN address.
-      const address = (await lanAddress(base)) ?? base;
+      const address = (await lanAddress(base, body.lanUrls)) ?? base;
       try {
         const payload = encodeSetupPayload({
           url: address,

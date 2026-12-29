@@ -338,3 +338,42 @@ describe('Kilo Serveur window', () => {
     });
   });
 });
+
+describe('Démarrer avec l’ordinateur', () => {
+  const toggle = () => screen.findByRole('switch', { name: 'Démarrer avec l’ordinateur' });
+
+  it('shows the saved choice and changes it', async () => {
+    const { invoke } = install({ scenario: 'running' });
+    const user = userEvent.setup();
+    render(<App />);
+    const sw = await toggle();
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await user.click(sw);
+    expect(invoke).toHaveBeenCalledWith('set_start_at_login', { enabled: false });
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'));
+    await user.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  it('is hidden where the computer cannot do it', async () => {
+    const { invoke } = install({ startAtLoginSupported: false });
+    render(<App />);
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('launcher_settings'));
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('keeps the choice and says so when the change fails', async () => {
+    const { bridge } = install({ startAtLogin: false });
+    const real = bridge.core.invoke;
+    window.__TAURI__!.core = {
+      invoke: (cmd, args) =>
+        cmd === 'set_start_at_login' ? Promise.reject(new Error('no')) : real(cmd, args),
+    };
+    const user = userEvent.setup();
+    render(<App />);
+    const sw = await toggle();
+    await user.click(sw);
+    expect(await screen.findByText(/n’a pas pu être modifié/)).toBeInTheDocument();
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+  });
+});

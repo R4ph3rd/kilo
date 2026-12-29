@@ -13,6 +13,7 @@ import { App } from '../../App';
 import { t } from '../../i18n';
 import { CLOCK } from '../../test/helpers';
 import type { LocalServerInfo } from './localServer';
+import { PENDING_TRIAL_KEY } from './pendingTrial';
 
 vi.mock('@kilo/db', async (original) => ({
   ...(await original<typeof db>()),
@@ -122,8 +123,11 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   localStorage.clear();
 });
+
+const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 describe('when the wizard shows', () => {
   it('never shows without a local server (web build)', async () => {
@@ -132,8 +136,8 @@ describe('when the wizard shows', () => {
     expect(screen.queryByText(t('firstRun.store.title'))).not.toBeInTheDocument();
   });
 
-  it('keeps the usual screen when the local server has no secret', async () => {
-    localServer({});
+  it('keeps the usual screen when there is no local server address', async () => {
+    localServer({ url: null });
     start(fakeFetch({}).fn);
     expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
   });
@@ -261,7 +265,7 @@ describe('setup wizard', () => {
     click(t('firstRun.next'));
     expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
     expect(Date.now() - before).toBeGreaterThanOrEqual(1900);
-    expect(fetch.calls).toHaveLength(2);
+    expect(fetch.calls.filter((c) => c.path === '/setup/auto')).toHaveLength(2);
   });
 
   it.each([
@@ -358,5 +362,184 @@ describe('set up store, till not paired', () => {
     start(fakeFetch({ '/setup/local-pair': [{ status: 200, json: GRANT }] }).fn);
     expect(await heading(t('auth.firstRun.title'))).toBeInTheDocument();
     expect(localStorage.getItem('kilo.sync')).toBeNull();
+  });
+});
+
+describe('first boot: the server has not written its secrets yet', () => {
+  const none = { url: URL_LOCAL, setupSecret: null, localPairSecret: null };
+
+  it('checks again every 2 s and shows the wizard once the secret is there', async () => {
+    vi.useFakeTimers();
+    let ready = false;
+    const read = vi.fn(async () => (ready ? { ...none, setupSecret: 's' } : none));
+    vi.stubGlobal('__kiloLocalServer', read);
+    start(fakeFetch({}).fn);
+    await tick(10);
+    expect(screen.getByText(t('firstRun.serverStarting'))).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+    await tick(4000);
+    expect(read).toHaveBeenCalledTimes(3);
+    ready = true;
+    await tick(2000);
+    expect(screen.getByRole('heading', { name: t('firstRun.store.title') })).toBeInTheDocument();
+  });
+
+  it('gives up after 60 s and shows the usual screen', async () => {
+    vi.useFakeTimers();
+    const read = localServer({});
+    start(fakeFetch({}).fn);
+    await tick(58_000);
+    expect(screen.getByText(t('firstRun.serverStarting'))).toBeInTheDocument();
+    await tick(4000);
+    expect(screen.getByRole('heading', { name: t('auth.firstRun.title') })).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(31);
+  });
+});
+
+describe('automatic backup', () => {
+  const status = (over: object = {}): Reply => ({
+    status: 200,
+    json: {
+      enabled: true,
+      folder: '/donnees/backups',
+      lastSuccessAt: null,
+      lastResult: null,
+      errorCode: null,
+      ...over,
+    },
+  });
+  const ready = async (reply: Reply) => {
+    localServer({ setupSecret: 's' });
+    const fetch = fakeFetch({
+      '/setup/auto': [setupOk('empty', null)],
+      '/v1/stores/store-1/backup-status': [reply],
+    });
+    start(fetch.fn);
+    await toDataset('empty');
+    click(t('firstRun.next'));
+    await heading(t('firstRun.ready.title'));
+    return fetch;
+  };
+
+  it('says on the ready screen that the first backup is coming, and where', async () => {
+    const fetch = await ready(status());
+    expect(
+      await screen.findByText(t('backup.pending', { folder: '/donnees/backups' })),
+    ).toBeInTheDocument();
+    expect(fetch.calls.at(-1)).toMatchObject({
+      path: '/v1/stores/store-1/backup-status',
+      authorization: 'Bearer device-token',
+    });
+  });
+
+  it('shows the date of the last backup in Europe/Paris and a failed attempt', async () => {
+    await ready(
+      status({ lastSuccessAt: '2026-12-28T23:30:00Z', lastResult: 'failed', errorCode: 'ENOSPC' }),
+    );
+    expect(
+      await screen.findByText(
+        t('backup.last', { date: '29/12/2026 00:30', folder: '/donnees/backups' }),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(t('backup.failed', { code: 'ENOSPC' }))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no automatic backup runs', status({ enabled: false, folder: null })],
+    ['the route is refused', { status: 403 }],
+    ['the server is gone', new Error('down')],
+  ] as const)('shows no line when %s', async (_n, reply) => {
+    await ready(reply);
+    await act(async () => {});
+    expect(screen.queryByText(/sauvegarde/i)).not.toBeInTheDocument();
+  });
+
+  it('is shown to the manager in Réglages', async () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: URL_LOCAL, ...GRANT }));
+    window.location.hash = '#/settings';
+    render(
+      <App
+        store={store}
+        initialUser={{ id: 'm', name: 'Camille', role: 'manager' }}
+        fetch={fakeFetch({ '/v1/stores/store-1/backup-status': [status()] }).fn}
+        transport={transport}
+      />,
+    );
+    const panel = await screen.findByTestId('backup-status');
+    expect(panel).toHaveTextContent('/donnees/backups');
+    expect(panel).toHaveTextContent(t('backup.title'));
+  });
+});
+
+describe('trial load cut short', () => {
+  const PENDING = {
+    storeId: 'store-1',
+    kind: 'bulk',
+    storeName: 'Vrac des Halles',
+    addressLines: ['2 place des Halles', '44000 Nantes'],
+  };
+  const restart = () => {
+    localStorage.setItem('kilo.sync', JSON.stringify({ url: URL_LOCAL, ...GRANT }));
+    localStorage.setItem(PENDING_TRIAL_KEY, JSON.stringify(PENDING));
+    start(fakeFetch({}).fn);
+  };
+  const settings = () => createKilo({ store, clock: CLOCK, actor: 'x' }).queries.settings();
+
+  it('keeps a note while the wizard loads the dataset, without PIN or secret', async () => {
+    localServer({ setupSecret: 'setup-secret' });
+    let note: string | null = null;
+    vi.mocked(db.loadPilotDataset).mockImplementation(async () => {
+      note = localStorage.getItem(PENDING_TRIAL_KEY);
+      return {} as never;
+    });
+    start(fakeFetch({ '/setup/auto': [setupOk('trial-vrac', 'bulk')] }).fn);
+    await toDataset('trial-vrac');
+    click(t('firstRun.next'));
+    await heading(t('firstRun.ready.title'));
+    expect(JSON.parse(note!)).toEqual(PENDING);
+    expect(note).not.toContain(PIN);
+    expect(note).not.toContain('secret');
+    expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
+  });
+
+  it('loads it at the next start while the store is empty, then shows the sign-in', async () => {
+    vi.mocked(db.loadPilotDataset).mockResolvedValue({} as never);
+    restart();
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+    expect(vi.mocked(db.loadPilotDataset).mock.calls[0]![1]).toMatchObject({ kind: 'bulk' });
+    expect((await settings())['store.name']).toBe('Vrac des Halles');
+    expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
+  });
+
+  it('never loads into a store that holds business data, only writes the answers back', async () => {
+    await store.importRemote(events);
+    await createKilo({ store, clock: CLOCK, actor: 'seed' }).createSupplier({ name: 'Sud' });
+    restart();
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+    expect(db.loadPilotDataset).not.toHaveBeenCalled();
+    expect((await settings())['store.address']).toBe('2 place des Halles\n44000 Nantes');
+    expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
+  });
+
+  it('warns when only part of the dataset was written before the stop', async () => {
+    await store.importRemote(events);
+    await createKilo({ store, clock: CLOCK, actor: 'seed', role: 'manager' }).setSetting(
+      'store.trial',
+      'pilot:bulk:1',
+    );
+    restart();
+    expect(await screen.findByText(t('firstRun.resume.partial'))).toBeInTheDocument();
+    expect(db.loadPilotDataset).not.toHaveBeenCalled();
+    click(t('firstRun.next'));
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+  });
+
+  it('says so when the dataset does not load, and lets the manager continue', async () => {
+    vi.mocked(db.loadPilotDataset).mockRejectedValue(new Error('boom'));
+    restart();
+    expect(await screen.findByText(t('firstRun.ready.trialFailed'))).toBeInTheDocument();
+    click(t('firstRun.next'));
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
+    expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
   });
 });

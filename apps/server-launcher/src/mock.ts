@@ -10,6 +10,9 @@ export interface MockOptions {
   savedPort?: number;
   /** Start on open like the real launcher (default true). */
   autoStart?: boolean;
+  /** Start at login as saved (default true) and whether this computer can do it (default true). */
+  startAtLogin?: boolean;
+  startAtLoginSupported?: boolean;
 }
 
 const STATUS: LauncherStatus = {
@@ -40,6 +43,13 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
     handlers.get(name)?.forEach((h) => h({ payload }));
   const scenario = opts.scenario ?? 'setup';
   const delay = opts.delayMs ?? 300;
+  let startAtLogin = opts.startAtLogin ?? true;
+  const settings = () => ({
+    port: opts.savedPort ?? 3000,
+    autoStart: opts.autoStart ?? true,
+    startAtLogin,
+    startAtLoginSupported: opts.startAtLoginSupported ?? true,
+  });
 
   const play = (port: number, reset = false) => {
     const status = { ...STATUS, port, localUrl: `http://localhost:${port}` };
@@ -78,8 +88,10 @@ export function createMockBridge(opts: MockOptions = {}): TauriBridge & {
     emit,
     core: {
       async invoke(cmd, args) {
-        if (cmd === 'launcher_settings') {
-          return { port: opts.savedPort ?? 3000, autoStart: opts.autoStart ?? true };
+        if (cmd === 'launcher_settings') return settings();
+        if (cmd === 'set_start_at_login') {
+          startAtLogin = args?.enabled === true;
+          return settings();
         }
         if (cmd === 'start_server') {
           snapshot.running = true;

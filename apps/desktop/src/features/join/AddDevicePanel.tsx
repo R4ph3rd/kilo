@@ -58,14 +58,22 @@ export function AddDevicePanel({ nowMs = () => Date.now() }: { nowMs?: () => num
   if (session.user?.role !== 'manager') return null;
 
   /** The setup QR of the mobile app; without it the 6-digit code still works. */
-  const phoneQr = async (base: string, address: string): Promise<Issued['qr']> => {
+  const phoneQr = async (base: string, fallback: string): Promise<Issued['qr']> => {
     try {
       const res = await request(
         `${base}/v1/stores/${encodeURIComponent(syncSettings.storeId)}/mobile-pairing-codes`,
         { method: 'POST', headers: { authorization: `Bearer ${syncSettings.token}` } },
       );
-      const body = (await res.json()) as { code?: string; storeId?: string; expiresAt?: string };
+      const body = (await res.json()) as {
+        code?: string;
+        storeId?: string;
+        expiresAt?: string;
+        lanUrls?: unknown;
+      };
       if (res.status !== 200 || !body.code || !body.expiresAt) return null;
+      const address = body.lanUrls
+        ? ((await lanAddress(base, body.lanUrls)) ?? fallback)
+        : fallback;
       return {
         payload: encodeSetupPayload({
           url: address,
@@ -98,7 +106,7 @@ export function AddDevicePanel({ nowMs = () => Date.now() }: { nowMs?: () => num
         setIssued(null);
         return setProblem(made);
       }
-      const address = await lanAddress(base);
+      const address = await lanAddress(base, made.lanUrls);
       const qr = role === 'phone' && address ? await phoneQr(base, address) : null;
       setTick(nowMs());
       setIssued({ role, code: made.code, expiresAt: Date.parse(made.expiresAt), address, qr });
