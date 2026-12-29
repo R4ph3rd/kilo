@@ -282,3 +282,5 @@ VC++ check merged (b018297). On Windows it requires an Authenticode status of Va
 - F6: the K-PLT-162 build-agent edits to `apps/desktop/src-tauri/installer-hooks.nsh` and to the `bundle.windows.nsis` entry of `tauri.conf.json` are packaging config, recorded as part of K-PLT-162. The content was checked by the reviewer.
 - F7, F8, F9: left as MINOR/NIT in the packet.
 - Question for the human, from F2: should embedded mode get « Repartir de zéro », archiving the trial database (never deleting it)? This touches invariant 10 and the fiscal chain.
+
+K-PLT-176 merged (eb20351). makensis is now resolved from `%LOCALAPPDATA%\tauri\NSIS-*`. The VC++ runtime is pinned to `cc0ff0eb…713b`. A new Microsoft runtime release will turn `windows-install` red until someone checks the printed signature and re-pins it (I-12).
