@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from './app';
 import {
   STORYBOOK_NOT_INSTALLED_TEXT,
+  STORYBOOK_SWITCH_MESSAGE,
   parseStorybookSwitch,
   storybookDirCandidates,
 } from './static-storybook';
@@ -118,12 +119,26 @@ describe('Storybook at /storybook/', () => {
 });
 
 describe('Storybook switch and directory resolution', () => {
-  it('parses KILO_STORYBOOK', () => {
-    for (const v of [undefined, '', '1', 'true', ' TRUE ']) {
+  it('turns KILO_STORYBOOK on, also when unset or empty', () => {
+    for (const v of [undefined, '', '  ', '1', 'true', 'on', 'oui', 'yes', ' TRUE ', '\tOui\n']) {
       expect(parseStorybookSwitch(v), String(v)).toBe(true);
     }
-    for (const v of ['0', 'false']) expect(parseStorybookSwitch(v), v).toBe(false);
-    expect(() => parseStorybookSwitch('off')).toThrow('KILO_STORYBOOK');
+  });
+
+  it('turns KILO_STORYBOOK off', () => {
+    for (const v of ['0', 'false', 'off', 'non', 'no', ' OFF ', 'Non\n']) {
+      expect(parseStorybookSwitch(v), v).toBe(false);
+    }
+  });
+
+  it('rejects any other KILO_STORYBOOK value with the French message', () => {
+    for (const v of ['2', 'vrai', 'enabled', 'o', 'on off']) {
+      expect(() => parseStorybookSwitch(v), v).toThrow(STORYBOOK_SWITCH_MESSAGE);
+    }
+    expect(STORYBOOK_SWITCH_MESSAGE).toContain('KILO_STORYBOOK');
+    expect(STORYBOOK_SWITCH_MESSAGE).toContain('1, true, on, oui, yes');
+    expect(STORYBOOK_SWITCH_MESSAGE).toContain('0, false, off, non, no');
+    expect(STORYBOOK_SWITCH_MESSAGE).not.toContain('\n');
   });
 
   it('prefers the option, then KILO_STORYBOOK_DIR, then the package and the dev build', () => {

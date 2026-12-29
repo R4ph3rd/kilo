@@ -8,12 +8,23 @@ import { registerStaticSite } from './static-store.js';
 export const STORYBOOK_MOUNT = '/storybook/';
 export const STORYBOOK_NOT_INSTALLED_TEXT = "Le design system n'est pas disponible sur ce serveur.";
 
-/** `KILO_STORYBOOK`: `0`/`false` hides it; unset, empty, `1`/`true` serves it. Else throws. */
+const STORYBOOK_ON = ['1', 'true', 'on', 'oui', 'yes'];
+const STORYBOOK_OFF = ['0', 'false', 'off', 'non', 'no'];
+
+export const STORYBOOK_SWITCH_MESSAGE =
+  `KILO_STORYBOOK : valeur non reconnue, le serveur ne démarre pas. Valeurs acceptées : ` +
+  `${STORYBOOK_ON.join(', ')} (ou vide) pour afficher le design system, ` +
+  `${STORYBOOK_OFF.join(', ')} pour le masquer.`;
+
+/**
+ * `KILO_STORYBOOK`, trimmed and case-insensitive: unset, empty or an "on" value serves Storybook,
+ * an "off" value hides it. Anything else throws, so a typo never leaves it public by accident.
+ */
 export function parseStorybookSwitch(raw: string | undefined): boolean {
   const v = raw?.trim().toLowerCase();
-  if (!v || v === '1' || v === 'true') return true;
-  if (v === '0' || v === 'false') return false;
-  throw new Error('KILO_STORYBOOK must be 1, true, 0 or false');
+  if (!v || STORYBOOK_ON.includes(v)) return true;
+  if (STORYBOOK_OFF.includes(v)) return false;
+  throw new Error(STORYBOOK_SWITCH_MESSAGE);
 }
 
 /**
