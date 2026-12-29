@@ -30,6 +30,8 @@ export interface ReceivingData {
   supplierProducts: Map<string, SupplierProduct>;
   containers: ContainerInfo[];
   deliveries: DeliveryInfo[];
+  /** Validated deliveries that stocked a line removed on another device before it knew. */
+  validatedDespiteRemoval: string[];
 }
 
 export async function readReceiving(kilo: Kilo): Promise<ReceivingData> {
@@ -46,7 +48,23 @@ export async function readReceiving(kilo: Kilo): Promise<ReceivingData> {
       Number(b.delivery.status === 'open') - Number(a.delivery.status === 'open') ||
       (a.delivery.date < b.delivery.date ? 1 : a.delivery.date > b.delivery.date ? -1 : 0),
   );
+  // A removal wins over a late line, never over a validation: more lots than lines shows it.
+  const stale = new Set<string>();
+  const extra = new Map<string, number>();
+  for (const lot of s.lots.values()) {
+    if (!lot.deliveryId || !s.cancelledLines.has(lot.deliveryId)) continue;
+    const key = `${lot.deliveryId} ${lot.supplierProductId}`;
+    extra.set(key, (extra.get(key) ?? 0) + 1);
+  }
+  for (const d of deliveries) {
+    for (const l of d.lines) {
+      const key = `${d.delivery.id} ${l.supplierProductId}`;
+      if (extra.has(key)) extra.set(key, extra.get(key)! - 1);
+    }
+  }
+  for (const [key, count] of extra) if (count > 0) stale.add(key.split(' ')[0]!);
   return {
+    validatedDespiteRemoval: [...stale],
     suppliers,
     products: new Map(s.products),
     supplierProducts: new Map(s.supplierProducts),
@@ -84,11 +102,14 @@ export interface LineValues {
   origin: string;
   /** Euro text such as 12,50 or 3,4567. */
   price: string;
+  /** Per pack: grams (kg products) or whole pieces. Undefined while unknown. */
+  quantity?: number;
 }
 
 /** Values handed to the app on confirm: the price already parsed to exact micro-euros. */
 export interface LineConfirm extends LineValues {
   priceMicros: number;
+  quantity: number;
 }
 
 export interface LineInit extends LineValues {
@@ -97,6 +118,8 @@ export interface LineInit extends LineValues {
   priceMicros: number;
   /** Net weight read from the code (grams) for a single pack. */
   weightGrams: number | null;
+  /** True when `quantity` is the pack size of the reference. */
+  fromPackSize: boolean;
 }
 
 export function kindOf(k: DlcKind | null | undefined, fallback: DlcKind): 'DLC' | 'DDM' {
@@ -104,14 +127,47 @@ export function kindOf(k: DlcKind | null | undefined, fallback: DlcKind): 'DLC' 
   return v === 'DDM' ? 'DDM' : 'DLC';
 }
 
-export function initFromLine(line: DeliveryLine, product: Product): LineInit {
+/** Pack size in the unit of the quantity field: grams, or whole pieces. */
+export function packQuantity(sp: SupplierProduct, product: Product): number | undefined {
+  if (product.saleUnit === 'kg') return sp.packSizeGrams || undefined;
+  return sp.packSizeUnits ? Math.max(1, Math.round(sp.packSizeUnits / 1000)) : undefined;
+}
+
+/**
+ * Quantity of a line as stored: null when the pack size of the reference already says it, so a
+ * later change of the number of packs follows the reference.
+ */
+export function netQuantity(
+  product: Product,
+  sp: SupplierProduct,
+  values: LineConfirm,
+  init: LineInit,
+): { netWeightGrams: number | null; netUnits: number | null } {
+  const byWeight = product.saleUnit === 'kg';
+  const perPack = byWeight ? values.quantity : values.quantity * 1000;
+  const size = byWeight ? sp.packSizeGrams : sp.packSizeUnits;
+  const fromSize = perPack === size || (init.fromPackSize && values.quantity === init.quantity);
+  const total = fromSize ? null : perPack * values.packs;
+  return { netWeightGrams: byWeight ? total : null, netUnits: byWeight ? null : total };
+}
+
+export function initFromLine(line: DeliveryLine, product: Product, sp: SupplierProduct): LineInit {
+  const total =
+    product.saleUnit === 'kg'
+      ? line.netWeightGrams
+      : line.netUnits === null
+        ? null
+        : line.netUnits / 1000;
   return {
+    quantity:
+      total === null ? packQuantity(sp, product) : Math.round(total / line.packCount) || undefined,
+    fromPackSize: total === null,
     packs: line.packCount,
     lot: line.lotNumber ?? '',
     dlc: line.expiry ? frDate(line.expiry) : '',
     kind: kindOf(line.expiryKind, product.dlcKind),
     origin: line.origin ?? '',
-    price: microsToInput(line.priceMicros),
+    price: line.priceMicros ? microsToInput(line.priceMicros) : '',
     priceMicros: line.priceMicros,
     prefilled: [],
     weightGrams: null,

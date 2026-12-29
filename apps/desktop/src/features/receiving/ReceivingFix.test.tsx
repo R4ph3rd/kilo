@@ -1,0 +1,192 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createKilo, MemoryEventStore } from '@kilo/db';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../i18n';
+import { fakeCamera, removeCamera, view } from '../../test/camera';
+import {
+  burst,
+  CLOCK,
+  gs1,
+  GTIN_A,
+  GTIN_A14,
+  makeStore,
+  renderApp,
+  seedCatalogue,
+  seedKilo,
+} from '../../test/helpers';
+
+vi.mock('../../lib/cameraFrame', () => ({ grabFrame: () => ({}) }));
+vi.mock('../../lib/barcodeDecoder', () => ({ decodeImage: async () => view.code }));
+
+afterEach(() => {
+  removeCamera();
+});
+
+type User = ReturnType<typeof userEvent.setup>;
+type Store = MemoryEventStore;
+
+const COMPLETE = gs1(GTIN_A14, '270818', 'LOT42');
+const NAME = 'Lentilles vertes 500 g';
+const REMOVE = `${t('receiving.lines.remove')} : ${NAME}`;
+
+async function openDelivery(user: User, number: string) {
+  await user.selectOptions(
+    await screen.findByLabelText(t('receiving.start.supplier')),
+    'Terres du Sud',
+  );
+  await user.type(screen.getByLabelText(t('receiving.start.number')), number);
+  await user.click(screen.getByRole('button', { name: t('receiving.start.open') }));
+  await screen.findByText(t('receiving.step.scan'));
+}
+
+async function setup(route = 'reception') {
+  const store = makeStore();
+  const catalogue = await seedCatalogue(seedKilo(store));
+  const user = userEvent.setup();
+  renderApp(store, route);
+  return { store, user, catalogue, kilo: seedKilo(store) };
+}
+
+const lines = async (store: Store) => {
+  const s = await seedKilo(store).state();
+  return [...s.deliveries.keys()].flatMap((id) => s.activeLines(id));
+};
+const editor = async () => within(await screen.findByTestId('line-editor'));
+const table = () => within(screen.getByRole('table'));
+const card = () => within(screen.getByRole('article'));
+const confirmButton = () => screen.getByRole('button', { name: t('receiving.line.confirm') });
+
+describe('undo of the last automatic add', () => {
+  it('takes a new line back from the workspace', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-1');
+    burst(COMPLETE);
+    await waitFor(async () => expect(await lines(store)).toHaveLength(1));
+    await user.click(await screen.findByRole('button', { name: t('receiving.added.undo') }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+    expect(screen.queryByRole('button', { name: t('receiving.added.undo') })).toBeNull();
+  });
+
+  it('takes a new line back from the camera overlay', async () => {
+    fakeCamera();
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-2');
+    await user.click(screen.getByRole('button', { name: t('receiving.camera.open') }));
+    const overlay = within(await screen.findByTestId('receiving-camera'));
+    view.code = COMPLETE;
+    await user.click(await overlay.findByRole('button', { name: t('receiving.added.undo') }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+  });
+});
+
+describe('removing a line', () => {
+  it('removes a scanned line at once, from the card and from the table', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-3');
+    burst(COMPLETE);
+    await screen.findByRole('article');
+    await user.click(card().getByRole('button', { name: REMOVE }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(t('receiving.lines.removed'))).toBeInTheDocument();
+
+    burst(COMPLETE);
+    await screen.findByRole('table');
+    await user.click(table().getByRole('button', { name: REMOVE }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+  });
+
+  it('asks before removing a line typed by hand', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-4');
+    burst(GTIN_A);
+    const line = await editor();
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'M1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
+    await user.click(confirmButton());
+    await screen.findByRole('article');
+
+    await user.click(card().getByRole('button', { name: REMOVE }));
+    let dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: t('common.cancel') }));
+    expect(await lines(store)).toHaveLength(1);
+
+    await user.click(card().getByRole('button', { name: REMOVE }));
+    dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: t('receiving.lines.removeConfirm') }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+  });
+
+  it('says so when another device validated the line removed here', async () => {
+    const { store, user, kilo } = await setup();
+    await openDelivery(user, 'BL-5');
+    burst(COMPLETE);
+    await screen.findByRole('article');
+
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'other' });
+    await other.importRemote(await store.all());
+    const [deliveryId] = [...(await kilo.state()).deliveries.keys()];
+    await user.click(card().getByRole('button', { name: REMOVE }));
+    await waitFor(async () => expect(await lines(store)).toHaveLength(0));
+    const otherKilo = createKilo({ store: other, clock: CLOCK, actor: 'other' });
+    expect((await otherKilo.validateDelivery(deliveryId!)).ok).toBe(true);
+    await act(async () => void (await store.importRemote(await other.all())));
+
+    const title = t('receiving.removedButValidated.named', { number: 'BL-5' });
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t('receiving.removedButValidated.open') }));
+    expect(window.location.hash).toBe('#/stock');
+  });
+});
+
+describe('quantity and origin', () => {
+  it('blocks a line without quantity, then stores quantity times packs', async () => {
+    const { store, user, kilo, catalogue } = await setup();
+    await kilo.createSupplierProduct({
+      supplierId: catalogue.supplier.id,
+      productId: catalogue.packaged.id,
+      gtin: '4006381333931',
+      purchasePriceHtMicros: 5_000_000,
+    });
+    await openDelivery(user, 'BL-6');
+    burst('4006381333931');
+    const line = await editor();
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'M1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
+    await user.click(confirmButton());
+    expect(line.getByText(t('receiving.line.quantityRequired'))).toBeInTheDocument();
+    expect(await lines(store)).toHaveLength(0);
+    await user.type(line.getByLabelText(t('receiving.line.quantityPieces')), '8');
+    await user.click(confirmButton());
+    await waitFor(async () => expect((await lines(store))[0]?.netUnits).toBe(8000));
+  });
+
+  it('asks for the origin of produce before confirming', async () => {
+    const { store, user, kilo, catalogue } = await setup();
+    const apple = await kilo.createProduct({
+      name: 'Pommes',
+      category: 'Fruits',
+      kind: 'produce',
+      saleUnit: 'kg',
+      vatBps: 550,
+      allergens: [],
+    });
+    await kilo.createSupplierProduct({
+      supplierId: catalogue.supplier.id,
+      productId: apple.id,
+      gtin: '4006381333931',
+      packSizeGrams: 10_000,
+      purchasePriceHtMicros: 15_000_000,
+    });
+    await openDelivery(user, 'BL-7');
+    burst('4006381333931');
+    const line = await editor();
+    await user.click(confirmButton());
+    expect(line.getByText(t('receiving.line.originRequired'))).toBeInTheDocument();
+    expect(await lines(store)).toHaveLength(0);
+    await user.type(line.getByLabelText(t('receiving.line.origin')), 'France');
+    await user.click(confirmButton());
+    await waitFor(async () => expect((await lines(store))[0]?.origin).toBe('France'));
+  });
+});

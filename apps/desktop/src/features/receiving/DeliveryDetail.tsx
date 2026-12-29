@@ -1,4 +1,5 @@
 import {
+  Banner,
   DataTable,
   Dialog,
   EmptyState,
@@ -54,6 +55,11 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
     >
       <Stack gap={3}>
         <small className="caption">{frDate(info.delivery.date)}</small>
+        {data.validatedDespiteRemoval.includes(info.delivery.id) && (
+          <Banner tone="warning" title={t('receiving.removedButValidated.title')}>
+            {t('receiving.removedButValidated.body')}
+          </Banner>
+        )}
         {rows.length === 0 ? (
           <EmptyState icon="truck" title={t('receiving.detail.empty')}>
             {t('receiving.detail.emptyBody')}

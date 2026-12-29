@@ -47,6 +47,11 @@ export async function confirmLine(page: Page, packaged: boolean, skipLot = false
   if (!skipLot && (await lot.inputValue()) === '') await lot.fill(`INT-${Date.now() % 100000}`);
   const dlc = editor.getByLabel('DLC / DDM');
   if (!skipLot && packaged && (await dlc.inputValue()) === '') await dlc.fill('31/12/2027');
+  // An empty quantity blocks every line, a missing origin blocks fruit and vegetables.
+  const quantity = editor.getByLabel(/Poids par colis|Pièces par colis/);
+  if ((await quantity.inputValue()) === '') await quantity.fill('10');
+  const origin = editor.getByLabel('Origine');
+  if ((await origin.inputValue()) === '') await origin.fill('France');
   const before = await lineCount(page);
   await editor.getByRole('button', { name: 'Confirmer la ligne' }).click();
   await expect(editor).toBeHidden();
