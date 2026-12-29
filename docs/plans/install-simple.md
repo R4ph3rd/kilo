@@ -210,3 +210,5 @@ K-PLT-158 merged (140251c). PARTIAL accepted.
   - an administrator account;
   - upgrade while running;
   - uninstall keeps the data.
+
+K-PLT-173 merged (b4357df). PARTIAL accepted: 15/15 module tests pass, the real Node call ran on Linux, and whole-app `cargo check` is ENV. The Windows path is covered by the K-PLT-162 `cargo test` job, which needs Node on PATH.
