@@ -1,0 +1,280 @@
+// Light + dark raw trees -> compact, deduplicated node table bound to tokens.
+import { inferLayout } from './layout.mjs';
+import { colorKey, parseColor, parseShadow, toHex } from './tokens.mjs';
+
+const num = (v) => parseFloat(v) || 0;
+const r1 = (v) => Math.round(v * 10) / 10;
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
+
+export function createBuilder(matcher) {
+  const nodes = [];
+  const nodeIndex = new Map();
+  const svgs = [];
+  const svgIndex = new Map();
+  const gaps = new Map();
+
+  function ecart(kind, value, component) {
+    const key = `${kind}|${value}`;
+    const e = gaps.get(key) || { kind, value: String(value), count: 0, components: new Set() };
+    e.count += 1;
+    e.components.add(component);
+    gaps.set(key, e);
+  }
+
+  function intern(node) {
+    const key = JSON.stringify(node);
+    let i = nodeIndex.get(key);
+    if (i === undefined) {
+      i = nodes.push(node) - 1;
+      nodeIndex.set(key, i);
+    }
+    return i;
+  }
+
+  function paint(light, dark, role, component) {
+    const c = parseColor(light);
+    if (!c || c[3] === 0) return null;
+    const token = matcher.color(light, dark === undefined ? light : dark, role);
+    if (token) return { v: token };
+    ecart('couleur', `${toHex(c)}${c[3] < 1 ? ` à ${Math.round(c[3] * 100)} %` : ''}`, component);
+    return { c: c.map((v) => Math.round(v * 1000) / 1000) };
+  }
+
+  /** Spacing value -> token name or null; unknown declared values are gaps. */
+  function space(v, component, report) {
+    if (!v) return null;
+    const t = matcher.space(v);
+    if (!t && report) ecart('espacement', `${r1(v)}px`, component);
+    return t;
+  }
+
+  function decorate(out, L, D, component) {
+    const s = L.style;
+    const d = D.style;
+    if (/gradient/.test(s.backgroundImage || '')) ecart('dégradé', s.backgroundImage, component);
+    const fill = paint(s.backgroundColor, d.backgroundColor, 'fill', component);
+    if (fill) out.f = fill;
+    const widths = SIDES.map((side) =>
+      s[`border${side}Style`] && s[`border${side}Style`] !== 'none'
+        ? num(s[`border${side}Width`])
+        : 0,
+    );
+    const side = SIDES[widths.findIndex((w) => w > 0)];
+    if (side) {
+      const stroke = paint(s[`border${side}Color`], d[`border${side}Color`], 'stroke', component);
+      if (stroke) {
+        out.s = stroke;
+        out.sw = widths.every((w) => w === widths[0]) ? widths[0] : widths;
+        if (s[`border${side}Style`] === 'dashed') out.dash = 1;
+        ecart('épaisseur de trait', `${widths.find((w) => w > 0)}px`, component);
+      }
+    } else if (s.outlineStyle && s.outlineStyle !== 'none' && num(s.outlineWidth) > 0) {
+      const stroke = paint(s.outlineColor, d.outlineColor, 'stroke', component);
+      if (stroke) {
+        out.s = stroke;
+        out.sw = num(s.outlineWidth);
+        ecart('épaisseur de trait', `${out.sw}px`, component);
+      }
+    }
+    const radii = [
+      'borderTopLeftRadius',
+      'borderTopRightRadius',
+      'borderBottomRightRadius',
+      'borderBottomLeftRadius',
+    ].map((k) => {
+      const raw = s[k] || '';
+      if (raw.endsWith('%'))
+        return {
+          v: (Math.min(L.rect.w, L.rect.h) * num(raw)) / 100,
+          t: num(raw) >= 50 ? 'radius-pill' : null,
+        };
+      const v = num(raw);
+      return { v, t: v ? matcher.radius(v) : null };
+    });
+    if (radii.some((x) => x.v > 0)) {
+      for (const x of radii) if (x.v > 0 && !x.t) ecart('rayon', `${r1(x.v)}px`, component);
+      out.r = radii.map((x) => (x.t ? x.t : r1(x.v)));
+    }
+    if (s.boxShadow && s.boxShadow !== 'none') {
+      const token = matcher.shadow(s.boxShadow);
+      if (token) out.sh = token;
+      else {
+        out.shx = parseShadow(s.boxShadow);
+        ecart('ombre', s.boxShadow, component);
+      }
+    }
+    if (s.opacity !== undefined && s.opacity !== '' && +s.opacity < 1) out.o = +s.opacity;
+    if (s.overflow && s.overflow !== 'visible') out.clip = 1;
+  }
+
+  const painted = (n) => n.f || n.s || n.sh || n.shx || n.r || n.o !== undefined;
+
+  function convert(L, D, component) {
+    const w = r1(Math.max(0.01, L.rect.w));
+    const h = r1(Math.max(0.01, L.rect.h));
+    const dark = D && D.style ? D : L;
+
+    if (L.type === 'text') {
+      const s = L.style;
+      const family = (s.fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
+      const size = num(s.fontSize);
+      const weight = num(s.fontWeight) || 400;
+      const lineHeight = s.lineHeight === 'normal' ? 0 : num(s.lineHeight);
+      const letterSpacing = num(s.letterSpacing);
+      const style = matcher.textStyle({ family, size, weight, lineHeight, letterSpacing });
+      if (!style) {
+        ecart('typographie', `${family} ${size}/${r1(lineHeight)} ${weight}`, component);
+      }
+      const out = { t: 'T', s: L.text, w, h, ff: family, fs: size, fw: weight };
+      if (lineHeight) out.lh = r1(lineHeight);
+      if (letterSpacing) out.ls = r1(letterSpacing);
+      if (style) out.ts = style;
+      const fill = paint(s.color, dark.style.color, 'text', component);
+      if (fill) out.f = fill;
+      if (/center/.test(s.textAlign)) out.al = 'CENTER';
+      if (/right|end/.test(s.textAlign)) out.al = 'RIGHT';
+      if (s.textTransform === 'uppercase') out.up = 1;
+      if (/line-through/.test(s.textDecorationLine || '')) out.deco = 'STRIKETHROUGH';
+      else if (/underline/.test(s.textDecorationLine || '')) out.deco = 'UNDERLINE';
+      if (L.lines > 1) out.ml = 1;
+      return out;
+    }
+
+    if (L.type === 'svg') {
+      const colours = new Map();
+      const re = /(fill|stroke|stop-color)="([^"]+)"/g;
+      const darkAttrs = [...(dark.svg || L.svg).matchAll(re)];
+      let i = 0;
+      let markup = L.svg.replace(re, (all, attr, value) => {
+        const d = darkAttrs[i++];
+        const c = parseColor(value);
+        if (!c) return all;
+        if (c[3] === 0) return `${attr}="none"`;
+        const hex = toHex(c);
+        if (!colours.has(colorKey(c))) {
+          colours.set(colorKey(c), [
+            hex,
+            paint(value, d ? d[2] : value, attr === 'stroke' ? 'stroke' : 'fill', component),
+          ]);
+        }
+        return `${attr}="${hex}"`;
+      });
+      markup = markup.replace(/(\d+\.\d{3,})/g, (m) => String(Math.round(Number(m) * 100) / 100));
+      let ix = svgIndex.get(markup);
+      if (ix === undefined) {
+        ix = svgs.push(markup) - 1;
+        svgIndex.set(markup, ix);
+      }
+      return { t: 'S', i: ix, w, h, k: [...colours.values()] };
+    }
+
+    if (L.type === 'image') {
+      const out = { t: 'I', n: L.name, w, h };
+      decorate(out, L, dark, component);
+      return out;
+    }
+
+    const out = { t: 'F', n: L.name, w, h };
+    if (L.name !== 'story') decorate(out, L, dark, component);
+    const darkKids = dark.children || [];
+    let kids = L.children.map((c, i) => ({ c, d: darkKids[i] || c }));
+
+    // Collapse wrappers that paint nothing and add nothing.
+    if (!painted(out) && kids.length === 1 && L.name !== 'story') {
+      const k = kids[0].c.rect;
+      if (Math.abs(k.w - L.rect.w) < 1 && Math.abs(k.h - L.rect.h) < 1) {
+        return convert(kids[0].c, kids[0].d, component);
+      }
+    }
+
+    const isAbsolute = (k) => /absolute|fixed/.test((k.c.style && k.c.style.position) || '');
+    const flow = kids.filter((k) => !isAbsolute(k));
+    const layout = inferLayout(
+      L.rect,
+      L.name === 'story' ? {} : L.style,
+      flow.map((k) => k.c.rect),
+    );
+    if (layout) {
+      const l = { m: layout.mode === 'HORIZONTAL' ? 'H' : 'V' };
+      const css = layout.source === 'css';
+      const bindings = {};
+      if (layout.gap) {
+        l.gap = r1(layout.gap);
+        const t = space(layout.gap, component, css);
+        if (t) bindings.gap = t;
+      }
+      if (layout.wrap) {
+        l.wrap = 1;
+        l.cg = r1(layout.crossGap);
+        const t = space(layout.crossGap, component, css);
+        if (t) bindings.cg = t;
+      }
+      if (layout.pad.some((p) => p > 0)) {
+        l.pad = layout.pad.map(r1);
+        // Declared padding only: the border width is not part of the token.
+        const declared = SIDES.map((side) => (css ? num(L.style[`padding${side}`]) : 0));
+        bindings.pad = layout.pad.map((p, i) => {
+          const t = space(declared[i] || p, component, css && declared[i] > 0);
+          return t && (!declared[i] || declared[i] === p) ? t : null;
+        });
+        if (!bindings.pad.some(Boolean)) delete bindings.pad;
+      }
+      if (layout.primary !== 'MIN') l.pa = layout.primary;
+      if (layout.cross !== 'MIN') l.ca = layout.cross;
+      if (Object.keys(bindings).length) l.b = bindings;
+      out.l = l;
+    }
+
+    const wt = matcher.size(w, 'width');
+    const ht = matcher.size(h, 'height');
+    if (L.name !== 'story' && painted(out)) {
+      if (wt) out.wv = wt;
+      if (ht) out.hv = ht;
+    }
+
+    out.c = kids.map((k) => {
+      const node = convert(k.c, k.d, component);
+      const ref = [intern(node), r1(k.c.rect.x - L.rect.x), r1(k.c.rect.y - L.rect.y)];
+      if (layout && isAbsolute(k)) ref.push(1);
+      return ref;
+    });
+    if (!out.c.length) delete out.c;
+    return out;
+  }
+
+  return {
+    nodes,
+    svgs,
+    add: (light, dark, component) => intern(convert(light, dark || light, component)),
+    ecart,
+    ecarts: () =>
+      [...gaps.values()]
+        .map((e) => ({ ...e, components: [...e.components].sort() }))
+        .sort(
+          (a, b) =>
+            a.kind.localeCompare(b.kind) || b.count - a.count || a.value.localeCompare(b.value),
+        ),
+  };
+}
+
+/** Keeps only the nodes and SVGs reachable from the variants and renumbers them. */
+export function prune(components, nodes, svgs) {
+  const newNodes = [];
+  const newSvgs = [];
+  const nodeMap = new Map();
+  const svgMap = new Map();
+  const visit = (i) => {
+    if (nodeMap.has(i)) return nodeMap.get(i);
+    const n = { ...nodes[i] };
+    if (n.c) n.c = n.c.map(([k, ...rest]) => [visit(k), ...rest]);
+    if (n.t === 'S') {
+      if (!svgMap.has(n.i)) svgMap.set(n.i, newSvgs.push(svgs[n.i]) - 1);
+      n.i = svgMap.get(n.i);
+    }
+    const j = newNodes.push(n) - 1;
+    nodeMap.set(i, j);
+    return j;
+  };
+  for (const c of components) for (const v of c.variants) v.node = visit(v.node);
+  return { nodes: newNodes, svgs: newSvgs };
+}

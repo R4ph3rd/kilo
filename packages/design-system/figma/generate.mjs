@@ -1,0 +1,292 @@
+#!/usr/bin/env node
+/* global process, console, document, window */
+// Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
+//   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+import prettier from 'prettier';
+import { bundle } from './lib/bundle.mjs';
+import { parseIndex } from './lib/docs.mjs';
+import { createBuilder, prune } from './lib/model.mjs';
+import { serialize } from './lib/serialize.mjs';
+import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
+import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const pkg = resolve(here, '..');
+const repo = resolve(pkg, '../..');
+const args = process.argv.slice(2);
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+
+/** Components whose stories live in another component's file. */
+const STORY_OVERRIDES = {
+  AuditList: (s) => s.id === 'compliance-auditcheckrow--in-audit-list',
+  AuditCheckRow: (s) => /AuditCheckRow\.stories/.test(s.importPath) && !/in-audit-list/.test(s.id),
+};
+
+function buildStorybook() {
+  const given = option('--static');
+  if (given) return resolve(given);
+  const out = join(pkg, 'storybook-static');
+  const res = spawnSync('pnpm', ['run', 'build-storybook'], {
+    cwd: pkg,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: { ...process.env, STORYBOOK_OUT: out, STORYBOOK_BASE: '/' },
+  });
+  if (res.status !== 0) throw new Error('storybook build failed');
+  return out;
+}
+
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+};
+
+function serve(dir) {
+  const server = createServer((req, res) => {
+    const path = resolve(dir, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (!path.startsWith(dir + sep) || !existsSync(path) || statSync(path).isDirectory()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(path)] || 'application/octet-stream' });
+    res.end(readFileSync(path));
+  });
+  return new Promise((done) =>
+    server.listen(0, '127.0.0.1', () =>
+      done({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() }),
+    ),
+  );
+}
+
+// Pictures change what is drawn (skeleton, fade in): wait for them, or the output varies run to run.
+const settle = async (page) => {
+  await page
+    .waitForFunction(
+      () =>
+        [...document.images].every((i) => i.complete || i.loading === 'lazy') &&
+        !document.querySelector('.kl-pimg--loading'),
+      null,
+      { timeout: 5000 },
+    )
+    .catch(() => null);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+    await new Promise((r) => window.setTimeout(r, 60));
+  });
+};
+
+/** Opens a story and returns its initial args; null when it does not render. */
+async function openStory(page, base, id) {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`, { waitUntil: 'load' });
+  const info = await page
+    .waitForFunction(
+      () => {
+        if (document.body.classList.contains('sb-show-errordisplay')) return { error: true };
+        const r = window.__STORYBOOK_PREVIEW__ && window.__STORYBOOK_PREVIEW__.currentRender;
+        if (!r || !r.story || !document.body.classList.contains('sb-show-main')) return false;
+        if (!document.querySelector('#storybook-root *')) return false;
+        const p = r.story.parameters;
+        return {
+          args: JSON.parse(JSON.stringify(r.story.initialArgs || {})),
+          viewport: (p.viewport && p.viewport.defaultViewport) || '',
+        };
+      },
+      null,
+      { timeout: 15000 },
+    )
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  if (!info || info.error) return null;
+  if (/Mobile/.test(info.viewport)) await page.setViewportSize({ width: 375, height: 812 });
+  if (/Desktop/.test(info.viewport)) await page.setViewportSize({ width: 1280, height: 800 });
+  await settle(page);
+  return info;
+}
+
+async function snapshot(page) {
+  const take = (theme) =>
+    page.evaluate(
+      ([source, t]) => {
+        document.documentElement.setAttribute('data-theme', t);
+        for (const el of document.querySelectorAll('[data-theme]'))
+          el.setAttribute('data-theme', t);
+        const walk = new Function(`return (${source})`)();
+        return walk(document.querySelector('#storybook-root'));
+      },
+      [serialize.toString(), theme],
+    );
+  const light = await take('light');
+  const dark = await take('dark');
+  await take('light');
+  return light ? { light, dark } : null;
+}
+
+async function main() {
+  const dir = buildStorybook();
+  const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
+  const stories = Object.values(index.entries).filter((e) => e.type === 'story');
+  const tokens = JSON.parse(readFileSync(join(pkg, 'src/tokens/tokens.json'), 'utf8'));
+  const version = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).version;
+  const docs = parseIndex(readFileSync(join(repo, 'docs/design-system/INDEX.md'), 'utf8'));
+  const only = option('--only') ? option('--only').split(',') : null;
+  const shots = option('--shots');
+  if (shots) mkdirSync(shots, { recursive: true });
+
+  const builder = createBuilder(createMatcher(tokens));
+  const server = await serve(dir);
+  const browser = await chromium.launch(
+    process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
+  );
+  const skipped = [];
+  const all = extractComponents(join(pkg, 'src/index.ts')).filter(
+    (c) => !only || only.includes(c.name),
+  );
+  const results = new Array(all.length);
+  let next = 0;
+  const worker = async () => {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    while (next < all.length) {
+      const i = next++;
+      results[i] = await capture(page, all[i]);
+    }
+    await page.close();
+  };
+
+  async function capture(page, comp) {
+    const folder = comp.file.split('/').slice(-2)[0];
+    const match =
+      STORY_OVERRIDES[comp.name] ||
+      ((s) => s.importPath.endsWith(`/components/${folder}/${comp.name}.stories.tsx`));
+    const own = [];
+    for (const s of stories.filter(match)) {
+      const info = await openStory(page, server.url, s.id);
+      if (info) own.push({ id: s.id, name: s.name, args: info.args });
+      else skipped.push(`${comp.name}: ${s.id} ne s'affiche pas`);
+    }
+    const variants = [];
+    let shot = false;
+    for (const v of planVariants(own, comp.axes)) {
+      if (!(await openStory(page, server.url, v.story))) continue;
+      if (v.args) {
+        // Wait for the re-render itself: under load it can take longer than any fixed delay.
+        await page.evaluate(
+          ([storyId, updatedArgs]) =>
+            new Promise((done) => {
+              const { channel } = window.__STORYBOOK_PREVIEW__;
+              channel.once('storyRendered', done);
+              window.setTimeout(done, 5000);
+              channel.emit('updateStoryArgs', { storyId, updatedArgs });
+            }),
+          [v.story, v.args],
+        );
+        await settle(page);
+      }
+      const snap = await snapshot(page);
+      if (!snap) {
+        skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
+        continue;
+      }
+      variants.push({ ...v, snap });
+      if (shots && !shot) {
+        shot = true;
+        await page.screenshot({ path: join(shots, `${comp.name}.png`) });
+      }
+    }
+    if (!variants.length) {
+      skipped.push(`${comp.name}: aucune variante`);
+      return null;
+    }
+    console.log(`${comp.name}: ${variants.length} rendus`);
+    return { comp, own, variants };
+  }
+
+  try {
+    await Promise.all(Array.from({ length: 4 }, worker));
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  // Converted afterwards, in export order, so that the output does not depend on the workers.
+  const components = [];
+  const inert = [];
+  for (const result of results.filter(Boolean)) {
+    const { comp, own } = result;
+    const variants = result.variants.map((v) => ({
+      ...v,
+      node: builder.add(v.snap.light, v.snap.dark, comp.name),
+    }));
+    const kept = dropInertAxes(variants);
+    if (kept.inert.length) inert.push(`${comp.name}: ${kept.inert.join(', ')}`);
+    const properties = {};
+    for (const v of kept.variants)
+      for (const [k, val] of Object.entries(v.props)) {
+        properties[k] = properties[k] || [];
+        if (!properties[k].includes(val)) properties[k].push(val);
+      }
+    components.push({
+      name: comp.name,
+      description: docs.summaries[comp.name] || '',
+      storyPath: `/storybook/?path=/story/${own[0].id}`,
+      properties,
+      variants: kept.variants.map((v) => ({ props: v.props, node: v.node })),
+    });
+  }
+  skipped.sort();
+
+  const names = new Set(components.map((c) => c.name));
+  const pages = docs.sections
+    .map((s) => ({ name: s.name, components: s.components.filter((n) => names.has(n)) }))
+    .filter((p) => p.components.length);
+  const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
+  const data = {
+    meta: {
+      name: tokens.name,
+      version,
+      date: new Date().toISOString().slice(0, 10),
+      storybook: '/storybook/',
+    },
+    tokens: buildTokenModel(tokens),
+    pages,
+    components,
+    nodes,
+    svgs,
+    ecarts: builder.ecarts(),
+    skipped,
+  };
+  if (only) {
+    console.log('--only: files not written');
+    return;
+  }
+  const json = await prettier.format(JSON.stringify(data), { parser: 'json', printWidth: 100 });
+  writeFileSync(join(here, 'kilo-ds.json'), json);
+  writeFileSync(
+    join(here, 'plugin/code.js'),
+    bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
+  );
+  const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
+  const gapCount = data.ecarts.reduce((a, e) => a + e.count, 0);
+  console.log(
+    `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
+      `${data.ecarts.length} écarts distincts (${gapCount} occurrences), ${skipped.length} ignorés`,
+  );
+  for (const s of skipped) console.log('ignoré:', s);
+  for (const s of inert) console.log('sans effet sur le rendu:', s);
+}
+
+await main();
