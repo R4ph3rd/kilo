@@ -610,13 +610,44 @@ describe('trial load cut short', () => {
     expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
   });
 
-  it('loads it at the next start while the store is empty, then shows the sign-in', async () => {
+  it('loads it at the next start, lists the public PINs, then shows the sign-in', async () => {
+    await store.importRemote(events);
     vi.mocked(db.loadPilotDataset).mockResolvedValue({} as never);
     restart();
+    expect(await heading(t('firstRun.ready.title'))).toBeInTheDocument();
+    expect(screen.getByText(t('firstRun.ready.pins.title'))).toBeInTheDocument();
+    expect(
+      screen.getByText(t('firstRun.ready.pins.body', { name: 'Camille' })),
+    ).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: t('trial.accounts.title') });
+    expect(table).toHaveTextContent('482913');
+    expect(table).toHaveTextContent('275846');
+    expect(screen.queryByRole('heading', { name: t('auth.signin.title') })).toBeNull();
+    click(t('firstRun.next'));
     expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
     expect(vi.mocked(db.loadPilotDataset).mock.calls[0]![1]).toMatchObject({ kind: 'bulk' });
     expect((await settings())['store.name']).toBe('Vrac des Halles');
     expect(localStorage.getItem(PENDING_TRIAL_KEY)).toBeNull();
+  });
+
+  it('after a failed load, lists only the accounts created, not the manager’s name', async () => {
+    await store.importRemote(events);
+    vi.mocked(db.loadPilotDataset).mockImplementation(async (_k, _d, opts) => {
+      await db.createUser(opts.store, {
+        name: 'Sam Caisse',
+        role: 'cashier',
+        pin: '275846',
+        actor: 'system',
+      });
+      throw new Error('boom');
+    });
+    restart();
+    expect(await screen.findByText(t('firstRun.ready.trialFailed'))).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: t('trial.accounts.title') });
+    expect(table).toHaveTextContent('275846');
+    expect(table).not.toHaveTextContent('Alex Gérant');
+    click(t('firstRun.next'));
+    expect(await heading(t('auth.signin.title'))).toBeInTheDocument();
   });
 
   it('never loads into a store that holds business data, only writes the answers back', async () => {
