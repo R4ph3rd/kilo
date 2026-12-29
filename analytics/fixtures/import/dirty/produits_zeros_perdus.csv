@@ -1,0 +1,7 @@
+Code article	Désignation	Famille	Type de produit	Unité de vente	Taux TVA	Allergènes	Origine	Type de date	Code balance	Code barres	Prix de vente TTC	Code fournisseur	Nom fournisseur	Référence fournisseur	Prix achat HT	Colisage kg	Colisage
+133	Miel de fleurs 500 g	Épicerie	emballé	pièce	5,5			DDM		9520000000127	11,40	F02	Coopérative Essai Bêta	R000133	5,39		10
+134	Coulis de tomate 420 g	Épicerie	emballé	pièce	5,5			DDM		9520000000134	14,45	F02	Coopérative Essai Bêta	R000134	6,83		10
+135	Biscuits sablés 200 g	Épicerie	emballé	pièce	5,5	gluten, lait, oeufs		DDM		9520000000141	7,70	F02	Coopérative Essai Bêta	R000135	3,64		10
+102	Lentilles corail	Vrac	vrac	kg	5,5			DDM	2		4,10	F01	Grossiste Test Alpha	R000102	1,94	25	
+104	Haricots rouges	Vrac	vrac	kg	5,5			DDM	4		17,75	F04	Moulin Exemple Delta	R000104	8,39	25	
+106	Riz rond	Vrac	vrac	kg	5,5			DDM	6		7,00	F01	Grossiste Test Alpha	R000106	3,30	25	

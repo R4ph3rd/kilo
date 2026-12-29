@@ -1,0 +1,1131 @@
+Date vente;Numéro ticket;Code article;Désignation;Code barres;Code balance;Quantité;Unité;Total TTC;Taux TVA;Vendeur;Mode de paiement;Client
+01/07/2026 09:39;T260701-001;000116;Raisins secs;;0016;0,510;kg;5,53;5,5;vendeur-test;ESP;client-test
+01/07/2026 18:15;T260701-001;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;ESP;client-test
+01/07/2026 10:42;T260701-001;000115;Noisettes;9521000000148;0015;2,200;kg;31,79;5,5;vendeur-test;ESP;client-test
+01/07/2026 12:33;T260701-002;000105;Riz long complet;9521000000049;0005;0,640;kg;4,90;5,5;vendeur-test;ESP;client-test
+01/07/2026 17:09;T260701-002;000121;Tomates rondes;;0021;0,640;kg;4,32;5,5;vendeur-test;ESP;client-test
+01/07/2026 14:26;T260701-003;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;ESP;client-test
+01/07/2026 10:06;T260701-003;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+01/07/2026 09:53;T260701-004;000115;Noisettes;9521000000148;0015;0,450;kg;6,50;5,5;vendeur-test;CB;client-test
+01/07/2026 11:55;T260701-004;000104;Haricots rouges;;0004;2,300;kg;40,83;5,5;vendeur-test;CB;client-test
+01/07/2026 12:06;T260701-004;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+01/07/2026 12:06;T260701-005;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+01/07/2026 18:41;T260701-005;000101;Lentilles vertes;9521000000001;0001;1,840;kg;28,52;5,5;vendeur-test;ESP;client-test
+01/07/2026 16:33;T260701-006;000118;Coquillettes;;0018;2,060;kg;4,84;5,5;vendeur-test;ESP;client-test
+01/07/2026 09:23;T260701-006;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;CB;client-test
+01/07/2026 18:45;T260701-006;000117;Abricots secs;9521000000162;0017;1,380;kg;3,31;5,5;vendeur-test;CB;client-test
+01/07/2026 09:59;T260701-007;000120;Poires Conférence;;0020;2,250;kg;14,40;5,5;vendeur-test;CB;client-test
+01/07/2026 16:59;T260701-007;000110;Farine de blé T65;;0010;1,050;kg;4,10;5,5;vendeur-test;CB;client-test
+01/07/2026 16:51;T260701-007;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;CB;client-test
+01/07/2026 14:35;T260701-008;000124;Pommes de terre;;0024;2,340;kg;5,38;5,5;vendeur-test;ESP;client-test
+01/07/2026 14:50;T260701-009;000116;Raisins secs;;0016;2,340;kg;25,39;5,5;vendeur-test;CB;client-test
+01/07/2026 18:17;T260701-009;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;CB;client-test
+02/07/2026 10:53;T260702-001;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+02/07/2026 10:13;T260702-001;000114;Amandes décortiquées;;0014;2,470;kg;8,89;5,5;vendeur-test;CB;client-test
+02/07/2026 10:46;T260702-001;000113;Gros sel;9521000000124;0013;1,920;kg;25,92;5,5;vendeur-test;CB;client-test
+02/07/2026 17:24;T260702-002;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;CB;client-test
+02/07/2026 12:33;T260702-002;000105;Riz long complet;9521000000049;0005;0,960;kg;7,34;5,5;vendeur-test;CB;client-test
+02/07/2026 18:40;T260702-002;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;CB;client-test
+02/07/2026 17:47;T260702-003;000103;Pois chiches;9521000000025;0003;2,300;kg;5,18;5,5;vendeur-test;ESP;client-test
+02/07/2026 10:49;T260702-004;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;ESP;client-test
+02/07/2026 16:44;T260702-004;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;ESP;client-test
+02/07/2026 10:10;T260702-004;000107;Quinoa blond;9521000000063;0007;1,780;kg;11,57;5,5;vendeur-test;CB;client-test
+02/07/2026 17:25;T260702-005;000104;Haricots rouges;;0004;1,820;kg;32,31;5,5;vendeur-test;ESP;client-test
+02/07/2026 11:34;T260702-005;000104;Haricots rouges;;0004;1,130;kg;20,06;5,5;vendeur-test;ESP;client-test
+02/07/2026 14:57;T260702-006;000113;Gros sel;9521000000124;0013;1,470;kg;19,85;5,5;vendeur-test;ESP;client-test
+03/07/2026 17:20;T260703-001;000116;Raisins secs;;0016;2,330;kg;25,28;5,5;vendeur-test;ESP;client-test
+03/07/2026 15:48;T260703-002;;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+03/07/2026 14:38;T260703-002;000106;Riz rond;;0006;2,470;kg;17,29;5,5;vendeur-test;CB;client-test
+03/07/2026 18:34;T260703-003;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;CB;client-test
+03/07/2026 15:49;T260703-004;000125;Courgettes;;0025;0,770;kg;10,63;5,5;vendeur-test;ESP;client-test
+03/07/2026 14:28;T260703-005;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;ESP;client-test
+03/07/2026 15:00;T260703-005;000104;Haricots rouges;;0004;1,580;kg;28,05;5,5;vendeur-test;CB;client-test
+03/07/2026 13:38;T260703-006;000104;Haricots rouges;;0004;0,220;kg;3,91;5,5;vendeur-test;CB;client-test
+03/07/2026 17:08;T260703-007;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+03/07/2026 09:19;T260703-007;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+03/07/2026 12:54;T260703-007;000108;Semoule fine;;0008;2,370;kg;11,14;5,5;vendeur-test;ESP;client-test
+03/07/2026 09:49;T260703-008;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;ESP;client-test
+03/07/2026 17:32;T260703-008;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;CB;client-test
+03/07/2026 10:02;T260703-008;000116;Raisins secs;;0016;0,770;kg;8,35;5,5;vendeur-test;ESP;client-test
+04/07/2026 14:09;T260704-001;000105;Riz long complet;9521000000049;0005;0,120;kg;0,92;5,5;vendeur-test;CB;client-test
+04/07/2026 13:23;T260704-001;000107;Quinoa blond;9521000000063;0007;0,280;kg;1,82;5,5;vendeur-test;CB;client-test
+04/07/2026 12:16;T260704-002;000123;Oignons jaunes;;0023;2,350;kg;34,55;5,5;vendeur-test;ESP;client-test
+04/07/2026 10:36;T260704-002;000119;Pommes Gala;;0019;0,500;kg;1,85;5,5;vendeur-test;ESP;client-test
+04/07/2026 18:58;T260704-002;000120;Poires Conférence;;0020;1,660;kg;10,62;5,5;vendeur-test;CB;client-test
+04/07/2026 10:46;T260704-003;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+04/07/2026 16:11;T260704-003;000117;Abricots secs;9521000000162;0017;0,390;kg;0,94;5,5;vendeur-test;ESP;client-test
+04/07/2026 18:52;T260704-003;000110;Farine de blé T65;;0010;0,790;kg;3,08;5,5;vendeur-test;CB;client-test
+04/07/2026 18:41;T260704-004;000114;Amandes décortiquées;;0014;1,850;kg;6,66;5,5;vendeur-test;ESP;client-test
+04/07/2026 09:46;T260704-005;000117;Abricots secs;9521000000162;0017;2,410;kg;5,78;5,5;vendeur-test;ESP;client-test
+04/07/2026 10:49;T260704-005;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;CB;client-test
+04/07/2026 14:22;T260704-006;000117;Abricots secs;9521000000162;0017;0,510;kg;1,22;5,5;vendeur-test;ESP;client-test
+04/07/2026 15:59;T260704-006;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+04/07/2026 12:47;T260704-006-R;000128;Concombre;;0028;-3,000;pièce;-47,25;5,5;vendeur-test;CB;client-test
+04/07/2026 15:03;T260704-007;000110;Farine de blé T65;;0010;1,490;kg;5,81;5,5;vendeur-test;ESP;client-test
+06/07/2026 17:02;T260706-001;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;ESP;client-test
+06/07/2026 17:36;T260706-001;000103;Pois chiches;9521000000025;0003;2,400;kg;5,40;5,5;vendeur-test;CB;client-test
+06/07/2026 14:32;T260706-001;000107;Quinoa blond;9521000000063;0007;1,000;kg;6,50;5,5;vendeur-test;CB;client-test
+06/07/2026 11:03;T260706-002;000110;Farine de blé T65;;0010;2,460;kg;9,59;5,5;vendeur-test;ESP;client-test
+06/07/2026 16:48;T260706-002;000112;Sucre de canne;;0012;2,350;kg;41,60;5,5;vendeur-test;CB;client-test
+06/07/2026 12:27;T260706-003;000122;Carottes;;0022;2,100;kg;26,46;5,5;vendeur-test;ESP;client-test
+06/07/2026 15:09;T260706-004;000116;Raisins secs;;0016;0,780;kg;8,46;5,5;vendeur-test;CB;client-test
+06/07/2026 14:05;T260706-004;000125;Courgettes;;0025;2,330;kg;32,15;5,5;vendeur-test;ESP;client-test
+06/07/2026 18:47;T260706-004;000113;Gros sel;9521000000124;0013;2,190;kg;29,57;5,5;vendeur-test;CB;client-test
+06/07/2026 17:25;T260706-005;000115;Noisettes;9521000000148;0015;0,670;kg;9,68;5,5;vendeur-test;ESP;client-test
+06/07/2026 10:25;T260706-005;000122;Carottes;;0022;0,810;kg;10,21;5,5;vendeur-test;ESP;client-test
+06/07/2026 11:48;T260706-006;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;CB;client-test
+06/07/2026 16:35;T260706-006;;Consigne bocal;;;1,000;pièce;1,00;5,5;vendeur-test;CB;client-test
+06/07/2026 16:25;T260706-007;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;CB;client-test
+06/07/2026 17:39;T260706-007;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;CB;client-test
+07/07/2026 12:04;T260707-001;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;ESP;client-test
+07/07/2026 15:20;T260707-002;000113;Gros sel;9521000000124;0013;1,030;kg;13,91;5,5;vendeur-test;CB;client-test
+07/07/2026 10:42;T260707-002;000122;Carottes;;0022;1,690;kg;21,29;5,5;vendeur-test;ESP;client-test
+07/07/2026 15:23;T260707-002;000120;Poires Conférence;;0020;1,390;kg;8,90;5,5;vendeur-test;ESP;client-test
+07/07/2026 12:20;T260707-003;000119;Pommes Gala;;0019;1,510;kg;5,59;5,5;vendeur-test;ESP;client-test
+07/07/2026 18:41;T260707-003;000125;Courgettes;;0025;1,830;kg;25,25;5,5;vendeur-test;CB;client-test
+07/07/2026 13:10;T260707-004;000120;Poires Conférence;;0020;1,130;kg;7,23;5,5;vendeur-test;ESP;client-test
+07/07/2026 18:52;T260707-005;000114;Amandes décortiquées;;0014;1,200;kg;4,32;5,5;vendeur-test;ESP;client-test
+07/07/2026 18:09;T260707-006;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;ESP;client-test
+07/07/2026 09:59;T260707-006;000131;Huile d'olive 50 cl;0952000000019;;3,000;pièce;32,25;5,5;vendeur-test;CB;client-test
+07/07/2026 12:43;T260707-006;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;ESP;client-test
+07/07/2026 11:48;T260707-007;000115;Noisettes;9521000000148;0015;2,160;kg;31,21;5,5;vendeur-test;CB;client-test
+07/07/2026 10:47;T260707-008;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+07/07/2026 12:39;T260707-009;000125;Courgettes;;0025;1,360;kg;18,77;5,5;vendeur-test;CB;client-test
+07/07/2026 13:00;T260707-009;000101;Lentilles vertes;9521000000001;0001;2,380;kg;36,89;5,5;vendeur-test;ESP;client-test
+07/07/2026 10:19;T260707-009;000107;Quinoa blond;9521000000063;0007;2,090;kg;13,59;5,5;vendeur-test;ESP;client-test
+08/07/2026 16:01;T260708-001;000104;Haricots rouges;;0004;1,520;kg;26,98;5,5;vendeur-test;ESP;client-test
+08/07/2026 12:47;T260708-001;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+08/07/2026 12:34;T260708-001;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;ESP;client-test
+08/07/2026 17:30;T260708-002;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+08/07/2026 09:24;T260708-002;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+08/07/2026 13:10;T260708-002;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;CB;client-test
+08/07/2026 13:12;T260708-003;000116;Raisins secs;;0016;0,790;kg;8,57;5,5;vendeur-test;ESP;client-test
+08/07/2026 09:29;T260708-004;000110;Farine de blé T65;;0010;0,690;kg;2,69;5,5;vendeur-test;CB;client-test
+08/07/2026 10:24;T260708-004;000114;Amandes décortiquées;;0014;0,260;kg;0,94;5,5;vendeur-test;ESP;client-test
+08/07/2026 14:55;T260708-004;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+08/07/2026 09:18;T260708-005;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+08/07/2026 12:24;T260708-005;000125;Courgettes;;0025;1,320;kg;18,22;5,5;vendeur-test;CB;client-test
+08/07/2026 14:31;T260708-005-R;000125;Courgettes;;0025;-1,320;kg;-18,22;5,5;vendeur-test;CB;client-test
+08/07/2026 11:12;T260708-006;000125;Courgettes;;0025;2,280;kg;31,46;5,5;vendeur-test;ESP;client-test
+08/07/2026 17:59;T260708-006;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;CB;client-test
+09/07/2026 09:15;T260709-001;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;ESP;client-test
+09/07/2026 14:31;T260709-001;000126;Citrons;;0026;1,950;kg;11,70;5,5;vendeur-test;ESP;client-test
+09/07/2026 11:01;T260709-002;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;ESP;client-test
+09/07/2026 14:22;T260709-002;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;ESP;client-test
+09/07/2026 12:32;T260709-003;000112;Sucre de canne;;0012;0,220;kg;3,89;5,5;vendeur-test;ESP;client-test
+09/07/2026 09:40;T260709-004;000121;Tomates rondes;;0021;0,960;kg;6,48;5,5;vendeur-test;ESP;client-test
+09/07/2026 15:56;T260709-004;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;CB;client-test
+09/07/2026 17:17;T260709-005;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;CB;client-test
+09/07/2026 11:21;T260709-005;000103;Pois chiches;9521000000025;0003;2,030;kg;4,57;5,5;vendeur-test;ESP;client-test
+09/07/2026 11:05;T260709-006;000102;Lentilles corail;;0002;1,690;kg;6,93;5,5;vendeur-test;ESP;client-test
+10/07/2026 17:43;T260710-001;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+10/07/2026 15:15;T260710-001;000111;Farine de sarrasin;9521000000100;0011;1,650;kg;26,90;5,5;vendeur-test;CB;client-test
+10/07/2026 15:19;T260710-002;000111;Farine de sarrasin;9521000000100;0011;0,890;kg;14,51;5,5;vendeur-test;ESP;client-test
+10/07/2026 16:34;T260710-002;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;CB;client-test
+10/07/2026 12:41;T260710-002;000126;Citrons;;0026;1,930;kg;11,58;5,5;vendeur-test;CB;client-test
+10/07/2026 18:34;T260710-003;000116;Raisins secs;;0016;0,360;kg;3,91;5,5;vendeur-test;CB;client-test
+10/07/2026 11:19;T260710-003;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+10/07/2026 15:58;T260710-003;000103;Pois chiches;9521000000025;0003;0,980;kg;2,21;5,5;vendeur-test;CB;client-test
+10/07/2026 18:58;T260710-004;000133;Miel de fleurs 500 g;9520000000127;;1,000;pièce;11,40;5,5;vendeur-test;CB;client-test
+10/07/2026 14:04;T260710-004;000107;Quinoa blond;9521000000063;0007;1,200;kg;7,80;5,5;vendeur-test;CB;client-test
+10/07/2026 11:20;T260710-004;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+10/07/2026 09:48;T260710-005;000118;Coquillettes;;0018;1,670;kg;3,92;5,5;vendeur-test;ESP;client-test
+10/07/2026 15:26;T260710-006;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;ESP;client-test
+10/07/2026 16:47;T260710-006;000121;Tomates rondes;;0021;2,280;kg;15,39;5,5;vendeur-test;ESP;client-test
+10/07/2026 11:49;T260710-006;000118;Coquillettes;;0018;2,350;kg;5,52;5,5;vendeur-test;CB;client-test
+11/07/2026 10:08;T260711-001;000125;Courgettes;;0025;0,960;kg;13,25;5,5;vendeur-test;CB;client-test
+11/07/2026 09:48;T260711-001;000112;Sucre de canne;;0012;1,340;kg;23,72;5,5;vendeur-test;ESP;client-test
+11/07/2026 18:36;T260711-001;000122;Carottes;;0022;0,810;kg;10,21;5,5;vendeur-test;CB;client-test
+11/07/2026 18:14;T260711-002;;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+11/07/2026 09:22;T260711-002;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;CB;client-test
+11/07/2026 16:08;T260711-002;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;ESP;client-test
+11/07/2026 14:11;T260711-003;000116;Raisins secs;;0016;0,880;kg;9,55;5,5;vendeur-test;ESP;client-test
+11/07/2026 16:30;T260711-004;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;CB;client-test
+11/07/2026 11:12;T260711-004;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+11/07/2026 09:26;T260711-005;000113;Gros sel;9521000000124;0013;0,900;kg;12,15;5,5;vendeur-test;CB;client-test
+11/07/2026 13:26;T260711-006;000112;Sucre de canne;;0012;0,590;kg;10,44;5,5;vendeur-test;CB;client-test
+11/07/2026 12:48;T260711-006;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+11/07/2026 10:11;T260711-006;000113;Gros sel;9521000000124;0013;0,850;kg;11,48;5,5;vendeur-test;ESP;client-test
+11/07/2026 18:31;T260711-007;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;ESP;client-test
+11/07/2026 16:56;T260711-008;000109;Flocons d'avoine;9521000000087;0009;1,730;kg;30,45;5,5;vendeur-test;CB;client-test
+11/07/2026 15:25;T260711-008;000101;Lentilles vertes;9521000000001;0001;1,560;kg;24,18;5,5;vendeur-test;CB;client-test
+11/07/2026 18:47;T260711-008;000122;Carottes;;0022;0,570;kg;7,18;5,5;vendeur-test;ESP;client-test
+13/07/2026 14:25;T260713-001;000105;Riz long complet;9521000000049;0005;1,120;kg;8,57;5,5;vendeur-test;CB;client-test
+13/07/2026 17:06;T260713-001;000104;Haricots rouges;;0004;0,480;kg;8,52;5,5;vendeur-test;ESP;client-test
+13/07/2026 16:52;T260713-002;000106;Riz rond;;0006;0,730;kg;5,11;5,5;vendeur-test;CB;client-test
+13/07/2026 12:33;T260713-002;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;ESP;client-test
+13/07/2026 09:35;T260713-002;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+13/07/2026 17:48;T260713-003;000120;Poires Conférence;;0020;1,550;kg;9,92;5,5;vendeur-test;CB;client-test
+13/07/2026 12:18;T260713-003;000107;Quinoa blond;9521000000063;0007;2,050;kg;13,33;5,5;vendeur-test;ESP;client-test
+13/07/2026 15:56;T260713-003;000106;Riz rond;;0006;0,500;kg;3,50;5,5;vendeur-test;ESP;client-test
+13/07/2026 13:29;T260713-004;000101;Lentilles vertes;9521000000001;0001;1,140;kg;17,67;5,5;vendeur-test;CB;client-test
+13/07/2026 15:18;T260713-004;000119;Pommes Gala;;0019;0,180;kg;0,67;5,5;vendeur-test;CB;client-test
+13/07/2026 17:57;T260713-004;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+13/07/2026 16:53;T260713-005;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+13/07/2026 10:46;T260713-005;000110;Farine de blé T65;;0010;2,420;kg;9,44;5,5;vendeur-test;CB;client-test
+13/07/2026 11:49;T260713-006;000111;Farine de sarrasin;9521000000100;0011;2,120;kg;34,56;5,5;vendeur-test;CB;client-test
+13/07/2026 15:26;T260713-007;000119;Pommes Gala;;0019;1,220;kg;4,51;5,5;vendeur-test;ESP;client-test
+13/07/2026 16:01;T260713-007;000126;Citrons;;0026;0,790;kg;4,74;5,5;vendeur-test;CB;client-test
+13/07/2026 16:37;T260713-007;000106;Riz rond;;0006;1,630;kg;11,41;5,5;vendeur-test;CB;client-test
+14/07/2026 16:05;T260714-001;000117;Abricots secs;9521000000162;0017;0,160;kg;0,38;5,5;vendeur-test;ESP;client-test
+14/07/2026 14:44;T260714-001;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+14/07/2026 10:05;T260714-001;000118;Coquillettes;;0018;1,570;kg;3,69;5,5;vendeur-test;CB;client-test
+14/07/2026 16:40;T260714-002;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;ESP;client-test
+14/07/2026 10:33;T260714-003;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;ESP;client-test
+14/07/2026 17:39;T260714-003;000107;Quinoa blond;9521000000063;0007;2,290;kg;14,89;5,5;vendeur-test;CB;client-test
+14/07/2026 15:35;T260714-003;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;ESP;client-test
+14/07/2026 09:49;T260714-004;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;CB;client-test
+14/07/2026 14:36;T260714-004;000126;Citrons;;0026;2,310;kg;13,86;5,5;vendeur-test;CB;client-test
+14/07/2026 11:55;T260714-004;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;CB;client-test
+14/07/2026 11:49;T260714-005;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;CB;client-test
+14/07/2026 15:19;T260714-005;000119;Pommes Gala;;0019;1,220;kg;4,51;5,5;vendeur-test;ESP;client-test
+14/07/2026 16:18;T260714-006;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+14/07/2026 10:57;T260714-006;000101;Lentilles vertes;9521000000001;0001;1,510;kg;23,41;5,5;vendeur-test;CB;client-test
+14/07/2026 12:00;T260714-007;000108;Semoule fine;;0008;1,280;kg;6,02;5,5;vendeur-test;ESP;client-test
+14/07/2026 09:29;T260714-008;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;ESP;client-test
+14/07/2026 16:34;T260714-008;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+14/07/2026 18:56;T260714-008;000113;Gros sel;9521000000124;0013;2,450;kg;33,08;5,5;vendeur-test;ESP;client-test
+15/07/2026 12:13;T260715-001;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+15/07/2026 16:26;T260715-002;000101;Lentilles vertes;9521000000001;0001;0,820;kg;12,71;5,5;vendeur-test;ESP;client-test
+15/07/2026 10:38;T260715-002;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;CB;client-test
+15/07/2026 12:56;T260715-002;000131;Huile d'olive 50 cl;0952000000019;;3,000;pièce;32,25;5,5;vendeur-test;ESP;client-test
+15/07/2026 18:40;T260715-003;000121;Tomates rondes;;0021;2,320;kg;15,66;5,5;vendeur-test;CB;client-test
+15/07/2026 09:11;T260715-003;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+15/07/2026 09:41;T260715-004;000125;Courgettes;;0025;1,080;kg;14,90;5,5;vendeur-test;ESP;client-test
+15/07/2026 09:09;T260715-004;000110;Farine de blé T65;;0010;1,360;kg;5,30;5,5;vendeur-test;CB;client-test
+15/07/2026 18:53;T260715-004;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+15/07/2026 14:58;T260715-005;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+15/07/2026 09:06;T260715-005;000110;Farine de blé T65;;0010;0,290;kg;1,13;5,5;vendeur-test;ESP;client-test
+15/07/2026 11:10;T260715-006;000126;Citrons;;0026;1,760;kg;10,56;5,5;vendeur-test;ESP;client-test
+15/07/2026 18:42;T260715-006;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;CB;client-test
+16/07/2026 16:47;T260716-001;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;ESP;client-test
+16/07/2026 09:05;T260716-001;000115;Noisettes;9521000000148;0015;2,010;kg;29,04;5,5;vendeur-test;ESP;client-test
+16/07/2026 14:23;T260716-001;000107;Quinoa blond;9521000000063;0007;1,230;kg;8,00;5,5;vendeur-test;ESP;client-test
+16/07/2026 10:48;T260716-002;000103;Pois chiches;9521000000025;0003;0,930;kg;2,09;5,5;vendeur-test;ESP;client-test
+16/07/2026 17:04;T260716-002;000124;Pommes de terre;;0024;1,200;kg;2,76;5,5;vendeur-test;ESP;client-test
+16/07/2026 16:08;T260716-003;000112;Sucre de canne;;0012;0,530;kg;9,38;5,5;vendeur-test;CB;client-test
+16/07/2026 13:21;T260716-003;000125;Courgettes;;0025;1,680;kg;23,18;5,5;vendeur-test;ESP;client-test
+16/07/2026 17:13;T260716-003;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;CB;client-test
+16/07/2026 18:03;T260716-004;000101;Lentilles vertes;9521000000001;0001;2,400;kg;37,20;5,5;vendeur-test;CB;client-test
+16/07/2026 18:46;T260716-004;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;CB;client-test
+16/07/2026 16:46;T260716-005;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+16/07/2026 15:38;T260716-005;000113;Gros sel;9521000000124;0013;1,080;kg;14,58;5,5;vendeur-test;ESP;client-test
+16/07/2026 13:33;T260716-005;000125;Courgettes;;0025;1,560;kg;21,53;5,5;vendeur-test;ESP;client-test
+16/07/2026 11:39;T260716-006;000119;Pommes Gala;;0019;0,150;kg;0,56;5,5;vendeur-test;ESP;client-test
+16/07/2026 17:46;T260716-006;000118;Coquillettes;;0018;0,120;kg;0,28;5,5;vendeur-test;ESP;client-test
+16/07/2026 16:51;T260716-007;000104;Haricots rouges;;0004;2,430;kg;43,13;5,5;vendeur-test;CB;client-test
+16/07/2026 18:14;T260716-007;000119;Pommes Gala;;0019;2,080;kg;7,70;5,5;vendeur-test;ESP;client-test
+16/07/2026 12:00;T260716-007;000123;Oignons jaunes;;0023;0,660;kg;9,70;5,5;vendeur-test;CB;client-test
+16/07/2026 09:29;T260716-008;000109;Flocons d'avoine;9521000000087;0009;1,700;kg;29,92;5,5;vendeur-test;CB;client-test
+16/07/2026 12:51;T260716-008;000103;Pois chiches;9521000000025;0003;0,890;kg;2,00;5,5;vendeur-test;ESP;client-test
+16/07/2026 15:02;T260716-008;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;ESP;client-test
+17/07/2026 14:35;T260717-001;000112;Sucre de canne;;0012;0,610;kg;10,80;5,5;vendeur-test;CB;client-test
+17/07/2026 09:40;T260717-001;000124;Pommes de terre;;0024;1,450;kg;3,34;5,5;vendeur-test;CB;client-test
+17/07/2026 13:16;T260717-002;000117;Abricots secs;9521000000162;0017;2,430;kg;5,83;5,5;vendeur-test;CB;client-test
+17/07/2026 13:19;T260717-002;000119;Pommes Gala;;0019;2,010;kg;7,44;5,5;vendeur-test;ESP;client-test
+17/07/2026 09:07;T260717-003;000105;Riz long complet;9521000000049;0005;0,460;kg;3,52;5,5;vendeur-test;ESP;client-test
+17/07/2026 14:25;T260717-004;000126;Citrons;;0026;2,260;kg;13,56;5,5;vendeur-test;CB;client-test
+17/07/2026 11:12;T260717-005;000126;Citrons;;0026;0,130;kg;0,78;5,5;vendeur-test;ESP;client-test
+17/07/2026 14:59;T260717-005;000124;Pommes de terre;;0024;1,820;kg;4,19;5,5;vendeur-test;ESP;client-test
+17/07/2026 16:51;T260717-006;000124;Pommes de terre;;0024;0,370;kg;0,85;5,5;vendeur-test;CB;client-test
+17/07/2026 11:30;T260717-006;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;CB;client-test
+17/07/2026 16:57;T260717-007;000105;Riz long complet;9521000000049;0005;1,720;kg;13,16;5,5;vendeur-test;ESP;client-test
+17/07/2026 16:50;T260717-007;000120;Poires Conférence;;0020;1,760;kg;11,26;5,5;vendeur-test;ESP;client-test
+17/07/2026 09:53;T260717-007;000103;Pois chiches;9521000000025;0003;0,870;kg;1,96;5,5;vendeur-test;ESP;client-test
+18/07/2026 18:46;T260718-001;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;ESP;client-test
+18/07/2026 17:34;T260718-002;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;CB;client-test
+18/07/2026 12:36;T260718-002;000107;Quinoa blond;9521000000063;0007;2,230;kg;14,50;5,5;vendeur-test;ESP;client-test
+18/07/2026 14:04;T260718-002;000118;Coquillettes;;0018;0,180;kg;0,42;5,5;vendeur-test;CB;client-test
+18/07/2026 13:53;T260718-003;000116;Raisins secs;;0016;2,280;kg;24,74;5,5;vendeur-test;CB;client-test
+18/07/2026 14:24;T260718-004;000123;Oignons jaunes;;0023;0,250;kg;3,68;5,5;vendeur-test;CB;client-test
+18/07/2026 18:38;T260718-004;000108;Semoule fine;;0008;2,270;kg;10,67;5,5;vendeur-test;ESP;client-test
+18/07/2026 11:38;T260718-004;000114;Amandes décortiquées;;0014;1,740;kg;6,26;5,5;vendeur-test;CB;client-test
+18/07/2026 13:45;T260718-005;000122;Carottes;;0022;0,720;kg;9,07;5,5;vendeur-test;ESP;client-test
+20/07/2026 09:17;T260720-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;ESP;client-test
+20/07/2026 10:31;T260720-002;000110;Farine de blé T65;;0010;2,110;kg;8,23;5,5;vendeur-test;CB;client-test
+20/07/2026 14:28;T260720-003;000110;Farine de blé T65;;0010;0,430;kg;1,68;5,5;vendeur-test;ESP;client-test
+20/07/2026 12:33;T260720-004;000102;Lentilles corail;;0002;0,430;kg;1,76;5,5;vendeur-test;ESP;client-test
+20/07/2026 11:07;T260720-005;000102;Lentilles corail;;0002;0,540;kg;2,21;5,5;vendeur-test;ESP;client-test
+20/07/2026 09:49;T260720-006;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;CB;client-test
+20/07/2026 10:28;T260720-007;000107;Quinoa blond;9521000000063;0007;1,250;kg;8,13;5,5;vendeur-test;CB;client-test
+20/07/2026 16:57;T260720-007;000103;Pois chiches;9521000000025;0003;1,960;kg;4,41;5,5;vendeur-test;CB;client-test
+20/07/2026 12:21;T260720-008;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;ESP;client-test
+20/07/2026 17:19;T260720-008;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+20/07/2026 11:49;T260720-008;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+20/07/2026 17:43;T260720-009;000105;Riz long complet;9521000000049;0005;0,420;kg;3,21;5,5;vendeur-test;CB;client-test
+20/07/2026 12:46;T260720-009;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+21/07/2026 16:24;T260721-001;000139;Chocolat noir 100 g;9520000000189;;2,000;pièce;33,60;5,5;vendeur-test;CB;client-test
+21/07/2026 09:19;T260721-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+21/07/2026 18:55;T260721-002;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+21/07/2026 14:29;T260721-003;000121;Tomates rondes;;0021;1,800;kg;12,15;5,5;vendeur-test;CB;client-test
+21/07/2026 10:33;T260721-004;;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+21/07/2026 09:36;T260721-005;000124;Pommes de terre;;0024;2,170;kg;4,99;5,5;vendeur-test;ESP;client-test
+21/07/2026 12:20;T260721-006;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+21/07/2026 12:18;T260721-007;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+21/07/2026 17:20;T260721-007;000120;Poires Conférence;;0020;1,000;kg;6,40;5,5;vendeur-test;ESP;client-test
+21/07/2026 10:17;T260721-008;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+21/07/2026 11:17;T260721-008;000108;Semoule fine;;0008;2,050;kg;9,64;5,5;vendeur-test;CB;client-test
+21/07/2026 09:39;T260721-008;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+21/07/2026 12:34;T260721-009;;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+21/07/2026 17:20;T260721-009;000112;Sucre de canne;;0012;0,790;kg;13,98;5,5;vendeur-test;ESP;client-test
+21/07/2026 11:45;T260721-009;000122;Carottes;;0022;0,990;kg;12,47;5,5;vendeur-test;ESP;client-test
+21/07/2026 18:15;T260721-009-R;000122;Carottes;;0022;-0,990;kg;-12,47;5,5;vendeur-test;CB;client-test
+22/07/2026 10:19;T260722-001;000105;Riz long complet;9521000000049;0005;0,460;kg;3,52;5,5;vendeur-test;ESP;client-test
+22/07/2026 17:28;T260722-001;000106;Riz rond;;0006;2,010;kg;14,07;5,5;vendeur-test;CB;client-test
+22/07/2026 11:01;T260722-001;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;ESP;client-test
+22/07/2026 09:06;T260722-002;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;ESP;client-test
+22/07/2026 09:05;T260722-002;000104;Haricots rouges;;0004;1,820;kg;32,31;5,5;vendeur-test;ESP;client-test
+22/07/2026 15:11;T260722-003;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;ESP;client-test
+22/07/2026 18:22;T260722-003;000108;Semoule fine;;0008;0,980;kg;4,61;5,5;vendeur-test;ESP;client-test
+22/07/2026 14:52;T260722-004;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+22/07/2026 17:05;T260722-004;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+22/07/2026 18:08;T260722-004-R;000139;Chocolat noir 100 g;9520000000189;;-1,000;pièce;-16,80;5,5;vendeur-test;CB;client-test
+22/07/2026 16:06;T260722-005;000109;Flocons d'avoine;9521000000087;0009;2,050;kg;36,08;5,5;vendeur-test;ESP;client-test
+22/07/2026 13:43;T260722-005;000101;Lentilles vertes;9521000000001;0001;1,370;kg;21,24;5,5;vendeur-test;ESP;client-test
+22/07/2026 16:14;T260722-006;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;CB;client-test
+23/07/2026 11:55;T260723-001;000103;Pois chiches;9521000000025;0003;1,210;kg;2,72;5,5;vendeur-test;ESP;client-test
+23/07/2026 14:25;T260723-002;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+23/07/2026 14:50;T260723-003;000126;Citrons;;0026;0,150;kg;0,90;5,5;vendeur-test;ESP;client-test
+23/07/2026 16:31;T260723-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;CB;client-test
+23/07/2026 10:30;T260723-004;000107;Quinoa blond;9521000000063;0007;0,720;kg;4,68;5,5;vendeur-test;CB;client-test
+23/07/2026 14:30;T260723-004;000106;Riz rond;;0006;1,110;kg;7,77;5,5;vendeur-test;ESP;client-test
+23/07/2026 11:18;T260723-005;000122;Carottes;;0022;2,090;kg;26,33;5,5;vendeur-test;ESP;client-test
+23/07/2026 18:36;T260723-005;000108;Semoule fine;;0008;1,450;kg;6,82;5,5;vendeur-test;CB;client-test
+23/07/2026 17:06;T260723-005;000123;Oignons jaunes;;0023;0,990;kg;14,55;5,5;vendeur-test;ESP;client-test
+23/07/2026 10:20;T260723-006;000116;Raisins secs;;0016;0,360;kg;3,91;5,5;vendeur-test;CB;client-test
+23/07/2026 13:34;T260723-006;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+23/07/2026 15:37;T260723-006;000112;Sucre de canne;;0012;2,070;kg;36,64;5,5;vendeur-test;ESP;client-test
+23/07/2026 12:39;T260723-007;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+23/07/2026 17:10;T260723-007;000121;Tomates rondes;;0021;2,310;kg;15,59;5,5;vendeur-test;ESP;client-test
+24/07/2026 15:04;T260724-001;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+24/07/2026 12:52;T260724-002;;Miel de fleurs 500 g;9520000000127;;2,000;pièce;22,80;5,5;vendeur-test;ESP;client-test
+24/07/2026 15:36;T260724-002;000119;Pommes Gala;;0019;0,290;kg;1,07;5,5;vendeur-test;ESP;client-test
+24/07/2026 17:44;T260724-002;000106;Riz rond;;0006;1,670;kg;11,69;5,5;vendeur-test;CB;client-test
+24/07/2026 11:42;T260724-003;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+24/07/2026 18:53;T260724-003;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;ESP;client-test
+24/07/2026 10:37;T260724-004;000104;Haricots rouges;;0004;1,250;kg;22,19;5,5;vendeur-test;ESP;client-test
+24/07/2026 14:35;T260724-004;000122;Carottes;;0022;1,920;kg;24,19;5,5;vendeur-test;CB;client-test
+24/07/2026 16:11;T260724-004;000103;Pois chiches;9521000000025;0003;0,730;kg;1,64;5,5;vendeur-test;ESP;client-test
+24/07/2026 15:04;T260724-005;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;CB;client-test
+24/07/2026 18:49;T260724-005;000125;Courgettes;;0025;1,140;kg;15,73;5,5;vendeur-test;ESP;client-test
+24/07/2026 14:31;T260724-006;000122;Carottes;;0022;0,260;kg;3,28;5,5;vendeur-test;CB;client-test
+24/07/2026 10:13;T260724-006;000125;Courgettes;;0025;0,820;kg;11,32;5,5;vendeur-test;CB;client-test
+24/07/2026 18:57;T260724-006;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+24/07/2026 11:42;T260724-007;000123;Oignons jaunes;;0023;0,890;kg;13,08;5,5;vendeur-test;CB;client-test
+24/07/2026 16:34;T260724-007;000126;Citrons;;0026;0,430;kg;2,58;5,5;vendeur-test;ESP;client-test
+24/07/2026 15:39;T260724-007;000120;Poires Conférence;;0020;1,530;kg;9,79;5,5;vendeur-test;ESP;client-test
+25/07/2026 12:13;T260725-001;;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+25/07/2026 13:36;T260725-002;;Consigne bocal;;;1,000;pièce;1,00;5,5;vendeur-test;ESP;client-test
+25/07/2026 15:45;T260725-002;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;ESP;client-test
+25/07/2026 10:37;T260725-003;000107;Quinoa blond;9521000000063;0007;1,390;kg;9,04;5,5;vendeur-test;CB;client-test
+25/07/2026 18:32;T260725-003;;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+25/07/2026 11:54;T260725-004;000125;Courgettes;;0025;0,490;kg;6,76;5,5;vendeur-test;ESP;client-test
+25/07/2026 09:23;T260725-004;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;CB;client-test
+25/07/2026 09:45;T260725-004;000124;Pommes de terre;;0024;1,830;kg;4,21;5,5;vendeur-test;ESP;client-test
+25/07/2026 10:55;T260725-005;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+25/07/2026 09:15;T260725-005;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+25/07/2026 18:25;T260725-006;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;ESP;client-test
+25/07/2026 15:25;T260725-006;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+25/07/2026 15:34;T260725-006;000109;Flocons d'avoine;9521000000087;0009;2,330;kg;41,01;5,5;vendeur-test;CB;client-test
+25/07/2026 11:30;T260725-007;000124;Pommes de terre;;0024;1,510;kg;3,47;5,5;vendeur-test;CB;client-test
+25/07/2026 12:35;T260725-007;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+25/07/2026 14:53;T260725-007;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;ESP;client-test
+27/07/2026 11:18;T260727-001;000115;Noisettes;9521000000148;0015;2,190;kg;31,65;5,5;vendeur-test;CB;client-test
+27/07/2026 11:00;T260727-002;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;CB;client-test
+27/07/2026 09:09;T260727-002;000125;Courgettes;;0025;0,300;kg;4,14;5,5;vendeur-test;ESP;client-test
+27/07/2026 15:08;T260727-003;000107;Quinoa blond;9521000000063;0007;2,240;kg;14,56;5,5;vendeur-test;CB;client-test
+27/07/2026 11:41;T260727-004;000109;Flocons d'avoine;9521000000087;0009;0,190;kg;3,34;5,5;vendeur-test;ESP;client-test
+27/07/2026 16:57;T260727-004;000109;Flocons d'avoine;9521000000087;0009;2,040;kg;35,90;5,5;vendeur-test;ESP;client-test
+27/07/2026 18:11;T260727-005;000106;Riz rond;;0006;0,140;kg;0,98;5,5;vendeur-test;ESP;client-test
+27/07/2026 17:27;T260727-005;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+27/07/2026 15:22;T260727-006;000116;Raisins secs;;0016;0,870;kg;9,44;5,5;vendeur-test;CB;client-test
+27/07/2026 11:27;T260727-007;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;CB;client-test
+27/07/2026 18:31;T260727-008;000102;Lentilles corail;;0002;1,710;kg;7,01;5,5;vendeur-test;CB;client-test
+27/07/2026 17:17;T260727-008;000110;Farine de blé T65;;0010;0,840;kg;3,28;5,5;vendeur-test;ESP;client-test
+28/07/2026 17:36;T260728-001;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+28/07/2026 09:02;T260728-001;000124;Pommes de terre;;0024;0,270;kg;0,62;5,5;vendeur-test;ESP;client-test
+28/07/2026 14:07;T260728-002;000133;Miel de fleurs 500 g;9520000000127;;2,000;pièce;22,80;5,5;vendeur-test;ESP;client-test
+28/07/2026 10:09;T260728-002;000125;Courgettes;;0025;1,050;kg;14,49;5,5;vendeur-test;ESP;client-test
+28/07/2026 16:33;T260728-002;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;CB;client-test
+28/07/2026 17:56;T260728-003;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;CB;client-test
+28/07/2026 12:30;T260728-003;000122;Carottes;;0022;2,180;kg;27,47;5,5;vendeur-test;CB;client-test
+28/07/2026 17:51;T260728-003;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;ESP;client-test
+28/07/2026 18:03;T260728-004;000105;Riz long complet;9521000000049;0005;1,930;kg;14,76;5,5;vendeur-test;ESP;client-test
+28/07/2026 17:49;T260728-005;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;CB;client-test
+28/07/2026 16:29;T260728-005;000121;Tomates rondes;;0021;2,480;kg;16,74;5,5;vendeur-test;ESP;client-test
+28/07/2026 18:46;T260728-006;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;ESP;client-test
+28/07/2026 15:22;T260728-006;000123;Oignons jaunes;;0023;2,300;kg;33,81;5,5;vendeur-test;ESP;client-test
+28/07/2026 13:10;T260728-007;000108;Semoule fine;;0008;2,140;kg;10,06;5,5;vendeur-test;CB;client-test
+28/07/2026 18:47;T260728-007;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;ESP;client-test
+28/07/2026 18:16;T260728-007;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;CB;client-test
+28/07/2026 16:37;T260728-008;000106;Riz rond;;0006;1,200;kg;8,40;5,5;vendeur-test;CB;client-test
+28/07/2026 18:03;T260728-009;000121;Tomates rondes;;0021;0,360;kg;2,43;5,5;vendeur-test;ESP;client-test
+29/07/2026 18:01;T260729-001;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;ESP;client-test
+29/07/2026 16:05;T260729-001;000103;Pois chiches;9521000000025;0003;1,960;kg;4,41;5,5;vendeur-test;CB;client-test
+29/07/2026 17:04;T260729-002;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;ESP;client-test
+29/07/2026 13:08;T260729-002;000104;Haricots rouges;;0004;0,290;kg;5,15;5,5;vendeur-test;ESP;client-test
+29/07/2026 13:54;T260729-003;000111;Farine de sarrasin;9521000000100;0011;0,170;kg;2,77;5,5;vendeur-test;ESP;client-test
+29/07/2026 09:47;T260729-003;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+29/07/2026 18:11;T260729-004;000124;Pommes de terre;;0024;1,020;kg;2,35;5,5;vendeur-test;CB;client-test
+29/07/2026 16:23;T260729-005;999001;Article retiré de la vente;;;3,000;pièce;9,60;5,5;vendeur-test;CB;client-test
+29/07/2026 13:50;T260729-005;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+29/07/2026 16:11;T260729-005;000126;Citrons;;0026;0,900;kg;5,40;5,5;vendeur-test;CB;client-test
+29/07/2026 14:05;T260729-006;000102;Lentilles corail;;0002;1,980;kg;8,12;5,5;vendeur-test;CB;client-test
+29/07/2026 18:59;T260729-007;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+29/07/2026 16:48;T260729-007;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;ESP;client-test
+29/07/2026 15:15;T260729-007;000113;Gros sel;9521000000124;0013;0,410;kg;5,54;5,5;vendeur-test;ESP;client-test
+30/07/2026 11:13;T260730-001;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+30/07/2026 09:41;T260730-001;000121;Tomates rondes;;0021;1,800;kg;12,15;5,5;vendeur-test;ESP;client-test
+30/07/2026 10:03;T260730-002;000119;Pommes Gala;;0019;2,380;kg;8,81;5,5;vendeur-test;CB;client-test
+30/07/2026 16:25;T260730-003;000112;Sucre de canne;;0012;2,130;kg;37,70;5,5;vendeur-test;ESP;client-test
+30/07/2026 13:30;T260730-004;000113;Gros sel;9521000000124;0013;2,120;kg;28,62;5,5;vendeur-test;CB;client-test
+30/07/2026 15:43;T260730-005;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;ESP;client-test
+30/07/2026 16:16;T260730-005;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;CB;client-test
+31/07/2026 17:55;T260731-001;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+31/07/2026 09:18;T260731-001;000121;Tomates rondes;;0021;1,740;kg;11,75;5,5;vendeur-test;ESP;client-test
+31/07/2026 15:43;T260731-001;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+31/07/2026 17:43;T260731-002;000109;Flocons d'avoine;9521000000087;0009;1,200;kg;21,12;5,5;vendeur-test;CB;client-test
+31/07/2026 10:58;T260731-003;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;ESP;client-test
+31/07/2026 15:39;T260731-004;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;ESP;client-test
+31/07/2026 14:17;T260731-004;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+31/07/2026 10:16;T260731-004;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;ESP;client-test
+31/07/2026 16:49;T260731-005;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;CB;client-test
+31/07/2026 18:49;T260731-006;;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+31/07/2026 17:21;T260731-006;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+31/07/2026 14:35;T260731-007;000102;Lentilles corail;;0002;1,370;kg;5,62;5,5;vendeur-test;CB;client-test
+31/07/2026 09:53;T260731-007;000120;Poires Conférence;;0020;1,330;kg;8,51;5,5;vendeur-test;CB;client-test
+31/07/2026 09:26;T260731-008;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+31/07/2026 17:06;T260731-008;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+31/07/2026 14:14;T260731-008;000110;Farine de blé T65;;0010;0,900;kg;3,51;5,5;vendeur-test;ESP;client-test
+01/08/2026 13:12;T260801-001;000123;Oignons jaunes;;0023;1,120;kg;16,46;5,5;vendeur-test;CB;client-test
+01/08/2026 09:39;T260801-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+01/08/2026 09:38;T260801-001;000116;Raisins secs;;0016;0,460;kg;4,99;5,5;vendeur-test;CB;client-test
+01/08/2026 18:40;T260801-002;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;CB;client-test
+01/08/2026 10:05;T260801-002;000111;Farine de sarrasin;9521000000100;0011;2,180;kg;35,53;5,5;vendeur-test;CB;client-test
+01/08/2026 15:42;T260801-003;000113;Gros sel;9521000000124;0013;2,050;kg;27,68;5,5;vendeur-test;CB;client-test
+01/08/2026 10:44;T260801-003;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+01/08/2026 13:18;T260801-003;000106;Riz rond;;0006;1,100;kg;7,70;5,5;vendeur-test;ESP;client-test
+01/08/2026 10:40;T260801-004;000123;Oignons jaunes;;0023;0,220;kg;3,23;5,5;vendeur-test;ESP;client-test
+01/08/2026 13:49;T260801-005;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+01/08/2026 14:16;T260801-005;000117;Abricots secs;9521000000162;0017;1,960;kg;4,70;5,5;vendeur-test;CB;client-test
+01/08/2026 10:17;T260801-006;000126;Citrons;;0026;0,230;kg;1,38;5,5;vendeur-test;CB;client-test
+01/08/2026 15:24;T260801-006;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;ESP;client-test
+01/08/2026 09:16;T260801-007;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;ESP;client-test
+01/08/2026 11:28;T260801-007;000107;Quinoa blond;9521000000063;0007;1,100;kg;7,15;5,5;vendeur-test;CB;client-test
+01/08/2026 16:59;T260801-007;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+03/08/2026 18:25;T260803-001;000103;Pois chiches;9521000000025;0003;0,190;kg;0,43;5,5;vendeur-test;CB;client-test
+03/08/2026 16:06;T260803-001;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+03/08/2026 17:49;T260803-002;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;ESP;client-test
+03/08/2026 12:39;T260803-002;000120;Poires Conférence;;0020;1,610;kg;10,30;5,5;vendeur-test;CB;client-test
+03/08/2026 16:45;T260803-002;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;ESP;client-test
+03/08/2026 10:02;T260803-003;000108;Semoule fine;;0008;1,160;kg;5,45;5,5;vendeur-test;CB;client-test
+03/08/2026 10:36;T260803-004;000102;Lentilles corail;;0002;1,620;kg;6,64;5,5;vendeur-test;ESP;client-test
+03/08/2026 16:01;T260803-004;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;ESP;client-test
+03/08/2026 11:41;T260803-004;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;CB;client-test
+03/08/2026 09:42;T260803-005;000116;Raisins secs;;0016;0,180;kg;1,95;5,5;vendeur-test;ESP;client-test
+03/08/2026 13:09;T260803-005;000113;Gros sel;9521000000124;0013;0,140;kg;1,89;5,5;vendeur-test;ESP;client-test
+03/08/2026 15:36;T260803-006;000114;Amandes décortiquées;;0014;1,150;kg;4,14;5,5;vendeur-test;CB;client-test
+03/08/2026 17:45;T260803-006;000131;Huile d'olive 50 cl;0952000000019;;3,000;pièce;32,25;5,5;vendeur-test;ESP;client-test
+03/08/2026 16:27;T260803-007;000114;Amandes décortiquées;;0014;1,530;kg;5,51;5,5;vendeur-test;ESP;client-test
+03/08/2026 10:34;T260803-007;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;CB;client-test
+03/08/2026 09:24;T260803-007;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;ESP;client-test
+03/08/2026 10:36;T260803-008;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+03/08/2026 14:43;T260803-008;000120;Poires Conférence;;0020;2,070;kg;13,25;5,5;vendeur-test;ESP;client-test
+03/08/2026 15:03;T260803-008;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;CB;client-test
+03/08/2026 14:34;T260803-009;000108;Semoule fine;;0008;1,560;kg;7,33;5,5;vendeur-test;ESP;client-test
+03/08/2026 10:53;T260803-009;000126;Citrons;;0026;2,190;kg;13,14;5,5;vendeur-test;ESP;client-test
+03/08/2026 13:41;T260803-009;000110;Farine de blé T65;;0010;0,840;kg;3,28;5,5;vendeur-test;CB;client-test
+04/08/2026 11:35;T260804-001;000117;Abricots secs;9521000000162;0017;2,010;kg;4,82;5,5;vendeur-test;CB;client-test
+04/08/2026 15:42;T260804-001;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;CB;client-test
+04/08/2026 13:44;T260804-002;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+04/08/2026 10:40;T260804-003;000115;Noisettes;9521000000148;0015;0,230;kg;3,32;5,5;vendeur-test;ESP;client-test
+04/08/2026 16:05;T260804-003;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+04/08/2026 12:08;T260804-003-R;000131;Huile d'olive 50 cl;0952000000019;;-1,000;pièce;-10,75;5,5;vendeur-test;CB;client-test
+04/08/2026 12:01;T260804-003;000111;Farine de sarrasin;9521000000100;0011;1,140;kg;18,58;5,5;vendeur-test;CB;client-test
+04/08/2026 16:24;T260804-004;000113;Gros sel;9521000000124;0013;2,030;kg;27,41;5,5;vendeur-test;CB;client-test
+04/08/2026 17:41;T260804-004;000104;Haricots rouges;;0004;2,420;kg;42,96;5,5;vendeur-test;ESP;client-test
+04/08/2026 16:34;T260804-005;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;ESP;client-test
+04/08/2026 09:02;T260804-005;000112;Sucre de canne;;0012;2,490;kg;44,07;5,5;vendeur-test;ESP;client-test
+04/08/2026 09:21;T260804-005;000126;Citrons;;0026;2,110;kg;12,66;5,5;vendeur-test;CB;client-test
+05/08/2026 15:07;T260805-001;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;CB;client-test
+05/08/2026 17:29;T260805-002;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;CB;client-test
+05/08/2026 18:14;T260805-002;000113;Gros sel;9521000000124;0013;2,170;kg;29,30;5,5;vendeur-test;CB;client-test
+05/08/2026 09:47;T260805-002;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+05/08/2026 16:41;T260805-003;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;CB;client-test
+05/08/2026 16:58;T260805-004;000126;Citrons;;0026;2,210;kg;13,26;5,5;vendeur-test;CB;client-test
+05/08/2026 12:44;T260805-005;000107;Quinoa blond;9521000000063;0007;0,570;kg;3,71;5,5;vendeur-test;CB;client-test
+05/08/2026 09:11;T260805-005;000116;Raisins secs;;0016;0,110;kg;1,19;5,5;vendeur-test;CB;client-test
+05/08/2026 13:52;T260805-006;000118;Coquillettes;;0018;0,940;kg;2,21;5,5;vendeur-test;CB;client-test
+05/08/2026 16:39;T260805-007;000117;Abricots secs;9521000000162;0017;1,770;kg;4,25;5,5;vendeur-test;CB;client-test
+05/08/2026 18:04;T260805-007;000108;Semoule fine;;0008;1,290;kg;6,06;5,5;vendeur-test;CB;client-test
+05/08/2026 10:31;T260805-007;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;CB;client-test
+06/08/2026 10:51;T260806-001;000119;Pommes Gala;;0019;1,040;kg;3,85;5,5;vendeur-test;CB;client-test
+06/08/2026 15:21;T260806-001;000109;Flocons d'avoine;9521000000087;0009;1,320;kg;23,23;5,5;vendeur-test;ESP;client-test
+06/08/2026 14:07;T260806-001;000139;Chocolat noir 100 g;9520000000189;;2,000;pièce;33,60;5,5;vendeur-test;CB;client-test
+06/08/2026 14:53;T260806-002;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;CB;client-test
+06/08/2026 09:37;T260806-002;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+06/08/2026 14:04;T260806-002;000124;Pommes de terre;;0024;0,290;kg;0,67;5,5;vendeur-test;CB;client-test
+06/08/2026 13:09;T260806-003;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;ESP;client-test
+06/08/2026 11:44;T260806-004;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+06/08/2026 17:10;T260806-005;000133;Miel de fleurs 500 g;9520000000127;;1,000;pièce;11,40;5,5;vendeur-test;ESP;client-test
+06/08/2026 12:59;T260806-005;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+06/08/2026 11:06;T260806-005;000120;Poires Conférence;;0020;1,950;kg;12,48;5,5;vendeur-test;ESP;client-test
+07/08/2026 11:01;T260807-001;;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;ESP;client-test
+07/08/2026 10:00;T260807-002;000104;Haricots rouges;;0004;2,490;kg;44,20;5,5;vendeur-test;CB;client-test
+07/08/2026 11:59;T260807-003;;Consigne bocal;;;1,000;pièce;1,00;5,5;vendeur-test;CB;client-test
+07/08/2026 18:56;T260807-003;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+07/08/2026 15:44;T260807-004;000125;Courgettes;;0025;1,060;kg;14,63;5,5;vendeur-test;ESP;client-test
+07/08/2026 11:13;T260807-004;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;CB;client-test
+07/08/2026 13:33;T260807-005;000109;Flocons d'avoine;9521000000087;0009;1,960;kg;34,50;5,5;vendeur-test;ESP;client-test
+07/08/2026 15:15;T260807-005;000102;Lentilles corail;;0002;0,860;kg;3,53;5,5;vendeur-test;CB;client-test
+07/08/2026 18:44;T260807-005;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+07/08/2026 18:11;T260807-006;000123;Oignons jaunes;;0023;0,490;kg;7,20;5,5;vendeur-test;ESP;client-test
+07/08/2026 18:05;T260807-007;000103;Pois chiches;9521000000025;0003;2,170;kg;4,88;5,5;vendeur-test;ESP;client-test
+07/08/2026 14:26;T260807-007;000102;Lentilles corail;;0002;0,710;kg;2,91;5,5;vendeur-test;CB;client-test
+07/08/2026 17:15;T260807-007;000103;Pois chiches;9521000000025;0003;1,240;kg;2,79;5,5;vendeur-test;CB;client-test
+08/08/2026 10:33;T260808-001;000126;Citrons;;0026;1,220;kg;7,32;5,5;vendeur-test;CB;client-test
+08/08/2026 18:23;T260808-002;000104;Haricots rouges;;0004;0,450;kg;7,99;5,5;vendeur-test;CB;client-test
+08/08/2026 16:49;T260808-003;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;CB;client-test
+08/08/2026 13:03;T260808-003;000116;Raisins secs;;0016;0,870;kg;9,44;5,5;vendeur-test;CB;client-test
+08/08/2026 10:50;T260808-004;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;CB;client-test
+08/08/2026 16:31;T260808-004;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;CB;client-test
+08/08/2026 11:42;T260808-004;;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;CB;client-test
+08/08/2026 09:41;T260808-005;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+08/08/2026 13:13;T260808-005;000112;Sucre de canne;;0012;2,030;kg;35,93;5,5;vendeur-test;ESP;client-test
+08/08/2026 13:21;T260808-005;000115;Noisettes;9521000000148;0015;0,860;kg;12,43;5,5;vendeur-test;ESP;client-test
+10/08/2026 09:06;T260810-001;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+10/08/2026 17:11;T260810-001;000116;Raisins secs;;0016;0,750;kg;8,14;5,5;vendeur-test;CB;client-test
+10/08/2026 09:31;T260810-002;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;CB;client-test
+10/08/2026 10:57;T260810-002;000113;Gros sel;9521000000124;0013;0,230;kg;3,11;5,5;vendeur-test;CB;client-test
+10/08/2026 16:37;T260810-002;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+10/08/2026 15:12;T260810-003;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;ESP;client-test
+10/08/2026 12:49;T260810-004;000122;Carottes;;0022;0,870;kg;10,96;5,5;vendeur-test;CB;client-test
+10/08/2026 14:14;T260810-005;000113;Gros sel;9521000000124;0013;1,990;kg;26,87;5,5;vendeur-test;CB;client-test
+10/08/2026 12:47;T260810-006;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;ESP;client-test
+10/08/2026 12:24;T260810-006;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+11/08/2026 10:30;T260811-001;000117;Abricots secs;9521000000162;0017;1,020;kg;2,45;5,5;vendeur-test;ESP;client-test
+11/08/2026 09:56;T260811-001;000107;Quinoa blond;9521000000063;0007;2,150;kg;13,98;5,5;vendeur-test;ESP;client-test
+11/08/2026 11:13;T260811-001;000121;Tomates rondes;;0021;2,440;kg;16,47;5,5;vendeur-test;ESP;client-test
+11/08/2026 11:24;T260811-002;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+11/08/2026 11:29;T260811-002;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;CB;client-test
+11/08/2026 14:17;T260811-003;000125;Courgettes;;0025;1,550;kg;21,39;5,5;vendeur-test;CB;client-test
+11/08/2026 14:08;T260811-004;000122;Carottes;;0022;0,750;kg;9,45;5,5;vendeur-test;CB;client-test
+11/08/2026 18:03;T260811-004;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;ESP;client-test
+11/08/2026 11:07;T260811-005;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;ESP;client-test
+11/08/2026 16:26;T260811-006;000105;Riz long complet;9521000000049;0005;2,190;kg;16,75;5,5;vendeur-test;CB;client-test
+11/08/2026 14:14;T260811-007;000115;Noisettes;9521000000148;0015;0,270;kg;3,90;5,5;vendeur-test;ESP;client-test
+11/08/2026 18:10;T260811-008;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+11/08/2026 18:35;T260811-009;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;CB;client-test
+11/08/2026 10:26;T260811-009;;Consigne bocal;;;1,000;pièce;1,00;5,5;vendeur-test;ESP;client-test
+11/08/2026 12:37;T260811-009;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;ESP;client-test
+12/08/2026 16:17;T260812-001;000107;Quinoa blond;9521000000063;0007;1,440;kg;9,36;5,5;vendeur-test;CB;client-test
+12/08/2026 15:47;T260812-002;000117;Abricots secs;9521000000162;0017;2,180;kg;5,23;5,5;vendeur-test;CB;client-test
+12/08/2026 12:20;T260812-003;000126;Citrons;;0026;1,270;kg;7,62;5,5;vendeur-test;ESP;client-test
+12/08/2026 18:14;T260812-003;000115;Noisettes;9521000000148;0015;0,860;kg;12,43;5,5;vendeur-test;CB;client-test
+12/08/2026 18:57;T260812-004;000103;Pois chiches;9521000000025;0003;0,330;kg;0,74;5,5;vendeur-test;CB;client-test
+12/08/2026 15:02;T260812-005;000104;Haricots rouges;;0004;1,730;kg;30,71;5,5;vendeur-test;CB;client-test
+12/08/2026 16:46;T260812-005-R;000104;Haricots rouges;;0004;-1,730;kg;-30,71;5,5;vendeur-test;CB;client-test
+12/08/2026 15:33;T260812-005;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;ESP;client-test
+12/08/2026 16:51;T260812-006;000107;Quinoa blond;9521000000063;0007;2,390;kg;15,54;5,5;vendeur-test;CB;client-test
+12/08/2026 16:31;T260812-006;000114;Amandes décortiquées;;0014;2,400;kg;8,64;5,5;vendeur-test;CB;client-test
+12/08/2026 10:35;T260812-006;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+12/08/2026 15:13;T260812-007;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+12/08/2026 14:18;T260812-007;000114;Amandes décortiquées;;0014;1,600;kg;5,76;5,5;vendeur-test;CB;client-test
+12/08/2026 10:01;T260812-008;000105;Riz long complet;9521000000049;0005;0,860;kg;6,58;5,5;vendeur-test;ESP;client-test
+12/08/2026 13:10;T260812-008;000125;Courgettes;;0025;1,830;kg;25,25;5,5;vendeur-test;ESP;client-test
+12/08/2026 18:47;T260812-008;000109;Flocons d'avoine;9521000000087;0009;2,120;kg;37,31;5,5;vendeur-test;CB;client-test
+13/08/2026 16:29;T260813-001;000123;Oignons jaunes;;0023;0,230;kg;3,38;5,5;vendeur-test;CB;client-test
+13/08/2026 15:11;T260813-001;000105;Riz long complet;9521000000049;0005;0,970;kg;7,42;5,5;vendeur-test;ESP;client-test
+13/08/2026 16:45;T260813-001;000139;Chocolat noir 100 g;9520000000189;;2,000;pièce;33,60;5,5;vendeur-test;CB;client-test
+13/08/2026 10:24;T260813-002;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;ESP;client-test
+13/08/2026 17:02;T260813-002;000125;Courgettes;;0025;1,200;kg;16,56;5,5;vendeur-test;ESP;client-test
+13/08/2026 15:48;T260813-003;000106;Riz rond;;0006;2,070;kg;14,49;5,5;vendeur-test;ESP;client-test
+13/08/2026 18:34;T260813-003;000105;Riz long complet;9521000000049;0005;0,310;kg;2,37;5,5;vendeur-test;CB;client-test
+13/08/2026 10:39;T260813-003;000110;Farine de blé T65;;0010;1,990;kg;7,76;5,5;vendeur-test;ESP;client-test
+13/08/2026 09:32;T260813-004;000101;Lentilles vertes;9521000000001;0001;0,880;kg;13,64;5,5;vendeur-test;ESP;client-test
+13/08/2026 09:07;T260813-004;000107;Quinoa blond;9521000000063;0007;0,430;kg;2,80;5,5;vendeur-test;ESP;client-test
+13/08/2026 14:29;T260813-005;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+13/08/2026 14:23;T260813-005;000106;Riz rond;;0006;1,620;kg;11,34;5,5;vendeur-test;CB;client-test
+14/08/2026 17:45;T260814-001;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;CB;client-test
+14/08/2026 17:45;T260814-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+14/08/2026 11:21;T260814-002;000111;Farine de sarrasin;9521000000100;0011;0,450;kg;7,34;5,5;vendeur-test;CB;client-test
+14/08/2026 17:07;T260814-003;000105;Riz long complet;9521000000049;0005;0,520;kg;3,98;5,5;vendeur-test;ESP;client-test
+14/08/2026 18:55;T260814-003;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;CB;client-test
+14/08/2026 12:20;T260814-004;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;ESP;client-test
+14/08/2026 13:32;T260814-005;000126;Citrons;;0026;0,950;kg;5,70;5,5;vendeur-test;ESP;client-test
+14/08/2026 13:03;T260814-006;000122;Carottes;;0022;1,220;kg;15,37;5,5;vendeur-test;CB;client-test
+14/08/2026 14:22;T260814-006;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+14/08/2026 16:32;T260814-007;000113;Gros sel;9521000000124;0013;1,320;kg;17,82;5,5;vendeur-test;CB;client-test
+14/08/2026 16:45;T260814-007;000121;Tomates rondes;;0021;0,840;kg;5,67;5,5;vendeur-test;ESP;client-test
+14/08/2026 16:39;T260814-007;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;ESP;client-test
+15/08/2026 10:12;T260815-001;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+15/08/2026 10:05;T260815-001;000102;Lentilles corail;;0002;1,960;kg;8,04;5,5;vendeur-test;ESP;client-test
+15/08/2026 11:18;T260815-002;000119;Pommes Gala;;0019;2,220;kg;8,21;5,5;vendeur-test;CB;client-test
+15/08/2026 10:10;T260815-002;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;ESP;client-test
+15/08/2026 10:44;T260815-002;000116;Raisins secs;;0016;0,740;kg;8,03;5,5;vendeur-test;CB;client-test
+15/08/2026 16:09;T260815-003;000125;Courgettes;;0025;0,280;kg;3,86;5,5;vendeur-test;CB;client-test
+15/08/2026 17:40;T260815-003;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+15/08/2026 13:26;T260815-003;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;CB;client-test
+15/08/2026 16:22;T260815-004;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;ESP;client-test
+15/08/2026 16:47;T260815-004;000123;Oignons jaunes;;0023;0,520;kg;7,64;5,5;vendeur-test;CB;client-test
+15/08/2026 13:12;T260815-005;000126;Citrons;;0026;2,020;kg;12,12;5,5;vendeur-test;CB;client-test
+15/08/2026 09:55;T260815-006;000107;Quinoa blond;9521000000063;0007;0,760;kg;4,94;5,5;vendeur-test;CB;client-test
+15/08/2026 17:41;T260815-006;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+15/08/2026 15:37;T260815-007;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+15/08/2026 14:31;T260815-007;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;ESP;client-test
+15/08/2026 16:19;T260815-008;000110;Farine de blé T65;;0010;0,990;kg;3,86;5,5;vendeur-test;CB;client-test
+17/08/2026 13:10;T260817-001;000123;Oignons jaunes;;0023;1,310;kg;19,26;5,5;vendeur-test;ESP;client-test
+17/08/2026 12:30;T260817-002;000121;Tomates rondes;;0021;0,270;kg;1,82;5,5;vendeur-test;ESP;client-test
+17/08/2026 13:49;T260817-002;000108;Semoule fine;;0008;0,150;kg;0,71;5,5;vendeur-test;CB;client-test
+17/08/2026 11:22;T260817-002;000111;Farine de sarrasin;9521000000100;0011;2,480;kg;40,42;5,5;vendeur-test;ESP;client-test
+17/08/2026 16:10;T260817-003;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+17/08/2026 17:18;T260817-004;000126;Citrons;;0026;1,710;kg;10,26;5,5;vendeur-test;CB;client-test
+17/08/2026 11:53;T260817-004;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;CB;client-test
+17/08/2026 11:15;T260817-005;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;CB;client-test
+17/08/2026 09:20;T260817-005;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;CB;client-test
+17/08/2026 16:16;T260817-005;000105;Riz long complet;9521000000049;0005;1,570;kg;12,01;5,5;vendeur-test;ESP;client-test
+17/08/2026 11:13;T260817-006;000121;Tomates rondes;;0021;0,600;kg;4,05;5,5;vendeur-test;CB;client-test
+17/08/2026 14:22;T260817-006;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;CB;client-test
+17/08/2026 14:28;T260817-006;000126;Citrons;;0026;1,600;kg;9,60;5,5;vendeur-test;CB;client-test
+17/08/2026 17:19;T260817-007;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;CB;client-test
+17/08/2026 09:25;T260817-007;000120;Poires Conférence;;0020;2,450;kg;15,68;5,5;vendeur-test;ESP;client-test
+17/08/2026 11:29;T260817-008;000121;Tomates rondes;;0021;0,400;kg;2,70;5,5;vendeur-test;ESP;client-test
+18/08/2026 11:00;T260818-001;000110;Farine de blé T65;;0010;1,400;kg;5,46;5,5;vendeur-test;ESP;client-test
+18/08/2026 13:30;T260818-002;000125;Courgettes;;0025;1,180;kg;16,28;5,5;vendeur-test;ESP;client-test
+18/08/2026 18:42;T260818-002;000112;Sucre de canne;;0012;1,520;kg;26,90;5,5;vendeur-test;CB;client-test
+18/08/2026 18:46;T260818-002;000112;Sucre de canne;;0012;0,900;kg;15,93;5,5;vendeur-test;ESP;client-test
+18/08/2026 14:44;T260818-003;000123;Oignons jaunes;;0023;0,120;kg;1,76;5,5;vendeur-test;CB;client-test
+18/08/2026 16:57;T260818-003;000125;Courgettes;;0025;1,530;kg;21,11;5,5;vendeur-test;CB;client-test
+18/08/2026 11:43;T260818-003;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;CB;client-test
+18/08/2026 13:01;T260818-004;000115;Noisettes;9521000000148;0015;0,840;kg;12,14;5,5;vendeur-test;ESP;client-test
+18/08/2026 18:53;T260818-005;000111;Farine de sarrasin;9521000000100;0011;2,090;kg;34,07;5,5;vendeur-test;CB;client-test
+19/08/2026 16:22;T260819-001;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;CB;client-test
+19/08/2026 14:03;T260819-001;000103;Pois chiches;9521000000025;0003;2,040;kg;4,59;5,5;vendeur-test;CB;client-test
+19/08/2026 18:33;T260819-001;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;CB;client-test
+19/08/2026 13:12;T260819-002;000120;Poires Conférence;;0020;2,330;kg;14,91;5,5;vendeur-test;CB;client-test
+19/08/2026 10:34;T260819-002;000123;Oignons jaunes;;0023;2,300;kg;33,81;5,5;vendeur-test;ESP;client-test
+19/08/2026 10:32;T260819-002;000108;Semoule fine;;0008;2,080;kg;9,78;5,5;vendeur-test;ESP;client-test
+19/08/2026 12:31;T260819-003;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;ESP;client-test
+19/08/2026 18:38;T260819-004;000109;Flocons d'avoine;9521000000087;0009;2,100;kg;36,96;5,5;vendeur-test;CB;client-test
+19/08/2026 14:25;T260819-004;000104;Haricots rouges;;0004;1,550;kg;27,51;5,5;vendeur-test;CB;client-test
+19/08/2026 15:23;T260819-005;000111;Farine de sarrasin;9521000000100;0011;0,920;kg;15,00;5,5;vendeur-test;ESP;client-test
+19/08/2026 14:00;T260819-005;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+19/08/2026 14:22;T260819-006;000109;Flocons d'avoine;9521000000087;0009;2,020;kg;35,55;5,5;vendeur-test;ESP;client-test
+19/08/2026 16:55;T260819-006;000118;Coquillettes;;0018;2,310;kg;5,43;5,5;vendeur-test;CB;client-test
+19/08/2026 12:46;T260819-006;000109;Flocons d'avoine;9521000000087;0009;0,730;kg;12,85;5,5;vendeur-test;ESP;client-test
+19/08/2026 15:51;T260819-007;000126;Citrons;;0026;1,350;kg;8,10;5,5;vendeur-test;ESP;client-test
+19/08/2026 13:10;T260819-007;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+19/08/2026 15:08;T260819-008;000106;Riz rond;;0006;1,130;kg;7,91;5,5;vendeur-test;CB;client-test
+19/08/2026 11:13;T260819-008;000124;Pommes de terre;;0024;1,260;kg;2,90;5,5;vendeur-test;ESP;client-test
+19/08/2026 16:55;T260819-008;000101;Lentilles vertes;9521000000001;0001;2,320;kg;35,96;5,5;vendeur-test;ESP;client-test
+20/08/2026 10:59;T260820-001;000123;Oignons jaunes;;0023;2,270;kg;33,37;5,5;vendeur-test;ESP;client-test
+20/08/2026 10:00;T260820-001;000114;Amandes décortiquées;;0014;1,190;kg;4,28;5,5;vendeur-test;ESP;client-test
+20/08/2026 13:26;T260820-001;000121;Tomates rondes;;0021;2,220;kg;14,99;5,5;vendeur-test;CB;client-test
+20/08/2026 17:29;T260820-002;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+20/08/2026 12:11;T260820-002;000103;Pois chiches;9521000000025;0003;0,350;kg;0,79;5,5;vendeur-test;ESP;client-test
+20/08/2026 13:35;T260820-002;000102;Lentilles corail;;0002;0,410;kg;1,68;5,5;vendeur-test;ESP;client-test
+20/08/2026 09:52;T260820-003;000101;Lentilles vertes;9521000000001;0001;1,190;kg;18,45;5,5;vendeur-test;ESP;client-test
+20/08/2026 18:19;T260820-004;000120;Poires Conférence;;0020;0,500;kg;3,20;5,5;vendeur-test;ESP;client-test
+20/08/2026 17:47;T260820-004;000106;Riz rond;;0006;1,770;kg;12,39;5,5;vendeur-test;ESP;client-test
+20/08/2026 12:01;T260820-004;000111;Farine de sarrasin;9521000000100;0011;0,230;kg;3,75;5,5;vendeur-test;CB;client-test
+20/08/2026 11:16;T260820-005;000115;Noisettes;9521000000148;0015;1,190;kg;17,20;5,5;vendeur-test;ESP;client-test
+20/08/2026 16:07;T260820-005;000101;Lentilles vertes;9521000000001;0001;0,640;kg;9,92;5,5;vendeur-test;ESP;client-test
+21/08/2026 15:11;T260821-001;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+21/08/2026 12:01;T260821-001-R;000129;Avocat;;0029;-1,000;pièce;-16,85;5,5;vendeur-test;CB;client-test
+21/08/2026 13:31;T260821-001;000108;Semoule fine;;0008;2,300;kg;10,81;5,5;vendeur-test;CB;client-test
+21/08/2026 18:47;T260821-001;000105;Riz long complet;9521000000049;0005;0,680;kg;5,20;5,5;vendeur-test;ESP;client-test
+21/08/2026 18:30;T260821-002;000107;Quinoa blond;9521000000063;0007;0,900;kg;5,85;5,5;vendeur-test;ESP;client-test
+21/08/2026 13:40;T260821-002;000125;Courgettes;;0025;2,080;kg;28,70;5,5;vendeur-test;ESP;client-test
+21/08/2026 10:23;T260821-002;000110;Farine de blé T65;;0010;0,270;kg;1,05;5,5;vendeur-test;CB;client-test
+21/08/2026 13:10;T260821-003;000111;Farine de sarrasin;9521000000100;0011;1,220;kg;19,89;5,5;vendeur-test;CB;client-test
+21/08/2026 11:20;T260821-004;000110;Farine de blé T65;;0010;2,450;kg;9,56;5,5;vendeur-test;ESP;client-test
+21/08/2026 11:22;T260821-005;000114;Amandes décortiquées;;0014;0,320;kg;1,15;5,5;vendeur-test;CB;client-test
+21/08/2026 09:17;T260821-005;000108;Semoule fine;;0008;1,600;kg;7,52;5,5;vendeur-test;ESP;client-test
+21/08/2026 15:40;T260821-005;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;ESP;client-test
+21/08/2026 09:18;T260821-006;000106;Riz rond;;0006;0,730;kg;5,11;5,5;vendeur-test;ESP;client-test
+22/08/2026 17:40;T260822-001;000102;Lentilles corail;;0002;2,270;kg;9,31;5,5;vendeur-test;CB;client-test
+22/08/2026 17:12;T260822-001;000114;Amandes décortiquées;;0014;1,420;kg;5,11;5,5;vendeur-test;CB;client-test
+22/08/2026 10:38;T260822-001;000126;Citrons;;0026;0,850;kg;5,10;5,5;vendeur-test;CB;client-test
+22/08/2026 17:20;T260822-002;000108;Semoule fine;;0008;0,710;kg;3,34;5,5;vendeur-test;ESP;client-test
+22/08/2026 13:17;T260822-003;000101;Lentilles vertes;9521000000001;0001;1,020;kg;15,81;5,5;vendeur-test;ESP;client-test
+22/08/2026 10:34;T260822-003;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+22/08/2026 11:00;T260822-003;000105;Riz long complet;9521000000049;0005;0,140;kg;1,07;5,5;vendeur-test;CB;client-test
+22/08/2026 17:18;T260822-004;000103;Pois chiches;9521000000025;0003;2,460;kg;5,54;5,5;vendeur-test;ESP;client-test
+22/08/2026 16:26;T260822-005;000133;Miel de fleurs 500 g;9520000000127;;2,000;pièce;22,80;5,5;vendeur-test;ESP;client-test
+22/08/2026 11:06;T260822-005;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;CB;client-test
+22/08/2026 11:32;T260822-006;000114;Amandes décortiquées;;0014;2,160;kg;7,78;5,5;vendeur-test;CB;client-test
+22/08/2026 12:50;T260822-006;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+22/08/2026 15:29;T260822-007;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+22/08/2026 10:52;T260822-008;000106;Riz rond;;0006;2,460;kg;17,22;5,5;vendeur-test;CB;client-test
+22/08/2026 09:30;T260822-009;000104;Haricots rouges;;0004;0,890;kg;15,80;5,5;vendeur-test;ESP;client-test
+22/08/2026 13:44;T260822-009;000112;Sucre de canne;;0012;0,400;kg;7,08;5,5;vendeur-test;ESP;client-test
+24/08/2026 11:52;T260824-001;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;ESP;client-test
+24/08/2026 18:33;T260824-001;000117;Abricots secs;9521000000162;0017;0,520;kg;1,25;5,5;vendeur-test;ESP;client-test
+24/08/2026 11:45;T260824-001;000118;Coquillettes;;0018;1,970;kg;4,63;5,5;vendeur-test;ESP;client-test
+24/08/2026 09:47;T260824-002;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;CB;client-test
+24/08/2026 12:08;T260824-003;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+24/08/2026 12:19;T260824-003;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;CB;client-test
+24/08/2026 12:08;T260824-004;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+24/08/2026 15:44;T260824-004;000103;Pois chiches;9521000000025;0003;2,290;kg;5,15;5,5;vendeur-test;CB;client-test
+24/08/2026 10:01;T260824-005;000124;Pommes de terre;;0024;1,080;kg;2,48;5,5;vendeur-test;ESP;client-test
+24/08/2026 15:02;T260824-006;000103;Pois chiches;9521000000025;0003;1,510;kg;3,40;5,5;vendeur-test;CB;client-test
+25/08/2026 10:02;T260825-001;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;CB;client-test
+25/08/2026 16:07;T260825-002;000108;Semoule fine;;0008;1,380;kg;6,49;5,5;vendeur-test;ESP;client-test
+25/08/2026 09:04;T260825-003;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+25/08/2026 09:48;T260825-004;000120;Poires Conférence;;0020;0,930;kg;5,95;5,5;vendeur-test;CB;client-test
+25/08/2026 10:58;T260825-004;000124;Pommes de terre;;0024;0,610;kg;1,40;5,5;vendeur-test;CB;client-test
+25/08/2026 18:57;T260825-005;000116;Raisins secs;;0016;1,280;kg;13,89;5,5;vendeur-test;CB;client-test
+25/08/2026 11:42;T260825-005;000113;Gros sel;9521000000124;0013;1,970;kg;26,60;5,5;vendeur-test;ESP;client-test
+25/08/2026 09:05;T260825-006;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;CB;client-test
+25/08/2026 13:37;T260825-007;000101;Lentilles vertes;9521000000001;0001;0,950;kg;14,73;5,5;vendeur-test;ESP;client-test
+25/08/2026 14:10;T260825-007-R;000101;Lentilles vertes;9521000000001;0001;-0,950;kg;-14,73;5,5;vendeur-test;CB;client-test
+25/08/2026 17:36;T260825-007;000120;Poires Conférence;;0020;0,360;kg;2,30;5,5;vendeur-test;CB;client-test
+25/08/2026 10:52;T260825-008;000104;Haricots rouges;;0004;0,460;kg;8,17;5,5;vendeur-test;CB;client-test
+26/08/2026 17:13;T260826-001;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;CB;client-test
+26/08/2026 13:10;T260826-002;000107;Quinoa blond;9521000000063;0007;1,390;kg;9,04;5,5;vendeur-test;CB;client-test
+26/08/2026 10:59;T260826-002;000105;Riz long complet;9521000000049;0005;1,610;kg;12,32;5,5;vendeur-test;CB;client-test
+26/08/2026 17:54;T260826-002;000109;Flocons d'avoine;9521000000087;0009;0,700;kg;12,32;5,5;vendeur-test;ESP;client-test
+26/08/2026 14:44;T260826-003;000126;Citrons;;0026;1,890;kg;11,34;5,5;vendeur-test;CB;client-test
+26/08/2026 16:43;T260826-003;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;CB;client-test
+26/08/2026 11:53;T260826-004;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;ESP;client-test
+26/08/2026 15:27;T260826-005;000108;Semoule fine;;0008;1,470;kg;6,91;5,5;vendeur-test;CB;client-test
+26/08/2026 17:14;T260826-005;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;ESP;client-test
+27/08/2026 10:48;T260827-001;000120;Poires Conférence;;0020;2,210;kg;14,14;5,5;vendeur-test;ESP;client-test
+27/08/2026 10:29;T260827-002;000121;Tomates rondes;;0021;0,470;kg;3,17;5,5;vendeur-test;CB;client-test
+27/08/2026 17:08;T260827-002;000123;Oignons jaunes;;0023;1,110;kg;16,32;5,5;vendeur-test;ESP;client-test
+27/08/2026 14:45;T260827-002;000117;Abricots secs;9521000000162;0017;2,190;kg;5,26;5,5;vendeur-test;ESP;client-test
+27/08/2026 17:46;T260827-003;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;CB;client-test
+27/08/2026 10:20;T260827-004;000107;Quinoa blond;9521000000063;0007;2,150;kg;13,98;5,5;vendeur-test;ESP;client-test
+27/08/2026 10:24;T260827-005;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;ESP;client-test
+28/08/2026 16:38;T260828-001;000106;Riz rond;;0006;1,590;kg;11,13;5,5;vendeur-test;ESP;client-test
+28/08/2026 16:14;T260828-001;000105;Riz long complet;9521000000049;0005;0,150;kg;1,15;5,5;vendeur-test;ESP;client-test
+28/08/2026 13:54;T260828-002;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+28/08/2026 12:54;T260828-003;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+28/08/2026 16:43;T260828-003;000126;Citrons;;0026;1,370;kg;8,22;5,5;vendeur-test;ESP;client-test
+28/08/2026 11:00;T260828-004;000123;Oignons jaunes;;0023;0,640;kg;9,41;5,5;vendeur-test;ESP;client-test
+28/08/2026 10:25;T260828-004;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+28/08/2026 17:42;T260828-004;000116;Raisins secs;;0016;1,750;kg;18,99;5,5;vendeur-test;CB;client-test
+28/08/2026 10:09;T260828-005;;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+28/08/2026 15:44;T260828-005;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;CB;client-test
+28/08/2026 11:04;T260828-006;000123;Oignons jaunes;;0023;1,320;kg;19,40;5,5;vendeur-test;ESP;client-test
+28/08/2026 12:21;T260828-006;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+28/08/2026 18:54;T260828-007;000115;Noisettes;9521000000148;0015;0,170;kg;2,46;5,5;vendeur-test;ESP;client-test
+28/08/2026 10:14;T260828-008;000131;Huile d'olive 50 cl;0952000000019;;3,000;pièce;32,25;5,5;vendeur-test;ESP;client-test
+28/08/2026 16:17;T260828-008;000107;Quinoa blond;9521000000063;0007;0,730;kg;4,75;5,5;vendeur-test;ESP;client-test
+29/08/2026 15:22;T260829-001;000104;Haricots rouges;;0004;2,050;kg;36,39;5,5;vendeur-test;ESP;client-test
+29/08/2026 18:25;T260829-001;000125;Courgettes;;0025;1,000;kg;13,80;5,5;vendeur-test;ESP;client-test
+29/08/2026 17:17;T260829-001;000112;Sucre de canne;;0012;0,550;kg;9,74;5,5;vendeur-test;CB;client-test
+29/08/2026 16:06;T260829-002;000123;Oignons jaunes;;0023;2,430;kg;35,72;5,5;vendeur-test;CB;client-test
+29/08/2026 13:31;T260829-002;000123;Oignons jaunes;;0023;1,550;kg;22,79;5,5;vendeur-test;ESP;client-test
+29/08/2026 12:40;T260829-003;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;CB;client-test
+29/08/2026 09:06;T260829-003;000115;Noisettes;9521000000148;0015;1,640;kg;23,70;5,5;vendeur-test;CB;client-test
+29/08/2026 10:31;T260829-003;000101;Lentilles vertes;9521000000001;0001;0,940;kg;14,57;5,5;vendeur-test;CB;client-test
+29/08/2026 11:24;T260829-004;000122;Carottes;;0022;1,930;kg;24,32;5,5;vendeur-test;ESP;client-test
+29/08/2026 11:19;T260829-005;000110;Farine de blé T65;;0010;1,600;kg;6,24;5,5;vendeur-test;CB;client-test
+29/08/2026 10:42;T260829-005;000108;Semoule fine;;0008;2,260;kg;10,62;5,5;vendeur-test;ESP;client-test
+29/08/2026 16:12;T260829-006;000124;Pommes de terre;;0024;1,900;kg;4,37;5,5;vendeur-test;ESP;client-test
+29/08/2026 16:31;T260829-006;000107;Quinoa blond;9521000000063;0007;0,960;kg;6,24;5,5;vendeur-test;ESP;client-test
+29/08/2026 17:21;T260829-007;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+31/08/2026 09:27;T260831-001;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+31/08/2026 15:28;T260831-002;000112;Sucre de canne;;0012;1,060;kg;18,76;5,5;vendeur-test;ESP;client-test
+31/08/2026 15:28;T260831-003;000112;Sucre de canne;;0012;1,960;kg;34,69;5,5;vendeur-test;ESP;client-test
+31/08/2026 09:02;T260831-003-R;000112;Sucre de canne;;0012;-1,960;kg;-34,69;5,5;vendeur-test;CB;client-test
+31/08/2026 17:42;T260831-003;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+31/08/2026 11:31;T260831-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;ESP;client-test
+31/08/2026 11:19;T260831-004;000110;Farine de blé T65;;0010;0,940;kg;3,67;5,5;vendeur-test;ESP;client-test
+31/08/2026 16:48;T260831-005;000121;Tomates rondes;;0021;0,520;kg;3,51;5,5;vendeur-test;CB;client-test
+31/08/2026 18:43;T260831-006;000122;Carottes;;0022;1,240;kg;15,62;5,5;vendeur-test;ESP;client-test
+31/08/2026 17:43;T260831-007;000105;Riz long complet;9521000000049;0005;0,990;kg;7,57;5,5;vendeur-test;ESP;client-test
+01/09/2026 16:35;T260901-001;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;CB;client-test
+01/09/2026 17:03;T260901-001;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+01/09/2026 13:31;T260901-001;000125;Courgettes;;0025;0,350;kg;4,83;5,5;vendeur-test;ESP;client-test
+01/09/2026 18:43;T260901-002;000115;Noisettes;9521000000148;0015;0,510;kg;7,37;5,5;vendeur-test;ESP;client-test
+01/09/2026 13:20;T260901-002;000103;Pois chiches;9521000000025;0003;0,850;kg;1,91;5,5;vendeur-test;CB;client-test
+01/09/2026 09:37;T260901-002;000107;Quinoa blond;9521000000063;0007;0,280;kg;1,82;5,5;vendeur-test;CB;client-test
+01/09/2026 11:53;T260901-003;000105;Riz long complet;9521000000049;0005;1,500;kg;11,48;5,5;vendeur-test;ESP;client-test
+01/09/2026 14:51;T260901-003;000122;Carottes;;0022;1,620;kg;20,41;5,5;vendeur-test;CB;client-test
+01/09/2026 14:24;T260901-004;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+01/09/2026 15:22;T260901-004;000111;Farine de sarrasin;9521000000100;0011;0,230;kg;3,75;5,5;vendeur-test;ESP;client-test
+01/09/2026 15:22;T260901-005;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;CB;client-test
+02/09/2026 12:15;T260902-001;000120;Poires Conférence;;0020;0,700;kg;4,48;5,5;vendeur-test;CB;client-test
+02/09/2026 13:37;T260902-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+02/09/2026 10:55;T260902-002;000119;Pommes Gala;;0019;2,200;kg;8,14;5,5;vendeur-test;ESP;client-test
+02/09/2026 10:21;T260902-003;000107;Quinoa blond;9521000000063;0007;0,160;kg;1,04;5,5;vendeur-test;CB;client-test
+02/09/2026 09:34;T260902-003;000106;Riz rond;;0006;1,310;kg;9,17;5,5;vendeur-test;ESP;client-test
+02/09/2026 09:29;T260902-003;000126;Citrons;;0026;1,300;kg;7,80;5,5;vendeur-test;ESP;client-test
+02/09/2026 18:32;T260902-004;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;ESP;client-test
+02/09/2026 13:01;T260902-004;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+02/09/2026 18:01;T260902-004;000115;Noisettes;9521000000148;0015;2,240;kg;32,37;5,5;vendeur-test;ESP;client-test
+02/09/2026 15:36;T260902-005;000107;Quinoa blond;9521000000063;0007;0,310;kg;2,02;5,5;vendeur-test;ESP;client-test
+02/09/2026 14:36;T260902-006;000138;Yaourt au lait entier x4;9520000000172;;1,000;pièce;5,15;5,5;vendeur-test;CB;client-test
+02/09/2026 16:06;T260902-006;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;CB;client-test
+02/09/2026 14:31;T260902-006;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;ESP;client-test
+02/09/2026 11:39;T260902-007;000103;Pois chiches;9521000000025;0003;1,380;kg;3,11;5,5;vendeur-test;ESP;client-test
+02/09/2026 14:27;T260902-007;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;CB;client-test
+02/09/2026 16:40;T260902-008;000111;Farine de sarrasin;9521000000100;0011;0,640;kg;10,43;5,5;vendeur-test;CB;client-test
+02/09/2026 17:13;T260902-008;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;ESP;client-test
+02/09/2026 13:03;T260902-009;000110;Farine de blé T65;;0010;2,230;kg;8,70;5,5;vendeur-test;ESP;client-test
+02/09/2026 18:25;T260902-009;000105;Riz long complet;9521000000049;0005;0,320;kg;2,45;5,5;vendeur-test;CB;client-test
+03/09/2026 18:47;T260903-001;000118;Coquillettes;;0018;1,430;kg;3,36;5,5;vendeur-test;CB;client-test
+03/09/2026 18:06;T260903-001;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;ESP;client-test
+03/09/2026 13:04;T260903-001;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+03/09/2026 15:13;T260903-002;000107;Quinoa blond;9521000000063;0007;2,460;kg;15,99;5,5;vendeur-test;ESP;client-test
+03/09/2026 10:41;T260903-002;000119;Pommes Gala;;0019;2,320;kg;8,58;5,5;vendeur-test;ESP;client-test
+03/09/2026 17:51;T260903-002;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+03/09/2026 15:42;T260903-003;;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+03/09/2026 12:26;T260903-003;000126;Citrons;;0026;0,190;kg;1,14;5,5;vendeur-test;ESP;client-test
+03/09/2026 13:39;T260903-004;000104;Haricots rouges;;0004;2,000;kg;35,50;5,5;vendeur-test;ESP;client-test
+03/09/2026 17:11;T260903-004;000124;Pommes de terre;;0024;0,150;kg;0,35;5,5;vendeur-test;CB;client-test
+03/09/2026 17:55;T260903-005;000132;Confiture de fraise 370 g;0952000000026;;3,000;pièce;19,35;5,5;vendeur-test;CB;client-test
+03/09/2026 18:31;T260903-005;000109;Flocons d'avoine;9521000000087;0009;0,860;kg;15,14;5,5;vendeur-test;CB;client-test
+03/09/2026 16:17;T260903-006;000121;Tomates rondes;;0021;0,780;kg;5,27;5,5;vendeur-test;ESP;client-test
+03/09/2026 18:46;T260903-006;000106;Riz rond;;0006;0,580;kg;4,06;5,5;vendeur-test;CB;client-test
+03/09/2026 17:12;T260903-007;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;ESP;client-test
+03/09/2026 16:09;T260903-007;000120;Poires Conférence;;0020;1,910;kg;12,22;5,5;vendeur-test;CB;client-test
+03/09/2026 11:47;T260903-008;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;ESP;client-test
+04/09/2026 15:26;T260904-001;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;ESP;client-test
+04/09/2026 10:40;T260904-002;000124;Pommes de terre;;0024;2,200;kg;5,06;5,5;vendeur-test;CB;client-test
+04/09/2026 15:17;T260904-002;000108;Semoule fine;;0008;1,840;kg;8,65;5,5;vendeur-test;ESP;client-test
+04/09/2026 11:16;T260904-002;000139;Chocolat noir 100 g;9520000000189;;2,000;pièce;33,60;5,5;vendeur-test;CB;client-test
+04/09/2026 15:15;T260904-003;000123;Oignons jaunes;;0023;0,980;kg;14,41;5,5;vendeur-test;CB;client-test
+04/09/2026 11:12;T260904-003;000106;Riz rond;;0006;0,820;kg;5,74;5,5;vendeur-test;CB;client-test
+04/09/2026 12:51;T260904-004;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;ESP;client-test
+04/09/2026 16:31;T260904-005;000114;Amandes décortiquées;;0014;0,780;kg;2,81;5,5;vendeur-test;ESP;client-test
+04/09/2026 15:41;T260904-005;000101;Lentilles vertes;9521000000001;0001;1,310;kg;20,31;5,5;vendeur-test;CB;client-test
+04/09/2026 12:10;T260904-005;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+04/09/2026 11:01;T260904-006;000120;Poires Conférence;;0020;1,920;kg;12,29;5,5;vendeur-test;ESP;client-test
+04/09/2026 13:42;T260904-006;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;CB;client-test
+04/09/2026 09:46;T260904-006;000114;Amandes décortiquées;;0014;1,290;kg;4,64;5,5;vendeur-test;ESP;client-test
+05/09/2026 09:03;T260905-001;000107;Quinoa blond;9521000000063;0007;0,110;kg;0,72;5,5;vendeur-test;CB;client-test
+05/09/2026 14:38;T260905-001;000124;Pommes de terre;;0024;1,530;kg;3,52;5,5;vendeur-test;ESP;client-test
+05/09/2026 10:57;T260905-001;000120;Poires Conférence;;0020;1,850;kg;11,84;5,5;vendeur-test;ESP;client-test
+05/09/2026 14:42;T260905-002;000118;Coquillettes;;0018;1,730;kg;4,07;5,5;vendeur-test;CB;client-test
+05/09/2026 15:53;T260905-003;000120;Poires Conférence;;0020;0,580;kg;3,71;5,5;vendeur-test;CB;client-test
+05/09/2026 12:07;T260905-003;000104;Haricots rouges;;0004;2,160;kg;38,34;5,5;vendeur-test;CB;client-test
+05/09/2026 17:42;T260905-004;000121;Tomates rondes;;0021;1,840;kg;12,42;5,5;vendeur-test;ESP;client-test
+05/09/2026 16:56;T260905-004;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;CB;client-test
+05/09/2026 12:38;T260905-004;000125;Courgettes;;0025;1,980;kg;27,32;5,5;vendeur-test;CB;client-test
+05/09/2026 14:21;T260905-005;000113;Gros sel;9521000000124;0013;0,970;kg;13,10;5,5;vendeur-test;ESP;client-test
+05/09/2026 12:59;T260905-005;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;ESP;client-test
+05/09/2026 12:09;T260905-005;000133;Miel de fleurs 500 g;9520000000127;;1,000;pièce;11,40;5,5;vendeur-test;CB;client-test
+05/09/2026 11:13;T260905-006;000107;Quinoa blond;9521000000063;0007;1,300;kg;8,45;5,5;vendeur-test;ESP;client-test
+05/09/2026 16:26;T260905-006;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;ESP;client-test
+05/09/2026 18:03;T260905-006;000106;Riz rond;;0006;0,660;kg;4,62;5,5;vendeur-test;ESP;client-test
+05/09/2026 17:23;T260905-007;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;CB;client-test
+05/09/2026 14:34;T260905-007;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;ESP;client-test
+05/09/2026 16:43;T260905-007;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+05/09/2026 13:56;T260905-008;000125;Courgettes;;0025;1,450;kg;20,01;5,5;vendeur-test;CB;client-test
+05/09/2026 14:30;T260905-009;000110;Farine de blé T65;;0010;0,450;kg;1,76;5,5;vendeur-test;ESP;client-test
+07/09/2026 13:01;T260907-001;000130;Melon;;0030;1,000;pièce;13,50;5,5;vendeur-test;CB;client-test
+07/09/2026 09:44;T260907-001;000106;Riz rond;;0006;1,340;kg;9,38;5,5;vendeur-test;CB;client-test
+07/09/2026 13:35;T260907-002;000104;Haricots rouges;;0004;0,110;kg;1,95;5,5;vendeur-test;ESP;client-test
+07/09/2026 13:40;T260907-003;000111;Farine de sarrasin;9521000000100;0011;1,570;kg;25,59;5,5;vendeur-test;ESP;client-test
+07/09/2026 10:34;T260907-004;000106;Riz rond;;0006;0,430;kg;3,01;5,5;vendeur-test;CB;client-test
+07/09/2026 16:24;T260907-004;000126;Citrons;;0026;1,190;kg;7,14;5,5;vendeur-test;CB;client-test
+07/09/2026 15:59;T260907-005;999001;Article retiré de la vente;;;3,000;pièce;9,60;5,5;vendeur-test;ESP;client-test
+07/09/2026 13:05;T260907-005;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;CB;client-test
+07/09/2026 13:13;T260907-006;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;CB;client-test
+07/09/2026 16:40;T260907-006;000109;Flocons d'avoine;9521000000087;0009;0,360;kg;6,34;5,5;vendeur-test;ESP;client-test
+07/09/2026 15:50;T260907-006;000111;Farine de sarrasin;9521000000100;0011;0,260;kg;4,24;5,5;vendeur-test;CB;client-test
+07/09/2026 13:55;T260907-007;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+07/09/2026 16:30;T260907-007;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+08/09/2026 14:45;T260908-001;000113;Gros sel;9521000000124;0013;0,520;kg;7,02;5,5;vendeur-test;ESP;client-test
+08/09/2026 10:52;T260908-001;000126;Citrons;;0026;0,140;kg;0,84;5,5;vendeur-test;CB;client-test
+08/09/2026 13:32;T260908-002;000114;Amandes décortiquées;;0014;1,970;kg;7,09;5,5;vendeur-test;CB;client-test
+08/09/2026 14:26;T260908-002;000108;Semoule fine;;0008;1,030;kg;4,84;5,5;vendeur-test;ESP;client-test
+08/09/2026 16:44;T260908-002;000125;Courgettes;;0025;2,340;kg;32,29;5,5;vendeur-test;CB;client-test
+08/09/2026 09:41;T260908-003;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;CB;client-test
+08/09/2026 16:50;T260908-003;000102;Lentilles corail;;0002;0,220;kg;0,90;5,5;vendeur-test;CB;client-test
+08/09/2026 09:25;T260908-003;000125;Courgettes;;0025;0,410;kg;5,66;5,5;vendeur-test;CB;client-test
+08/09/2026 13:20;T260908-004;000114;Amandes décortiquées;;0014;1,870;kg;6,73;5,5;vendeur-test;CB;client-test
+08/09/2026 10:10;T260908-004;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;CB;client-test
+08/09/2026 17:45;T260908-005;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;CB;client-test
+08/09/2026 18:43;T260908-005;000107;Quinoa blond;9521000000063;0007;1,400;kg;9,10;5,5;vendeur-test;ESP;client-test
+08/09/2026 14:28;T260908-005;000108;Semoule fine;;0008;2,100;kg;9,87;5,5;vendeur-test;ESP;client-test
+08/09/2026 11:16;T260908-006;000117;Abricots secs;9521000000162;0017;2,220;kg;5,33;5,5;vendeur-test;CB;client-test
+08/09/2026 18:52;T260908-007;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+09/09/2026 13:12;T260909-001;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+09/09/2026 15:23;T260909-001;000108;Semoule fine;;0008;2,230;kg;10,48;5,5;vendeur-test;CB;client-test
+09/09/2026 15:56;T260909-002;000106;Riz rond;;0006;2,090;kg;14,63;5,5;vendeur-test;ESP;client-test
+09/09/2026 18:14;T260909-002;000107;Quinoa blond;9521000000063;0007;2,410;kg;15,67;5,5;vendeur-test;CB;client-test
+09/09/2026 09:59;T260909-003;000119;Pommes Gala;;0019;0,770;kg;2,85;5,5;vendeur-test;CB;client-test
+09/09/2026 10:29;T260909-004;000103;Pois chiches;9521000000025;0003;2,280;kg;5,13;5,5;vendeur-test;CB;client-test
+09/09/2026 13:44;T260909-005;000108;Semoule fine;;0008;0,340;kg;1,60;5,5;vendeur-test;CB;client-test
+09/09/2026 09:25;T260909-005;000101;Lentilles vertes;9521000000001;0001;2,280;kg;35,34;5,5;vendeur-test;ESP;client-test
+09/09/2026 18:16;T260909-005;000122;Carottes;;0022;1,010;kg;12,73;5,5;vendeur-test;CB;client-test
+09/09/2026 10:23;T260909-006;000106;Riz rond;;0006;1,050;kg;7,35;5,5;vendeur-test;CB;client-test
+09/09/2026 18:07;T260909-006;000126;Citrons;;0026;1,120;kg;6,72;5,5;vendeur-test;CB;client-test
+09/09/2026 17:27;T260909-006;000125;Courgettes;;0025;1,860;kg;25,67;5,5;vendeur-test;ESP;client-test
+09/09/2026 16:07;T260909-007;000111;Farine de sarrasin;9521000000100;0011;0,380;kg;6,19;5,5;vendeur-test;CB;client-test
+09/09/2026 12:12;T260909-007;000111;Farine de sarrasin;9521000000100;0011;0,360;kg;5,87;5,5;vendeur-test;ESP;client-test
+09/09/2026 13:47;T260909-008;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;ESP;client-test
+09/09/2026 15:08;T260909-008;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;ESP;client-test
+09/09/2026 12:38;T260909-008;000109;Flocons d'avoine;9521000000087;0009;1,330;kg;23,41;5,5;vendeur-test;CB;client-test
+09/09/2026 13:46;T260909-009;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+10/09/2026 15:11;T260910-001;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+10/09/2026 11:01;T260910-002;000122;Carottes;;0022;1,420;kg;17,89;5,5;vendeur-test;ESP;client-test
+10/09/2026 13:15;T260910-003;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+10/09/2026 12:23;T260910-003;000125;Courgettes;;0025;0,480;kg;6,62;5,5;vendeur-test;ESP;client-test
+10/09/2026 10:00;T260910-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;ESP;client-test
+10/09/2026 11:55;T260910-004;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+10/09/2026 15:43;T260910-005;000122;Carottes;;0022;0,810;kg;10,21;5,5;vendeur-test;CB;client-test
+10/09/2026 15:45;T260910-005;000125;Courgettes;;0025;1,130;kg;15,59;5,5;vendeur-test;ESP;client-test
+10/09/2026 18:16;T260910-006;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;CB;client-test
+10/09/2026 10:35;T260910-007;000102;Lentilles corail;;0002;0,360;kg;1,48;5,5;vendeur-test;CB;client-test
+11/09/2026 09:21;T260911-001;000106;Riz rond;;0006;2,120;kg;14,84;5,5;vendeur-test;CB;client-test
+11/09/2026 16:58;T260911-001;000120;Poires Conférence;;0020;2,370;kg;15,17;5,5;vendeur-test;ESP;client-test
+11/09/2026 18:42;T260911-001;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;CB;client-test
+11/09/2026 09:16;T260911-002;000130;Melon;;0030;2,000;pièce;27,00;5,5;vendeur-test;ESP;client-test
+11/09/2026 13:25;T260911-003;000124;Pommes de terre;;0024;1,930;kg;4,44;5,5;vendeur-test;ESP;client-test
+11/09/2026 11:57;T260911-003;000115;Noisettes;9521000000148;0015;0,100;kg;1,45;5,5;vendeur-test;CB;client-test
+11/09/2026 18:11;T260911-003;000119;Pommes Gala;;0019;1,500;kg;5,55;5,5;vendeur-test;ESP;client-test
+11/09/2026 11:32;T260911-004;000111;Farine de sarrasin;9521000000100;0011;1,360;kg;22,17;5,5;vendeur-test;ESP;client-test
+11/09/2026 14:56;T260911-004;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+11/09/2026 11:05;T260911-004;000108;Semoule fine;;0008;2,480;kg;11,66;5,5;vendeur-test;ESP;client-test
+11/09/2026 17:27;T260911-005;000113;Gros sel;9521000000124;0013;1,930;kg;26,06;5,5;vendeur-test;CB;client-test
+12/09/2026 13:07;T260912-001;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;ESP;client-test
+12/09/2026 09:08;T260912-002;000109;Flocons d'avoine;9521000000087;0009;1,370;kg;24,11;5,5;vendeur-test;ESP;client-test
+12/09/2026 13:47;T260912-002-R;000109;Flocons d'avoine;9521000000087;0009;-1,370;kg;-24,11;5,5;vendeur-test;ESP;client-test
+12/09/2026 15:18;T260912-002;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+12/09/2026 18:53;T260912-002;000112;Sucre de canne;;0012;1,870;kg;33,10;5,5;vendeur-test;ESP;client-test
+12/09/2026 17:20;T260912-003;000107;Quinoa blond;9521000000063;0007;1,090;kg;7,09;5,5;vendeur-test;ESP;client-test
+12/09/2026 11:20;T260912-003;000121;Tomates rondes;;0021;1,390;kg;9,38;5,5;vendeur-test;ESP;client-test
+12/09/2026 11:35;T260912-003;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;ESP;client-test
+12/09/2026 09:12;T260912-004;000122;Carottes;;0022;0,850;kg;10,71;5,5;vendeur-test;CB;client-test
+12/09/2026 09:14;T260912-004;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;CB;client-test
+12/09/2026 09:30;T260912-005;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+12/09/2026 11:45;T260912-005;000114;Amandes décortiquées;;0014;0,610;kg;2,20;5,5;vendeur-test;ESP;client-test
+12/09/2026 15:07;T260912-005;000123;Oignons jaunes;;0023;2,450;kg;36,02;5,5;vendeur-test;ESP;client-test
+12/09/2026 09:28;T260912-006;000112;Sucre de canne;;0012;1,380;kg;24,43;5,5;vendeur-test;ESP;client-test
+12/09/2026 17:31;T260912-006;000108;Semoule fine;;0008;2,040;kg;9,59;5,5;vendeur-test;ESP;client-test
+12/09/2026 16:07;T260912-006;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;CB;client-test
+12/09/2026 10:22;T260912-007;000135;Biscuits sablés 200 g;9520000000141;;2,000;pièce;15,40;5,5;vendeur-test;CB;client-test
+12/09/2026 12:55;T260912-007;000102;Lentilles corail;;0002;1,070;kg;4,39;5,5;vendeur-test;ESP;client-test
+12/09/2026 11:53;T260912-007;000113;Gros sel;9521000000124;0013;0,780;kg;10,53;5,5;vendeur-test;CB;client-test
+12/09/2026 17:52;T260912-008;000117;Abricots secs;9521000000162;0017;0,470;kg;1,13;5,5;vendeur-test;ESP;client-test
+14/09/2026 18:57;T260914-001;000103;Pois chiches;9521000000025;0003;1,010;kg;2,27;5,5;vendeur-test;CB;client-test
+14/09/2026 18:00;T260914-002;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+14/09/2026 15:58;T260914-003;000119;Pommes Gala;;0019;1,870;kg;6,92;5,5;vendeur-test;CB;client-test
+14/09/2026 12:49;T260914-003;000125;Courgettes;;0025;1,160;kg;16,01;5,5;vendeur-test;ESP;client-test
+14/09/2026 10:56;T260914-004;;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+14/09/2026 09:18;T260914-004;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+14/09/2026 15:23;T260914-004;000124;Pommes de terre;;0024;2,030;kg;4,67;5,5;vendeur-test;CB;client-test
+14/09/2026 14:09;T260914-005;000113;Gros sel;9521000000124;0013;0,850;kg;11,48;5,5;vendeur-test;CB;client-test
+14/09/2026 10:29;T260914-005;000105;Riz long complet;9521000000049;0005;0,570;kg;4,36;5,5;vendeur-test;ESP;client-test
+14/09/2026 16:40;T260914-005;000108;Semoule fine;;0008;1,060;kg;4,98;5,5;vendeur-test;ESP;client-test
+14/09/2026 18:42;T260914-006;000109;Flocons d'avoine;9521000000087;0009;0,510;kg;8,98;5,5;vendeur-test;CB;client-test
+14/09/2026 14:02;T260914-006;000122;Carottes;;0022;1,290;kg;16,25;5,5;vendeur-test;ESP;client-test
+14/09/2026 14:46;T260914-007;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;CB;client-test
+15/09/2026 12:55;T260915-001;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+15/09/2026 13:20;T260915-001;000115;Noisettes;9521000000148;0015;0,570;kg;8,24;5,5;vendeur-test;CB;client-test
+15/09/2026 10:35;T260915-001;000111;Farine de sarrasin;9521000000100;0011;1,160;kg;18,91;5,5;vendeur-test;ESP;client-test
+15/09/2026 10:25;T260915-002;000115;Noisettes;9521000000148;0015;2,360;kg;34,10;5,5;vendeur-test;ESP;client-test
+15/09/2026 11:15;T260915-002;000124;Pommes de terre;;0024;0,850;kg;1,96;5,5;vendeur-test;ESP;client-test
+15/09/2026 10:01;T260915-003;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;CB;client-test
+15/09/2026 11:24;T260915-003-R;000136;Jus de pomme 1 L;9520000000158;;-3,000;pièce;-5,55;5,5;vendeur-test;ESP;client-test
+15/09/2026 13:41;T260915-003;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;CB;client-test
+15/09/2026 10:19;T260915-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;1,000;pièce;10,85;5,5;vendeur-test;ESP;client-test
+15/09/2026 15:47;T260915-004;000125;Courgettes;;0025;2,440;kg;33,67;5,5;vendeur-test;ESP;client-test
+15/09/2026 18:08;T260915-004;000117;Abricots secs;9521000000162;0017;1,480;kg;3,55;5,5;vendeur-test;ESP;client-test
+15/09/2026 10:53;T260915-004;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;ESP;client-test
+15/09/2026 17:12;T260915-005;000119;Pommes Gala;;0019;2,390;kg;8,84;5,5;vendeur-test;ESP;client-test
+15/09/2026 16:56;T260915-005;000106;Riz rond;;0006;0,340;kg;2,38;5,5;vendeur-test;ESP;client-test
+15/09/2026 16:17;T260915-006;000105;Riz long complet;9521000000049;0005;0,630;kg;4,82;5,5;vendeur-test;ESP;client-test
+15/09/2026 10:48;T260915-006;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;ESP;client-test
+15/09/2026 14:39;T260915-006;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;CB;client-test
+15/09/2026 15:40;T260915-007;000110;Farine de blé T65;;0010;0,160;kg;0,62;5,5;vendeur-test;ESP;client-test
+15/09/2026 10:02;T260915-008;999001;Article retiré de la vente;;;1,000;pièce;3,20;5,5;vendeur-test;ESP;client-test
+15/09/2026 16:43;T260915-008;000105;Riz long complet;9521000000049;0005;1,570;kg;12,01;5,5;vendeur-test;CB;client-test
+15/09/2026 11:59;T260915-009;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;ESP;client-test
+15/09/2026 17:40;T260915-009;000125;Courgettes;;0025;1,820;kg;25,12;5,5;vendeur-test;CB;client-test
+16/09/2026 13:29;T260916-001;000105;Riz long complet;9521000000049;0005;2,030;kg;15,53;5,5;vendeur-test;ESP;client-test
+16/09/2026 10:58;T260916-001;000105;Riz long complet;9521000000049;0005;1,010;kg;7,73;5,5;vendeur-test;ESP;client-test
+16/09/2026 13:09;T260916-001;000120;Poires Conférence;;0020;1,650;kg;10,56;5,5;vendeur-test;CB;client-test
+16/09/2026 13:53;T260916-002;000102;Lentilles corail;;0002;1,310;kg;5,37;5,5;vendeur-test;CB;client-test
+16/09/2026 17:27;T260916-002;000126;Citrons;;0026;2,130;kg;12,78;5,5;vendeur-test;ESP;client-test
+16/09/2026 18:03;T260916-003;000110;Farine de blé T65;;0010;0,860;kg;3,35;5,5;vendeur-test;CB;client-test
+16/09/2026 09:32;T260916-003;000124;Pommes de terre;;0024;0,120;kg;0,28;5,5;vendeur-test;CB;client-test
+16/09/2026 17:27;T260916-003;000108;Semoule fine;;0008;0,200;kg;0,94;5,5;vendeur-test;ESP;client-test
+16/09/2026 10:29;T260916-003-R;000108;Semoule fine;;0008;-0,200;kg;-0,94;5,5;vendeur-test;ESP;client-test
+16/09/2026 14:16;T260916-004;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+16/09/2026 17:01;T260916-004;000123;Oignons jaunes;;0023;0,640;kg;9,41;5,5;vendeur-test;CB;client-test
+16/09/2026 16:11;T260916-004;000133;Miel de fleurs 500 g;9520000000127;;1,000;pièce;11,40;5,5;vendeur-test;CB;client-test
+16/09/2026 15:02;T260916-005;000112;Sucre de canne;;0012;1,810;kg;32,04;5,5;vendeur-test;CB;client-test
+16/09/2026 15:56;T260916-005;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+17/09/2026 14:37;T260917-001;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;ESP;client-test
+17/09/2026 16:39;T260917-001;000116;Raisins secs;;0016;0,350;kg;3,80;5,5;vendeur-test;ESP;client-test
+17/09/2026 14:58;T260917-002;000121;Tomates rondes;;0021;1,340;kg;9,05;5,5;vendeur-test;CB;client-test
+17/09/2026 12:11;T260917-003;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+17/09/2026 18:16;T260917-003;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;CB;client-test
+17/09/2026 15:34;T260917-003-R;000128;Concombre;;0028;-1,000;pièce;-15,75;5,5;vendeur-test;CB;client-test
+17/09/2026 09:25;T260917-003;000115;Noisettes;9521000000148;0015;1,920;kg;27,74;5,5;vendeur-test;CB;client-test
+17/09/2026 09:10;T260917-004;000124;Pommes de terre;;0024;0,440;kg;1,01;5,5;vendeur-test;ESP;client-test
+17/09/2026 16:44;T260917-004;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+17/09/2026 18:46;T260917-005;000112;Sucre de canne;;0012;1,750;kg;30,98;5,5;vendeur-test;ESP;client-test
+17/09/2026 13:39;T260917-005;000109;Flocons d'avoine;9521000000087;0009;2,380;kg;41,89;5,5;vendeur-test;ESP;client-test
+18/09/2026 15:51;T260918-001;000105;Riz long complet;9521000000049;0005;1,960;kg;14,99;5,5;vendeur-test;ESP;client-test
+18/09/2026 10:08;T260918-001;999001;Article retiré de la vente;;;3,000;pièce;9,60;5,5;vendeur-test;CB;client-test
+18/09/2026 09:12;T260918-001;000114;Amandes décortiquées;;0014;2,420;kg;8,71;5,5;vendeur-test;CB;client-test
+18/09/2026 09:44;T260918-002;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;CB;client-test
+18/09/2026 09:13;T260918-002;000138;Yaourt au lait entier x4;9520000000172;;2,000;pièce;10,30;5,5;vendeur-test;ESP;client-test
+18/09/2026 11:41;T260918-003;000126;Citrons;;0026;1,030;kg;6,18;5,5;vendeur-test;CB;client-test
+18/09/2026 15:53;T260918-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;CB;client-test
+18/09/2026 10:19;T260918-003;000129;Avocat;;0029;1,000;pièce;16,85;5,5;vendeur-test;ESP;client-test
+18/09/2026 11:30;T260918-004;000110;Farine de blé T65;;0010;1,980;kg;7,72;5,5;vendeur-test;ESP;client-test
+18/09/2026 09:07;T260918-004;000103;Pois chiches;9521000000025;0003;0,660;kg;1,49;5,5;vendeur-test;CB;client-test
+18/09/2026 11:47;T260918-004;000117;Abricots secs;9521000000162;0017;1,040;kg;2,50;5,5;vendeur-test;ESP;client-test
+18/09/2026 16:30;T260918-005;000124;Pommes de terre;;0024;1,090;kg;2,51;5,5;vendeur-test;CB;client-test
+18/09/2026 16:37;T260918-005;000103;Pois chiches;9521000000025;0003;0,200;kg;0,45;5,5;vendeur-test;CB;client-test
+18/09/2026 12:18;T260918-005;000134;Coulis de tomate 420 g;9520000000134;;2,000;pièce;28,90;5,5;vendeur-test;ESP;client-test
+18/09/2026 09:21;T260918-006;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;CB;client-test
+18/09/2026 10:40;T260918-006;000105;Riz long complet;9521000000049;0005;1,420;kg;10,86;5,5;vendeur-test;ESP;client-test
+18/09/2026 15:54;T260918-007;000123;Oignons jaunes;;0023;2,190;kg;32,19;5,5;vendeur-test;ESP;client-test
+19/09/2026 18:38;T260919-001;000101;Lentilles vertes;9521000000001;0001;1,380;kg;21,39;5,5;vendeur-test;ESP;client-test
+19/09/2026 09:31;T260919-001;000115;Noisettes;9521000000148;0015;0,290;kg;4,19;5,5;vendeur-test;ESP;client-test
+19/09/2026 16:32;T260919-002;000112;Sucre de canne;;0012;0,500;kg;8,85;5,5;vendeur-test;ESP;client-test
+19/09/2026 12:45;T260919-002;000108;Semoule fine;;0008;1,790;kg;8,41;5,5;vendeur-test;CB;client-test
+19/09/2026 17:01;T260919-003;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+19/09/2026 18:20;T260919-003;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;CB;client-test
+19/09/2026 13:57;T260919-004;000111;Farine de sarrasin;9521000000100;0011;0,440;kg;7,17;5,5;vendeur-test;ESP;client-test
+19/09/2026 16:07;T260919-005;000110;Farine de blé T65;;0010;0,240;kg;0,94;5,5;vendeur-test;ESP;client-test
+19/09/2026 18:41;T260919-006;000126;Citrons;;0026;1,630;kg;9,78;5,5;vendeur-test;ESP;client-test
+19/09/2026 16:44;T260919-007;;Consigne bocal;;;1,000;pièce;1,00;5,5;vendeur-test;ESP;client-test
+19/09/2026 09:10;T260919-007;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+19/09/2026 12:30;T260919-007;000110;Farine de blé T65;;0010;2,130;kg;8,31;5,5;vendeur-test;ESP;client-test
+19/09/2026 16:14;T260919-008;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;CB;client-test
+21/09/2026 18:58;T260921-001;000115;Noisettes;9521000000148;0015;1,060;kg;15,32;5,5;vendeur-test;ESP;client-test
+21/09/2026 18:54;T260921-001;000113;Gros sel;9521000000124;0013;1,430;kg;19,31;5,5;vendeur-test;ESP;client-test
+21/09/2026 11:56;T260921-001;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+21/09/2026 15:26;T260921-002;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;ESP;client-test
+21/09/2026 16:51;T260921-003;000108;Semoule fine;;0008;0,330;kg;1,55;5,5;vendeur-test;CB;client-test
+21/09/2026 18:13;T260921-003;000139;Chocolat noir 100 g;9520000000189;;3,000;pièce;50,40;5,5;vendeur-test;ESP;client-test
+21/09/2026 10:42;T260921-003;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+21/09/2026 11:11;T260921-004;000128;Concombre;;0028;1,000;pièce;15,75;5,5;vendeur-test;CB;client-test
+21/09/2026 11:38;T260921-005;000125;Courgettes;;0025;0,990;kg;13,66;5,5;vendeur-test;ESP;client-test
+21/09/2026 10:50;T260921-005;;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;ESP;client-test
+21/09/2026 16:19;T260921-006;000106;Riz rond;;0006;0,820;kg;5,74;5,5;vendeur-test;CB;client-test
+21/09/2026 12:35;T260921-007;000113;Gros sel;9521000000124;0013;0,110;kg;1,49;5,5;vendeur-test;CB;client-test
+21/09/2026 09:22;T260921-007;000137;Tofu nature 250 g;9520000000165;;3,000;pièce;54,30;5,5;vendeur-test;ESP;client-test
+21/09/2026 14:43;T260921-007-R;000137;Tofu nature 250 g;9520000000165;;-3,000;pièce;-54,30;5,5;vendeur-test;CB;client-test
+21/09/2026 11:52;T260921-007;000121;Tomates rondes;;0021;1,140;kg;7,70;5,5;vendeur-test;CB;client-test
+21/09/2026 10:21;T260921-008;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;ESP;client-test
+22/09/2026 10:39;T260922-001;000126;Citrons;;0026;2,030;kg;12,18;5,5;vendeur-test;CB;client-test
+22/09/2026 10:35;T260922-001;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+22/09/2026 16:16;T260922-001;000120;Poires Conférence;;0020;1,570;kg;10,05;5,5;vendeur-test;ESP;client-test
+22/09/2026 14:49;T260922-002;000109;Flocons d'avoine;9521000000087;0009;2,280;kg;40,13;5,5;vendeur-test;CB;client-test
+22/09/2026 17:17;T260922-002;000115;Noisettes;9521000000148;0015;1,240;kg;17,92;5,5;vendeur-test;CB;client-test
+22/09/2026 17:38;T260922-002;000107;Quinoa blond;9521000000063;0007;0,640;kg;4,16;5,5;vendeur-test;CB;client-test
+22/09/2026 09:59;T260922-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;3,000;pièce;32,55;5,5;vendeur-test;ESP;client-test
+22/09/2026 16:53;T260922-003;000125;Courgettes;;0025;1,720;kg;23,74;5,5;vendeur-test;CB;client-test
+22/09/2026 10:50;T260922-003-R;000125;Courgettes;;0025;-1,720;kg;-23,74;5,5;vendeur-test;CB;client-test
+22/09/2026 17:02;T260922-004;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;CB;client-test
+22/09/2026 11:40;T260922-005;000106;Riz rond;;0006;1,650;kg;11,55;5,5;vendeur-test;CB;client-test
+22/09/2026 12:58;T260922-005;000126;Citrons;;0026;1,670;kg;10,02;5,5;vendeur-test;ESP;client-test
+22/09/2026 11:46;T260922-006;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+22/09/2026 16:48;T260922-006;000132;Confiture de fraise 370 g;0952000000026;;1,000;pièce;6,45;5,5;vendeur-test;ESP;client-test
+22/09/2026 10:09;T260922-007;000103;Pois chiches;9521000000025;0003;2,100;kg;4,73;5,5;vendeur-test;ESP;client-test
+22/09/2026 14:52;T260922-007;000115;Noisettes;9521000000148;0015;1,670;kg;24,13;5,5;vendeur-test;CB;client-test
+22/09/2026 10:54;T260922-007;999001;Article retiré de la vente;;;3,000;pièce;9,60;5,5;vendeur-test;CB;client-test
+22/09/2026 16:26;T260922-007-R;999001;Article retiré de la vente;;;-3,000;pièce;-9,60;5,5;vendeur-test;CB;client-test
+23/09/2026 12:53;T260923-001;000126;Citrons;;0026;1,000;kg;6,00;5,5;vendeur-test;ESP;client-test
+23/09/2026 14:18;T260923-002;;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;CB;client-test
+23/09/2026 10:17;T260923-002;000119;Pommes Gala;;0019;1,950;kg;7,22;5,5;vendeur-test;ESP;client-test
+23/09/2026 15:23;T260923-003;000118;Coquillettes;;0018;0,670;kg;1,57;5,5;vendeur-test;CB;client-test
+23/09/2026 11:48;T260923-003;000126;Citrons;;0026;1,570;kg;9,42;5,5;vendeur-test;ESP;client-test
+23/09/2026 12:08;T260923-003-R;000126;Citrons;;0026;-1,570;kg;-9,42;5,5;vendeur-test;ESP;client-test
+23/09/2026 15:58;T260923-003;000133;Miel de fleurs 500 g;9520000000127;;1,000;pièce;11,40;5,5;vendeur-test;ESP;client-test
+23/09/2026 16:54;T260923-004;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;ESP;client-test
+23/09/2026 09:28;T260923-004;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;CB;client-test
+23/09/2026 09:45;T260923-005;000130;Melon;;0030;3,000;pièce;40,50;5,5;vendeur-test;CB;client-test
+23/09/2026 10:21;T260923-006;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+23/09/2026 15:49;T260923-006;000115;Noisettes;9521000000148;0015;1,830;kg;26,44;5,5;vendeur-test;CB;client-test
+23/09/2026 15:03;T260923-006;000127;Salade batavia;;0027;2,000;pièce;34,40;5,5;vendeur-test;ESP;client-test
+24/09/2026 09:42;T260924-001;000116;Raisins secs;;0016;0,830;kg;9,01;5,5;vendeur-test;CB;client-test
+24/09/2026 18:03;T260924-001;000122;Carottes;;0022;0,290;kg;3,65;5,5;vendeur-test;ESP;client-test
+24/09/2026 15:25;T260924-001;000121;Tomates rondes;;0021;1,000;kg;6,75;5,5;vendeur-test;ESP;client-test
+24/09/2026 14:58;T260924-002;000113;Gros sel;9521000000124;0013;1,370;kg;18,50;5,5;vendeur-test;ESP;client-test
+24/09/2026 09:52;T260924-002;000116;Raisins secs;;0016;2,330;kg;25,28;5,5;vendeur-test;ESP;client-test
+24/09/2026 17:39;T260924-002;000116;Raisins secs;;0016;2,240;kg;24,30;5,5;vendeur-test;CB;client-test
+24/09/2026 15:28;T260924-003;000108;Semoule fine;;0008;2,450;kg;11,52;5,5;vendeur-test;CB;client-test
+24/09/2026 17:39;T260924-004;000101;Lentilles vertes;9521000000001;0001;2,050;kg;31,78;5,5;vendeur-test;ESP;client-test
+24/09/2026 14:56;T260924-004;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;ESP;client-test
+24/09/2026 12:56;T260924-004;000137;Tofu nature 250 g;9520000000165;;2,000;pièce;36,20;5,5;vendeur-test;ESP;client-test
+24/09/2026 10:02;T260924-005;000115;Noisettes;9521000000148;0015;2,020;kg;29,19;5,5;vendeur-test;ESP;client-test
+24/09/2026 15:46;T260924-005;000128;Concombre;;0028;2,000;pièce;31,50;5,5;vendeur-test;CB;client-test
+24/09/2026 17:34;T260924-005;;Consigne bocal;;;2,000;pièce;2,00;5,5;vendeur-test;ESP;client-test
+25/09/2026 12:05;T260925-001;000134;Coulis de tomate 420 g;9520000000134;;3,000;pièce;43,35;5,5;vendeur-test;ESP;client-test
+25/09/2026 17:21;T260925-001-R;000134;Coulis de tomate 420 g;9520000000134;;-3,000;pièce;-43,35;5,5;vendeur-test;CB;client-test
+25/09/2026 09:01;T260925-001;000125;Courgettes;;0025;1,580;kg;21,80;5,5;vendeur-test;ESP;client-test
+25/09/2026 12:53;T260925-002;000117;Abricots secs;9521000000162;0017;0,570;kg;1,37;5,5;vendeur-test;ESP;client-test
+25/09/2026 15:32;T260925-002;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;CB;client-test
+25/09/2026 09:53;T260925-003;000127;Salade batavia;;0027;3,000;pièce;51,60;5,5;vendeur-test;ESP;client-test
+25/09/2026 13:40;T260925-003;000126;Citrons;;0026;0,810;kg;4,86;5,5;vendeur-test;ESP;client-test
+25/09/2026 10:03;T260925-004;000137;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+25/09/2026 16:19;T260925-004;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+25/09/2026 16:21;T260925-004;000110;Farine de blé T65;;0010;1,310;kg;5,11;5,5;vendeur-test;CB;client-test
+25/09/2026 18:36;T260925-005;000109;Flocons d'avoine;9521000000087;0009;2,380;kg;41,89;5,5;vendeur-test;CB;client-test
+25/09/2026 14:19;T260925-006;000121;Tomates rondes;;0021;2,110;kg;14,24;5,5;vendeur-test;ESP;client-test
+25/09/2026 18:43;T260925-006;;Tofu nature 250 g;9520000000165;;1,000;pièce;18,10;5,5;vendeur-test;CB;client-test
+25/09/2026 15:33;T260925-006;000117;Abricots secs;9521000000162;0017;1,310;kg;3,14;5,5;vendeur-test;CB;client-test
+26/09/2026 10:20;T260926-001;000117;Abricots secs;9521000000162;0017;1,020;kg;2,45;5,5;vendeur-test;CB;client-test
+26/09/2026 14:29;T260926-001;000117;Abricots secs;9521000000162;0017;0,980;kg;2,35;5,5;vendeur-test;CB;client-test
+26/09/2026 11:45;T260926-002;000139;Chocolat noir 100 g;9520000000189;;1,000;pièce;16,80;5,5;vendeur-test;ESP;client-test
+26/09/2026 15:05;T260926-003;000112;Sucre de canne;;0012;2,090;kg;36,99;5,5;vendeur-test;CB;client-test
+26/09/2026 09:27;T260926-003;000133;Miel de fleurs 500 g;9520000000127;;3,000;pièce;34,20;5,5;vendeur-test;CB;client-test
+26/09/2026 16:13;T260926-003;000140;Moutarde à l'ancienne 200 g;9520000000196;;2,000;pièce;21,70;5,5;vendeur-test;ESP;client-test
+26/09/2026 10:23;T260926-004;000122;Carottes;;0022;1,170;kg;14,74;5,5;vendeur-test;ESP;client-test
+26/09/2026 18:35;T260926-005;000105;Riz long complet;9521000000049;0005;0,300;kg;2,30;5,5;vendeur-test;ESP;client-test
+26/09/2026 13:37;T260926-005;000121;Tomates rondes;;0021;1,770;kg;11,95;5,5;vendeur-test;ESP;client-test
+26/09/2026 15:28;T260926-005;000126;Citrons;;0026;0,790;kg;4,74;5,5;vendeur-test;ESP;client-test
+28/09/2026 15:52;T260928-001;000129;Avocat;;0029;2,000;pièce;33,70;5,5;vendeur-test;CB;client-test
+28/09/2026 11:32;T260928-001;000109;Flocons d'avoine;9521000000087;0009;1,960;kg;34,50;5,5;vendeur-test;CB;client-test
+28/09/2026 16:45;T260928-001;000106;Riz rond;;0006;0,630;kg;4,41;5,5;vendeur-test;ESP;client-test
+28/09/2026 11:45;T260928-002;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;CB;client-test
+28/09/2026 12:29;T260928-003;000106;Riz rond;;0006;0,360;kg;2,52;5,5;vendeur-test;ESP;client-test
+28/09/2026 09:47;T260928-003;000125;Courgettes;;0025;0,890;kg;12,28;5,5;vendeur-test;CB;client-test
+28/09/2026 17:23;T260928-003;000129;Avocat;;0029;3,000;pièce;50,55;5,5;vendeur-test;CB;client-test
+28/09/2026 18:54;T260928-004;000102;Lentilles corail;;0002;0,180;kg;0,74;5,5;vendeur-test;ESP;client-test
+28/09/2026 10:07;T260928-004;000121;Tomates rondes;;0021;2,310;kg;15,59;5,5;vendeur-test;ESP;client-test
+28/09/2026 18:18;T260928-004;000135;Biscuits sablés 200 g;9520000000141;;3,000;pièce;23,10;5,5;vendeur-test;CB;client-test
+28/09/2026 17:09;T260928-005;000138;Yaourt au lait entier x4;9520000000172;;3,000;pièce;15,45;5,5;vendeur-test;CB;client-test
+28/09/2026 14:19;T260928-005;000128;Concombre;;0028;3,000;pièce;47,25;5,5;vendeur-test;ESP;client-test
+28/09/2026 13:18;T260928-005;000123;Oignons jaunes;;0023;1,330;kg;19,55;5,5;vendeur-test;ESP;client-test
+28/09/2026 09:50;T260928-006;000124;Pommes de terre;;0024;1,150;kg;2,65;5,5;vendeur-test;CB;client-test
+28/09/2026 11:50;T260928-007;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;ESP;client-test
+28/09/2026 09:59;T260928-007;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;ESP;client-test
+29/09/2026 13:13;T260929-001;000101;Lentilles vertes;9521000000001;0001;1,500;kg;23,25;5,5;vendeur-test;CB;client-test
+29/09/2026 16:00;T260929-001;000136;Jus de pomme 1 L;9520000000158;;1,000;pièce;1,85;5,5;vendeur-test;CB;client-test
+29/09/2026 17:22;T260929-002;000125;Courgettes;;0025;0,660;kg;9,11;5,5;vendeur-test;CB;client-test
+29/09/2026 09:26;T260929-002;000116;Raisins secs;;0016;1,420;kg;15,41;5,5;vendeur-test;ESP;client-test
+29/09/2026 18:19;T260929-002;000118;Coquillettes;;0018;0,820;kg;1,93;5,5;vendeur-test;ESP;client-test
+29/09/2026 14:50;T260929-003;000127;Salade batavia;;0027;1,000;pièce;17,20;5,5;vendeur-test;ESP;client-test
+29/09/2026 16:53;T260929-003;000119;Pommes Gala;;0019;0,380;kg;1,41;5,5;vendeur-test;CB;client-test
+29/09/2026 11:32;T260929-003;000118;Coquillettes;;0018;1,890;kg;4,44;5,5;vendeur-test;ESP;client-test
+29/09/2026 16:42;T260929-004;000110;Farine de blé T65;;0010;0,220;kg;0,86;5,5;vendeur-test;ESP;client-test
+29/09/2026 11:55;T260929-005;000107;Quinoa blond;9521000000063;0007;0,820;kg;5,33;5,5;vendeur-test;ESP;client-test
+29/09/2026 10:51;T260929-006;000101;Lentilles vertes;9521000000001;0001;0,690;kg;10,70;5,5;vendeur-test;ESP;client-test
+29/09/2026 15:14;T260929-006;999001;Article retiré de la vente;;;2,000;pièce;6,40;5,5;vendeur-test;ESP;client-test
+29/09/2026 14:34;T260929-006;000132;Confiture de fraise 370 g;0952000000026;;2,000;pièce;12,90;5,5;vendeur-test;CB;client-test
+29/09/2026 16:47;T260929-007;000110;Farine de blé T65;;0010;0,240;kg;0,94;5,5;vendeur-test;ESP;client-test
+29/09/2026 10:55;T260929-008;000131;Huile d'olive 50 cl;0952000000019;;2,000;pièce;21,50;5,5;vendeur-test;CB;client-test
+29/09/2026 09:36;T260929-008;000108;Semoule fine;;0008;2,060;kg;9,68;5,5;vendeur-test;ESP;client-test
+30/09/2026 17:41;T260930-001;000103;Pois chiches;9521000000025;0003;0,600;kg;1,35;5,5;vendeur-test;CB;client-test
+30/09/2026 17:05;T260930-001;000134;Coulis de tomate 420 g;9520000000134;;1,000;pièce;14,45;5,5;vendeur-test;CB;client-test
+30/09/2026 18:34;T260930-002;000121;Tomates rondes;;0021;0,500;kg;3,38;5,5;vendeur-test;CB;client-test
+30/09/2026 18:33;T260930-002;000136;Jus de pomme 1 L;9520000000158;;2,000;pièce;3,70;5,5;vendeur-test;CB;client-test
+30/09/2026 16:32;T260930-002;000124;Pommes de terre;;0024;2,370;kg;5,45;5,5;vendeur-test;CB;client-test
+30/09/2026 10:42;T260930-003;000108;Semoule fine;;0008;0,700;kg;3,29;5,5;vendeur-test;CB;client-test
+30/09/2026 09:17;T260930-003;000111;Farine de sarrasin;9521000000100;0011;2,130;kg;34,72;5,5;vendeur-test;CB;client-test
+30/09/2026 12:53;T260930-003;000116;Raisins secs;;0016;0,120;kg;1,30;5,5;vendeur-test;ESP;client-test
+30/09/2026 10:51;T260930-004;000131;Huile d'olive 50 cl;0952000000019;;1,000;pièce;10,75;5,5;vendeur-test;ESP;client-test
+30/09/2026 15:37;T260930-004;000111;Farine de sarrasin;9521000000100;0011;1,370;kg;22,33;5,5;vendeur-test;CB;client-test
+30/09/2026 16:55;T260930-004;000104;Haricots rouges;;0004;0,250;kg;4,44;5,5;vendeur-test;CB;client-test
+30/09/2026 14:27;T260930-005;000107;Quinoa blond;9521000000063;0007;0,420;kg;2,73;5,5;vendeur-test;CB;client-test
+30/09/2026 15:01;T260930-006;000123;Oignons jaunes;;0023;2,160;kg;31,75;5,5;vendeur-test;ESP;client-test
+30/09/2026 15:16;T260930-006;000102;Lentilles corail;;0002;1,860;kg;7,63;5,5;vendeur-test;CB;client-test
+30/09/2026 10:06;T260930-007;000103;Pois chiches;9521000000025;0003;1,340;kg;3,02;5,5;vendeur-test;CB;client-test
+30/09/2026 13:09;T260930-007;000135;Biscuits sablés 200 g;9520000000141;;1,000;pièce;7,70;5,5;vendeur-test;CB;client-test
+30/09/2026 13:49;T260930-007;000121;Tomates rondes;;0021;1,970;kg;13,30;5,5;vendeur-test;CB;client-test
+30/09/2026 11:19;T260930-008;000136;Jus de pomme 1 L;9520000000158;;3,000;pièce;5,55;5,5;vendeur-test;ESP;client-test
+30/09/2026 11:03;T260930-008;000117;Abricots secs;9521000000162;0017;1,480;kg;3,55;5,5;vendeur-test;ESP;client-test
+30/09/2026 11:01;T260930-008;;Consigne bocal;;;3,000;pièce;3,00;5,5;vendeur-test;CB;client-test

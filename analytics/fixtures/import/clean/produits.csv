@@ -1,0 +1,41 @@
+Code article;Désignation;Famille;Type de produit;Unité de vente;Taux TVA;Allergènes;Origine;Type de date;Code balance;Code barres;Prix de vente TTC;Code fournisseur;Nom fournisseur;Référence fournisseur;Prix achat HT;Colisage kg;Colisage
+000101;Lentilles vertes;Vrac;vrac;kg;5,5;;;DDM;0001;9521000000001;15,50;F04;Moulin Exemple Delta;R000101;7,34;25;
+000102;Lentilles corail;Vrac;vrac;kg;5,5;;;DDM;0002;;4,10;F01;Grossiste Test Alpha;R000102;1,94;25;
+000103;Pois chiches;Vrac;vrac;kg;5,5;;;DDM;0003;9521000000025;2,25;F01;Grossiste Test Alpha;R000103;1,05;25;
+000104;Haricots rouges;Vrac;vrac;kg;5,5;;;DDM;0004;;17,75;F04;Moulin Exemple Delta;R000104;8,39;25;
+000105;Riz long complet;Vrac;vrac;kg;5,5;;;DDM;0005;9521000000049;7,65;F01;Grossiste Test Alpha;R000105;3,61;25;
+000106;Riz rond;Vrac;vrac;kg;5,5;;;DDM;0006;;7,00;F01;Grossiste Test Alpha;R000106;3,30;25;
+000107;Quinoa blond;Vrac;vrac;kg;5,5;;;DDM;0007;9521000000063;6,50;F04;Moulin Exemple Delta;R000107;3,08;25;
+000108;Semoule fine;Vrac;vrac;kg;5,5;gluten;;DDM;0008;;4,70;F01;Grossiste Test Alpha;R000108;2,22;25;
+000109;Flocons d'avoine;Vrac;vrac;kg;5,5;gluten;;DDM;0009;9521000000087;17,60;F01;Grossiste Test Alpha;R000109;8,34;25;
+000110;Farine de blé T65;Vrac;vrac;kg;5,5;gluten;;DDM;0010;;3,90;F04;Moulin Exemple Delta;R000110;1,84;25;
+000111;Farine de sarrasin;Vrac;vrac;kg;5,5;;;DDM;0011;9521000000100;16,30;F01;Grossiste Test Alpha;R000111;7,72;25;
+000112;Sucre de canne;Vrac;vrac;kg;5,5;;;DDM;0012;;17,70;F01;Grossiste Test Alpha;R000112;8,38;25;
+000113;Gros sel;Vrac;vrac;kg;5,5;;;DDM;0013;9521000000124;13,50;F04;Moulin Exemple Delta;R000113;6,38;25;
+000114;Amandes décortiquées;Vrac;vrac;kg;5,5;fruits à coque;;DDM;0014;;3,60;F01;Grossiste Test Alpha;R000114;1,69;25;
+000115;Noisettes;Vrac;vrac;kg;5,5;fruits à coque;;DDM;0015;9521000000148;14,45;F01;Grossiste Test Alpha;R000115;6,84;25;
+000116;Raisins secs;Vrac;vrac;kg;5,5;;;DDM;0016;;10,85;F04;Moulin Exemple Delta;R000116;5,12;25;
+000117;Abricots secs;Vrac;vrac;kg;5,5;;;DDM;0017;9521000000162;2,40;F01;Grossiste Test Alpha;R000117;1,12;25;
+000118;Coquillettes;Vrac;vrac;kg;5,5;gluten;;DDM;0018;;2,35;F01;Grossiste Test Alpha;R000118;1,10;25;
+000119;Pommes Gala;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0019;;3,70;F03;Primeur Démo Gamma;R000119;1,75;10;
+000120;Poires Conférence;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0020;;6,40;F03;Primeur Démo Gamma;R000120;3,03;10;
+000121;Tomates rondes;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0021;;6,75;F03;Primeur Démo Gamma;R000121;3,18;10;
+000122;Carottes;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0022;;12,60;F03;Primeur Démo Gamma;R000122;5,97;10;
+000123;Oignons jaunes;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0023;;14,70;F03;Primeur Démo Gamma;R000123;6,96;10;
+000124;Pommes de terre;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0024;;2,30;F03;Primeur Démo Gamma;R000124;1,07;10;
+000125;Courgettes;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0025;;13,80;F03;Primeur Démo Gamma;R000125;6,54;10;
+000126;Citrons;Fruits et légumes;primeur;kg;5,5;aucun;France;aucune;0026;;6,00;F03;Primeur Démo Gamma;R000126;2,83;10;
+000127;Salade batavia;Fruits et légumes;primeur;pièce;5,5;aucun;France;aucune;0027;;17,20;F03;Primeur Démo Gamma;R000127;8,13;;10
+000128;Concombre;Fruits et légumes;primeur;pièce;5,5;aucun;France;aucune;0028;;15,75;F03;Primeur Démo Gamma;R000128;7,45;;10
+000129;Avocat;Fruits et légumes;primeur;pièce;5,5;aucun;France;aucune;0029;;16,85;;;;;;
+000130;Melon;Fruits et légumes;primeur;pièce;5,5;aucun;France;aucune;0030;;13,50;;;;;;
+000131;Huile d'olive 50 cl;Épicerie;emballé;pièce;5,5;;;DDM;;0952000000019;10,75;F02;Coopérative Essai Bêta;R000131;5,09;;10
+000132;Confiture de fraise 370 g;Épicerie;emballé;pièce;5,5;;;DDM;;0952000000026;6,45;F02;Coopérative Essai Bêta;R000132;3,05;;10
+000133;Miel de fleurs 500 g;Épicerie;emballé;pièce;5,5;;;DDM;;9520000000127;11,40;F02;Coopérative Essai Bêta;R000133;5,39;;10
+000134;Coulis de tomate 420 g;Épicerie;emballé;pièce;5,5;;;DDM;;9520000000134;14,45;F02;Coopérative Essai Bêta;R000134;6,83;;10
+000135;Biscuits sablés 200 g;Épicerie;emballé;pièce;5,5;gluten, lait, oeufs;;DDM;;9520000000141;7,70;F02;Coopérative Essai Bêta;R000135;3,64;;10
+000136;Jus de pomme 1 L;Épicerie;emballé;pièce;5,5;;;DDM;;9520000000158;1,85;F02;Coopérative Essai Bêta;R000136;0,86;;10
+000137;Tofu nature 250 g;Épicerie;emballé;pièce;5,5;soja;;DLC;;9520000000165;18,10;F02;Coopérative Essai Bêta;R000137;8,57;;10
+000138;Yaourt au lait entier x4;Épicerie;emballé;pièce;5,5;lait;;DLC;;9520000000172;5,15;F02;Coopérative Essai Bêta;R000138;2,43;;10
+000139;Chocolat noir 100 g;Épicerie;emballé;pièce;5,5;;;DDM;;9520000000189;16,80;;;;;;
+000140;Moutarde à l'ancienne 200 g;Épicerie;emballé;pièce;5,5;moutarde;;DDM;;9520000000196;10,85;;;;;;

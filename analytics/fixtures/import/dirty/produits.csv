@@ -1,0 +1,17 @@
+Code article	Désignation	Famille	Type de produit	Unité de vente	Taux TVA	Allergènes	Origine	Type de date	Code balance	Code barres	Prix de vente TTC	Code fournisseur	Nom fournisseur	Référence fournisseur	Prix achat HT	Colisage kg	Colisage
+D001	Lentilles d'essai	Épicerie	vrac	kg	5,5			DDM	0901	9522000000015	4,50	F01	Épicerie Test Œillet		1,80		
+D002	Pois d'essai	Épicerie	vrac	kg	5,5			DDM		9522000000016	4,50	F01	Épicerie Test Œillet		1,80		
+D003	Riz d'essai	Épicerie	vrac	kg	5,5			DDM		9,52200E+12	4,50						
+1,00104E+5	Semoule d'essai	Épicerie	vrac	kg	5,5			DDM			4,50						
+D005	Sirop d'essai	Épicerie	emballé	pièce	5,5			DDM		95200000035	4,50						
+D006	Compote d'essai	Épicerie	emballé	pièce	5,5			DDM		952200000048	4,50						
+D001	Lentilles d'essai	Épicerie	vrac	kg	5,5			DDM	0901	9522000000015	4,50	F01	Épicerie Test Œillet		1,80		
+D008	Orge d'essai	Épicerie	vrac	kg	cinq			DDM			4,50						
+D009	Vinaigre d'essai	Épicerie	vrac	litre	5,5			DDM			4,50						
+D010	Millet d'essai	Épicerie	vrac	kg	5,5			DDM			3,999						
+D011	Pâte à tartiner d'essai	Épicerie	emballé	pièce	5,5			DDM			-2,00						
+D012	Galettes d'essai	Épicerie	emballé	pièce	5,5			DDM	12A		4,50						
+D013	Épeautre d'essai	Épicerie	autre	kg	5,5			DDM			4,50						
+D014	Maïs d'essai	Épicerie	vrac	kg	5,5			DDM			4,50							en trop
+D015	Café d'essai « crème »	Épicerie	vrac	kg	0,055			DDM	42		1 234,50 €						
+D016		Épicerie	vrac	kg	5,5			DDM			4,50						

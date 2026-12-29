@@ -83,6 +83,32 @@ Kinds:
 
 Rules chosen (the docs are silent): closure VAT is the sum of the per-ticket and per-refund VAT rows, never re-extracted from the period total (rounding differs). Cash sales are net of change given. A refund adds to the refund total and lowers net, never to a negative sales total. A Z belongs to its business month whatever its close time, so a late Z (any hour, even in the next month) is accepted until that month is closed, then refused. The closed-day order for grand totals is Z sequence order. Error codes are proposals; K-PLT-036 may rename them with a vector update.
 
+## Import files (K-ANA-015)
+
+```
+cd analytics
+uv run python -m kilo_analytics.import_files   # regenerate fixtures/import/ (seed 42, same bytes)
+```
+
+Synthetic files for the catalogue and sales history import, with `expected.json` computed from the generator's own records, never from the TypeScript code. No vendor layout: headers are plain French words.
+
+| Set | Files | Apply to |
+| --- | --- | --- |
+| `clean` | `clean/{fournisseurs,produits,references,stock,ventes}.csv` (UTF-8, `;`) | empty catalogue |
+| `reimport` | `reimport/` same five files (price, name and purchase price changes, one new product, two corrected days, ten new days) | after `clean` |
+| `dirty` | `dirty/{fournisseurs,produits,references,stock}.csv` (Windows-1252, tabs) | empty catalogue |
+| `dirtySales` | `dirty/ventes.csv` | after the clean catalogue, without the clean sales |
+| `lostZeros` | `dirty/produits_zeros_perdus.csv` | after the clean catalogue |
+
+Stock rules applied by `expected.json` (decided for K-PLT-161; the TypeScript may lag behind):
+
+1. A stock line identical to an earlier one of the same import (article, quantity, unit, lot, expiry; quantities compared as numbers) is a `conflict` `duplicate_in_file`. The first is kept; the repeat is recorded only if resolved with `create`. A different lot, expiry or quantity is a legitimate line.
+2. If a stock file shows a month-first expiry date, a date readable both ways is `ambiguous_date` (warning). The quantity is kept: a packaged product goes to the opening stock to complete, bulk and produce get a lot without date. In a file with no month-first date, dates are read day first.
+
+`sets.clean.expiryRead` covers the all day-first file; `sets.dirty.openingLots` and `resolutionCases` cover both rules.
+
+Sizes: 4 suppliers (5 after re-import), 40 products (41), 79 sales days (July to September 2026), about 400 kB in total. In `expected.json` products are keyed by their code article, unmatched articles by `unmatched:<label>`; money is integer micro-euros, quantities grams or milli-units.
+
 ## Synthetic data
 
 All of this is synthetic and seeded (default seed 42). The assumptions below are choices, not measurements: do not quote results as real-world evidence. They stand in until real phase 0 parcel samples exist.
