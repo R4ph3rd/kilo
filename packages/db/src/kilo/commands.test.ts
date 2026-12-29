@@ -539,7 +539,10 @@ describe('projection', () => {
     ];
     expect(
       names.filter((n) =>
-        /^(delete|remove|update(?!DraftLine)|destroy|set(?!ManualPrice|Setting)|put)/i.test(n),
+        // `removeLine` appends `delivery.line_cancelled`, as `updateDraftLine` appends a line.
+        /^(delete|remove(?!Line$)|update(?!DraftLine)|destroy|set(?!ManualPrice|Setting)|put)/i.test(
+          n,
+        ),
       ),
     ).toEqual([]);
   });

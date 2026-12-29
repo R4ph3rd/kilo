@@ -71,6 +71,18 @@ A code or GTIN belongs to one product per supplier. `createSupplierProduct`, `ad
 
 `scan` returns `complete: true` only when the match is certain (no `requiresConfirmation`) and lot, date (invariant 9), quantity and purchase price are known. Otherwise `missing` lists the fields (`product` when nothing is identified). `proposal.priceFromLastReceipt` marks a price taken from an earlier validated receipt.
 
+A fruit or vegetable (`produce`) with no origin is not complete: `missing` gains `origin`. The origin is the one of the last lot of the product, else `product.defaultOrigin`. No origin is read from codes (AI 422 drives nothing).
+
+### Removing a line
+
+`removeLine({ deliveryId, lineId, reason? })` appends `delivery.line_cancelled` `{ deliveryId, lineId, reason }` and returns `{ removed }`. The earlier events stay in the log.
+
+- Open deliveries only: `delivery_not_open` once validated (correct the stock instead), `line_not_found` for an unknown or replaced line. A second removal writes nothing (`removed: false`).
+- A removed line creates no lot, stock, price, alias or label at validation and does not block it. A delivery with every line removed cannot be validated (`no_lines`).
+- Removal wins whatever the arrival order: a late `delivery.line_added` for the same line id, or an edit of the removed line made on another device (`replaces`), stays hidden.
+- Removal never undoes a validation. If another device validated the delivery before receiving the removal, the lots, stock, prices, aliases and labels it wrote stand; the line is no longer listed, and the stock is corrected by inventory or loss.
+- Every device and the server must run this version: older ones reject the new event.
+
 ## Lot rules
 
 - Packaged goods: lot and DLC or DDM required, blocking at validation (invariant 9).

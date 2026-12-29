@@ -259,6 +259,11 @@ export class KiloState {
   /** True when a reference or an alias was applied since the last `settle()`. */
   codesDirty = false;
   readonly deliveries = new Map<Id, DeliveryState>();
+  /**
+   * Withdrawn line ids per delivery (`delivery.line_cancelled`). Kept apart from `deliveries` so
+   * that it holds whatever arrives first: the withdrawal, the line or the delivery.
+   */
+  readonly cancelledLines = new Map<Id, Set<Id>>();
   readonly lots = new Map<Id, Lot>();
   readonly lotClosedAt = new Map<Id, string>();
   readonly containers = new Map<Id, ContainerState>();
@@ -436,7 +441,28 @@ export class KiloState {
   activeLines(deliveryId: Id): DeliveryLine[] {
     const d = this.deliveries.get(deliveryId);
     if (!d) return [];
-    return d.lineHistory.filter((l) => !d.replaced.has(l.id));
+    const current = d.lineHistory.filter((l) => !d.replaced.has(l.id));
+    if (!this.cancelledLines.has(deliveryId)) return current;
+    return current.filter((l) => !this.isLineCancelled(deliveryId, l.id));
+  }
+
+  /**
+   * True when the line, or an earlier draft it replaces, was withdrawn: an edit made on another
+   * device at the same time does not bring a withdrawn line back.
+   */
+  isLineCancelled(deliveryId: Id, lineId: Id): boolean {
+    const cancelled = this.cancelledLines.get(deliveryId);
+    if (!cancelled) return false;
+    const history = this.deliveries.get(deliveryId)?.lineHistory ?? [];
+    const replaces = new Map(history.map((l) => [l.id, l.replaces ?? null]));
+    const visited = new Set<Id>();
+    let id: Id | null = lineId;
+    while (id !== null && !visited.has(id)) {
+      if (cancelled.has(id)) return true;
+      visited.add(id);
+      id = replaces.get(id) ?? null;
+    }
+    return false;
   }
 
   /** Supplier product ids with their raw alias codes, as the matching cascade expects. */
@@ -663,6 +689,13 @@ export class KiloState {
           d.lineHistory.push(event.payload.line);
           if (event.payload.line.replaces) d.replaced.add(event.payload.line.replaces);
         }
+        break;
+      }
+      case 'delivery.line_cancelled': {
+        const { deliveryId, lineId } = event.payload;
+        let ids = this.cancelledLines.get(deliveryId);
+        if (!ids) this.cancelledLines.set(deliveryId, (ids = new Set()));
+        ids.add(lineId);
         break;
       }
       case 'delivery.validated': {
@@ -1123,6 +1156,7 @@ export class KiloState {
         k,
         { ...d, replaced: [...d.replaced].sort() },
       ]),
+      cancelledLines: sorted(this.cancelledLines).map(([k, ids]) => [k, [...ids].sort()]),
       lots: sorted(this.lots),
       lotClosedAt: sorted(this.lotClosedAt),
       containers: sorted(this.containers),

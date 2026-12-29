@@ -16,6 +16,8 @@ const product = (name: string, over: Partial<CreateProductInput> = {}): CreatePr
   saleUnit: 'kg',
   vatBps: 550,
   allergens: [],
+  // Produce without an origin is never complete on scan (K-RCV-015).
+  defaultOrigin: 'France',
   ...over,
 });
 const reference = { packSizeGrams: 5_000, purchasePriceHtMicros: 2_000_000 };
