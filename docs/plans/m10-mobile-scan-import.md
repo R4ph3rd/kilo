@@ -1,0 +1,82 @@
+# Plan: M10 Scan fournisseur mobile et reprise GeskoPro
+
+- Slug: m10-mobile-scan-import
+- Date: 2026-12-29
+- Branch: kilo/m10-mobile-scan-import (from main at 49da328, 0.1.1)
+- Status: DRAFT (waiting for human approval)
+
+## Goal
+
+Human request, 2026-12-29: the mobile app is used to scan supplier QR codes or barcodes; a scan updates the matching product automatically, or creates a new product sheet when nothing matches; the existing GeskoPro database can be imported into Kilo.
+
+## Audit result (2026-12-29, three subagents, key points re-read by the orchestrator)
+
+| Need | State | Evidence |
+| --- | --- | --- |
+| Phone camera reads supplier codes | Missing | Camera used only for the pairing QR, `formats: ['qr_code']` (`features/installer/MobileScan.tsx`). Receiving takes a keyboard-mode scanner or typing |
+| Camera on iPhone | Missing | `BarcodeDetector` is the only decoder; not expected in WKWebView. No installable iOS build (simulator only) |
+| Phone layout | Partial | At 390 px the page is about 610 px wide, fields are cut |
+| Known code updates the database | Partial | Stock, lot, purchase price and price proposal, after line confirmation and delivery validation |
+| Unknown code creates a sheet | Partial | Works for a GTIN, a QR or a proprietary code |
+| Unknown code linked to an existing product | Missing | `pickByName` sets `raw: ''` (`features/receiving/Workspace.tsx`): the code is lost |
+| Every code remembered | Bug | EAN-13 starting with 2 and GS1 without GTIN get no alias (`commands.ts:1075`, `decode.ts` embedded branch): duplicate product at the next receipt |
+| Two offline devices | Bug | Same alias created on both: devices resolve it differently, permanently. Same EAN: two products |
+| GeskoPro import | Missing | No catalogue import. No opening-stock command. Re-running creation commands duplicates |
+
+Not verified: real Android or iOS device, native restart persistence, phone to server to till sync, PostgreSQL suites.
+
+## Spec references
+
+- `docs/specs/mvp-spec.md`, Module 1 (reception, decoding, matching cascade, lot rules).
+- The GeskoPro import is not in the spec; the human request of 2026-12-29 is the source (as for M8).
+
+## Decisions needed from the human
+
+| # | Decision | Default |
+| --- | --- | --- |
+| D1 | What « automatic » means. (a) A recognised, complete code adds its line with no confirmation, the same code again adds one pack, and one « Valider la réception » writes stock, lots and purchase price. (b) Each scan writes at once, with no review; an error then needs a correcting event | (a) |
+| D2 | New sheet on an unknown code: prefilled from Open Food Facts, a person confirms name, VAT and allergens (legal information). Never created silently | Confirmed by a person |
+| D3 | Selling price: a scan proposes a new price, it never applies it | Proposal only |
+| D4 | New dependency `zxing-wasm` (MIT, 3.1.9): one offline decoder for Android, iOS and web, all required symbologies. Alternative: `@capacitor-mlkit/barcode-scanning` (native plugin, not usable on the web build) | `zxing-wasm` |
+| D5 | Import file format: CSV with no new dependency. If the sample is XLSX: `read-excel-file` (MIT) | CSV; XLSX depends on the sample |
+| D6 | Opening stock (FISCAL to confirm, invariant 9): bulk and produce enter with an internal lot; a packaged product without lot and DLC/DDM goes to a « à compléter » list and has no stock until they are entered | Invariant 9 kept |
+| D7 | GeskoPro customers and sales history are not imported (invariant 10, fiscal chain). NF525 archives stay with the store | Not imported |
+| D8 | iPhone installation needs an Apple Developer account; signed Android needs a key kept by the human | Android debug APK for the pilot, iOS later |
+
+## Tasks
+
+| ID | Module | Owner | Model | Depends on | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| K-RCV-011 | receiving (core) | backend-builder | sonnet | - | Decoder: Digital Link GTIN extracted, AI 240/241/91-99 tolerated, stable `aliasKey` for every readable code (prefix 2, GS1 without GTIN; lot and date excluded). `pnpm --filter @kilo/core test` |
+| K-PLT-150 | platform (core, db) | backend-builder | sonnet | K-RCV-011 | Every scanned code recognised at the second receipt; `linkCode` to an existing product; product, reference and alias created atomically; duplicate GTIN or alias refused locally; same winner on every device after sync, duplicates listed. Two-device tests in db |
+| K-PLT-151 | platform (core, db) | backend-builder | sonnet | K-PLT-150 | Import contract: CSV parsing (separator, encoding, decimal comma, leading zeros), column mapping, `planImport` dry run (create, update, skip, conflict), `applyImport` in batches, `externalRef {source,id}` so a second run creates no duplicate, `recordOpeningStock` with reason `opening`. 3,000 products tested |
+| K-ANA-015 | analytics | analysis-agent | sonnet | K-PLT-151 contract | Synthetic import files (clean, dirty, duplicate, re-import) and expected results. `uv run pytest` |
+| K-PLT-152 | build | build-agent | sonnet | D4 | Decoder installed at a locked version, WASM bundled locally (no CDN), camera permissions kept in both shells, build size reported |
+| K-DSY-038 | design system | design-system-agent | sonnet | - | Phone shell layout, narrow line cards, scan overlay (reticle, torch, result), stories and INDEX, 48 px targets |
+| K-RCV-012 | receiving (desktop) | frontend-builder | sonnet | K-PLT-150, K-PLT-152, K-DSY-038 | Continuous camera scan in receiving, D1 behaviour, unknown code: create or link to an existing product, denied-camera fallback, same decoder for pairing |
+| K-RCV-013 | receiving (desktop) | frontend-builder | sonnet | K-RCV-012 | No horizontal overflow at 390 px in the whole receiving flow; « Nouveau produit » no longer a dead end on mobile |
+| K-PLT-153 | platform (desktop) | frontend-builder | sonnet | K-PLT-151, K-ANA-015 | Manager-only wizard « Importer depuis GeskoPro »: files, mapping, preview, dry-run report, import, list to complete. No write before confirmation |
+| K-PLT-154 | platform (server) | backend-builder | sonnet | K-PLT-151 | A 3,000-product import syncs to PostgreSQL and to a second device; phone receipt reaches the till |
+| K-PLT-155 | e2e | frontend-builder | sonnet | all | Playwright at 390 px with a fake camera video: known EAN, unknown QR, GS1-128 with lot and date, offline; import then scan an imported product |
+
+## Waves
+
+1. Contracts and components: K-RCV-011, K-DSY-038, K-PLT-152.
+2. Data: K-PLT-150, then K-PLT-151, then K-ANA-015.
+3. Screens and server: K-RCV-012, K-PLT-153, K-PLT-154, then K-RCV-013.
+4. K-PLT-155, `/test`, `/review`.
+
+Briefs are written in `docs/plans/m10-mobile-scan-import/briefs/` after approval.
+
+## Risks and assumptions
+
+- No public description of the GeskoPro export was found. The mapping is chosen by the user; automatic column recognition needs a real sample. Without one, the import is tested on synthetic files only.
+- Real exports never enter the repository; test fixtures are synthetic.
+- The import appends to the hash-chained event log without touching ticket signatures; the `opening` reason and older clients reading it are recorded in the post-MVP checklist (FISCAL). All devices must be updated before the import.
+- A fake camera does not prove reading on creased or shiny parcels: a session on real phones with real parcels is needed before calling the scan done.
+- Merging products already duplicated is a follow-up; M10 lists them and stops new divergence.
+
+## Definition of done
+
+- All tasks DONE and verified, `/test` green, `/review` APPROVE, human packet written.
+- Human check on a real phone: known code, unknown code, and the store's GeskoPro export.
