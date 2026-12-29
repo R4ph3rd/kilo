@@ -56,10 +56,15 @@ Sur la caisse principale, Kilo s'ouvre et pose trois questions.
 1. **« Votre magasin »** : saisissez le **Nom du magasin**, puis l'**Adresse du magasin** (1 à 4 lignes, imprimées telles quelles sur les tickets). Cliquez sur **Continuer**.
 2. **« Votre compte gérant »** : saisissez votre nom, puis un code PIN de 6 à 8 chiffres. Le code PIN vous est demandé deux fois, sous **Choisissez un code PIN** et **Confirmez le code PIN**. Cliquez sur **Continuer**.
 3. **« Comment voulez-vous commencer ? »** : choisissez
-   - **Magasin vide** si vous saisirez vos propres produits ;
-   - **Jeu d’essai vrac** ou **Jeu d’essai primeur** si vous voulez d'abord essayer avec une épicerie de vrac ou un primeur fictifs.
+   - **Magasin vide** pour un usage réel : vous saisissez vos propres produits. **Choisissez ce mode pour un magasin qui démarre vraiment.**
+   - **Jeu d’essai vrac** ou **Jeu d’essai primeur** si vous voulez d'abord essayer avec une épicerie de vrac ou un primeur fictifs. Le magasin est alors rempli de ventes fictives. **Il ne pourra pas être vidé ensuite.** Kilo demande une confirmation avant de charger le jeu d’essai : le titre est « Charger le jeu d’essai « vrac » ? » (ou « primeur »), et le bouton **Charger le jeu d’essai**. Le magasin est alors marqué « magasin d’essai ».
 
 Kilo prépare le magasin (un instant de patience : « Préparation de votre magasin… »). Quand l'écran **« Tout est prêt »** s'affiche, cliquez sur **Ouvrir la caisse**.
+
+Si vous avez chargé un jeu d'essai, l'écran **« Tout est prêt »** affiche aussi la liste des **comptes d'essai créés**, avec leur nom, leur rôle et leur **code PIN**. Un avertissement indique : « Les codes PIN des comptes d’essai sont publics ». En effet, ils figurent dans le code source de Kilo, donc n'importe qui peut les connaître.
+
+- Utilisez votre propre compte gérant pour travailler, et non un compte d'essai.
+- Si le magasin doit servir en vrai, changez le code PIN de **chaque compte d'essai** : dans **Réglages**, section **Utilisateurs**, cliquez sur **Changer le code** à côté du compte, puis saisissez le nouveau code et cliquez sur **Enregistrer le code**. Kilo ne permet ni de désactiver ni de renommer un compte d'essai : changez son code.
 
 Ne notez aucun mot de passe : Kilo n'en affiche pas. Gardez seulement votre code PIN de responsable.
 
@@ -143,9 +148,13 @@ Ouvrez Kilo Serveur depuis son icône dans la zone de notification (menu **Ouvri
 Message : « Code refusé : mal saisi, expiré ou déjà utilisé. Demandez un nouveau code. »
 Vérifiez les 6 chiffres. Si le code a plus de 10 minutes ou a déjà servi, cliquez sur **Nouveau code** sur la caisse principale, puis reprenez.
 
-**Trop d'essais.**
-Message : « Trop d’essais. Réessayez dans … min. » (ou « Attendez une minute avant de réessayer »).
+**Trop d'essais pendant l'installation.**
+Message : « Trop d’essais. Réessayez dans {minutes} min. » (le chiffre à la place de `{minutes}` indique le délai, en général 15 minutes).
 Attendez le délai indiqué, puis recommencez. Ne refaites pas des essais à répétition.
+
+**Trop de tentatives pour rejoindre un magasin ou ajouter un appareil.**
+Message : « Trop de tentatives. Réessayez dans {minutes} min. » (le délai est en général de 15 minutes).
+Attendez le délai indiqué, puis recommencez avec le code à 6 chiffres en cours de validité, ou demandez un **Nouveau code** sur la caisse principale.
 
 **Aucun magasin trouvé.**
 Message : « Aucun magasin trouvé sur le réseau. Saisissez son adresse. »
