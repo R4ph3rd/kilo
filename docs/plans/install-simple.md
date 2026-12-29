@@ -260,3 +260,5 @@ K-PLT-165 merged (fc40445). Desktop 660 tests. PARTIAL: the Rust command `instal
 Notes:
 - The banner never shows on the sale screen. It shows in other sections and in Réglages, for managers only.
 - Merge note: this branch's root package.json says 0.0.3 while main says 0.1.1. Reconcile it when merging to main, or the app would offer 0.1.1 as an update.
+
+K-PLT-162 CONFIG fix merged (f86d5c3). The Windows job and `checks` now run `scripts/rust-module-tests.mjs` (37 tests in 5 std-only modules) instead of `cargo test`. `lib.rs` is compiled by `tauri build`. This replaces the `cargo test` mentioned in the K-PLT-170, K-PLT-171 and K-PLT-173 notes. A new std-only module must be added to `MODULES`.
