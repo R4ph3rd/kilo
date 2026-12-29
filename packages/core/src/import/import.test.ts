@@ -173,6 +173,25 @@ describe('row builders', () => {
     expect(rows[0]).toMatchObject({ quantity: 12_500, expiry: '2027-06-01' });
   });
 
+  it('drops a date readable both ways only in a file that shows month-first dates', () => {
+    const stock = (...dates: string[]) =>
+      buildStockRows(
+        parseCsv(utf8(['Code;Qte;DLC', ...dates.map((d) => `A;1;${d}`)].join('\n'))),
+        { externalId: 0, quantity: 1, expiry: 2 },
+        's.csv',
+      ).map((r) => [r.expiry, r.expiryText, ...r.issues.map((i) => i.code)]);
+    expect(stock('03/04/2027', '23/04/2027')).toEqual([
+      ['2027-04-03', undefined],
+      ['2027-04-23', undefined],
+    ]);
+    expect(stock('03/04/2027', '04/23/2027', '06/06/2027', '2027-04-03')).toEqual([
+      [undefined, '03/04/2027', 'ambiguous_date'],
+      [undefined, '04/23/2027', 'invalid_date'],
+      ['2027-06-06', undefined],
+      ['2027-04-03', undefined],
+    ]);
+  });
+
   it('requires a supplier name', () => {
     const rows = buildSupplierRows(parseCsv(utf8('Code;Nom\n1;\n')), { name: 1 }, 'f.csv');
     expect(rows[0]!.issues[0]).toMatchObject({ code: 'missing_value', severity: 'error' });

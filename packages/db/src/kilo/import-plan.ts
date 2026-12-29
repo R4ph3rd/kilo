@@ -1022,6 +1022,31 @@ class Planner {
     return owner ? { id: owner } : null;
   }
 
+  /**
+   * A row identical to an earlier one of its product (quantity, lot, date) is a repeat of the
+   * file: a conflict, recorded only when the user resolves it with `create`. The unit is already
+   * the product's. A date that was not read is compared as written.
+   */
+  private withoutRepeats<T extends { row: StockRow; init: ItemInit }>(
+    productId: Id,
+    group: T[],
+  ): T[] {
+    const seen = new Set<string>();
+    return group.filter(({ row, init }) => {
+      const identity = JSON.stringify([
+        row.quantity,
+        row.lotNumber ?? null,
+        row.expiry ?? null,
+        row.expiryText ?? null,
+      ]);
+      const repeat = seen.has(identity);
+      seen.add(identity);
+      if (!repeat || this.options.resolutions?.[init.key]?.action === 'create') return true;
+      this.add(init, 'conflict', 'duplicate_in_file', { targetId: productId });
+      return false;
+    });
+  }
+
   private stockRows(rows: StockRow[]): void {
     const { state } = this.view;
     const pending = new Set<string>();
@@ -1060,7 +1085,8 @@ class Planner {
         continue;
       }
       const product = this.view.product(productId)!;
-      const lots: OpeningLot[] = group.map(({ row }) => ({
+      const kept = this.withoutRepeats(productId, group);
+      const lots: OpeningLot[] = kept.map(({ row }) => ({
         quantity: row.quantity!,
         lotNumber: row.lotNumber,
         expiry: row.expiry,
@@ -1076,7 +1102,7 @@ class Planner {
           this.options.unknownSupplierName,
         ),
       );
-      group.forEach((g, i) =>
+      kept.forEach((g, i) =>
         this.add(g.init, 'create', openingLotComplete(product, lots[i]!) ? 'new' : 'to_complete', {
           targetId: productId,
         }),

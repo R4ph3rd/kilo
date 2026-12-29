@@ -20,6 +20,7 @@ export type ImportIssueCode =
   | 'price_not_cents'
   | 'invalid_vat'
   | 'invalid_date'
+  | 'ambiguous_date'
   | 'invalid_siret'
   | 'unknown_value'
   | 'unsupported_unit'
@@ -147,6 +148,8 @@ export interface StockRow extends RowBase {
   lotNumber?: string;
   /** YYYY-MM-DD. */
   expiry?: string;
+  /** The date cell as written, only when it was not read (invalid or ambiguous). */
+  expiryText?: string;
   expiryKind?: DlcKind;
 }
 

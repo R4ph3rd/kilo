@@ -16,6 +16,7 @@ import type {
   SupplierRow,
 } from './types.js';
 import {
+  isDayMonthAmbiguous,
   parseAllergens,
   parseDlcKind,
   parseFrenchDate,
@@ -25,6 +26,7 @@ import {
   parseScaled,
   parseUnit,
   parseVatBps,
+  showsMonthFirstDate,
   type Parsed,
 } from './values.js';
 
@@ -208,11 +210,21 @@ export function buildReferenceRows(
   );
 }
 
-/** A row with an empty quantity carries no stock and gives no row. */
+/**
+ * A row with an empty quantity carries no stock and gives no row. In a file that shows a
+ * month-first expiry date, a date readable both ways is not guessed: it is dropped.
+ */
 export function buildStockRows(csv: ParsedCsv, mapping: ColumnMapping, file: string): StockRow[] {
+  const column = mapping.expiry;
+  const monthFirst =
+    column !== undefined && showsMonthFirstDate(csv.rows.map((row) => row.cells[column] ?? ''));
   return build(csv, mapping, file, (r, line) => {
     if (r.text('quantity') === undefined) return null;
-    const expiry = r.read('expiry', parseFrenchDate);
+    const written = r.text('expiry');
+    let expiry: string | undefined;
+    if (monthFirst && written !== undefined && isDayMonthAmbiguous(written))
+      r.issue('ambiguous_date', 'warning', 'expiry');
+    else expiry = r.read('expiry', parseFrenchDate);
     return compact<StockRow>({
       file,
       line,
@@ -225,6 +237,7 @@ export function buildStockRows(csv: ParsedCsv, mapping: ColumnMapping, file: str
       quantity: r.read('quantity', (s) => parseScaled(s, 3), 'error'),
       lotNumber: r.text('lotNumber'),
       expiry,
+      expiryText: expiry === undefined ? written : undefined,
       expiryKind: r.read('dlcKind', parseDlcKind),
     });
   });
