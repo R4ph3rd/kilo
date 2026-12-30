@@ -5,6 +5,33 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## [Unreleased] - M10 : scan fournisseur mobile et reprise GeskoPro
+
+- Réception : scan continu par l'appareil photo des codes-barres et des QR codes fournisseurs, sur téléphone comme sur
+  poste. Une lecture complète ajoute sa ligne sans confirmation, et un même code relu ajoute un colis
+  (**Décision provisoire**, M10 D1 : comportement à valider).
+- Réception : un code inconnu crée une fiche produit à compléter, ou se rattache à un produit existant. Un code mal
+  rattaché se corrige par un nouvel événement, et les codes en double se règlent depuis la réception (gestionnaire).
+- Reprise GeskoPro, depuis le gestionnaire : assistant d'import du catalogue (produits, références, fournisseurs), du
+  stock d'ouverture et de l'historique des ventes. Un aperçu sans écriture précède chaque import, et l'import
+  n'écrit rien avant confirmation.
+- Stock d'ouverture : un produit emballé sans lot ni DLC ou DDM reste dans la liste « à compléter » et n'a pas de
+  stock tant que ces données ne sont pas saisies (**Décision provisoire**, M10-2).
+- Historique des ventes importé : séparé des tickets. Il n'entre ni dans la numérotation, ni dans les signatures, les
+  Z, les clôtures ni les totaux généraux (**Décision provisoire**, M10-1 et M10-10). Les archives NF525 de l'ancienne
+  caisse sont à conserver par le magasin.
+- Interface : un appareil dont l'application est trop ancienne pour les données du magasin affiche « Mise à jour
+  nécessaire ». Cet état ne bloque aucune vente et ne déplace jamais les tuiles de vente.
+- Mise à jour, dans cet ordre : d'abord le serveur, ensuite chaque appareil (caisse et téléphones), et seulement après
+  l'import. Un serveur ou un appareil plus ancien refuse les nouveaux types d'événements (`code_alias.reassigned`,
+  `sales_history.imported`, motif de stock `opening`) (M10-6).
+- Import : à lancer sur un seul appareil de bureau, recommandé mais non imposé par le logiciel (M10-10). Importer le
+  catalogue avant les ventes.
+- Import : garder le nom de source proposé par défaut. Un autre nom double le stock d'attente et l'historique des
+  ventes si les mêmes fichiers sont importés à nouveau (M10-15).
+- Non vérifié : aucun téléphone réel et aucun fichier GeskoPro réel n'ont encore été testés. La caméra dans les coques
+  Tauri, Android et iOS, et la lecture de vrais colis restent à vérifier (M10-3, M10-4, M10-13).
+
 ## [0.1.2] - 2026-12-30 - Storybook et plugin Figma
 
 - Serveur : le design system (Storybook) est consultable à l'adresse `/storybook/`, en lecture seule et sans
