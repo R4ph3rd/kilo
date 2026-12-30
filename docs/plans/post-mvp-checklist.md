@@ -123,7 +123,9 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M10-17 | A retry after a partly failed write (product sheet without a code, or code moved to a new product) can create a second product: needs one atomic command | Rare, local write | OPEN |
 | M10-18 | After a delivery validated twice, the surplus is removed with « Enregistrer une perte »: it counts as a loss in the statistics. A separate inventory correction may be needed | Recorded as a loss, with the note of « C'est réglé » | PLACEHOLDER (fiscal, traceability) |
 | M10-19 | `issue.settled`: a signed event that hides a warning and keeps the person's note; no stock or ticket change | Kept in the log | PLACEHOLDER (fiscal) |
-| M10-15 | Importing the same GeskoPro files again under another source name doubles the waiting stock and the sales history (review F8) | Always keep the default source name | OPEN |
+| M10-15 | Importing the same GeskoPro files again under another source name doubles the waiting stock (review F8). Sales days already held under another source are left out until a choice is made | Always keep the default source name | OPEN |
+| M10-20 | Two registers with exactly the same sales lines on one day, in two files: counted once, with no way to add them (review N7) | Counted once, shown in the report | OPEN |
+| M10-21 | An unbalanced quote in the header row of a CSV hides lines without a warning (review N8) | Check the line count in the preview | OPEN |
 | FS-1 | Figma plugin never run in real Figma (only against the in-repo fake API); per-field typography binding is the residual risk. Human runs it once in Figma Desktop on a drafts file | Fake API only | OPEN |
 | FS-2 | `/storybook/` is public and shares the store's origin (customer session cookie); `KILO_STORYBOOK=0` hides it, a subdomain would isolate it | Public, same origin | OPEN (security) |
 | FS-3 | Figma plugin address: `kilo.local` gets `https://`; port 0 and dotted numbers above 255 are accepted | Accepted | OPEN |

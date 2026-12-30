@@ -85,6 +85,9 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-RCV-023 | stock (desktop) | frontend-builder | sonnet | K-RCV-022 | Loss, settings and bin refill dialogs write once |
 | K-DSY-051 | design system | design-system-agent | sonnet | main 0.1.2 | Figma test, `SegmentedControl` disabled, `Dialog` cancelDisabled |
 | K-PLT-173 | build | build-agent | haiku | review 1 | F11: changelog, licence notice |
+| K-RCV-024 | receiving (db) | backend-builder | sonnet | review 2 | N3, N6 |
+| K-RCV-025 | receiving (desktop) | frontend-builder | sonnet | K-RCV-024 | N1, N3, N4 |
+| K-PLT-174 | build | build-agent | haiku | review 2 | N2, N5 |
 
 Note: `main` used K-DSY-038 to 050 and K-PLT-150 to 166 for the Figma and Storybook work at the same time. The same IDs in this plan are other tasks; the fixes of review round 1 start at K-PLT-170 (the review calls them K-PLT-165 to 167).
 
