@@ -108,7 +108,7 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | FS-1 | Figma plugin never run in real Figma (only against the in-repo fake API); per-field typography binding is the residual risk. Human runs it once in Figma Desktop on a drafts file | Fake API only | OPEN |
 | FS-2 | `/storybook/` is public and shares the store's origin (customer session cookie); `KILO_STORYBOOK=0` hides it, a subdomain would isolate it | Public, same origin | OPEN (security) |
 | FS-3 | Figma plugin address: `kilo.local` gets `https://`; port 0 and dotted numbers above 255 are accepted | Accepted | OPEN |
-| FS-4 | Database startup error: a URL whose real `@host` is forgotten while the password contains `@` (`postgres://kilo:pa@ssword`) prints the part after `@` as the host | Undecidable case | OPEN (security) |
+| FS-4 | Database startup error: a URL whose real `@host` is forgotten while the password contains `@` (`postgres://kilo:pa@ssword`) prints the part after `@` as the host; docs/modules/platform.md:68 should name this exception (backend-builder) | Undecidable case | OPEN (security) |
 | FS-5 | Typography écarts: buttons and chips inherit a 24 px line height instead of the label role's 20 px; no border-width token (stroke écarts) | Unchanged (visual change) | OPEN |
 | FS-6 | `deploy/.env.example` should list `KILO_STORYBOOK=1` (agents cannot read `.env*` files) | Human to add | OPEN |
 | FS-7 | Owners of `docs/modules/`, `docs/pilot/` and `docs/harness/CI.md` are not in the roster; assigned per task so far | Per task | OPEN (human) |
