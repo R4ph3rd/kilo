@@ -31,6 +31,12 @@ describe('runPair never quotes a secret (K-PLT-159)', () => {
       (e: unknown) => (e as Error).message,
     );
 
+  it('says in French that the admin token is missing', async () => {
+    expect(await failure('http://localhost:1', '')).toBe(
+      'KILO_ADMIN_TOKEN : non défini. Indiquez le jeton admin du serveur.',
+    );
+  });
+
   it.each(['zQ7x\nW9kJ', 'zQ7xW9kJ€'])('rejects the admin token %j', async (token) => {
     const message = await failure('http://localhost:1', token);
     expect(message.startsWith('KILO_ADMIN_TOKEN : ')).toBe(true);

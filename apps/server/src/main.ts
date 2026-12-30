@@ -8,6 +8,7 @@ import {
   readConfig,
   resolveDatabaseSettings,
 } from './config.js';
+import { DatabaseStartupError, databaseStartupError } from './database-startup.js';
 import { retentionJob } from './erasure.js';
 import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 import {
@@ -76,10 +77,30 @@ try {
     const migrationUrl = migrationUrlSetting ?? url;
     const migrationPool = new pg.Pool({ connectionString: migrationUrl, max: 1 });
     try {
+      // K-PLT-163: connect first, so that only an unusable URL gets the one-line message.
+      try {
+        (await migrationPool.connect()).release();
+      } catch (err) {
+        let source = `${cfgPath} (${fileConfig?.migrationDatabaseUrl ? 'migrationDatabaseUrl' : 'databaseUrl'})`;
+        if (process.env.KILO_DATABASE_URL !== undefined) source = 'KILO_DATABASE_URL';
+        if (process.env.KILO_MIGRATION_DATABASE_URL !== undefined)
+          source = 'KILO_MIGRATION_DATABASE_URL';
+        throw databaseStartupError(err, migrationUrl, source);
+      }
       const { applied } = await runMigrations(migrationPool);
       console.log(`PostgreSQL ready, migrations applied: ${applied.length}`);
     } finally {
       await migrationPool.end();
+    }
+    // The application URL differs from the owner URL: it is parsed here, not connected.
+    try {
+      new pg.Client({ connectionString: url });
+    } catch (err) {
+      const source =
+        process.env.KILO_DATABASE_URL !== undefined
+          ? 'KILO_DATABASE_URL'
+          : `${cfgPath} (databaseUrl)`;
+      throw databaseStartupError(err, url, source);
     }
     initial = new PostgresRepository({ connectionString: url });
   } else {
@@ -184,7 +205,7 @@ try {
   }
 } catch (err) {
   if (!launcher) {
-    if (!(err instanceof ConfigSyntaxError)) throw err;
+    if (!(err instanceof ConfigSyntaxError || err instanceof DatabaseStartupError)) throw err;
     console.error(err.message);
     process.exit(1);
   }

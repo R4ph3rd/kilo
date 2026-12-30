@@ -37,7 +37,8 @@ export const databaseUrlMessage = (name: string): string =>
 function readTrustProxy(raw: string | undefined): boolean | number | string[] {
   const value = parseTrustProxy(raw);
   if (Array.isArray(value)) {
-    // Fastify compiles the address list when it is created: the same check as at startup.
+    // Fastify compiles the address list when it is created: the same check as at startup. A whole
+    // instance, once, because its compiler (`@fastify/proxy-addr`) is not a dependency of ours.
     try {
       Fastify({ trustProxy: value });
     } catch {
