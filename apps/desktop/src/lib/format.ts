@@ -16,13 +16,32 @@ export function todayParis(now: Date = new Date()): string {
 const FR_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Accepts JJ/MM/AAAA or YYYY-MM-DD. Empty gives ''. Anything else gives null. */
-export function isoFromFr(text: string): string | null {
-  const s = text.trim();
-  if (s === '') return '';
+function shapedDate(s: string): string | null {
   const m = FR_DATE.exec(s);
   if (m) return `${m[3]}-${m[2]}-${m[1]}`;
   return ISO_DATE.test(s) ? s : null;
+}
+
+function inCalendar(iso: string): boolean {
+  const day = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(iso);
+}
+
+/**
+ * Accepts JJ/MM/AAAA or YYYY-MM-DD. Empty gives ''. Anything else, a date that does not exist
+ * (31/02) included, gives null.
+ */
+export function isoFromFr(text: string): string | null {
+  const s = text.trim();
+  if (s === '') return '';
+  const iso = shapedDate(s);
+  return iso !== null && inCalendar(iso) ? iso : null;
+}
+
+/** True when the text is written as a date that the calendar does not have. */
+export function isImpossibleDate(text: string): boolean {
+  const iso = shapedDate(text.trim());
+  return iso !== null && !inCalendar(iso);
 }
 
 /** Decimal string (comma or dot, up to 3 decimals) to integer thousandths. Null when invalid or zero. */

@@ -343,3 +343,45 @@ describe('phone', () => {
     expect(screen.queryByText(t('receiving.unsynced', { count: 0 }))).toBeNull();
   });
 });
+
+describe('a date that does not exist in the line editor (review F1)', () => {
+  it('says so at the field and writes no line', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-F1');
+    burst(GTIN_A);
+    const line = await editor();
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'L1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '31/02/2027');
+    await user.click(line.getByRole('button', { name: t('receiving.line.confirm') }));
+    expect(line.getByText(t('date.notExisting'))).toBeInTheDocument();
+    expect((await store.all()).filter((e) => e.type.includes('line'))).toHaveLength(0);
+  });
+});
+
+describe('codes waiting when the delivery is validated elsewhere (review F10)', () => {
+  it('keeps them and offers them for the next delivery', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-F10');
+    burst(COMPLETE);
+    await screen.findByRole('article');
+    // A line open and not confirmed: the next code waits.
+    burst(GTIN_A);
+    await editor();
+    burst('FOURN-ABC');
+    expect(await screen.findByTestId('held-codes')).toHaveTextContent('FOURN-ABC');
+
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'other' });
+    await other.importRemote(await store.all());
+    const [deliveryId] = [...(await seedKilo(store).state()).deliveries.keys()];
+    const otherKilo = createKilo({ store: other, clock: CLOCK, actor: 'other' });
+    expect((await otherKilo.validateDelivery(deliveryId!)).ok).toBe(true);
+    await act(async () => void (await store.importRemote(await other.all())));
+
+    // The delivery closed under our feet: the code is still named.
+    await screen.findByRole('button', { name: t('receiving.start.open') });
+    expect(screen.getByTestId('held-codes')).toHaveTextContent('FOURN-ABC');
+    await openDelivery(user, 'BL-F10B');
+    await user.click(await screen.findByRole('button', { name: t('receiving.held.continue') }));
+    expect(await screen.findByTestId('product-form')).toBeInTheDocument();
+  });
+});

@@ -10,7 +10,7 @@ import {
 import type { ProductKind, SaleUnit } from '@kilo/core';
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { isoFromFr, parsePriceMicros } from '../../lib/format';
+import { isImpossibleDate, isoFromFr, parsePriceMicros } from '../../lib/format';
 import { priceErrorMessage } from './priceError';
 import type { LineConfirm, LineInit } from './model';
 
@@ -150,7 +150,8 @@ export function LineEditor({
       v.price === init.price && init.price !== ''
         ? ({ ok: true, micros: init.priceMicros } as const)
         : parsePriceMicros(v.price);
-    setDlcFormat(dlcBad ? t('receiving.line.dlcFormat') : undefined);
+    const dlcMessage = isImpossibleDate(v.dlc) ? 'date.notExisting' : 'receiving.line.dlcFormat';
+    setDlcFormat(dlcBad ? t(dlcMessage) : undefined);
     setPriceError(price.ok ? undefined : priceErrorMessage(price.error));
     const origin = v.origin.trim();
     const noOrigin = kind === 'produce' && origin === '';

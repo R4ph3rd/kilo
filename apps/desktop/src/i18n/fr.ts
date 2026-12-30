@@ -2232,6 +2232,15 @@ export const fr = {
   'import.todo.allergens.dialog': 'Allergènes : {product}',
   'import.todo.allergens.none': 'Aucun allergène',
   'import.todo.allergens.saved': 'Allergènes de « {product} » enregistrés',
+  'provisional.m102':
+    'Le stock de départ est enregistré comme un mouvement d’ouverture ; un produit emballé sans lot ni date attend et n’entre pas en stock.',
+  'provisional.m107':
+    'Un produit importé sans allergènes renseignés porte « non renseigné » sur ses étiquettes.',
+  'provisional.m108':
+    'Les lots de départ figurent au registre sans bon de livraison, et les prix de vente importés comptent comme des prix saisis à la main.',
+  'provisional.m1010':
+    'Importé sur une caisse, l’historique ne change ni les Z ni les clôtures, mais entre dans leur signature et dans l’archive du mois ; préférez un poste de gestion.',
+  'date.notExisting': 'Cette date n’existe pas.',
   'provisional.m101':
     'L’historique importé reste à part des tickets, signatures, clôtures et grands totaux Kilo.',
   'import.sales.open': 'Importer l’historique des ventes',

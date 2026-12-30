@@ -17,6 +17,7 @@ import {
 import type { ImportInput, ProductRow, ReferenceRow, StockRow, SupplierRow } from '@kilo/core';
 import { KiloError, type ImportPlan } from '@kilo/db';
 import { useState } from 'react';
+import { Provisional } from '../Provisional';
 import { useWriteLock } from '../../lib/useWriteLock';
 import { holdAppBusy } from '../../app/busy';
 import { useServices } from '../../app/services';
@@ -263,6 +264,8 @@ export function CatalogueWizard({
           <Banner tone="warning" title={t('import.before.title')}>
             {t('import.before.body')}
           </Banner>
+          <Provisional id="m102" compact />
+          <Provisional id="m108" compact />
           <SourceSelect value={source} onChange={setSource} />
           <Text>{t('import.files.intro')}</Text>
           <Grid min="size-offer-w" gap={4}>
@@ -389,6 +392,9 @@ export function CatalogueWizard({
       {step === 'report' && plan && (
         <Stack gap={4}>
           <Banner tone="info" title={t('import.report.nothingWritten')} />
+          <Provisional id="m102" compact />
+          <Provisional id="m107" compact />
+          <Provisional id="m108" compact />
           {stale && (
             <Banner tone="warning" title={t('import.stale.title')}>
               {t('import.stale.body')}
