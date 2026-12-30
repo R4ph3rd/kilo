@@ -800,10 +800,10 @@ export function Workspace({
     }
   };
 
+  // The dialog that asked stays until the line is removed: on a failure it says why.
   const remove = (lineId: string) => {
-    setConfirmRemove(null);
-    write(`remove:${lineId}`, () =>
-      orStale(async () => {
+    write(`remove:${lineId}`, async () => {
+      await orStale(async () => {
         await kilo.removeLine({ deliveryId, lineId });
         onLineRemoved();
         autoAdded.delete(lineId);
@@ -813,12 +813,14 @@ export function Workspace({
         setOutcome(null);
         setScan({ state: 'idle' });
         setFeedback(t('receiving.lines.removed'));
-      }),
-    );
+      });
+      setConfirmRemove(null);
+    });
   };
 
   const requestRemove = (line: DeliveryLine) => {
     setFeedback(null);
+    setFault(null);
     if (autoAdded.has(line.id)) remove(line.id);
     else setConfirmRemove(line);
   };
@@ -1694,12 +1696,21 @@ export function Workspace({
           title={t('receiving.lines.removeTitle')}
           confirmLabel={t('receiving.lines.removeConfirm')}
           cancelLabel={t('common.cancel')}
+          confirmDisabled={locked.has(`remove:${confirmRemove.id}`)}
+          cancelDisabled={locked.has(`remove:${confirmRemove.id}`)}
           onConfirm={() => remove(confirmRemove.id)}
-          onCancel={() => setConfirmRemove(null)}
+          onCancel={() => {
+            if (!lockRef.current.has(`remove:${confirmRemove.id}`)) setConfirmRemove(null);
+          }}
         >
-          {t('receiving.lines.removeBody', {
-            product: productOfLine(confirmRemove.supplierProductId)?.product.name ?? '',
-          })}
+          <Stack gap={3}>
+            <Text>
+              {t('receiving.lines.removeBody', {
+                product: productOfLine(confirmRemove.supplierProductId)?.product.name ?? '',
+              })}
+            </Text>
+            {fault && <Banner tone="danger" title={fault} />}
+          </Stack>
         </Dialog>
       )}
       {camera && (

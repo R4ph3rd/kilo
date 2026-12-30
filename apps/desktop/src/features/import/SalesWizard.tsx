@@ -17,7 +17,12 @@ import {
   Text,
 } from '@kilo/design-system';
 import type { SalesImportInput, SalesRow } from '@kilo/core';
-import { KiloError, type ApplySalesImportResult, type SalesImportPlan } from '@kilo/db';
+import {
+  KiloError,
+  type ApplySalesImportResult,
+  type SalesImportOptions,
+  type SalesImportPlan,
+} from '@kilo/db';
 import { useState } from 'react';
 import { Provisional } from '../Provisional';
 import { useWriteLock } from '../../lib/useWriteLock';
@@ -41,6 +46,8 @@ import { MappingPanel } from './MappingPanel';
 import type { FileSummary, Mapping } from './parser';
 import { issueText } from './report';
 import { frMonth } from './months';
+import { SalesChoices } from './SalesChoices';
+import { SwallowedRows } from './SwallowedRows';
 
 type Step = 'files' | 'mapping' | 'report' | 'result';
 const STEPS = ['files', 'mapping', 'report', 'import', 'result'] as const;
@@ -49,6 +56,8 @@ const STATUSES = [
   'changed',
   'unchanged',
   'excluded_kilo',
+  'file_overlap',
+  'other_source',
   'future_day',
   'too_many_rows',
 ] as const;
@@ -189,14 +198,19 @@ export function SalesWizard({
       setStep('report');
     });
 
-  const includeDay = (day: string, included: boolean) => {
+  // Each choice is a new dry run that keeps all the choices made before it.
+  const choosePlan = (patch: SalesImportOptions) => {
     if (!input || !plan) return;
-    const days = new Set(plan.options.includeKiloDays ?? []);
+    void run('plan', async () => {
+      setPlan(await kilo.planSalesImport(input, { ...plan.options, ...patch }));
+    });
+  };
+
+  const includeDay = (day: string, included: boolean) => {
+    const days = new Set(plan?.options.includeKiloDays ?? []);
     if (included) days.add(day);
     else days.delete(day);
-    void run('plan', async () => {
-      setPlan(await kilo.planSalesImport(input, { includeKiloDays: [...days] }));
-    });
+    choosePlan({ includeKiloDays: [...days] });
   };
 
   const apply = async () => {
@@ -225,6 +239,10 @@ export function SalesWizard({
   const toWrite = plan ? plan.counts.new + plan.counts.changed : 0;
   const current = step === 'result' ? STEPS.length - 1 : progress ? 3 : STEPS.indexOf(step);
   const included = new Set(plan?.options.includeKiloDays ?? []);
+  const leftOut = plan
+    ? plan.days.length - plan.counts.new - plan.counts.changed - plan.counts.unchanged
+    : 0;
+  const keptTotal = plan?.months.reduce((n, m) => n + m.keptTotalTtcMicros, 0) ?? 0;
 
   return (
     <Stack gap={5} data-testid="sales-wizard">
@@ -370,7 +388,14 @@ export function SalesWizard({
                   value: eur(plan.totalTtcMicros),
                   emphasis: true,
                 },
+                {
+                  key: 'kept',
+                  label: t('import.sales.keptTotal'),
+                  value: eur(keptTotal),
+                  emphasis: true,
+                },
                 { key: 'write', label: t('import.sales.toWrite'), value: String(toWrite) },
+                { key: 'leftOut', label: t('import.sales.leftOut'), value: String(leftOut) },
                 {
                   key: 'unmatched',
                   label: t('import.sales.unmatched.count'),
@@ -379,6 +404,9 @@ export function SalesWizard({
               ]}
             />
           </Panel>
+
+          <SwallowedRows items={plan.swallowedRows} />
+          <SalesChoices plan={plan} disabled={!!busy || applying} onChoose={choosePlan} />
 
           <Panel title={t('import.sales.days')}>
             <KeyValueList
@@ -488,6 +516,17 @@ export function SalesWizard({
             </Button>
           </Inline>
           {toWrite === 0 && <Banner tone="info" title={t('import.report.nothingToWrite')} />}
+          {leftOut > 0 && (
+            <Banner
+              tone="warning"
+              title={t(leftOut > 1 ? 'import.sales.leftOut.many' : 'import.sales.leftOut.one', {
+                count: leftOut,
+              })}
+              data-testid="left-out"
+            >
+              {t('import.sales.leftOut.body')}
+            </Banner>
+          )}
           <Inline gap={3} justify="between">
             <Button variant="secondary" onClick={() => setStep('mapping')}>
               {t('import.back')}
@@ -498,7 +537,11 @@ export function SalesWizard({
               disabled={toWrite === 0 || ticket.open || !!busy || applying}
               onClick={() => lock.run('apply', apply)}
             >
-              {t('import.apply')}
+              {leftOut === 0
+                ? t('import.apply')
+                : t(leftOut > 1 ? 'import.sales.apply.without' : 'import.sales.apply.withoutOne', {
+                    count: leftOut,
+                  })}
             </Button>
           </Inline>
         </Stack>

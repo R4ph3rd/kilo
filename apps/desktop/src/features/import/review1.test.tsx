@@ -126,7 +126,9 @@ describe('two taps on « à compléter »', () => {
     const held = holdWrites(store);
     twoTaps(dialog.getByRole('button', { name: t('import.todo.save') }));
     expect(dialog.getByLabelText(t('import.field.lotNumber'))).toBeDisabled();
-    await user.click(dialog.getByRole('button', { name: t('common.cancel') }));
+    expect(dialog.getByRole('button', { name: t('common.cancel') })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: t('import.todo.save') })).toBeDisabled();
+    await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await held.release();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -142,6 +144,8 @@ describe('two taps on « à compléter »', () => {
     expect(dialog.getByLabelText(t('import.field.lotNumber'))).toHaveValue('L1');
     expect(dialog.getByLabelText(t('import.field.lotNumber'))).toBeEnabled();
     expect(dialog.getByText(t('error.unknown'))).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: t('common.cancel') })).toBeEnabled();
+    expect(dialog.getByRole('button', { name: t('import.todo.save') })).toBeEnabled();
   });
 
   it('saves the allergens once', async () => {
@@ -152,6 +156,7 @@ describe('two taps on « à compléter »', () => {
     const before = (await store.all()).length;
     const held = holdWrites(store);
     twoTaps(dialog.getByRole('button', { name: t('import.todo.save') }));
+    expect(dialog.getByRole('button', { name: t('common.cancel') })).toBeDisabled();
     await held.release();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await store.all()).length).toBe(before + 1);

@@ -10,7 +10,7 @@ import {
   type DataTableColumn,
   type DataTableRow,
 } from '@kilo/design-system';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -123,6 +123,53 @@ export function TicketOpenBanner() {
 }
 
 const PAGE = 50;
+const LIST_PAGE = 20;
+
+/** Previous and next, with where one is. Nothing when everything fits on one page. */
+function Pager({
+  page,
+  pages,
+  count,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  count: number;
+  onPage: (page: number) => void;
+}) {
+  if (pages < 2) return null;
+  return (
+    <Inline gap={3} align="center">
+      <Button variant="secondary" disabled={page === 0} onClick={() => onPage(page - 1)}>
+        {t('import.page.previous')}
+      </Button>
+      <Text variant="caption" as="span">
+        {t('import.page.position', { page: page + 1, pages, count })}
+      </Text>
+      <Button variant="secondary" disabled={page === pages - 1} onClick={() => onPage(page + 1)}>
+        {t('import.page.next')}
+      </Button>
+    </Inline>
+  );
+}
+
+function usePage(count: number, size: number) {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(count / size));
+  const current = Math.min(page, pages - 1);
+  return { current, pages, setPage, from: current * size, to: (current + 1) * size };
+}
+
+/** A list of blocks that only draws one page. */
+export function PagedList<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {
+  const p = usePage(items.length, LIST_PAGE);
+  return (
+    <Stack gap={4}>
+      {items.slice(p.from, p.to).map(render)}
+      <Pager page={p.current} pages={p.pages} count={items.length} onPage={p.setPage} />
+    </Stack>
+  );
+}
 
 /** A table that only draws one page: a large file never floods the screen. */
 export function PagedTable({
@@ -134,34 +181,12 @@ export function PagedTable({
   rows: DataTableRow[] | (() => DataTableRow[]);
   caption?: string;
 }) {
-  const [page, setPage] = useState(0);
   const all = typeof rows === 'function' ? rows() : rows;
-  const pages = Math.max(1, Math.ceil(all.length / PAGE));
-  const current = Math.min(page, pages - 1);
+  const p = usePage(all.length, PAGE);
   return (
     <Stack gap={2}>
-      <DataTable
-        caption={caption}
-        columns={columns}
-        rows={all.slice(current * PAGE, (current + 1) * PAGE)}
-      />
-      {pages > 1 && (
-        <Inline gap={3} align="center">
-          <Button variant="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>
-            {t('import.page.previous')}
-          </Button>
-          <Text variant="caption" as="span">
-            {t('import.page.position', { page: current + 1, pages, count: all.length })}
-          </Text>
-          <Button
-            variant="secondary"
-            disabled={current === pages - 1}
-            onClick={() => setPage(current + 1)}
-          >
-            {t('import.page.next')}
-          </Button>
-        </Inline>
-      )}
+      <DataTable caption={caption} columns={columns} rows={all.slice(p.from, p.to)} />
+      <Pager page={p.current} pages={p.pages} count={all.length} onPage={p.setPage} />
     </Stack>
   );
 }

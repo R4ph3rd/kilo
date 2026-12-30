@@ -109,6 +109,10 @@ describe('warnings of a delivery handled on two devices', () => {
     const held = holdWrites(store);
     twoTaps(save);
     expect(dialog.getByRole('textbox')).toBeDisabled();
+    expect(save).toBeDisabled();
+    expect(dialog.getByRole('button', { name: t('common.cancel') })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     await held.release();
     await waitFor(() => expect(screen.queryByText(t('issues.validated_twice.title'))).toBeNull());
     const settled = (await store.all()).filter((e) => e.type === 'issue.settled');
@@ -128,6 +132,8 @@ describe('warnings of a delivery handled on two devices', () => {
     await user.click(dialog.getByRole('button', { name: t('issues.settle') }));
     await held.fail();
     expect(dialog.getByRole('textbox')).toHaveValue('Vu');
+    expect(dialog.getByRole('button', { name: t('common.cancel') })).toBeEnabled();
+    expect(dialog.getByRole('button', { name: t('issues.settle') })).toBeEnabled();
     expect(dialog.getByText(t('error.unknown'))).toBeInTheDocument();
   });
 

@@ -166,7 +166,8 @@ export function ProductForm({
                 { value: 'bulk', label: t('receiving.product.kind.bulk') },
               ]}
               value={kind}
-              onChange={(v) => !busy && setKind(v as ProductKind)}
+              onChange={(v) => setKind(v as ProductKind)}
+              disabled={busy}
             />
           </Stack>
           <Stack gap={1}>
@@ -178,7 +179,8 @@ export function ProductForm({
                 { value: 'piece', label: t('receiving.product.unit.piece') },
               ]}
               value={saleUnit}
-              onChange={(v) => !busy && setSaleUnit(v as SaleUnit)}
+              onChange={(v) => setSaleUnit(v as SaleUnit)}
+              disabled={busy}
             />
           </Stack>
           <Select
