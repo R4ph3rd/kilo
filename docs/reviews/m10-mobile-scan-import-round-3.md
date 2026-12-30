@@ -92,3 +92,77 @@ It is never shown wrongly, but not always shown when it is true.
 ## Open questions for the human
 
 - None.
+
+## Addendum: check of 8e49f57
+
+Scope: `git diff cd0e14f..8e49f57` (K-PLT-175, K-RCV-026, K-RCV-026b). R1 and R3 are in the checklist as M10-22 and M10-23.
+
+**Verdict on 8e49f57: APPROVE.** 0 BLOCKER, 0 MAJOR, 4 MINOR, 2 NIT. No regression found in receiving. R2 is closed for the cases it described (refused scan, refused edit, editor left open); A1 is a path that is still silent.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| prettier (changed files), lint, typecheck | pass |
+| desktop unit | 874 passed |
+| Playwright desktop: receiving, m1-acceptance, mobile-scan, import | 14 passed |
+
+Not rerun: core, db, server, store, analytics, design system, scripts and the other desktop e2e (no change in this diff outside `apps/desktop` and `docs`).
+
+### `useKiloQuery` (K-PLT-175)
+
+| Question | Result |
+| --- | --- |
+| Piled-up or endless retries | One timer per read, 250 ms doubled up to 5 s, with no end while the read fails. No read after a success, an unmount or a change of store (6 s watched each) |
+| Load while storage keeps failing | At the ceiling, one attempt per read every 5 s: 2 reads on stock, receiving and prices, 3 on settings, 6 on management. Each attempt logs one console line |
+| Notice | Shown from the second failure, gone after a success, a change of screen or of parameters that work |
+| Reads that always throw for a valid screen | None found by reading: unknown tickets and lots return null |
+| Till | No notice during 21 failed calls. A till that has read nothing yet stays blank without a word (M10-24) |
+| Changed parameters or store while failing | The previous value stays on screen, see A4 |
+
+### Receiving (K-RCV-026)
+
+Refused scans (one, three in a row, a second parcel), refused and open edits, new lines, product and reference forms, a removal with a scan: all named, one code kept per refused scan. No notice for an edit saved before the sync, an edit cancelled, or an untouched editor. A kept code continued in the next delivery makes one line. A « Valider » tap refused because the other device validated first returns to the list without a notice; nothing is lost.
+
+### Findings
+
+#### A1 [MINOR] A line hidden behind the product search is lost without a word
+
+- Where: `apps/desktop/src/features/receiving/Workspace.tsx:1335` (`collect` reads `p.code` and not `p.back`); `codeOf` returns null for a pending line.
+- Reproduction (probe 1): scan a known product, type its lot, tap the product search button, then the validation arrives. No notice, no code kept.
+- Expected: the line in `back` is reported like an open line.
+- Same cause (probe 2): three parcels scanned on a new line, then « Ce n’est pas le bon produit »: one code is kept out of three, and the quantity is not said.
+- Owner: frontend-builder.
+
+#### A2 [MINOR] Codes are kept for parcels the person had taken off
+
+- Where: `Workspace.tsx:1277` and `:1288`: the count is the number of scans, not the number of packs left in the form.
+- Reproduction (probes 3, 4, 18): three scans on a new line, corrected to one pack with the minus button. The notice says « quantité 12 pièces » and « Les 3 codes sont gardés »; the next delivery offers three. On a recorded line, one scan taken back gives « modification non enregistrée () » and keeps a code although nothing changed.
+- The person is told, but continuing the codes offered receives goods that are not there. Expected: no more codes than packs left, and for a recorded line no more than the packs added.
+- Owner: frontend-builder.
+
+#### A3 [MINOR] The notice and the kept codes disappear on leaving the screen
+
+- Where: `apps/desktop/src/features/receiving/ReceivingScreen.tsx:20` and `:31`, state of the screen only.
+- Reproduction (probe 17): refused scan, notice shown, open Stock, come back: neither notice nor code. The text promises « Le code est gardé pour la prochaine réception ».
+- Kept codes already had this limit before this change; the promise is new.
+- Owner: frontend-builder.
+
+#### A4 [MINOR] A read that fails after a change of filter leaves the previous result under the new filter
+
+- Where: `apps/desktop/src/app/services.tsx`, `useKiloQuery`: the value does not carry the parameters it was read for.
+- Reproduction (hook probe): value of « ok » on screen, parameter changed to « b » whose read fails: « ok » stays. The same after a change of store on a component that stays mounted.
+- The register, for example, would show and print the previous rows. It did so before without any notice; now the notice appears from the second failure and the read is retried.
+- Owner: frontend-builder.
+
+#### A5 [NIT] « quantité effacé », « date effacé »
+
+`receiving.validatedElsewhere.cleared` does not agree with feminine fields.
+
+#### A6 [NIT] Blocks inside a paragraph
+
+`LostText` puts a `Stack` (div) in the `Banner` body (p): React logs a nesting warning. The text is visible in the e2e run.
+
+### Probes
+
+`/tmp/claude-0/s/340638423423/scratchpad/review4/` (logs, `ui/r.probe.tsx`, `ui/t.probe.tsx`, `ui/q.probe.tsx`, `ui/w.probe.tsx`, `ui/s.probe.tsx`).

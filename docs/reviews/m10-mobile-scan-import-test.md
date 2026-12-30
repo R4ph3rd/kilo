@@ -61,3 +61,8 @@
 During the integration, with four agents on the machine, four server integration tests timed out at 5 s and passed alone (32/32); none failed in this run.
 
 Of the open items above, now closed: `ToComplete` and the Stock sheet are under the write lock, `SegmentedControl` has `disabled`. The others stay open, see M10-16 to M10-19 in the checklist.
+
+## Final run, version candidate 8e49f57
+
+- Every stage of the second run passes: core 907, db 699 (1 skipped), design-system 833, server with PostgreSQL 635, desktop 874, store 47, launcher 22, analytics 213, scripts 56, desktop Playwright 51, store Playwright 28, Figma check, build; audit of a simulated month 2289 ms.
+- The run before, on cd0e14f, had one desktop failure: `LabelsScreen.test.tsx`, « shows why a label is blocked » (the Prix tab never came in 8 s). Not reproduced in 54 runs, cause not established. A defect giving the same symptom was found and fixed (K-PLT-175).

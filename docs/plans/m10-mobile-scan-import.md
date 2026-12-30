@@ -3,7 +3,7 @@
 - Slug: m10-mobile-scan-import
 - Date: 2026-12-29
 - Branch: claude/laughing-maxwell-ba0ilt (the session's only pushable branch, used as the feature branch; from main at 49da328, 0.1.1)
-- Status: IN_PROGRESS (approved by the human 2026-12-29: defaults of D1 to D8, except D7: sales history must be importable)
+- Status: HUMAN_REVIEW (approved by the human 2026-12-29: defaults of D1 to D8, except D7: sales history must be importable)
 
 ## Goal
 
