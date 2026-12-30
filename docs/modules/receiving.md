@@ -23,16 +23,19 @@ supplier, product, supplier_product, code_alias, delivery, delivery_line, lot, c
 - AIs 240, 241, 250, 251, 400 to 427, 710 to 716 and 90 to 99 are read and drive nothing. An unknown AI after a valid GTIN stops the reading with a warning: the GTIN is kept, no lot or date is invented
 - A code holds up to 512 characters. Accents are allowed in QR and proprietary text; control characters are refused (GS excepted)
 
-### When a text is GS1
+### When a text is GS1: evidence first
 
-A leading GS, or a GS1 symbology identifier (`]C1`, `]d2`, `]Q3`) before a known AI, is enough. Without them the text must start with one of:
+A GS1 field is read only with proof that the text is GS1. `DecodedScan.gs1Evidence` is true with:
 
-- `01` or `02` and 14 digits, `00` and 18 digits, `310x` and 6 digits
-- `11`, `13`, `15`, `16` or `17` and a valid YYMMDD date
-- `10` and a lot of 1 to 20 characters that begins with a letter or digit and has no space
-- a known AI, with a real GS or `<GS>` further on
+- a GS1 symbology identifier (`]C1`, `]d2`, `]Q3`, `]e0` to `]e2`)
+- a separator: a leading GS (FNC1), or GS or `<GS>` further on after a known AI; `|` or `~` when the text also starts like an element string (`01`, `02`, `00`, `310x`, a dated `11`, `13`, `15` to `17`, or `10` and a lot)
+- the parenthesised form (`(10)245`)
+- a GS1 Digital Link
+- AI 01 or 02 carrying a GTIN with a valid check digit in the element string
 
-Anything else is a proprietary code (`10-ABC` is not lot `-ABC`).
+Without it, a text that begins like an AI (10, 11, 13, 15, 17, 21, 30, 37, 310x...) is a proprietary code: kept whole, no lot, date or weight, and its alias key is the raw text, remembered like any supplier code. `10245` is the code `10245`, not lot `245`. This includes `01` followed by a wrong check digit. An alias stored raw by an earlier version still matches.
+
+A text of exactly 8, 12, 13 or 14 digits is a GTIN before anything else (check digit refused if wrong). The camera decoder prefixes the symbology identifier; a hand scanner should be set to send it (AIM identifier), else a barcode carrying only a lot or a date is not read as such.
 
 ### Alias key (`aliasKey`)
 
@@ -43,7 +46,7 @@ The identity remembered for a scan; a lot or a date is never part of it.
 | GTIN (barcode, GS1, Digital Link) | GTIN-14 |
 | In-store EAN-13 beginning with 2 | its exact 13 digits; with a weighed layout, a separate `weighedKey` |
 | QR or proprietary text | the raw text |
-| GS1 without GTIN | AIs 240, 241, 91 to 99 as `(ai)value`, in AI order; none: no key |
+| GS1 (with evidence) without GTIN | AIs 240, 241, 91 to 99 as `(ai)value`, in AI order; none: no key |
 | Rejected scan, bin or ticket QR | no key |
 
 `weighedKey` is the 13 digits with the amount zeroed and the check digit recomputed. It is never the identity: `2000000000015`, `2000000000022` and `2000000000039` share one `weighedKey` and are three codes. A code with no key is never remembered (`rememberable: false`).
@@ -62,6 +65,16 @@ Same GTIN with two pack sizes means two supplier references. Ask for the pack si
 ### One owner per code
 
 A code or GTIN belongs to one product per supplier. `createSupplierProduct`, `addCodeAlias`, `linkCode` and `createFromScan` refuse another product's code (`code_taken`, naming the owner); `validateDelivery` does not remember it and lists it in `codesNotRemembered`. The same GTIN at another supplier and two pack sizes of one product are allowed. Conflicts made by two offline devices: see `platform.md`, « Code claims ».
+
+### Codes claimed twice (`duplicateCodes()`)
+
+`queries.duplicateCodes()` lists `{ kind: 'code' | 'item_code', code, supplierId, winner, others }`; it reads only and writes nothing.
+
+- `code`: one code held at one supplier by different products, or by two references of one product with the same pack size (two pack sizes are not a conflict). `winner` is the earliest claim, the same on every device.
+- A reassignment settles the conflict; only a later claim by another product reopens it.
+- `item_code`: one item code claimed by several products (`supplierId` and `supplierProductId` are null).
+
+A `code` conflict is settled with `reassignCode`, which then accepts the current owner as target.
 
 ### Correcting a wrong link
 
@@ -82,6 +95,17 @@ A fruit or vegetable (`produce`) with no origin is not complete: `missing` gains
 - Removal wins whatever the arrival order: a late `delivery.line_added` for the same line id, or an edit of the removed line made on another device (`replaces`), stays hidden.
 - Removal never undoes a validation. If another device validated the delivery before receiving the removal, the lots, stock, prices, aliases and labels it wrote stand; the line is no longer listed, and the stock is corrected by inventory or loss.
 - Every device and the server must run this version: older ones reject the new event.
+
+### A scan while something waits (desktop)
+
+While a line editor, a pack choice or a product form is open, a code is never applied silently nor lost (`Workspace.tsx`, `HeldCodes.tsx`). A code is « unknown » when it has no GTIN, is not a weighed label and matches no reference or bin. In this order:
+
+1. Unknown, one line editor targeted (the focused one, else the only one), proven GS1 with a lot or a date: fills the lot and date of that line.
+2. Unknown, not proven GS1, read in the « N° de lot » field: that text is the lot number, exactly as read, nothing cut off (not if it has invalid characters or is too long).
+3. The same raw text as the code of an open line: one pack more on that line.
+4. Otherwise the code is held: refusal sound, nothing recorded, a banner names it.
+
+Held codes are handled one at a time, oldest first, and never by themselves: « Continuer avec ce code » (once nothing else is open) processes it as a new scan, « Ignorer ce code » drops it, « Utiliser comme n° de lot » (when it was read in that field and the line is still on screen) makes it the lot number as read. A held code blocks validation of the delivery. Held codes are screen state, not events.
 
 ## Lot rules
 

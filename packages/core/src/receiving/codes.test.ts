@@ -163,3 +163,12 @@ describe('two claims on one code', () => {
     expect(matchScan(decodeScan('4006381333931'), packs).step).toBe('choose-pack');
   });
 });
+
+describe('a code stored by an earlier version', () => {
+  it.each(['10245', '10LOT42', '17261231'])('%s still matches as stored', (code) => {
+    const aliases = [{ supplierId: 'S1', supplierProductId: 'A', code }];
+    const sps = [sp('A', 'P1')];
+    const r = matchScan(decodeScan(code), ctx({ supplierProducts: sps, aliases }));
+    expect(r).toMatchObject({ step: 'alias', supplierProductId: 'A', via: 'code' });
+  });
+});

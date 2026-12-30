@@ -159,7 +159,7 @@ describe('GS1 element strings', () => {
     expect(decodeScan(`01${G14}1726`).errors).toContain('bad_length_ai_17');
   });
   it('bad GTIN check digit inside GS1', () => {
-    const d = decodeScan('0109506000134353' + '10A');
+    const d = decodeScan(']C1' + '0109506000134353' + '10A');
     expect(d.kind).toBe('unknown');
     expect(d.errors).toContain('bad_check_digit');
   });
@@ -327,9 +327,58 @@ describe('GS1 evidence', () => {
       expect(d.lot).toBeUndefined();
     },
   );
-  it('still reads a lot or a date barcode', () => {
-    expect(decodeScan('10LOT42')).toMatchObject({ kind: 'gs1', lot: 'LOT42' });
-    expect(decodeScan('1726123110LOT').expiry?.date).toBe('2026-12-31');
+  it.each([
+    '10245',
+    '10LOT42',
+    '11260101A',
+    '13260101A',
+    '15270630A',
+    '17261231A',
+    '1726123110LOT',
+    '21XYZ',
+    '3012',
+    '3712',
+    '3103005000',
+    '0109506000134353',
+  ])('%s without evidence is kept whole', (code) => {
+    const d = decodeScan(code);
+    expect(d).toMatchObject({ kind: 'qr', raw: code, errors: [], gs1Evidence: false });
+    expect(d.lot).toBeUndefined();
+    expect(d.expiry).toBeUndefined();
+    expect(d.netWeightGrams).toBeUndefined();
+    expect(aliasKey(d)).toEqual({ key: code, codeType: 'QR' });
+  });
+  it.each([
+    [']C110245'],
+    [']d210245'],
+    [']Q310245'],
+    [']e010245'],
+    [`${GS}10245`],
+    [`10245${GS}17261231`],
+    ['10245<GS>17261231'],
+    ['10245|17261231'],
+    ['10245~17261231'],
+    ['(10)245'],
+  ])('%j is read as a lot', (code) => {
+    expect(decodeScan(code)).toMatchObject({ kind: 'gs1', lot: '245', gs1Evidence: true });
+  });
+  it('takes a Digital Link or a valid GTIN in the element string as evidence', () => {
+    for (const code of [
+      `https://a.fr/01/${G14}/10/245`,
+      `01${G14}10245`,
+      `1726123101${G14}10245`,
+    ]) {
+      expect(decodeScan(code)).toMatchObject({ gtin: G14, lot: '245', gs1Evidence: true });
+    }
+    expect(decodeScan(`02${G14}10245`)).toMatchObject({ lot: '245', gs1Evidence: true });
+    expect(decodeScan(`01${G14}10é`)).toMatchObject({ gs1Evidence: true });
+  });
+  it('has no evidence on a plain GTIN or a QR', () => {
+    for (const code of [EAN13, 'https://a.fr/p', 'KILO-BIN:b1', '']) {
+      expect(decodeScan(code).gs1Evidence).toBe(false);
+    }
+  });
+  it('still reads separated elements without a GTIN', () => {
     expect(decodeScan(`240REF${GS}10L`)).toMatchObject({ kind: 'gs1', lot: 'L' });
   });
 });
@@ -393,8 +442,8 @@ describe('aliasKey', () => {
   });
   it('is null without a stable identity', () => {
     for (const raw of [
-      '10LOT42',
-      '1726123110LOT',
+      ']C110LOT42',
+      `17261231${GS}10LOT`,
       `]C1400PO1`,
       '4006381333932',
       'KILO-BIN:b1',
