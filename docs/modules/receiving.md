@@ -86,6 +86,8 @@ A `code` conflict is settled with `reassignCode`, which then accepts the current
 
 A fruit or vegetable (`produce`) with no origin is not complete: `missing` gains `origin`. The origin is the one of the last lot of the product, else `product.defaultOrigin`. No origin is read from codes (AI 422 drives nothing).
 
+An origin typed on a line of the open delivery counts for the next scan of the same goods, so that it adds one pack (D1): same supplier reference, lot and expiry (none equals none), the comparison the desktop uses to pick the line. Lines of another delivery, cancelled or replaced lines do not count. If the matching lines disagree, or one of them has no origin, they give none. Nothing else is relaxed: lot and date stay required (invariant 9) and a suggestion is never complete.
+
 ### Removing a line
 
 `removeLine({ deliveryId, lineId, reason? })` appends `delivery.line_cancelled` `{ deliveryId, lineId, reason }` and returns `{ removed }`. The earlier events stay in the log.

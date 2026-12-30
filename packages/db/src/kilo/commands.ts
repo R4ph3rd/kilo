@@ -759,9 +759,31 @@ export function createKilo(config: KiloConfig) {
   }
 
   /** What a certain match still lacks before the line can be added without asking. */
+  /**
+   * The origin already typed for these goods in the open delivery: that of the lines a scan adds a
+   * pack to (same reference, lot and expiry). Null without such a line, or when one of them has no
+   * origin or they disagree.
+   */
+  function openLineOrigin(s: KiloState, deliveryId: Id, p: ScanProposal): string | null {
+    const lot = p.lotNumber?.trim() || null;
+    const origins = new Set(
+      s
+        .activeLines(deliveryId)
+        .filter(
+          (l) =>
+            l.supplierProductId === p.supplierProductId &&
+            l.lotNumber === lot &&
+            l.expiry === (p.expiry || null),
+        )
+        .map((l) => l.origin?.trim() || null),
+    );
+    const [only] = origins;
+    return origins.size === 1 ? (only ?? null) : null;
+  }
+
   function missingFields(
     s: KiloState,
-    receptionDate: string,
+    delivery: Delivery,
     sp: SupplierProduct,
     product: Product,
     p: ScanProposal,
@@ -776,7 +798,7 @@ export function createKilo(config: KiloConfig) {
         lotNumber: p.lotNumber,
         expiry: p.expiry,
         expiryKind: p.expiryKind ?? product.dlcKind,
-        receptionDate,
+        receptionDate: delivery.date.slice(0, 10),
       },
       { kind: product.kind },
     );
@@ -790,9 +812,13 @@ export function createKilo(config: KiloConfig) {
     if (!quantity) missing.add('quantity');
     // A zero price is one nobody entered.
     if (!p.priceMicros) missing.add('priceMicros');
-    // Origin is mandatory information for fruit and vegetables: the value validation would use.
+    // Origin is mandatory information for fruit and vegetables: the one of the line a pack would
+    // join, else the value validation would use.
     if (product.kind === 'produce') {
-      const origin = s.lastOriginByProduct.get(product.id) ?? product.defaultOrigin;
+      const origin =
+        openLineOrigin(s, delivery.id, p) ??
+        s.lastOriginByProduct.get(product.id) ??
+        product.defaultOrigin;
       if (!origin?.trim()) missing.add('origin');
     }
     return [...missing];
@@ -1264,7 +1290,7 @@ export function createKilo(config: KiloConfig) {
             scannedCode: raw,
           };
           if (sp && product) {
-            missing = missingFields(s, d.delivery.date.slice(0, 10), sp, product, proposal);
+            missing = missingFields(s, d.delivery, sp, product, proposal);
             certain = !match.requiresConfirmation;
           }
         }
