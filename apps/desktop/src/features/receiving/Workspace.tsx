@@ -189,17 +189,6 @@ const KNOWN_STEPS = new Set<MatchResult['step']>([
   'bin',
 ]);
 
-/**
- * GS1 beyond doubt: a symbology identifier, a separator, the parenthesised form, a Digital Link or
- * a valid GTIN. The decoder also reads bare text such as « 10245 » as a lot: not enough to cut it.
- */
-function certainlyGs1(decoded: DecodedScan): boolean {
-  if (decoded.kind !== 'gs1') return false;
-  if (decoded.digitalLink || decoded.gtin !== undefined) return true;
-  // eslint-disable-next-line no-control-regex
-  return /^\](C1|d2|Q3)|^\(\d{2,4}\)|\x1d|<GS>|[|~]/.test(decoded.raw);
-}
-
 /** Line editor holding a field: one per line being scanned, else the line id. */
 const newEditor = (n: number) => `new-${n}`;
 const EDITOR_ID = 'line-editor-';
@@ -674,7 +663,8 @@ export function Workspace({
         const target = inField ?? (only.length === 1 ? only[0]! : null);
         const lotField = inField !== null && field?.dataset['field'] === 'lot';
         if (!isKnown && target !== null) {
-          const gs1 = certainlyGs1(decoded);
+          // Core decides what proves a text is GS1: bare « 10245 » does not.
+          const gs1 = decoded.kind === 'gs1' && decoded.gs1Evidence;
           if (gs1 && (decoded.lot || decoded.expiry)) {
             giveToEditor(target, 0, {
               ...(decoded.lot ? { lot: decoded.lot } : {}),
