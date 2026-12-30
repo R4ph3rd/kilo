@@ -1,7 +1,7 @@
 import { Banner, Button, Inline, Stack } from '@kilo/design-system';
 import { useCallback, useState } from 'react';
 import { canOpen, isMobileIdentity } from '../../app/access';
-import { navigate } from '../../app/router';
+import { navigate, parseSubRoute } from '../../app/router';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { DeliveryStart } from './DeliveryStart';
@@ -19,7 +19,11 @@ export function ReceivingScreen() {
   const [refused, setRefused] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const data = useKiloQuery(readReceiving);
-  const [selected, setSelected] = useState<string | null>(null);
+  // `#/reception/delivery/<id>`: the link of a warning opens that delivery.
+  const [linked] = useState(
+    () => /^delivery\/(.+)$/.exec(parseSubRoute(window.location.hash) ?? '')?.[1] ?? null,
+  );
+  const [selected, setSelected] = useState<string | null>(linked);
   const [done, setDone] = useState<string | null>(null);
   const [notRemembered, setNotRemembered] = useState<NotRemembered[]>([]);
   // Scanned codes still to handle, by delivery; '' before any delivery is open.
@@ -133,6 +137,7 @@ export function ReceivingScreen() {
           kilo={kilo}
           data={data}
           onOpen={open}
+          initialDetail={linked}
           held={held[''] ?? NONE}
           onHeld={(codes) => onHeld('', codes)}
           feedback={done}

@@ -24,9 +24,10 @@ import { HeldCodes, type HeldCode } from './HeldCodes';
 import { frDate, todayParis } from '../../lib/format';
 import { canOpen, isMobileIdentity } from '../../app/access';
 import { navigate } from '../../app/router';
-import { useServices } from '../../app/services';
+import { useKiloQuery, useServices } from '../../app/services';
 import { DuplicateCodes } from './DuplicateCodes';
 import { useUnsyncedReceipts } from './useUnsyncedReceipts';
+import { readDeliveryIssues } from '../issues/model';
 import { DeliveryDetail } from './DeliveryDetail';
 import { uniqueLabels, type ReceivingData } from './model';
 
@@ -40,6 +41,8 @@ export interface DeliveryStartProps {
   /** Parcels scanned before a delivery was open: they wait for it. */
   held: HeldCode[];
   onHeld: (codes: HeldCode[]) => void;
+  /** A delivery whose detail opens with the screen (link of a warning). */
+  initialDetail?: string | null;
 }
 
 export function DeliveryStart({
@@ -50,6 +53,7 @@ export function DeliveryStart({
   onFeedbackDismiss,
   held,
   onHeld,
+  initialDetail = null,
 }: DeliveryStartProps) {
   const { session, identity } = useServices();
   const mobile = isMobileIdentity(identity);
@@ -65,7 +69,8 @@ export function DeliveryStart({
   const [newSupplier, setNewSupplier] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(initialDetail);
+  const flagged = new Set(useKiloQuery(readDeliveryIssues)?.map((i) => i.deliveryId));
 
   // A parcel scanned here is written in no field: it waits for the delivery.
   useScanner(
@@ -122,6 +127,16 @@ export function DeliveryStart({
         {t('receiving.status.validated')}
       </Badge>
     );
+  const marks = (d: ReceivingData['deliveries'][number]) => (
+    <Inline gap={2} align="center">
+      {statusBadge(d.delivery.status)}
+      {flagged.has(d.delivery.id) && (
+        <Badge tone="amber" icon="alert">
+          {t('issues.mark')}
+        </Badge>
+      )}
+    </Inline>
+  );
   const rowAction = (d: ReceivingData['deliveries'][number]) =>
     d.delivery.status === 'open' ? (
       <Button variant="secondary" onClick={() => onOpen(d.delivery.id)}>
@@ -138,7 +153,7 @@ export function DeliveryStart({
     supplier: d.supplierName,
     date: frDate(d.delivery.date),
     lines: d.lines.length,
-    status: statusBadge(d.delivery.status),
+    status: marks(d),
     actions: rowAction(d),
     id: d.delivery.id,
   }));
@@ -229,7 +244,7 @@ export function DeliveryStart({
                   <Stack gap={2}>
                     <Inline justify="between" align="center">
                       <b className="body-lg">{d.delivery.deliveryNoteNumber}</b>
-                      {statusBadge(d.delivery.status)}
+                      {marks(d)}
                     </Inline>
                     <small className="caption">
                       {[
