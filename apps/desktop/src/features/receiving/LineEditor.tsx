@@ -49,6 +49,8 @@ export interface LineEditorProps {
 export interface LineDraft {
   values: ReceptionLineValues;
   changed: boolean;
+  /** The values the form opened with. */
+  opened: ReceptionLineValues;
 }
 
 export interface ScanFill {
@@ -125,7 +127,7 @@ export function LineEditor({
     const changed = (Object.keys(values) as (keyof ReceptionLineValues)[]).some(
       (k) => values[k] !== opened[k],
     );
-    onDraft?.({ values, changed });
+    onDraft?.({ values, changed, opened });
   });
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const [originError, setOriginError] = useState<string | undefined>();

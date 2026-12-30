@@ -37,7 +37,12 @@ import { useScanner } from '../../lib/useScanner';
 import { DeliveryIssues } from '../issues/DeliveryIssues';
 import { useWriteLock } from '../../lib/useWriteLock';
 import { HeldCodes, type HeldCode } from './HeldCodes';
-import { describeUnrecorded, type Unrecorded, type UnrecordedParts } from './unrecorded';
+import {
+  describeChanges,
+  describeUnrecorded,
+  type Unrecorded,
+  type UnrecordedParts,
+} from './unrecorded';
 import { LineEditor, type LineDraft, type LineMatch, type ScanFill } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
@@ -203,16 +208,18 @@ const editorOf = (field: HTMLElement | null): string | null =>
 
 const isNotOpen = (e: unknown): boolean => e instanceof KiloError && e.code === 'delivery_not_open';
 
-interface LineInfo {
-  /** Set for a line being scanned. */
-  n?: number;
+interface NewLineInfo {
   product: string;
   unit: 'kg' | 'piece';
-  init?: LineInit;
+  init: LineInit;
 }
 
 interface Drafts {
-  lines: Map<string, LineDraft & { line?: LineInfo & { code: string | null } }>;
+  /** `line` is set for a recorded line being edited. */
+  lines: Map<
+    string,
+    LineDraft & { line?: { product: string; unit: 'kg' | 'piece'; code: string | null } }
+  >;
   product?: { name: string; changed: boolean };
   reference?: { changed: boolean };
 }
@@ -1252,15 +1259,11 @@ export function Workspace({
   const collect = (): Unrecorded => {
     const items: string[] = [];
     const codes: string[] = [];
-    const addLine = (editor: string, line: LineInfo, code: string | null, tried: boolean) => {
+    /** A line not recorded yet: the parcel scanned for it and the added ones are still to receive. */
+    const newLine = (editor: string, line: NewLineInfo, code: string | null, tried: boolean) => {
       const draft = drafts.current.lines.get(editor);
-      const packs = scanned.get(editor)?.packs ?? 0;
-      // A line being scanned is a parcel in itself; an existing one only got the added ones.
-      const parcels = editor === newEditor(line.n ?? -1) ? 1 + packs : Math.max(1, packs);
-      const scannedSomething = line.n !== undefined ? code !== null : packs > 0;
-      if (!scannedSomething && !draft?.changed && !tried) return;
+      if (code === null && !draft?.changed && !tried) return;
       const values = draft?.values ?? line.init;
-      if (!values) return;
       items.push(
         describeUnrecorded({
           product: line.product,
@@ -1268,7 +1271,27 @@ export function Workspace({
           unit: line.unit,
           lot: values.lot,
           dlc: values.dlc,
-          dlcKind: draft ? draft.values.dlcKind : line.init?.kind,
+          dlcKind: draft ? draft.values.dlcKind : line.init.kind,
+        }),
+      );
+      const parcels = 1 + (scanned.get(editor)?.packs ?? 0);
+      if (code) codes.push(...Array<string>(parcels).fill(code));
+    };
+    /**
+     * A recorded line may already be in stock: only the parcels scanned onto it while it was open
+     * are still to receive.
+     */
+    const recordedLine = (id: string) => {
+      const draft = drafts.current.lines.get(id);
+      if (!draft?.line) return;
+      const { product, unit, code } = draft.line;
+      const parcels = scanned.get(id)?.packs ?? 0;
+      if (!draft.changed && parcels === 0) return;
+      const { opened, values } = draft;
+      items.push(
+        t('receiving.validatedElsewhere.edit', {
+          product,
+          changes: describeChanges(opened, values, unit),
         }),
       );
       if (code) codes.push(...Array<string>(parcels).fill(code));
@@ -1278,12 +1301,20 @@ export function Workspace({
       items.push(describeUnrecorded({ ...parts, code: code || undefined }));
       if (code) codes.push(code);
     };
-    if (p?.kind === 'line') {
+    const correction =
+      p?.kind === 'name' || p?.kind === 'create' || p?.kind === 'other' ? p.correction : undefined;
+    if (correction?.lineId) {
+      // « Ce n’est pas le bon produit » on a recorded line: an edit of that line too.
+      const product = productOfLine(correction.fromSpId)?.product.name ?? '';
+      items.push(t('receiving.validatedElsewhere.productChange', { product }));
+      const parcels = scanned.get(correction.lineId)?.packs ?? 0;
+      codes.push(...Array<string>(parcels).fill(correction.raw));
+    } else if (p?.kind === 'line') {
       const key = newEditor(p.n);
       const unit = productOfLine(p.spId)?.product.saleUnit ?? 'kg';
-      addLine(
+      newLine(
         key,
-        { n: p.n, product: p.product, unit, init: p.init },
+        { product: p.product, unit, init: p.init },
         p.raw || null,
         triedRef.current.has(key),
       );
@@ -1306,10 +1337,7 @@ export function Workspace({
     } else if (p?.kind === 'choose' || p?.kind === 'search') {
       withCode(p.raw);
     }
-    for (const id of new Set([...editing, ...issues.keys()])) {
-      const draft = drafts.current.lines.get(id);
-      if (draft?.line) addLine(id, draft.line, draft.line.code, false);
-    }
+    for (const id of new Set([...editing, ...issues.keys()])) recordedLine(id);
     return { items, codes };
   };
   const collectRef = useRef(collect);

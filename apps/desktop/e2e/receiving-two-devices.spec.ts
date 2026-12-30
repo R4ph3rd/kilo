@@ -297,7 +297,9 @@ test('a delivery validated on the register while the phone types: said, and noth
 
   const title = phone.getByText(`Réception ${NUMBER} déjà validée`);
   await expect(title).toBeVisible({ timeout: 60_000 });
-  await expect(phone.getByText(/quantité .* · lot LOT-SAISI/)).toBeVisible();
+  await expect(phone.getByText(/modification non enregistrée \(lot LOT-SAISI\)/)).toBeVisible();
+  // The line may already be in stock: its code is not offered again.
+  await expect(phone.getByTestId('held-codes')).toHaveCount(0);
   await expect(title).toBeInViewport();
   await shot(phone, '05-phone-not-recorded');
   await phone.getByRole('button', { name: 'Compris' }).click();

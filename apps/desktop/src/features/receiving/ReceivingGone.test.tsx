@@ -25,6 +25,8 @@ const NAME = 'Lentilles vertes 500 g';
 const UNKNOWN = '5000112637922';
 const TITLE = 'Réception BL-G déjà validée';
 const KEPT = 'Le code est gardé pour la prochaine réception.';
+const edit = (changes: string) =>
+  `${NAME} : modification non enregistrée (${changes}). La ligne est peut-être déjà en stock avec ses anciennes valeurs, à vérifier dans le détail de la réception.`;
 
 async function openDelivery(user: ReturnType<typeof userEvent.setup>, number: string) {
   await user.selectOptions(
@@ -109,7 +111,7 @@ describe('a scan refused because the delivery is no longer open', () => {
 });
 
 describe('a refused edit', () => {
-  it('names what was not recorded and keeps the code', async () => {
+  it('of a recorded line names the change and keeps no code', async () => {
     const { store, user, race } = await opened();
     burst(COMPLETE);
     const card = within(await screen.findByRole('article'));
@@ -120,11 +122,10 @@ describe('a refused edit', () => {
     const save = line.getByRole('button', { name: t('receiving.lines.save') });
     await race(() => fireEvent.click(save));
     expect(await notice()).toBeInTheDocument();
-    expect(
-      screen.getByText(`${NAME} · quantité 12 pièces · lot CORRIGE · DLC 18/08/2027`),
-    ).toBeInTheDocument();
-    expect(screen.getByText(KEPT)).toBeInTheDocument();
-    expect(await screen.findByTestId('held-codes')).toBeInTheDocument();
+    expect(screen.getByText(edit('lot CORRIGE'))).toBeInTheDocument();
+    expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
+    await left();
+    expect(screen.queryByTestId('held-codes')).not.toBeInTheDocument();
     expect((await lineEvents(store)).map((e) => e.type)).toEqual(['delivery.line_added']);
   });
 
@@ -144,6 +145,52 @@ describe('a refused edit', () => {
 });
 
 describe('a validation arriving by sync', () => {
+  it('says that a change of product on a recorded line was lost, without its code', async () => {
+    const { user, sync } = await opened();
+    burst(COMPLETE);
+    const card = within(await screen.findByRole('article'));
+    const name = `${t('receiving.lines.edit')} : ${NAME}`;
+    await user.click(card.getByRole('button', { name }));
+    await user.click(screen.getByRole('button', { name: t('receiving.wrongProduct') }));
+    await sync();
+    expect(await notice()).toBeInTheDocument();
+    expect(screen.getByText(/changement de produit non enregistré/)).toBeInTheDocument();
+    expect(screen.queryByTestId('held-codes')).not.toBeInTheDocument();
+  });
+
+  async function editing() {
+    const all = await opened();
+    burst(COMPLETE);
+    const card = within(await screen.findByRole('article'));
+    const name = `${t('receiving.lines.edit')} : ${NAME}`;
+    await all.user.click(card.getByRole('button', { name }));
+    return { ...all, line: await editor() };
+  }
+
+  it('says which change of a recorded line was lost, without keeping its code', async () => {
+    const { user, sync, line } = await editing();
+    await user.clear(line.getByLabelText(t('receiving.line.lot')));
+    await sync();
+    expect(await notice()).toBeInTheDocument();
+    expect(screen.getByText(edit('lot effacé'))).toBeInTheDocument();
+    expect(screen.queryByTestId('held-codes')).not.toBeInTheDocument();
+  });
+
+  it('keeps one code per parcel scanned onto a recorded line during the edit', async () => {
+    const { sync } = await editing();
+    // Two more parcels, read apart from one another.
+    burst(COMPLETE);
+    await new Promise((r) => setTimeout(r, 120));
+    burst(COMPLETE);
+    const line = within(screen.getByTestId('line-editor'));
+    await waitFor(() => expect(line.getByText('3')).toBeInTheDocument());
+    await sync();
+    expect(await notice()).toBeInTheDocument();
+    expect(screen.getByText(edit('quantité 36 pièces'))).toBeInTheDocument();
+    expect(screen.getByText('Les 2 codes sont gardés pour la prochaine réception.')).toBeVisible();
+    expect(await screen.findByTestId('held-codes')).toHaveTextContent('2 codes en attente');
+  });
+
   it('names the typed values of an open line and keeps its code', async () => {
     const { user, sync } = await opened();
     burst(GTIN_A);
@@ -152,6 +199,7 @@ describe('a validation arriving by sync', () => {
     await sync();
     expect(await notice()).toBeInTheDocument();
     expect(screen.getByText(`${NAME} · quantité 12 pièces · lot M2`)).toBeInTheDocument();
+    expect(screen.getByText(KEPT)).toBeInTheDocument();
     expect(await screen.findByTestId('held-codes')).toHaveTextContent(GTIN_A);
   });
 
