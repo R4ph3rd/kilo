@@ -17,14 +17,20 @@ décrivent le comportement en vigueur, en attente de validation (`docs/plans/pos
   n'écrit rien avant confirmation.
 - Stock d'ouverture : un produit emballé sans lot ni DLC ou DDM reste dans la liste « à compléter » et n'a pas de
   stock tant que ces données ne sont pas saisies (**Décision provisoire**, M10-2).
+- Réception sur deux appareils hors ligne : le logiciel repère chaque cas (ligne sans lot après validation, livraison
+  validée sur deux appareils, ligne modifiée sur deux appareils, stock d'ouverture complété sur deux appareils). Il ne
+  corrige, ne retire et ne fusionne rien. Une personne clôt chaque cas par une note, enregistrée dans le journal. Ces
+  avertissements ne sont pas encore affichés à l'écran : la vue de la livraison et l'accueil du gestionnaire restent à
+  faire (K-RCV-022).
+- Dates : une date qui n'existe pas est refusée à la saisie de réception et dans l'import GeskoPro (code
+  `bad_expiry_date`).
 - Historique des ventes importé : séparé des tickets. Il n'entre ni dans la numérotation, ni dans les signatures, les
   Z, les clôtures ni les totaux généraux (**Décision provisoire**, M10-1 et M10-10). Les archives NF525 de l'ancienne
   caisse sont à conserver par le magasin.
 - Interface : un appareil dont l'application est trop ancienne pour les données du magasin affiche « Mise à jour
   nécessaire ». Cet état ne bloque aucune vente et ne déplace jamais les tuiles de vente.
 - Mise à jour, dans cet ordre : d'abord le serveur, ensuite chaque appareil (caisse et téléphones), et seulement après
-  l'import. Un serveur ou un appareil plus ancien refuse les nouveaux types d'événements (`code_alias.reassigned`,
-  `sales_history.imported`, motif de stock `opening`) (M10-6).
+  l'import. Un serveur ou un appareil plus ancien refuse de nouveaux types d'événements (liste : M10-6).
 - Import : à lancer sur un seul appareil de bureau, recommandé mais non imposé par le logiciel (M10-10). Importer le
   catalogue avant les ventes.
 - Import : garder le nom de source proposé par défaut. Un autre nom double le stock d'attente et l'historique des

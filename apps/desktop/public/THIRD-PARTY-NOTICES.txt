@@ -10,12 +10,43 @@ tels quels, en anglais.
 
 Composant : zxing-cpp, commit 16f1d281f280700abb73ea14b16f6af197a98a09
 Compilé dans : zxing-wasm 3.1.9 (module lecteur zxing_reader.wasm), sans modification par Kilo
-Licence : Apache License, Version 2.0
+Licence : Apache License, Version 2.0 (SPDX : Apache-2.0)
 Source : https://github.com/zxing-cpp/zxing-cpp
-Copyright :
-  Copyright 2019 Axel Waggershauser
-  Copyright 2026 Axel Waggershauser
 Fichier NOTICE : aucun à ce commit.
+Copyright, fichiers de core/src compilés par le lecteur (sans les fichiers de l'écrivain), par ordre alphabétique :
+  Copyright (C) 2022 gitlost
+  Copyright (c) 2008-2009 Bjoern Hoehrmann <bjoern@hoehrmann.de>
+  Copyright 2006 Jeremias Maerki
+  Copyright 2006 Jeremias Maerki in part, and ZXing Authors in part
+  Copyright 2016 Huy Cuong Nguyen
+  Copyright 2016 Nu-book Inc.
+  Copyright 2016 ZXing authors
+  Copyright 2017 Axel Waggershauser
+  Copyright 2017 Huy Cuong Nguyen
+  Copyright 2017-2026 Axel Waggershauser
+  Copyright 2018 Axel Waggershauser
+  Copyright 2019 Axel Waggershauser
+  Copyright 2020 Axel Waggersauser
+  Copyright 2020 Axel Waggershauser
+  Copyright 2020-2026 Axel Waggershauser
+  Copyright 2021 Axel Waggershauser
+  Copyright 2021 gitlost
+  Copyright 2022 Axel Waggershauser
+  Copyright 2022 gitlost
+  Copyright 2023 Antoine Mérino
+  Copyright 2023 Axel Waggershauser
+  Copyright 2023 gitlost
+  Copyright 2023 siiky
+  Copyright 2024 Axel Waggershauser
+  Copyright 2025 Axel Waggershauser
+  Copyright 2025 gitlost
+  Copyright 2025 wooyechan
+  Copyright 2026 Axel Waggershauser
+
+Le fichier ZXTestSupport.h n'a pas d'en-tête de licence : il relève de la licence du dépôt, Apache-2.0.
+
+Les composants de la section 3 (libzueci) et de la section 4 (DFA UTF-8) ne sont pas sous Apache-2.0 ; leurs
+notices sont reproduites à leur place.
 
 --- Texte de la licence Apache License, Version 2.0 (zxing-cpp/LICENSE) ---
 
@@ -224,7 +255,64 @@ Fichier NOTICE : aucun à ce commit.
 --- Fin de la licence Apache License, Version 2.0 ---
 
 ================================================================================
-2. zxing-wasm 3.1.9 : liaison JavaScript et WebAssembly
+2. Enveloppe zxing-wasm (ZXingWasm.cpp) : Apache-2.0
+================================================================================
+
+Composant : src/cpp/ZXingWasm.cpp de zxing-wasm 3.1.9 (Sec-ant/zxing-wasm, tag v3.1.9), compilé dans
+zxing_reader.wasm. Licence : Apache License, Version 2.0 (SPDX : Apache-2.0), texte de la section 1.
+Copyright :
+  Copyright 2016 Nu-book Inc.
+  Copyright 2023 Axel Waggershauser
+  Copyright 2023 Ze-Zheng Wu
+
+================================================================================
+3. libzueci : conversion ECI (zxing-cpp core/src/libzueci)
+================================================================================
+
+Composant : libzueci, inclus dans zxing-cpp (fichiers zueci.c, zueci.h, zueci_*.h), compilé dans le lecteur.
+Licence : BSD-3-Clause (SPDX : BSD-3-Clause)
+Copyright :
+  Copyright (C) 2022 gitlost
+
+--- Texte de la licence BSD-3-Clause (texte standard) ---
+
+Copyright (C) 2022 gitlost
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+--- Fin de la licence BSD-3-Clause ---
+
+================================================================================
+4. Décodeur UTF-8 de Bjoern Hoehrmann (DFA)
+================================================================================
+
+Composant : table et automate UTF-8 repris par zxing-cpp (core/src/libzueci/zueci.c ; attribution dans
+core/src/Utf.cpp). Notice reproduite telle qu'elle figure dans zueci.c :
+
+Copyright (c) 2008-2009 Bjoern Hoehrmann <bjoern@hoehrmann.de>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions
+of the Software.
+
+See https://bjoern.hoehrmann.de/utf-8/decoder/dfa/ for details.
+
+--- Fin de la notice DFA UTF-8 ---
+
+================================================================================
+5. zxing-wasm 3.1.9 : liaison JavaScript et WebAssembly
 ================================================================================
 
 Composant : zxing-wasm 3.1.9
@@ -255,5 +343,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
 --- Fin de la licence MIT ---
