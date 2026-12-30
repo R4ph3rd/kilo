@@ -177,6 +177,10 @@ describe('plugin run against the fake Figma API', () => {
     'https://user@kilo.example.fr',
     'https://kilo.example.fr/?a=1',
     'bonjour',
+    'kilo.fr:99999',
+    'kilo..fr',
+    'https://-kilo.fr',
+    'kilo-.example.fr',
   ])('refuses the address « %s » before writing anything (F6)', async (domain) => {
     const other = await runPlugin(createFakeFigma(), { domain });
     const sent = other.messages.map((m) => m.type);
@@ -190,7 +194,15 @@ describe('plugin run against the fake Figma API', () => {
   it.each([
     ['  HTTP://kilo.local:3000/storybook// ', 'http://kilo.local:3000'],
     ['https://example.fr/kilo///', 'https://example.fr/kilo'],
-    ['localhost:3000', 'https://localhost:3000'],
+    ['localhost:3000', 'http://localhost:3000'],
+    ['127.0.0.1', 'http://127.0.0.1'],
+    ['[::1]:3000', 'http://[::1]:3000'],
+    ['10.1.2.3:65535', 'http://10.1.2.3:65535'],
+    ['172.16.0.1', 'http://172.16.0.1'],
+    ['172.31.255.254', 'http://172.31.255.254'],
+    ['192.168.1.20/storybook', 'http://192.168.1.20'],
+    ['172.32.0.1', 'https://172.32.0.1'],
+    ['https://192.168.1.20', 'https://192.168.1.20'],
     ['', ''],
   ])(
     'normalises the address « %s » (F6)',

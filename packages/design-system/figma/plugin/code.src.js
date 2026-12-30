@@ -648,25 +648,48 @@ async function componentSet(target, component) {
 
 // ---- Run ----------------------------------------------------------------------------------
 
-// The sandbox has no URL global. Host, optional port and path: no space, user, query or fragment.
+// The sandbox has no URL global. Host (a name, an IPv4 or [::1]), optional port and path: no
+// space, user, query or fragment.
 const ADDRESS =
-  /^(https?:\/\/)?([a-z0-9\u00c0-\u024f](?:[a-z0-9\u00c0-\u024f.-]*[a-z0-9\u00c0-\u024f])?)(:\d{1,5})?(\/[a-z0-9\u00c0-\u024f._~%!$&'()*+,;=:@/-]*)?$/i;
+  /^(https?:\/\/)?(\[::1\]|[a-z0-9\u00c0-\u024f.-]+)(:\d{1,5})?(\/[a-z0-9\u00c0-\u024f._~%!$&'()*+,;=:@/-]*)?$/i;
+
+/** A name made of non-empty labels, none starting or ending with a hyphen. */
+const validHost = (host) =>
+  host === '[::1]' || host.split('.').every((label) => label && !/^-|-$/.test(label));
+
+/** This machine or the store network, where a Kilo server speaks plain http. */
+function isLocal(host) {
+  if (host === '[::1]' || host.toLowerCase() === 'localhost') return true;
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+  const ip = host.split('.').map(Number);
+  if (ip.some((n) => n > 255)) return false;
+  return (
+    ip[0] === 127 ||
+    ip[0] === 10 ||
+    (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) ||
+    (ip[0] === 192 && ip[1] === 168)
+  );
+}
 
 /**
- * "kilo.example.fr", "https://kilo.example.fr/storybook/" -> "https://kilo.example.fr". Empty
- * stays empty (relative links). Null when it is not an http(s) address: without a scheme the host
- * must have a dot (or be localhost), so that a mistyped "https//…" is refused.
+ * "kilo.example.fr", "https://kilo.example.fr/storybook/" -> "https://kilo.example.fr". Without a
+ * scheme a local host gets http, any other https. Empty stays empty (relative links). Null when it
+ * is not an http(s) address: without a scheme the host must have a dot (or be local), so that a
+ * mistyped "https//…" is refused.
  */
 function originOf(input) {
   const text = String(input || '').trim();
   if (!text) return '';
   const m = ADDRESS.exec(text);
-  if (!m || (!m[1] && m[2].indexOf('.') < 0 && m[2].toLowerCase() !== 'localhost')) return null;
+  if (!m || !validHost(m[2]) || (m[3] && Number(m[3].slice(1)) > 65535)) return null;
+  const local = isLocal(m[2]);
+  if (!m[1] && !local && m[2].indexOf('.') < 0) return null;
   const path = (m[4] || '')
     .replace(/\/+$/, '')
     .replace(/\/storybook$/i, '')
     .replace(/\/+$/, '');
-  return (m[1] ? m[1].toLowerCase() : 'https://') + m[2] + (m[3] || '') + path;
+  const scheme = m[1] ? m[1].toLowerCase() : local ? 'http://' : 'https://';
+  return scheme + m[2] + (m[3] || '') + path;
 }
 
 const BAD_ADDRESS =
