@@ -1,12 +1,14 @@
 // K-PLT-173: the licence notice of zxing-cpp (Apache-2.0 and the BSD-3-Clause and DFA notices of its
 // core/src files), of the zxing-wasm wrapper (Apache-2.0) and of zxing-wasm (MIT) ships with the apps.
 // The static file lives in apps/desktop/public, so Vite copies it to apps/desktop/dist, which Tauri
-// (frontendDist) and Capacitor (webDir) package. The test runs the web build, then checks the built
-// file byte for byte and the texts it contains.
+// (frontendDist) and Capacitor (webDir) package. The test builds the web app into its own temporary
+// folder (never apps/desktop/dist, which may hold a built Storybook), then checks the built file byte
+// for byte and the texts it contains.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { describe, it } from 'node:test';
@@ -14,7 +16,6 @@ import { describe, it } from 'node:test';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const desktop = join(root, 'apps/desktop');
 const sourcePath = join(desktop, 'public/THIRD-PARTY-NOTICES.txt');
-const builtPath = join(desktop, 'dist/THIRD-PARTY-NOTICES.txt');
 const shell = process.platform === 'win32';
 
 // SHA-256 of the Apache-2.0 text: LICENSE of zxing-cpp at commit 16f1d281f280700abb73ea14b16f6af197a98a09
@@ -124,19 +125,26 @@ describe('third-party notice', () => {
 });
 
 describe('third-party notice in the web build output', () => {
-  it('is copied byte for byte into dist, which Tauri and Capacitor package', () => {
-    const build = spawnSync('pnpm', ['--filter', '@kilo/desktop', 'build:web'], {
-      cwd: root,
-      shell,
-      encoding: 'utf8',
-    });
-    assert.equal(build.status, 0, `web build failed\n${build.stdout}\n${build.stderr}`);
-    assert.ok(existsSync(join(desktop, 'dist/index.html')), 'web build produced index.html');
-    assert.ok(existsSync(builtPath), 'THIRD-PARTY-NOTICES.txt missing from apps/desktop/dist');
-    assert.ok(
-      readFileSync(builtPath).equals(readFileSync(sourcePath)),
-      'built notice differs from source',
-    );
+  it('is copied byte for byte into the build output, which Tauri and Capacitor package', () => {
+    // A folder of its own, removed afterwards: the build neither writes nor empties apps/desktop/dist.
+    const outDir = mkdtempSync(join(tmpdir(), 'kilo-notice-'));
+    try {
+      const build = spawnSync(
+        'pnpm',
+        ['--filter', '@kilo/desktop', 'exec', 'vite', 'build', '--outDir', outDir, '--emptyOutDir'],
+        { cwd: root, shell, encoding: 'utf8' },
+      );
+      assert.equal(build.status, 0, `web build failed\n${build.stdout}\n${build.stderr}`);
+      assert.ok(existsSync(join(outDir, 'index.html')), 'web build produced index.html');
+      const built = join(outDir, 'THIRD-PARTY-NOTICES.txt');
+      assert.ok(existsSync(built), 'THIRD-PARTY-NOTICES.txt missing from the build output');
+      assert.ok(
+        readFileSync(built).equals(readFileSync(sourcePath)),
+        'built notice differs from source',
+      );
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
 
   it('is in the folder the shells package: Tauri frontendDist and Capacitor webDir', () => {
