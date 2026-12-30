@@ -205,6 +205,26 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
         expect(badTokens.stderr).not.toContain(tokenValue.slice(i, i + 3));
       }
 
+      // K-PLT-163: a bad or unreachable databaseUrl of the config file, one French line.
+      const badConfig = join(out, 'bad-db.json');
+      for (const [databaseUrl, expected] of [
+        ['postgres://kilo:zQ7xW9kJ@127.0.0.1:1/kilo', /127\.0\.0\.1:1 \(code ECONNREFUSED\)/],
+        ['postgres://kilo:zQ7x#W9kJ@localhost/kilo', /Adresse de base de données invalide/],
+      ] as const) {
+        writeFileSync(badConfig, JSON.stringify({ version: 1, databaseUrl }));
+        const badDb = spawnSync('node', ['dist/main.js'], {
+          cwd: pkg,
+          env: { ...env, PORT: String(await freePort()), KILO_CONFIG: badConfig },
+          encoding: 'utf8',
+          timeout: 30_000,
+        });
+        expect(badDb.status).toBe(1);
+        expect(badDb.stderr).toMatch(/^[^\n]+\n$/);
+        expect(badDb.stderr).toMatch(expected);
+        expect(badDb.stderr).toContain(`${badConfig} (databaseUrl)`);
+        expect(badDb.stderr).not.toContain('zQ7x');
+      }
+
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();
       const lenv: NodeJS.ProcessEnv = { ...env, PORT: String(lport) };

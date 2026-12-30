@@ -58,7 +58,8 @@ export async function runPair(
   adminToken: string | undefined,
   fetchFn: typeof fetch = fetch,
 ): Promise<{ code: string; expiresAt: string }> {
-  if (!adminToken) throw new Error('KILO_ADMIN_TOKEN is not set');
+  if (!adminToken)
+    throw new Error('KILO_ADMIN_TOKEN : non défini. Indiquez le jeton admin du serveur.');
   checkRequestSecrets(args.url, adminToken);
   const res = await fetchFn(`${args.url.replace(/\/+$/, '')}/admin/pairing-codes`, {
     method: 'POST',
