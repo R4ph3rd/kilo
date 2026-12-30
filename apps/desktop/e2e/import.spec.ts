@@ -293,3 +293,85 @@ test('import wizard at 390 px: repeated stock row, ambiguous date, no overflow',
     page.getByTestId('to-complete').getByRole('table').first().getByText("Galettes d'essai"),
   ).toBeVisible();
 });
+
+/** A sales export built in the test: two days, one line each. */
+const salesFile = (name: string, rows: [string, string][]) => ({
+  name,
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    [
+      'Date;Code article;Désignation;Quantité;Montant TTC',
+      ...rows.map(([day, amount]) => `${day} 10:00;Z1;Pain au levain de campagne;1;${amount}`),
+    ].join('\n'),
+  ),
+});
+
+test('the same sales file twice, then a day on which two files differ', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/?sim=1#/reception');
+  await signInAsManager(page);
+  await goTo(page, '#/management/import');
+  const march = salesFile('ventes-mars.csv', [
+    ['03/03/2025', '10,00'],
+    ['04/03/2025', '20,00'],
+  ]);
+  const other = salesFile('ventes-mars-corrigees.csv', [['04/03/2025', '25,00']]);
+  const dir = process.env['KILO_SHOTS'] ?? 'test-results/k-plt-172';
+  /** No overflow at 390 px; both widths photographed. */
+  const shot = async (name: string, target: Locator) => {
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: 800 });
+      // Sliding pills follow the new width with an animation: let it end before measuring.
+      await page.waitForTimeout(600);
+      await target.scrollIntoViewIfNeeded();
+      if (width === 390) await expectNoOverflow(page, name);
+      await page.screenshot({ path: `${dir}/${name}-${width}.png` });
+    }
+  };
+  const next = page.getByRole('button', { name: 'Continuer', exact: true });
+  const simulateAgain = async () => {
+    await next.click();
+    await page.getByRole('button', { name: 'Simuler l’import' }).click();
+    await expect(page.getByText('Simulation : rien n’est encore écrit.')).toBeVisible();
+  };
+  const total = (label: string) =>
+    page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
+  const input = page.getByTestId('sales-wizard').locator('input[type=file]');
+
+  await page.getByRole('button', { name: 'Importer l’historique des ventes' }).click();
+  await input.setInputFiles([march, march]);
+  await expect(page.getByRole('button', { name: 'Retirer ventes-mars.csv' })).toHaveCount(2);
+  await simulateAgain();
+  await expect(page.getByTestId('repeated-files')).toContainText('compté une seule fois');
+  await expect(total('Total dans l’historique')).toHaveText(eur(30_000_000));
+  await shot('01-same-file', page.getByTestId('repeated-files'));
+
+  // Back to the files: one copy out, a file that disagrees on 4 March in.
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
+  await page.getByRole('button', { name: 'Retirer ventes-mars.csv' }).first().click();
+  await input.setInputFiles([other]);
+  await expect(
+    page.getByRole('button', { name: 'Retirer ventes-mars-corrigees.csv' }),
+  ).toBeVisible();
+  await simulateAgain();
+  const overlap = page.getByTestId('overlap');
+  const choice = overlap.getByLabel('Que faire pour le 04/03/2025 ?');
+  await expect(choice).toHaveValue('none');
+  await expect(total('Total dans l’historique')).toHaveText(eur(10_000_000));
+  await expect(total('Jours laissés de côté')).toHaveText('1');
+  await expect(
+    page.getByRole('button', { name: 'Importer sans le jour laissé de côté' }),
+  ).toBeVisible();
+  await shot('02-overlap-left-out', overlap);
+  await shot('03-left-out-button', page.getByTestId('left-out'));
+
+  await choice.selectOption({ label: 'Garder seulement ventes-mars-corrigees.csv' });
+  await expect(total('Total dans l’historique')).toHaveText(eur(35_000_000));
+  await expect(total('Jours laissés de côté')).toHaveText('0');
+  await shot('04-overlap-chosen', overlap);
+  await page.getByRole('button', { name: 'Importer', exact: true }).click();
+  await expect(page.getByText('Import terminé')).toBeVisible({ timeout: 60_000 });
+  const log = await events(page);
+  expect(count(log, 'sales_history.imported')).toBe(2);
+});

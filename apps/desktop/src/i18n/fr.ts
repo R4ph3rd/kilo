@@ -2186,6 +2186,12 @@ export const fr = {
   'import.issue.column': '{column} : {issue}',
   'import.issue.unsupported_encoding': 'encodage non pris en charge',
   'import.issue.unterminated_quote': 'guillemet non fermé',
+  'import.issue.swallowed_rows':
+    'un guillemet a englobé les lignes suivantes, qui ne sont pas lues',
+  'import.swallowed.title': 'Lignes non lues : {count}',
+  'import.swallowed.body':
+    'Un guillemet dans le fichier a englobé plusieurs lignes en une seule. Corrigez le fichier puis choisissez-le de nouveau.',
+  'import.swallowed.line': '{file}, ligne {line} : {count} ligne(s) englobée(s).',
   'import.issue.extra_cells': 'trop de colonnes sur la ligne',
   'import.issue.file_too_large': 'fichier trop volumineux',
   'import.issue.scientific_notation': 'code en notation scientifique, chiffres perdus',
@@ -2329,6 +2335,47 @@ export const fr = {
   'import.sales.status.changed': 'Jours remplacés',
   'import.sales.status.unchanged': 'Jours déjà importés à l’identique',
   'import.sales.status.excluded_kilo': 'Jours écartés (ventes Kilo ce jour-là)',
+  'import.sales.status.file_overlap': 'Jours écartés (fichiers différents)',
+  'import.sales.status.other_source': 'Jours écartés (déjà sous une autre provenance)',
+  'import.sales.leftOut': 'Jours laissés de côté',
+  'import.sales.leftOut.one': '{count} jour ne sera pas importé',
+  'import.sales.leftOut.many': '{count} jours ne seront pas importés',
+  'import.sales.leftOut.body': 'Le détail est dans la simulation ci-dessus.',
+  'import.sales.apply.withoutOne': 'Importer sans le jour laissé de côté',
+  'import.sales.apply.without': 'Importer sans les {count} jours laissés de côté',
+  'import.sales.repeated.title': 'En double dans les fichiers choisis',
+  'import.sales.repeated.file':
+    '« {file} » a les mêmes lignes que « {sameAs} » : compté une seule fois.',
+  'import.sales.repeated.days':
+    'Jours identiques dans plusieurs fichiers : {count}. Ils sont comptés une seule fois.',
+  'import.sales.overlap.title': '{files} : jours en commun différents ({count})',
+  'import.sales.overlap.body':
+    'Ces fichiers ne disent pas la même chose pour ces jours. Sans choix de votre part, le jour n’est pas importé.',
+  'import.sales.overlap.allDays': 'Pour les {count} jours à la fois',
+  'import.sales.overlap.mixed': 'Choix différents selon les jours',
+  'import.sales.overlap.day': 'Que faire pour le {day} ?',
+  'import.sales.overlap.file': '{file} : {count} ligne(s), {total}',
+  'import.sales.overlap.shared': 'Articles présents dans plusieurs de ces fichiers : {count}',
+  'import.sales.overlap.none.day': 'Laisser ce jour de côté',
+  'import.sales.overlap.one.day': 'Garder seulement {file}',
+  'import.sales.overlap.all.day': 'Additionner les fichiers',
+  'import.sales.overlap.none.all': 'Laisser tous ces jours de côté',
+  'import.sales.overlap.one.all': 'Garder seulement {file} pour tous',
+  'import.sales.overlap.all.all': 'Additionner les fichiers pour tous',
+  'import.sales.otherSource.title':
+    'Jours déjà dans l’historique sous une autre provenance : {count}',
+  'import.sales.otherSource.body':
+    'Ils sont laissés de côté. Les ajouter les compterait en plus de ce qui est déjà là.',
+  'import.sales.otherSource.identical':
+    '{day} : {source} contient déjà les mêmes ventes ({total}). Les ajouter les compterait deux fois.',
+  'import.sales.otherSource.overlap':
+    '{day} : {source} contient déjà {total}, avec un détail différent.',
+  'import.sales.otherSource.add': 'Ajouter quand même le {day}',
+  'import.sales.otherSource.addAll': 'Ajouter quand même les {count} jours',
+  'import.sales.replaced.title': 'Jours remplacés : {count}',
+  'import.sales.replaced.body':
+    'Ces jours sont déjà dans l’historique et ont changé : le nouveau contenu remplace l’ancien, il ne s’ajoute pas.',
+  'import.sales.replaced.day': '{day} : {before} remplacé par {after}',
   'import.sales.status.future_day': 'Jours refusés (dans le futur)',
   'import.sales.status.too_many_rows': 'Jours refusés (plus de 10 000 lignes)',
   'import.sales.months': 'Chiffre d’affaires par mois',

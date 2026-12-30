@@ -39,6 +39,7 @@ import { MappingPanel } from './MappingPanel';
 import type { FileSummary, Mapping } from './parser';
 import { Report, type Resolutions } from './Report';
 import { issueText } from './report';
+import { swallowedIn, SwallowedRows } from './SwallowedRows';
 import { ToComplete } from './ToComplete';
 
 const SLOTS = ['suppliers', 'products', 'references', 'stock'] as const;
@@ -395,6 +396,14 @@ export function CatalogueWizard({
           <Provisional id="m102" compact />
           <Provisional id="m107" compact />
           <Provisional id="m108" compact />
+          <SwallowedRows
+            items={swallowedIn([
+              ...(input?.suppliers ?? []),
+              ...(input?.products ?? []),
+              ...(input?.references ?? []),
+              ...(input?.stock ?? []),
+            ])}
+          />
           {stale && (
             <Banner tone="warning" title={t('import.stale.title')}>
               {t('import.stale.body')}
