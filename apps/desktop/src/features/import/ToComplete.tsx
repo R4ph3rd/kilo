@@ -17,7 +17,9 @@ import { useState } from 'react';
 import { useKiloQuery, useServices } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/errors';
-import { fmtQty, frDate, isoFromFr } from '../../lib/format';
+import { fmtQty, frDate, isImpossibleDate, isoFromFr } from '../../lib/format';
+import { useWriteLock } from '../../lib/useWriteLock';
+import { Provisional } from '../Provisional';
 import { PagedTable } from './common';
 
 type Pending = Awaited<ReturnType<Kilo['queries']['openingStockToComplete']>>[number];
@@ -43,9 +45,12 @@ function StockDialog({
   const [kind, setKind] = useState<'DLC' | 'DDM'>(entry.dlcKind === 'DDM' ? 'DDM' : 'DLC');
   const [error, setError] = useState<string | null>(null);
   const expiry = isoFromFr(date);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   const save = async () => {
     if (!kilo || !expiry) return;
     try {
+      setError(null);
       await kilo.recordOpeningStock({
         productId: entry.productId,
         source: entry.source,
@@ -61,9 +66,10 @@ function StockDialog({
     <Dialog
       title={t('import.todo.stock.dialog', { product: entry.productName })}
       confirmLabel={t('import.todo.save')}
-      confirmDisabled={lot.trim() === '' || !expiry}
-      onCancel={onClose}
-      onConfirm={() => void save()}
+      confirmDisabled={busy || lot.trim() === '' || !expiry}
+      // Not left while the stock is being written.
+      onCancel={() => lock.ref.current.size === 0 && onClose()}
+      onConfirm={() => lock.run('save', save)}
     >
       <Stack gap={3}>
         <Text>
@@ -75,11 +81,17 @@ function StockDialog({
           label={t('import.field.lotNumber')}
           value={lot}
           onChange={(e) => setLot(e.target.value)}
+          disabled={busy}
         />
         <TextField
           label={t('import.todo.stock.date')}
           hint={t('import.todo.stock.date.hint')}
-          error={date !== '' && !expiry ? t('import.issue.invalid_date') : undefined}
+          error={
+            date !== '' && !expiry
+              ? t(isImpossibleDate(date) ? 'date.notExisting' : 'import.issue.invalid_date')
+              : undefined
+          }
+          disabled={busy}
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
@@ -88,7 +100,10 @@ function StockDialog({
           value={kind}
           options={['DLC', 'DDM']}
           onChange={(e) => setKind(e.target.value as 'DLC' | 'DDM')}
+          disabled={busy}
         />
+        <Provisional id="m102" compact />
+        <Provisional id="m108" compact />
         {error && <ActionFeedback tone="error" message={error} duration={8000} />}
       </Stack>
     </Dialog>
@@ -108,9 +123,12 @@ function AllergenDialog({
   const [chosen, setChosen] = useState<string[]>([]);
   const [none, setNone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   const save = async () => {
     if (!kilo) return;
     try {
+      setError(null);
       await kilo.saveProductAllergens(product.id, none ? { none: true } : { allergens: chosen });
       onSaved(t('import.todo.allergens.saved', { product: product.name }));
     } catch (e) {
@@ -121,9 +139,9 @@ function AllergenDialog({
     <Dialog
       title={t('import.todo.allergens.dialog', { product: product.name })}
       confirmLabel={t('import.todo.save')}
-      confirmDisabled={!none && chosen.length === 0}
-      onCancel={onClose}
-      onConfirm={() => void save()}
+      confirmDisabled={busy || (!none && chosen.length === 0)}
+      onCancel={() => lock.ref.current.size === 0 && onClose()}
+      onConfirm={() => lock.run('save', save)}
     >
       <Stack gap={3}>
         <Grid min="size-tile-w" gap={2}>
@@ -131,6 +149,7 @@ function AllergenDialog({
             <Checkbox
               key={a}
               label={a}
+              disabled={busy}
               checked={chosen.includes(a)}
               onChange={(e) => {
                 setNone(false);
@@ -141,6 +160,7 @@ function AllergenDialog({
         </Grid>
         <Checkbox
           label={t('import.todo.allergens.none')}
+          disabled={busy}
           checked={none}
           onChange={(e) => {
             setNone(e.target.checked);
@@ -170,6 +190,8 @@ export function ToComplete({ source }: { source?: OpeningPending['source'] }) {
     <Stack gap={4} data-testid="to-complete">
       <ActionFeedback message={saved ?? undefined} onDismiss={() => setSaved(null)} />
       <Panel title={t('import.todo.stock.title', { count: pending.length })}>
+        <Provisional id="m102" compact />
+        <Provisional id="m108" compact />
         {pending.length === 0 ? (
           <EmptyState icon="check" title={t('import.todo.stock.empty')}>
             {t('import.todo.stock.empty.body')}
@@ -199,6 +221,7 @@ export function ToComplete({ source }: { source?: OpeningPending['source'] }) {
         )}
       </Panel>
       <Panel title={t('import.todo.allergens.title', { count: data.unknown.length })}>
+        <Provisional id="m107" compact />
         {data.unknown.length === 0 ? (
           <EmptyState icon="check" title={t('import.todo.allergens.empty')}>
             {t('import.todo.allergens.empty.body')}

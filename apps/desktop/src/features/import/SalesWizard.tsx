@@ -19,6 +19,7 @@ import {
 import type { SalesImportInput, SalesRow } from '@kilo/core';
 import { KiloError, type ApplySalesImportResult, type SalesImportPlan } from '@kilo/db';
 import { useState } from 'react';
+import { Provisional } from '../Provisional';
 import { useWriteLock } from '../../lib/useWriteLock';
 import { holdAppBusy } from '../../app/busy';
 import { useServices } from '../../app/services';
@@ -230,6 +231,7 @@ export function SalesWizard({
       <h2 className="title">{t('import.sales.title')}</h2>
       <StepIndicator steps={STEPS.map((s) => t(`import.sales.step.${s}`))} current={current} />
       {ticket.open && <TicketOpenBanner />}
+      <Provisional id="m1010" compact />
       {error && <Banner tone="danger" title={error} />}
       {busy && <ProgressBar label={t(`import.busy.${busy}`)} />}
       {reading && (

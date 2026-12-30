@@ -343,3 +343,17 @@ describe('phone', () => {
     expect(screen.queryByText(t('receiving.unsynced', { count: 0 }))).toBeNull();
   });
 });
+
+describe('a date that does not exist in the line editor (review F1)', () => {
+  it('says so at the field and writes no line', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-F1');
+    burst(GTIN_A);
+    const line = await editor();
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'L1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '31/02/2027');
+    await user.click(line.getByRole('button', { name: t('receiving.line.confirm') }));
+    expect(line.getByText(t('date.notExisting'))).toBeInTheDocument();
+    expect((await store.all()).filter((e) => e.type.includes('line'))).toHaveLength(0);
+  });
+});

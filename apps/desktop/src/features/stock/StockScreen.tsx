@@ -25,6 +25,7 @@ import { parseSubRoute } from '../../app/router';
 import { ProductForm, type ProductValues } from '../receiving/ProductForm';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { errorMessage } from '../../lib/errors';
 import {
   fmtQty,
@@ -172,6 +173,8 @@ export function StockScreen() {
   const [creating, setCreating] = useState(() => parseSubRoute(window.location.hash) === 'new');
   const [createError, setCreateError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const sheetBusy = lock.locked.has('product');
   if (!kilo || !data) return null;
 
   const create = async (v: ProductValues) => {
@@ -259,7 +262,8 @@ export function StockScreen() {
                 packSize: '',
                 price: '',
               }}
-              onSubmit={(v) => void create(v)}
+              busy={sheetBusy}
+              onSubmit={(v) => lock.run('product', () => create(v))}
               onCancel={() => setCreating(false)}
             />
           </Stack>

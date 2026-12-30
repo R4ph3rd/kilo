@@ -16,7 +16,11 @@ export type ProvisionalId =
   | 'm93'
   | 'm94'
   | 'm95'
-  | 'm101';
+  | 'm101'
+  | 'm102'
+  | 'm107'
+  | 'm108'
+  | 'm1010';
 
 /**
  * The design-system notice with the app strings: title and tag, and the one sentence of the

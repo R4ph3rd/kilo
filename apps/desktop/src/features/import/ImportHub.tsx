@@ -1,6 +1,7 @@
 import { Banner, Button, Inline, Panel, Stack, Text } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
+import { Provisional } from '../Provisional';
 import { CatalogueWizard } from './CatalogueWizard';
 import { SalesHistory } from './SalesHistory';
 import { SalesWizard } from './SalesWizard';
@@ -36,6 +37,8 @@ export default function ImportHub() {
         <Banner tone="info" title={t('import.order.title')}>
           {t('import.order.body')}
         </Banner>
+        <Provisional id="m102" compact />
+        <Provisional id="m1010" compact />
         <Inline gap={3}>
           <Button variant="primary" size="lg" icon="upload" onClick={catalogue}>
             {t('import.catalogue.open')}
