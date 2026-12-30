@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { DEVICE_TOKENS_MESSAGE } from './auth';
 import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 import { STORYBOOK_SWITCH_MESSAGE } from './static-storybook';
 
@@ -188,6 +189,21 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(badRetention.status).toBe(1);
       expect(badRetention.stderr.trim()).toMatch(/^KILO_PII_RETENTION_MONTHS : [^\n]+$/);
       expect(badRetention.stdout).toBe('');
+
+      // K-PLT-159: an invalid KILO_DEVICE_TOKENS never reaches the log, not even in part.
+      const tokenValue = 'zQ7xW9kJ2vB5;qZ8wY3mK6';
+      const badTokens = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_DEVICE_TOKENS: tokenValue },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badTokens.status).toBe(1);
+      expect(badTokens.stderr).toBe(`${DEVICE_TOKENS_MESSAGE}\n`);
+      expect(badTokens.stdout).toBe('');
+      for (let i = 0; i + 3 <= tokenValue.length; i++) {
+        expect(badTokens.stderr).not.toContain(tokenValue.slice(i, i + 3));
+      }
 
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();
