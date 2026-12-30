@@ -46,6 +46,19 @@ export function ReceivingScreen() {
   };
 
   if (!kilo || !data) return null;
+  // Validated by another device with codes still waiting: they wait for the next delivery, without
+  // the lot field of the line that no longer exists.
+  const closed = data.deliveries
+    .filter((d) => d.delivery.status !== 'open' && (held[d.delivery.id]?.length ?? 0) > 0)
+    .map((d) => d.delivery.id);
+  if (closed.length > 0) {
+    setHeld((cur) => {
+      const waiting = closed.flatMap((key) => cur[key] ?? []).map(({ raw }) => ({ raw }));
+      const next: Record<string, HeldCode[]> = { ...cur, '': [...(cur[''] ?? []), ...waiting] };
+      for (const key of closed) delete next[key];
+      return next;
+    });
+  }
   const info = selected ? data.deliveries.find((d) => d.delivery.id === selected) : undefined;
   const stale = data.deliveries.filter(
     (d) =>
