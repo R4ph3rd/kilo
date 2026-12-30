@@ -118,3 +118,4 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M10-11 | Validation does not block produce without an origin (the line editor does) | Asked in the editor | OPEN (legal) |
 | M10-12 | A phone downloads the whole log, sales history included (51 MB uncompressed for 3 years, once). Leaving the history out for phones needs a rule for `grid.computed` written by a phone | Everything downloaded, compressed (K-PLT-162) | OPEN |
 | M10-13 | Hand scanners on Android, Bluetooth above all, may send keys the WebView reports as « Unidentified »: a burst would not be detected. To test with the store's scanner | Camera or USB scanner | OPEN (hardware) |
+| M10-14 | A hand scanner that does not send the symbology identifier (AIM) gets no lot or date from a barcode carrying neither GTIN nor separator: it is kept whole as a supplier code. Turn the AIM identifier on when the scanner is chosen | Setting on the scanner | OPEN (hardware) |
