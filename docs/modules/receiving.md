@@ -78,7 +78,7 @@ A `code` conflict is settled with `reassignCode`, which then accepts the current
 
 ### Correcting a wrong link
 
-`reassignCode({ raw, supplierId, productId, supplierProductId? | newReference?, reason? })` appends `code_alias.reassigned` `{ supplierId, key, fromSupplierProductId, toSupplierProductId, reason }`. It covers aliases and reference GTINs; receipts, lots and stock already recorded stay on their product. Errors: `code_unknown`, `code_same_owner` (unless the code is in conflict), `ambiguous_reference`, `code_not_rememberable`. Item codes are not concerned (`updateProduct`). Convergence: see `platform.md`, « Code claims ».
+`reassignCode({ raw, supplierId, productId, supplierProductId? | newReference?, reason? })` appends `code_alias.reassigned` `{ supplierId, key, fromSupplierProductId, toSupplierProductId, reason, supersedes }`. It takes effect even when this device's clock is behind the link it corrects. It covers aliases and reference GTINs; receipts, lots and stock already recorded stay on their product. Errors: `code_unknown`, `code_same_owner` (unless the code is in conflict), `ambiguous_reference`, `code_not_rememberable`. Item codes are not concerned (`updateProduct`). Convergence: see `platform.md`, « Code claims ».
 
 ### Adding a line without confirmation
 

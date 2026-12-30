@@ -99,6 +99,11 @@ export interface EventPayloads {
     fromSupplierProductId: Id;
     toSupplierProductId: Id;
     reason: string | null;
+    /**
+     * Events that claimed this code and were known when it was corrected. They lose to this
+     * correction even when its device's clock is behind theirs.
+     */
+    supersedes?: Id[];
   };
   'delivery.opened': { delivery: Delivery };
   'delivery.line_added': { line: DeliveryLine };

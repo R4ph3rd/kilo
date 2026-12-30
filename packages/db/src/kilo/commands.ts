@@ -55,7 +55,7 @@ import {
 } from '@kilo/core';
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
-import { codeClaims, codeOwner, duplicateCodes } from './codes.js';
+import { allClaims, codeClaims, codeOwner, duplicateCodes } from './codes.js';
 import { KiloError } from './errors.js';
 import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
@@ -758,7 +758,6 @@ export function createKilo(config: KiloConfig) {
     return own.length === 1 ? found(own[0]!) : { sp: null, isNew: false, count: own.length };
   }
 
-  /** What a certain match still lacks before the line can be added without asking. */
   /**
    * The origin already typed for these goods in the open delivery: that of the lines a scan adds a
    * pack to (same reference, lot and expiry). Null without such a line, or when one of them has no
@@ -781,6 +780,7 @@ export function createKilo(config: KiloConfig) {
     return origins.size === 1 ? (only ?? null) : null;
   }
 
+  /** What a certain match still lacks before the line can be added without asking. */
   function missingFields(
     s: KiloState,
     delivery: Delivery,
@@ -1204,6 +1204,10 @@ export function createKilo(config: KiloConfig) {
             fromSupplierProductId: owner.supplierProductId,
             toSupplierProductId: sp.id,
             reason,
+            supersedes: allClaims(s)
+              .filter((c) => c.supplierId === input.supplierId && c.identity === key.key)
+              .map((c) => c.claim.eventId)
+              .filter((id) => id !== ''),
           },
         });
         await emit(drafts);

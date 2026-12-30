@@ -396,6 +396,7 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     fromSupplierProductId: str,
     toSupplierProductId: str,
     reason: nullable(anyStr),
+    supersedes: optional(arrayOf(str)),
   }),
   'delivery.opened': obj({
     delivery: obj({

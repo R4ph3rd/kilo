@@ -68,6 +68,7 @@ import {
 } from './state.js';
 import { importedSalesHistoryOf, type ImportedSalesHistory } from './sales-history.js';
 import { duplicateCodes } from './codes.js';
+import { openingConflicts } from './issues.js';
 
 /** One row of the print queue. */
 /** An abandoned ticket that can be taken back (see `recoverAbandonedTicket`). */
@@ -1050,6 +1051,7 @@ export function createQueries(
     defaultLegalMentions,
     productByItemCode,
     duplicateCodes: () => duplicateCodes(state),
+    openingConflicts: () => openingConflicts(state),
     nextTicketNumber,
     currentBusinessDay,
     oldestUnclosedDay: (deviceId: string = ctx.deviceId) =>

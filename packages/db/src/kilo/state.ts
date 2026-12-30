@@ -217,6 +217,17 @@ export interface SaleEntry {
 
 export type ExternalEntity = EventPayloads['external_ref.linked']['entity'];
 
+export interface OpeningRecord {
+  productId: Id;
+  source: string;
+  pendingId: Id | null;
+  lotId: Id;
+  quantity: number;
+  deviceId: string;
+  actor: string;
+  at: string;
+}
+
 export type OpeningPending = EventPayloads['stock.opening_pending'] & { at: string };
 
 /** Key of the external identity index. NUL cannot appear in a name typed or read from a file. */
@@ -282,6 +293,11 @@ export class KiloState {
   /** Opening stock waiting for lot and DLC/DDM, by pending id. */
   readonly openingPending = new Map<Id, OpeningPending>();
   readonly openingResolved = new Set<Id>();
+  /**
+   * Opening stock movements, grouped by the waiting entry they complete, else by
+   * `openingKey`. A group written by two devices is stock entered twice.
+   */
+  readonly openingRecords = new Map<string, OpeningRecord[]>();
   /** Counts the events an import plan depends on (not sales, not technical events). */
   catalogRevision = 0;
   /** True when a reference or an alias was applied since the last `settle()`. */
@@ -773,6 +789,21 @@ export class KiloState {
           if (refId?.startsWith('opening:'))
             this.openingStock.add(openingKey(productId, refId.slice('opening:'.length)));
           if (event.payload.pendingId) this.openingResolved.add(event.payload.pendingId);
+          const source = refId?.startsWith('opening:') ? refId.slice('opening:'.length) : '';
+          const pendingId = event.payload.pendingId ?? null;
+          const group = pendingId ?? openingKey(productId, source);
+          let records = this.openingRecords.get(group);
+          if (!records) this.openingRecords.set(group, (records = []));
+          records.push({
+            productId,
+            source,
+            pendingId,
+            lotId,
+            quantity,
+            deviceId: event.deviceId,
+            actor: event.actor,
+            at: event.at,
+          });
         }
         if (reason === 'reception' || reason === 'opening') {
           this.receivedByLot.set(lotId, (this.receivedByLot.get(lotId) ?? 0) + quantity);
@@ -1149,7 +1180,9 @@ export class KiloState {
     if (code === undefined) return;
     let holders = this.itemCodeClaims.get(code);
     if (!holders) this.itemCodeClaims.set(code, (holders = new Map()));
-    if (!holders.has(productId)) holders.set(productId, claim);
+    // The product's earliest claim, not the first to arrive: every device must elect the same.
+    const cur = holders.get(productId);
+    if (!cur || claimBefore(claim, cur)) holders.set(productId, claim);
     this.electItemCode(code);
   }
 

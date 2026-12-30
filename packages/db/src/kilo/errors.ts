@@ -4,6 +4,8 @@ export type KiloErrorCode =
   | 'not_recoverable'
   | 'day_empty'
   | 'invalid_input'
+  /** An expiry date that does not exist in the calendar. */
+  | 'bad_expiry_date'
   | 'not_found'
   | 'delivery_not_open'
   | 'line_not_found'

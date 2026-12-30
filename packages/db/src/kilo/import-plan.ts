@@ -27,7 +27,9 @@ import {
   type SupplierLink,
   type SupplierProduct,
   type SupplierRow,
+  isCalendarDate,
 } from '@kilo/core';
+import { KiloError } from './errors.js';
 import { codeClaims } from './codes.js';
 import { labelDraftsForPrice } from './label-queue.js';
 import { floorMinimum, referenceCost } from './pricing.js';
@@ -1129,6 +1131,10 @@ export function computeImport(
   options: ImportOptions,
   ctx: PlanContext,
 ): { items: ImportItem[]; ops: ImportOp[] } {
+  // The file reader never gives an impossible date; a caller that builds the input might.
+  for (const row of input.stock ?? [])
+    if (row.expiry !== undefined && !isCalendarDate(row.expiry))
+      throw new KiloError('bad_expiry_date', `${row.file}:${row.line}: ${row.expiry}`);
   const planner = new Planner(state, input, options, ctx);
   planner.run();
   return { items: planner.items, ops: planner.ops };
