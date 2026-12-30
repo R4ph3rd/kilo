@@ -34,7 +34,7 @@ tard. Seules les commandes en ligne ont besoin du réseau.
 
 ```bash
 git clone https://github.com/R4ph3rd/kilo.git && cd kilo
-git checkout v0.1.1                       # la version publiée
+git checkout v0.1.2                       # la version publiée
 cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
 # Remplir deploy/.env : KILO_DOMAIN, puis quatre secrets différents, chacun avec « openssl rand -hex 24 »
