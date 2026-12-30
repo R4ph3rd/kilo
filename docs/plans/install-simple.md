@@ -293,3 +293,5 @@ K-PLT-177 merged (ce4c825). Desktop 667 tests, e2e 6/6. Users cannot be disabled
 - K-PLT-182 (backend-builder, haiku): the local-pair sentences in `docs/modules/platform.md` (K-PLT-179).
 
 K-PLT-180 merged (5356854). Desktop 668 tests, e2e first-run 3/3. Open MINOR: the partial-load screen (`firstRun.resume.partial`) shows no PIN warning yet (packet).
+
+Human decision 2026-12-30: R2-1 and R2-4 are not fixed before the human review; they go to the backlog.
