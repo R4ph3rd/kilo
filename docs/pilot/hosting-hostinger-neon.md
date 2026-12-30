@@ -77,6 +77,12 @@ postgresql://kilo_app:MOT_DE_PASSE_APPLICATION@HOTE/kilo?sslmode=require
 postgresql://kilo_owner:MOT_DE_PASSE_PROPRIETAIRE@HOTE/kilo?sslmode=require
 ```
 
+**Caractères spéciaux dans un mot de passe.** Dans ces adresses (`KILO_DATABASE_URL` et `KILO_MIGRATION_DATABASE_URL`),
+les caractères `@ : / ? # % &` et les espaces doivent être encodés en pourcentage (`@` devient `%40`), sinon ils sont
+mal lus ou réencodés sans avertissement. Le plus simple est un mot de passe sans ces caractères : ceux du paragraphe 0
+n'en contiennent pas, et les mots de passe générés par Neon ne contiennent que des lettres et des chiffres. La commande
+`CREATE ROLE` ci-dessus reçoit toujours le mot de passe tel quel, sans encodage.
+
 L'offre gratuite met la base en veille après quelques minutes sans activité : la première demande suivante prend un
 moment de plus. La caisse n'attend jamais le serveur pour vendre.
 

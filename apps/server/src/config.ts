@@ -18,6 +18,14 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
   return env.KILO_CONFIG ?? fileURLToPath(new URL('../kilo-server.json', import.meta.url));
 }
 
+/** The file holds database passwords and the admin token: the message never quotes it. */
+export class ConfigSyntaxError extends Error {
+  constructor(path: string) {
+    super(`${path} : JSON invalide dans le fichier de configuration. Corrigez-le.`);
+    this.name = 'ConfigSyntaxError';
+  }
+}
+
 export function parseConfig(raw: unknown): ServerConfig {
   if (typeof raw !== 'object' || raw === null) throw new Error('config: not an object');
   const c = raw as Record<string, unknown>;
@@ -65,7 +73,13 @@ export async function readConfig(path: string): Promise<ServerConfig | undefined
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw err;
   }
-  return parseConfig(JSON.parse(text));
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new ConfigSyntaxError(path);
+  }
+  return parseConfig(raw);
 }
 
 /** Atomic write (temp file then rename), owner-only permissions. */
