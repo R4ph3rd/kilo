@@ -19,11 +19,15 @@ décrivent le comportement en vigueur, en attente de validation (`docs/plans/pos
   stock tant que ces données ne sont pas saisies (**Décision provisoire**, M10-2).
 - Réception sur deux appareils hors ligne : le logiciel repère chaque cas (ligne sans lot après validation, livraison
   validée sur deux appareils, ligne modifiée sur deux appareils, stock d'ouverture complété sur deux appareils). Il ne
-  corrige, ne retire et ne fusionne rien. Une personne clôt chaque cas par une note, enregistrée dans le journal. Ces
-  avertissements ne sont pas encore affichés à l'écran : la vue de la livraison et l'accueil du gestionnaire restent à
-  faire (K-RCV-022).
+  corrige, ne retire et ne fusionne rien de lui-même. Les avertissements s'affichent dans la livraison, dans la liste des
+  livraisons et dans le résumé de Gestion. Une personne clôt chaque cas par une note, enregistrée dans le journal
+  (« C’est réglé »). Un surplus en stock se retire avec « Enregistrer une perte » : il compte alors comme une perte
+  (**Décision provisoire**, M10-18).
 - Dates : une date qui n'existe pas est refusée à la saisie de réception et dans l'import GeskoPro (code
   `bad_expiry_date`).
+- Ventes GeskoPro : un fichier choisi deux fois n'est compté qu'une fois. Un même jour présent dans deux fichiers, ou
+  déjà enregistré sous une autre provenance, est écarté tant qu'on n'a pas choisi quoi faire. Les lignes qu'un
+  guillemet non fermé avale sont signalées avec leur nombre.
 - Historique des ventes importé : séparé des tickets. Il n'entre ni dans la numérotation, ni dans les signatures, les
   Z, les clôtures ni les totaux généraux (**Décision provisoire**, M10-1 et M10-10). Les archives NF525 de l'ancienne
   caisse sont à conserver par le magasin.
