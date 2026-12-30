@@ -39,17 +39,23 @@ export interface CodeHold {
   claim: Claim;
   /** True for a `code_alias.reassigned` event. */
   reassignment: boolean;
+  /** Reassignment only: event ids of the claims its author saw and corrected. */
+  supersedes?: readonly string[];
 }
 
 /**
  * The holds that count. A reassignment beats every claim of another product on its code at its
- * supplier, whatever their times; between reassignments only the latest (time, then id) counts.
+ * supplier, whatever their times. Between reassignments, one that another was made after seeing
+ * (`supersedes`) is out, whatever the clocks say; of the rest only the latest (time, then id)
+ * counts.
  */
 export function effectiveHolds<T extends CodeHold>(holds: readonly T[]): T[] {
   const key = (h: CodeHold) => `${h.supplierId}\u0000${h.identity}`;
+  const replaced = new Set<string>();
+  for (const h of holds) for (const id of h.supersedes ?? []) replaced.add(`${key(h)}\u0000${id}`);
   const latest = new Map<string, T>();
   for (const h of holds) {
-    if (!h.reassignment) continue;
+    if (!h.reassignment || replaced.has(`${key(h)}\u0000${h.claim.eventId}`)) continue;
     const best = latest.get(key(h));
     if (!best || claimBefore(best.claim, h.claim)) latest.set(key(h), h);
   }

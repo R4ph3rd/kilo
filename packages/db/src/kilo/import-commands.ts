@@ -1,6 +1,12 @@
 // Import and opening stock commands. FISCAL: they append catalogue, price and stock events only;
 // no ticket, signature, closure or grand total is read or written.
-import type { EventDraft, ImportInput, KiloEvent, Id } from '@kilo/core';
+import {
+  isCalendarDate,
+  type EventDraft,
+  type ImportInput,
+  type KiloEvent,
+  type Id,
+} from '@kilo/core';
 import { can } from '../users/roles.js';
 import { KiloError } from './errors.js';
 import {
@@ -141,6 +147,8 @@ export function createImportCommands(deps: PosDeps) {
           if (!Number.isSafeInteger(lot.quantity) || lot.quantity <= 0)
             bad('quantity must be a positive integer');
           if (lot.expiry != null && !ISO_DAY.test(lot.expiry)) bad('expiry must be YYYY-MM-DD');
+          if (lot.expiry != null && !isCalendarDate(lot.expiry))
+            throw new KiloError('bad_expiry_date', `${lot.expiry} does not exist`);
           if (lot.expiryKind != null && !['DLC', 'DDM', 'none'].includes(lot.expiryKind))
             bad('invalid expiryKind');
         }

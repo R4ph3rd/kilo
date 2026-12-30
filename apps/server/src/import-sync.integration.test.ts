@@ -391,6 +391,19 @@ describeRepos('a receipt made on a paired phone', () => {
     }
     expect((await push(app, phone, [stock!])).statusCode).toBe(403);
     expect(await repo.head(STORE)).toBe(head);
+
+    // Closing a warning: the phone may for a delivery, not for opening stock (part of the import).
+    const settle = (issueId: string) => ({
+      type: 'issue.settled' as const,
+      actor: 'u',
+      payload: { issueId, note: 'vu' },
+    });
+    const [opening] = await rogue.store.appendMany([settle('opening:x:y')]);
+    expect((await push(app, phone, [opening!])).statusCode).toBe(403);
+    expect(await repo.head(STORE)).toBe(head);
+    await phone.store.appendMany([settle('delivery:line_not_stocked:d:l')]);
+    await drain(phone);
+    expect(await repo.head(STORE)).toBeGreaterThan(head);
   });
 });
 
@@ -412,9 +425,39 @@ async function backupAndRestore(source: ServerEventRepository) {
   return { target, parsed };
 }
 
+/** A line arriving after the validation raises a warning, which a person then closes. */
+async function settledWarning(
+  till: ReturnType<typeof register>,
+  supplierId: string,
+  supplierProductId: string,
+) {
+  const checked = await till.kilo.openDelivery({
+    supplierId,
+    number: 'BL-2',
+    date: '2026-03-10',
+  });
+  const stocked = await till.kilo.addLine(checked.id, {
+    ...parcel,
+    expiryKind: 'DDM',
+    supplierProductId,
+    lotNumber: 'Y',
+  });
+  expect((await till.kilo.validateDelivery(checked.id)).ok).toBe(true);
+  await till.store.appendMany([
+    {
+      type: 'delivery.line_added',
+      actor: 'u',
+      payload: { line: { ...stocked, id: 'late-line', lotNumber: 'Z' } },
+    },
+  ]);
+  const [alert] = await till.kilo.queries.deliveryIssues(checked.id);
+  await till.kilo.closeIssue({ issueId: alert!.issueId, note: 'recu a part' });
+}
+
 const NEW_EVENTS: [string, (e: KiloEvent) => boolean][] = [
   ['code_alias.reassigned', (e) => e.type === 'code_alias.reassigned'],
   ['delivery.line_cancelled', (e) => e.type === 'delivery.line_cancelled'],
+  ['issue.settled', (e) => e.type === 'issue.settled'],
   ['external_ref.linked', (e) => e.type === 'external_ref.linked'],
   ['stock.opening_pending', (e) => e.type === 'stock.opening_pending'],
   ['opening stock', (e) => e.type === 'stock.moved' && e.payload.reason === 'opening'],
@@ -462,6 +505,7 @@ describeRepos('new events in archive, audit and backup', () => {
       lotNumber: 'X',
     });
     await till.kilo.removeLine({ deliveryId: delivery.id, lineId: line.id });
+    await settledWarning(till, supplier.id, reference.id);
     const lot: EventDraft[] = catalogueEvents({
       products: [],
       lots: [
@@ -629,6 +673,7 @@ describeRepos('an old till updated after the import', () => {
       lotNumber: 'X',
     });
     await till.kilo.removeLine({ deliveryId: delivery.id, lineId: line.id });
+    await settledWarning(till, supplier.id, reference.id);
     await drain(till);
     const sent = await till.store.all();
     for (const [name, is] of NEW_EVENTS) expect(sent.some(is), name).toBe(true);
