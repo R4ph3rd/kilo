@@ -119,10 +119,11 @@ Kilo never removes or merges stock by itself: a sale may already have drawn from
 | `line_changed_not_stocked` | A version of a line was stocked, a change made elsewhere was not | Count the goods; receive the difference in a new delivery, or correct the stock down by inventory or loss, then close |
 | `validated_twice` | The delivery was validated on two devices: two sets of lots | Count the goods and set the extra lots right by inventory, then close |
 | `line_changed_twice` | Two devices changed one line: both versions are kept | Delivery open: remove the wrong version (the warning goes). Already validated: count, correct the stock, then close |
+| `line_removed_but_stocked` | A line removed on one device was stocked by the validation of another, which had not seen the removal. A removal the validating device knew of raises nothing | Check the goods: if they are not there, take the lots shown out by inventory or loss, then close |
 
 `closeIssue({ issueId, note })` appends `issue.settled` `{ issueId, note }`: the author is the event's actor, the note is required (1 to 500 characters). It changes no stock. A delivery warning needs the right to receive, an opening stock one (`openingConflicts`) the manager; a mobile token cannot push the latter. A new fact (another validation, another version) gives a new id, so it is listed again. Errors: `forbidden`, `not_found`, `invalid_input`.
 
-`delivery.validated` records `lines` (line and lot ids). For validations written without it, lots are matched to lines on reference, lot number and date, preferring the same quantity.
+`delivery.validated` records `lines` (line and lot ids). For validations written without it, lots are matched to lines on reference, lot number and date, preferring the same quantity; a removed line only takes a lot no other line can.
 
 ## Lot rules
 

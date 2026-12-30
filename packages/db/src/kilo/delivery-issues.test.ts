@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryEventStore } from '../memory-store.js';
 import { createKilo } from './commands.js';
 import { KiloState } from './state.js';
-import { deliveryIssues } from './issues.js';
+import { deliveryIssues, type DeliveryAlert } from './issues.js';
 import { makeKilo } from './test-util.js';
 import { device, permutations, pull, sync, type Device } from './two-devices.test-util.js';
 
@@ -215,6 +215,100 @@ describe('one device alone raises nothing', () => {
     await t.validate(t.a);
     expect(await t.issues(t.a)).toEqual([]);
     expect(deliveryIssues(legacy(await t.a.store.all()))).toEqual([]);
+  });
+});
+
+describe('a line removed on one device and stocked by another', () => {
+  async function removedElsewhere() {
+    const t = await shared();
+    await t.b.kilo.removeLine({ deliveryId: t.delivery.id, lineId: t.line.id });
+    await t.validate(t.a);
+    await sync(t.a, t.b, t.c);
+    return t;
+  }
+
+  it('is listed with its lots on every device, in any sync order, and can be closed', async () => {
+    const t = await removedElsewhere();
+    const lists: DeliveryAlert[][] = [];
+    for (const d of [t.a, t.b, t.c]) lists.push(await t.issues(d));
+    expect(lists[0]).toMatchObject([
+      {
+        code: 'line_removed_but_stocked',
+        lines: [{ lineId: t.line.id, quantity: 6_000, lotNumber: 'L1' }],
+        lots: [{ lotNumber: 'L1', quantity: 6_000, deviceId: 'A' }],
+        devices: ['A', 'B'],
+      },
+    ]);
+    expect(lists[0]![0]!.lines[0]!.lotIds).toEqual([lists[0]![0]!.lots[0]!.lotId]);
+    expect(lists).toEqual(lists.map(() => lists[0]));
+    const found = (await everyOrder([t.a, t.b, t.c])).map((s) => deliveryIssues(s));
+    expect(found).toEqual(found.map(() => lists[0]));
+    expect(summary(legacy(await t.b.store.all()))).toEqual([
+      ['line_removed_but_stocked', [t.line.id], 1],
+    ]);
+
+    await t.b.kilo.closeIssue({ issueId: lists[0]![0]!.issueId, note: 'compte fait' });
+    await sync(t.a, t.b, t.c);
+    for (const d of [t.a, t.b, t.c]) expect(await t.issues(d)).toEqual([]);
+    expect(await t.stock(t.a)).toBe(6_000);
+  });
+
+  it('counts when the removed version is an edit of the stocked line', async () => {
+    const t = await shared();
+    const edit = await t.b.kilo.updateDraftLine(t.delivery.id, t.line.id, { packCount: 2 });
+    await t.b.kilo.removeLine({ deliveryId: t.delivery.id, lineId: edit.id });
+    await t.validate(t.a);
+    await sync(t.a, t.b);
+    for (const s of [await t.b.kilo.state(), legacy(await t.a.store.all())])
+      expect(summary(s)).toEqual([['line_removed_but_stocked', [t.line.id], 1]]);
+  });
+
+  it('counts for one of two versions both stocked', async () => {
+    const t = await shared();
+    const a = await t.a.kilo.updateDraftLine(t.delivery.id, t.line.id, { packCount: 2 });
+    const b = await t.b.kilo.updateDraftLine(t.delivery.id, t.line.id, { packCount: 3 });
+    await sync(t.a, t.b);
+    await t.b.kilo.removeLine({ deliveryId: t.delivery.id, lineId: b.id });
+    await t.validate(t.a);
+    await sync(t.a, t.b);
+    for (const s of [await t.b.kilo.state(), legacy(await t.a.store.all())]) {
+      expect(summary(s)).toEqual([['line_removed_but_stocked', [b.id], 1]]);
+      expect(s.activeLines(t.delivery.id).map((l) => l.id)).toEqual([a.id]);
+    }
+  });
+
+  it('never appears for a removal the validating device knew of', async () => {
+    for (const where of ['same', 'other'] as const) {
+      const t = await shared();
+      // A twin stays, so that an old validation has a line of the same goods to choose from.
+      await t.a.kilo.addLine(t.delivery.id, { ...parcel, supplierProductId: t.sp.id });
+      const edit = await t.a.kilo.updateDraftLine(t.delivery.id, t.line.id, { packCount: 2 });
+      await t.a.kilo.removeLine({ deliveryId: t.delivery.id, lineId: edit.id });
+      const gone = await t.add(t.a, 'L2');
+      await t.a.kilo.removeLine({ deliveryId: t.delivery.id, lineId: gone.id });
+      if (where === 'other') await pull(t.b, t.a);
+      await t.validate(where === 'same' ? t.a : t.b);
+      await sync(t.a, t.b);
+      expect(await t.issues(t.a)).toEqual([]);
+      expect(summary(legacy(await t.a.store.all()))).toEqual([]);
+    }
+  });
+});
+
+describe('lots of a validation written before M10', () => {
+  it('are matched to the line with the same date', async () => {
+    const t = await shared();
+    // Its ids sort first: without the date it would be taken for the stocked line.
+    const early = device('0', 300);
+    await pull(early, t.a);
+    const late = await early.kilo.addLine(t.delivery.id, {
+      ...parcel,
+      expiry: '2027-06-30',
+      supplierProductId: t.sp.id,
+    });
+    await t.validate(t.a);
+    await sync(t.a, early);
+    expect(summary(legacy(await t.a.store.all()))).toEqual([['line_not_stocked', [late.id], 0]]);
   });
 });
 
