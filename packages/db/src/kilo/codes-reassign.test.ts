@@ -175,7 +175,7 @@ describe('reassignCode', () => {
     await expect(move('QR-UNKNOWN', right.id)).rejects.toMatchObject({ code: 'code_unknown' });
     await expect(move('QR-1', wrong.id)).rejects.toMatchObject({ code: 'code_same_owner' });
     await expect(move('QR-1', right.id)).rejects.toMatchObject({ code: 'ambiguous_reference' });
-    await expect(move('10LOT42', right.id)).rejects.toMatchObject({
+    await expect(move(']C110LOT42', right.id)).rejects.toMatchObject({
       code: 'code_not_rememberable',
     });
     expect((await store.all()).length).toBe(before);

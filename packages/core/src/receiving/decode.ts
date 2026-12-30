@@ -33,6 +33,12 @@ export interface DecodedScan {
   otherAis?: Record<string, string>;
   /** True for a GS1 Digital Link URL (`kind` is then 'gs1'). */
   digitalLink?: boolean;
+  /**
+   * True when something proves the text is GS1: a GS1 symbology identifier, an FNC1 or accepted
+   * separator, the parenthesised form, a Digital Link, or a GTIN with a valid check digit in the
+   * element string. Without it, a text that merely begins like an AI is a proprietary code.
+   */
+  gs1Evidence: boolean;
   /** Stable codes for things skipped without rejecting the scan. Absent when there are none. */
   warnings?: string[];
   raw: string;
@@ -352,15 +358,18 @@ function decodeDigitalLink(url: string, res: DecodedScan): boolean {
   }
   applyElements(pairs, res);
   res.digitalLink = true;
+  res.gs1Evidence = true;
   return true;
 }
 
+/** GS1 DataBar, on top of GS1-128, DataMatrix and GS1 QR: proof too, once an AI follows. */
+const DATABAR = /^\]e[0-2]$/;
+
 /**
- * Without a GS1 symbology identifier or a leading GS, a text is read as an element string only
- * when its start proves it (see docs/modules/receiving.md). Otherwise it is a proprietary code.
+ * The starts that can open an element string when no symbology identifier announces one. This is
+ * only a candidate: `proven` asks for evidence before anything is read from it.
  */
-function hasGs1Evidence(body: string): boolean {
-  const s = body.split('<GS>').join(GS);
+function startsLikeElements(s: string): boolean {
   if (/^(0[12]\d{14}|00\d{18}|310\d{7})/.test(s)) return true;
   if (/^1[13567]\d{6}/.test(s) && parseGs1Date(s.slice(2, 8))) return true;
   if (s.startsWith('10')) {
@@ -368,11 +377,32 @@ function hasGs1Evidence(body: string): boolean {
     const lot = s.slice(2).split(/[\x1d|~]/)[0] as string;
     if (/^[A-Za-z0-9][!-~]{0,19}$/.test(lot)) return true;
   }
-  return s.includes(GS) && aiOf(s, 0) !== null;
+  return false;
+}
+
+/** A GTIN (AI 01 or 02) with a valid check digit among the elements of the text. */
+function carriesGtin(elements: string): boolean {
+  const scratch: DecodedScan = { kind: 'unknown', raw: elements, errors: [], gs1Evidence: false };
+  return parseElements(elements, scratch).some(
+    (p) => (p.ai === '01' || p.ai === '02') && gtinCheckDigitValid(p.value),
+  );
+}
+
+/**
+ * The element string of a body without a leading GS, or null when nothing proves it is GS1.
+ * '<GS>', '|' and '~' are separators only here, once the text is read as GS1.
+ */
+function proven(body: string, announced: boolean): string | null {
+  const s = body.split('<GS>').join(GS);
+  const elements = s.replace(/[|~]/g, GS);
+  if (announced && aiOf(body, 0)) return elements;
+  if (s.includes(GS) && aiOf(s, 0)) return elements;
+  if (!startsLikeElements(s)) return null;
+  return /[|~]/.test(s) || carriesGtin(elements) ? elements : null;
 }
 
 export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedScan {
-  const res: DecodedScan = { kind: 'unknown', raw, errors: [] };
+  const res: DecodedScan = { kind: 'unknown', raw, errors: [], gs1Evidence: false };
   if (typeof raw !== 'string' || raw.length === 0) {
     res.errors.push('empty');
     return res;
@@ -399,6 +429,10 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
     return res;
   }
 
+  const gs1Symbology = symbology === ']C1' || symbology === ']d2' || symbology === ']Q3';
+  const databar = symbology !== null && DATABAR.test(symbology);
+  res.gs1Evidence = gs1Symbology || leadingGs;
+
   const internal = /^KILO-BIN:(.*)$/.exec(body);
   if (internal) {
     const id = internal[1] as string;
@@ -411,12 +445,11 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
     return res;
   }
 
-  const gs1Symbology = symbology === ']C1' || symbology === ']d2' || symbology === ']Q3';
-
   if (decodeDigitalLink(body, res)) return finishGs1(res);
 
   // Parenthesised human-readable GS1.
   if (/^\(\d{2,4}\)/.test(body)) {
+    res.gs1Evidence = true;
     applyElements(parseParenthesised(body, res), res);
     return finishGs1(res);
   }
@@ -452,9 +485,11 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
   }
 
   // GS1 element string, possibly with HID-substituted separators.
-  if (leadingGs || (gs1Symbology && aiOf(body, 0)) || hasGs1Evidence(body)) {
-    // '<GS>', '|' and '~' are only separators in GS1 context.
-    const elements = body.split('<GS>').join(GS).replace(/[|~]/g, GS);
+  const elements = leadingGs
+    ? body.split('<GS>').join(GS).replace(/[|~]/g, GS)
+    : proven(body, gs1Symbology || databar);
+  if (elements !== null) {
+    res.gs1Evidence = true;
     // eslint-disable-next-line no-control-regex
     if (!/^[\x1d -~]*$/.test(elements)) res.errors.push('invalid_chars');
     else applyElements(parseElements(elements, res), res);
