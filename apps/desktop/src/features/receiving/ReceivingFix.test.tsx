@@ -108,7 +108,8 @@ describe('removing a line', () => {
     await user.type(line.getByLabelText(t('receiving.line.lot')), 'M1');
     await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
     await user.click(confirmButton());
-    await screen.findByRole('article');
+    // The editor is an article too: the card is there once the line is written and it has closed.
+    await waitFor(() => expect(screen.queryByTestId('line-editor')).toBeNull());
 
     await user.click(card().getByRole('button', { name: REMOVE }));
     let dialog = within(screen.getByRole('dialog'));
