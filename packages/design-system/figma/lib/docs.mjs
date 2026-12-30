@@ -8,7 +8,9 @@ export function parseIndex(md) {
   for (const line of md.split('\n')) {
     const heading = line.match(/^## (.+)$/);
     if (heading) {
-      current = { name: heading[1].trim(), components: [] };
+      // Task IDs in a heading are for maintainers, not for the Figma page name.
+      const name = heading[1].replace(/\s*\(K-[A-Z]+-\d+[^)]*\)/g, '').trim();
+      current = { name, components: [] };
       sections.push(current);
       continue;
     }

@@ -169,6 +169,50 @@ describe('plugin run against the fake Figma API', () => {
     expect(other.root.getPluginData('domain')).toBe('https://kilo.example.fr');
   }, 120000);
 
+  it.each([
+    'kilo example.fr',
+    'ftp://kilo.example.fr',
+    'https//kilo.example.fr',
+    'https://',
+    'https://user@kilo.example.fr',
+    'https://kilo.example.fr/?a=1',
+    'bonjour',
+  ])('refuses the address « %s » before writing anything (F6)', async (domain) => {
+    const other = await runPlugin(createFakeFigma(), { domain });
+    const sent = other.messages.map((m) => m.type);
+    expect(sent).toEqual(['init', 'invalid', 'done']);
+    expect(other.messages[1].text).toContain('Adresse non valide');
+    expect(other.variableList).toHaveLength(0);
+    expect(other.root.children).toHaveLength(1);
+    expect(other.root.getPluginData('domain')).toBe('');
+  });
+
+  it.each([
+    ['  HTTP://kilo.local:3000/storybook// ', 'http://kilo.local:3000'],
+    ['https://example.fr/kilo///', 'https://example.fr/kilo'],
+    ['localhost:3000', 'https://localhost:3000'],
+    ['', ''],
+  ])(
+    'normalises the address « %s » (F6)',
+    async (domain, origin) => {
+      const other = await runPlugin(createFakeFigma(), { domain });
+      expect(other.root.getPluginData('domain')).toBe(origin);
+      expect(logs(other).at(-1)).toMatch(/^Terminé/);
+    },
+    120000,
+  );
+
+  it('names the pages without task IDs (F9)', () => {
+    expect(data.pages.map((p) => p.name).filter((n) => /K-[A-Z]+-\d/.test(n))).toEqual([]);
+  });
+
+  it('renders the 1280 px till at 1280 px (F9)', () => {
+    const till = data.components
+      .find((c) => c.name === 'PageLayout')
+      .variants.find((v) => v.props.story === 'Till 1280 X 800');
+    expect(data.nodes[till.node].w).toBe(1280);
+  });
+
   it('counts one écart total, per occurrence (F9)', () => {
     expect(data.totals).toEqual(totals(data.ecarts));
     expect(data.totals.occurrences).toBe(data.ecarts.reduce((a, e) => a + e.count, 0));

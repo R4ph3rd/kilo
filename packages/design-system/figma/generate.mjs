@@ -2,7 +2,7 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
-//   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the last commit of the inputs.
+//   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -15,7 +15,7 @@ import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { serialize } from './lib/serialize.mjs';
-import { sourcesFingerprint } from './lib/sources.mjs';
+import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
 import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
 
@@ -106,7 +106,13 @@ async function openStory(page, base, id) {
         const p = r.story.parameters;
         return {
           args: JSON.parse(JSON.stringify(r.story.initialArgs || {})),
-          viewport: (p.viewport && p.viewport.defaultViewport) || '',
+          // The size of the story's default viewport, from its own or the preview's list.
+          size:
+            (p.viewport &&
+              p.viewport.viewports &&
+              p.viewport.viewports[p.viewport.defaultViewport] &&
+              p.viewport.viewports[p.viewport.defaultViewport].styles) ||
+            null,
           layout: p.layout || '',
         };
       },
@@ -116,8 +122,11 @@ async function openStory(page, base, id) {
     .then((h) => h.jsonValue())
     .catch(() => null);
   if (!info || info.error) return null;
-  if (/Mobile/.test(info.viewport)) await page.setViewportSize({ width: 375, height: 812 });
-  if (/Desktop/.test(info.viewport)) await page.setViewportSize({ width: 1280, height: 800 });
+  if (info.size)
+    await page.setViewportSize({
+      width: parseInt(info.size.width, 10),
+      height: parseInt(info.size.height, 10),
+    });
   await settle(page);
   return info;
 }
@@ -169,6 +178,12 @@ async function snapshot(page) {
 }
 
 async function main() {
+  const untracked = untrackedInputs(repo);
+  if (untracked.length)
+    console.warn(
+      `Fichiers non suivis par git, absents de l'empreinte : ${untracked.join(', ')}. ` +
+        "S'ils font partie de la source, « git add » puis relancez.",
+    );
   const dir = buildStorybook();
   const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
   const stories = Object.values(index.entries).filter((e) => e.type === 'story');

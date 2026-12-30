@@ -26,14 +26,18 @@
     padding: 8px;
     margin-top: 4px;
   }
+  #invalid {
+    font-weight: 700;
+  }
   [hidden] {
     display: none;
   }
 </style>
 <p>
   <label for="domain">Adresse de votre Kilo, pour les liens Storybook (facultatif)</label><br />
-  <input id="domain" type="text" placeholder="kilo.example.fr" />
+  <input id="domain" type="text" placeholder="kilo.example.fr" aria-describedby="invalid" />
 </p>
+<p id="invalid" role="alert" hidden></p>
 <button id="build">Construire le fichier</button>
 <div id="confirm" hidden>
   <p>
@@ -49,6 +53,7 @@
   const send = (message) => parent.postMessage({ pluginMessage: message }, '*');
   $('build').onclick = () => {
     $('build').disabled = true;
+    $('invalid').hidden = true;
     send({ type: 'build', domain: $('domain').value });
   };
   const answer = (ok) => {
@@ -62,6 +67,10 @@
     if (!m) return;
     if (m.type === 'init') $('domain').value = m.domain || '';
     if (m.type === 'confirm') $('confirm').hidden = false;
+    if (m.type === 'invalid') {
+      $('invalid').textContent = m.text;
+      $('invalid').hidden = false;
+    }
     if (m.type === 'log') {
       $('log').textContent += m.text + '\n';
       $('log').scrollTop = $('log').scrollHeight;

@@ -38,7 +38,7 @@ Les fichiers `.woff2` présents dans le dépôt sont ceux de l'application : Win
 2. Dans Figma, créez un **nouveau fichier de design dans vos brouillons** (voir « Limites » pour l'offre gratuite).
 3. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez le `manifest.json` récupéré ci-dessus. Cette étape ne se fait qu'une fois.
 4. Menu Plugins, Développement, **Kilo Design System**.
-5. Facultatif : saisissez l'adresse de votre Kilo (par exemple `kilo.example.fr`). Les liens vers Storybook deviennent alors cliquables (`https://kilo.example.fr/storybook/`). Sans adresse, ils restent relatifs (`/storybook/`). L'adresse est retenue dans le fichier Figma.
+5. Facultatif : saisissez l'adresse de votre Kilo (par exemple `kilo.example.fr` ou `http://localhost:3000`). Les liens vers Storybook deviennent alors cliquables (`https://kilo.example.fr/storybook/`). Sans adresse, ils restent relatifs (`/storybook/`). Seule une adresse http ou https sans espace est acceptée (sans « https:// », le nom doit contenir un point ou être `localhost`) : sinon le plugin affiche « Adresse non valide » et ne construit rien. L'adresse est retenue dans le fichier Figma.
 6. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. La construction peut durer quelques minutes. Laissez la fenêtre ouverte.
 7. Le journal se termine par « Terminé : … composants, … écarts distincts (… occurrences) ». Ce sont les mêmes nombres que sur la page « Couverture » : voir « Écarts ».
 
@@ -54,7 +54,9 @@ La CI refuse des fichiers générés périmés : elle les régénère et compare
 
 La CI compare aussi l'empreinte des sources (`meta.sources` dans `kilo-ds.json`) : tout changement d'une source, même de dimensions seulement, demande de relancer la génération.
 
-La date inscrite dans les fichiers générés est celle du dernier commit qui a touché les sources (et non celle du jour), pour que deux générations identiques ne produisent aucune différence. `KILO_FIGMA_DATE=AAAA-MM-JJ` la remplace.
+L'empreinte ne porte que sur les fichiers suivis par git : un fichier local non suivi ne la change pas. Après avoir créé un fichier source, faites `git add` avant de générer (la commande signale les fichiers non suivis). Sans git (archive ZIP), tous les fichiers des dossiers sources sont lus. Du `package.json` à la racine, seule la `version` compte.
+
+La date inscrite dans les fichiers générés vient des sources et non de l'horloge, pour que deux générations identiques ne produisent aucune différence. C'est la plus récente entre la date (auteur) du dernier commit qui a touché les sources et le jour de modification des sources suivies et modifiées depuis ce commit : générer avant de committer donne ainsi la bonne date. Sur un arbre propre, comme en CI, seul l'historique compte. Deux limites : committer un autre jour que la dernière modification, ou seulement supprimer des fichiers, laisse la date précédente, et la génération suivante ne change alors que la date. `KILO_FIGMA_DATE=AAAA-MM-JJ` la remplace.
 
 Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI le détecte grâce à l'empreinte des sources) : relancez la commande après tout changement visuel.
 
@@ -64,7 +66,7 @@ Options : `--static <dossier>` réutilise un Storybook déjà construit, `--shot
 
 - **Variables** : collections « Couleurs » (modes Clair et Sombre), « Espacements », « Rayons », « Tailles », « Cibles tactiles », « Typographie », « Points de rupture ». Les descriptions reprennent l'usage de chaque jeton.
 - **Styles** : un style de texte par style typographique, un style de couleur par jeton (lié à la variable), les ombres en styles d'effet, une grille par point de rupture.
-- **Pages** : « Couverture » (version, date, lien Storybook, écarts par sorte), « Tokens », puis une page par section de `INDEX.md`.
+- **Pages** : « Couverture » (version, date, lien Storybook, écarts par sorte), « Tokens », puis une page par section de `INDEX.md` (sans les identifiants de tâche du titre).
 - **Composants** : un ensemble de variantes par composant exporté. La propriété `story` reprend les stories. Les autres propriétés portent le nom et les valeurs des props (`variant`, `size`, `stock`, `disabled`…). Seule la première story est croisée avec chaque valeur, une prop à la fois : toutes les combinaisons n'existent pas. La description donne le résumé de l'index et le lien Storybook.
 
 Les couleurs, rayons, espacements et textes sont liés aux variables et aux styles quand la valeur rendue est celle d'un jeton (les deux thèmes doivent concorder pour une couleur). Quand un texte ne suit pas un style entier, sa taille, son interligne et sa graisse sont liés un par un aux variables « Typographie » qui ont la même valeur.
@@ -81,6 +83,6 @@ Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaqu
 - **Traits** : les bordures de 1,5 px sont reprises à 1,5 px. Les traits n'ont pas de jeton d'épaisseur.
 - **États non rendus** : survol, pression, focus et animations ne sont pas capturés. Les cases à cocher sont dessinées à partir du rendu HTML.
 - **Mise en page** : l'auto layout n'est posé que lorsqu'il reproduit exactement les positions. Sinon les calques sont placés en absolu.
-- **Dimensions** : chaque variante a la taille de son contenu. Les pages et bandeaux plein écran gardent la largeur de leur story, les variantes `block` ou `fullWidth` une colonne de 360 px.
+- **Dimensions** : chaque variante a la taille de son contenu. Les pages et bandeaux plein écran gardent la largeur de la fenêtre (viewport) de leur story, 1024 px par défaut, les variantes `block` ou `fullWidth` une colonne de 360 px.
 - **Instances** : une reconstruction remplace les ensembles de composants. Les instances placées ailleurs dans votre fichier ne sont pas rattachées aux nouveaux. Pour des maquettes durables, publiez la bibliothèque dans un fichier séparé et ne la reconstruisez pas sur un fichier de maquettes.
 - **Thème sombre** : il est porté par les variables. Les valeurs hors jeton gardent leur couleur claire.
