@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body {
+    font:
+      12px/1.4 Inter,
+      sans-serif;
+    margin: 12px;
+  }
+  button {
+    font: inherit;
+    padding: 8px 12px;
+    margin-right: 8px;
+    cursor: pointer;
+  }
+  #log {
+    margin-top: 12px;
+    height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+  input {
+    font: inherit;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    margin-top: 4px;
+  }
+  #invalid {
+    font-weight: 700;
+  }
+  [hidden] {
+    display: none;
+  }
+</style>
+<p>
+  <label for="domain">Adresse de votre Kilo, pour les liens Storybook (facultatif)</label><br />
+  <input id="domain" type="text" placeholder="kilo.example.fr" aria-describedby="invalid" />
+</p>
+<p id="invalid" role="alert" hidden></p>
+<button id="build">Construire le fichier</button>
+<div id="confirm" hidden>
+  <p>
+    Des pages créées par ce plugin existent déjà. Les remplacer ? Vos autres pages ne sont pas
+    touchées.
+  </p>
+  <button id="yes">Remplacer</button>
+  <button id="no">Annuler</button>
+</div>
+<div id="log"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const send = (message) => parent.postMessage({ pluginMessage: message }, '*');
+  $('build').onclick = () => {
+    $('build').disabled = true;
+    $('invalid').hidden = true;
+    send({ type: 'build', domain: $('domain').value });
+  };
+  const answer = (ok) => {
+    $('confirm').hidden = true;
+    send({ type: 'confirm', ok: ok });
+  };
+  $('yes').onclick = () => answer(true);
+  $('no').onclick = () => answer(false);
+  onmessage = (event) => {
+    const m = event.data.pluginMessage;
+    if (!m) return;
+    if (m.type === 'init') $('domain').value = m.domain || '';
+    if (m.type === 'confirm') $('confirm').hidden = false;
+    if (m.type === 'invalid') {
+      $('invalid').textContent = m.text;
+      $('invalid').hidden = false;
+    }
+    if (m.type === 'log') {
+      $('log').textContent += m.text + '\n';
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+    if (m.type === 'done') $('build').disabled = false;
+  };
+</script>

@@ -1,9 +1,16 @@
 import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
-import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
-import { parseRetentionMonths, retentionJob } from './erasure.js';
-import { HOSTED_MISSING_DATABASE_MESSAGE, parseHostedMode } from './hosted.js';
+import {
+  archiveConfig,
+  ConfigSyntaxError,
+  configPath,
+  readConfig,
+  resolveDatabaseSettings,
+} from './config.js';
+import { DatabaseStartupError, databaseStartupError } from './database-startup.js';
+import { retentionJob } from './erasure.js';
+import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 import {
   buildStatus,
   hasResetConfigFlag,
@@ -17,6 +24,7 @@ import { runMigrations } from './migrate.js';
 import { PostgresRepository } from './postgres-repository.js';
 import { MemoryServerEventRepository, type ServerEventRepository } from './repository.js';
 import { setupModeBanner } from './setup-banner.js';
+import { readStartupEnv, type StartupEnv } from './startup-env.js';
 import { findStoreDir, storeDirCandidates, storeUrlLines } from './static-store.js';
 import { generateSecret, SetupController } from './setup.js';
 import { switchableRepository } from './switchable-repository.js';
@@ -29,6 +37,16 @@ const launcher = isLauncherMode(process.argv.slice(2), process.env);
 const reporter = new LauncherReporter();
 
 try {
+  // Read first: a wrong value stops the server with one French line, no stack trace.
+  let startupEnv: StartupEnv;
+  try {
+    startupEnv = readStartupEnv(process.env);
+  } catch (err) {
+    if (launcher) throw err;
+    console.error((err as Error).message);
+    process.exit(1);
+  }
+  const { storybook, hosted, retentionMonths, orderTokenSecret, tokens, trustProxy } = startupEnv;
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
@@ -45,16 +63,13 @@ try {
     fileConfig,
   );
   // K-PLT-146: an internet-facing server never opens the installer.
-  const hosted = parseHostedMode(process.env.KILO_HOSTED);
   if (hosted && !url) {
     if (launcher) throw new Error(HOSTED_MISSING_DATABASE_MESSAGE);
     console.error(HOSTED_MISSING_DATABASE_MESSAGE);
     process.exit(1);
   }
-  const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
+  const port = startupEnv.port ?? fileConfig?.port ?? 3000;
   const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
-  // Read before anything starts: a wrong value stops the server.
-  const retentionMonths = parseRetentionMonths(process.env.KILO_PII_RETENTION_MONTHS);
 
   let initial: ServerEventRepository;
   if (url) {
@@ -62,10 +77,30 @@ try {
     const migrationUrl = migrationUrlSetting ?? url;
     const migrationPool = new pg.Pool({ connectionString: migrationUrl, max: 1 });
     try {
+      // K-PLT-163: connect first, so that only an unusable URL gets the one-line message.
+      try {
+        (await migrationPool.connect()).release();
+      } catch (err) {
+        let source = `${cfgPath} (${fileConfig?.migrationDatabaseUrl ? 'migrationDatabaseUrl' : 'databaseUrl'})`;
+        if (process.env.KILO_DATABASE_URL !== undefined) source = 'KILO_DATABASE_URL';
+        if (process.env.KILO_MIGRATION_DATABASE_URL !== undefined)
+          source = 'KILO_MIGRATION_DATABASE_URL';
+        throw databaseStartupError(err, migrationUrl, source);
+      }
       const { applied } = await runMigrations(migrationPool);
       console.log(`PostgreSQL ready, migrations applied: ${applied.length}`);
     } finally {
       await migrationPool.end();
+    }
+    // The application URL differs from the owner URL: it is parsed here, not connected.
+    try {
+      new pg.Client({ connectionString: url });
+    } catch (err) {
+      const source =
+        process.env.KILO_DATABASE_URL !== undefined
+          ? 'KILO_DATABASE_URL'
+          : `${cfgPath} (databaseUrl)`;
+      throw databaseStartupError(err, url, source);
     }
     initial = new PostgresRepository({ connectionString: url });
   } else {
@@ -107,7 +142,11 @@ try {
     repository,
     setup,
     hosted,
+    storybook,
     retentionMonths,
+    tokens,
+    trustProxy,
+    ...(orderTokenSecret ? { orderTokenSecret } : {}),
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
   });
@@ -165,7 +204,11 @@ try {
       console.log(line);
   }
 } catch (err) {
-  if (!launcher) throw err;
+  if (!launcher) {
+    if (!(err instanceof ConfigSyntaxError || err instanceof DatabaseStartupError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
   reporter.error(err);
   process.exit(1);
 }

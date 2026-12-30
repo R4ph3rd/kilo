@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { DEVICE_TOKENS_MESSAGE } from './auth';
 import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
+import { STORYBOOK_SWITCH_MESSAGE } from './static-storybook';
 
 const win = process.platform === 'win32';
 const pnpmOk = spawnSync('pnpm', ['--version'], { shell: win }).status === 0;
@@ -97,6 +99,12 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       for (const f of ['dist/main.js', 'migrations', 'README.txt', 'start.sh', 'start.cmd']) {
         expect(existsSync(join(pkg, f)), f).toBe(true);
       }
+      // K-PLT-150: shipped when built, never a second copy inside the store.
+      const storybookBuilt = existsSync(
+        new URL('../../desktop/dist/storybook/index.html', import.meta.url),
+      );
+      expect(existsSync(join(pkg, 'storybook', 'index.html'))).toBe(storybookBuilt);
+      expect(existsSync(join(pkg, 'store', 'storybook'))).toBe(false);
       const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as {
         version: string;
         dependencies: Record<string, string>;
@@ -133,9 +141,13 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       delete env.KILO_DATABASE_URL;
       delete env.KILO_SOFTWARE_VERSION;
       delete env.KILO_ADMIN_TOKEN;
+      delete env.KILO_STORYBOOK;
+      delete env.KILO_STORYBOOK_DIR;
       child = spawn('node', ['dist/main.js'], { cwd: pkg, env, stdio: 'ignore' });
       const health = await waitFor(`http://127.0.0.1:${port}/health`, child);
       expect(await health.json()).toEqual({ status: 'ok' });
+      const sb = await fetch(`http://127.0.0.1:${port}/storybook/`);
+      expect(sb.status).toBe(storybookBuilt ? 200 : 404);
       const status = (await (await fetch(`http://127.0.0.1:${port}/setup/status`)).json()) as {
         version: string;
       };
@@ -155,6 +167,63 @@ describe.skipIf(!pnpmOk)('packaged server (needs pnpm)', () => {
       expect(hosted.status).toBe(1);
       expect(hosted.stderr.trim()).toBe(HOSTED_MISSING_DATABASE_MESSAGE);
       expect(hosted.stdout).toBe('');
+
+      // K-PLT-152: an unknown KILO_STORYBOOK value stops with one French line, no stack trace.
+      const badSwitch = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_STORYBOOK: 'peut-etre' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badSwitch.status).toBe(1);
+      expect(badSwitch.stderr.trim()).toBe(STORYBOOK_SWITCH_MESSAGE);
+      expect(badSwitch.stdout).toBe('');
+
+      // K-PLT-153: same for the other variables checked at startup.
+      const badRetention = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_PII_RETENTION_MONTHS: 'douze' },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badRetention.status).toBe(1);
+      expect(badRetention.stderr.trim()).toMatch(/^KILO_PII_RETENTION_MONTHS : [^\n]+$/);
+      expect(badRetention.stdout).toBe('');
+
+      // K-PLT-159: an invalid KILO_DEVICE_TOKENS never reaches the log, not even in part.
+      const tokenValue = 'zQ7xW9kJ2vB5;qZ8wY3mK6';
+      const badTokens = spawnSync('node', ['dist/main.js'], {
+        cwd: pkg,
+        env: { ...env, PORT: String(await freePort()), KILO_DEVICE_TOKENS: tokenValue },
+        encoding: 'utf8',
+        timeout: 30_000,
+      });
+      expect(badTokens.status).toBe(1);
+      expect(badTokens.stderr).toBe(`${DEVICE_TOKENS_MESSAGE}\n`);
+      expect(badTokens.stdout).toBe('');
+      for (let i = 0; i + 3 <= tokenValue.length; i++) {
+        expect(badTokens.stderr).not.toContain(tokenValue.slice(i, i + 3));
+      }
+
+      // K-PLT-163: a bad or unreachable databaseUrl of the config file, one French line.
+      const badConfig = join(out, 'bad-db.json');
+      for (const [databaseUrl, expected] of [
+        ['postgres://kilo:zQ7xW9kJ@127.0.0.1:1/kilo', /127\.0\.0\.1:1 \(code ECONNREFUSED\)/],
+        ['postgres://kilo:zQ7x#W9kJ@localhost/kilo', /Adresse de base de données invalide/],
+      ] as const) {
+        writeFileSync(badConfig, JSON.stringify({ version: 1, databaseUrl }));
+        const badDb = spawnSync('node', ['dist/main.js'], {
+          cwd: pkg,
+          env: { ...env, PORT: String(await freePort()), KILO_CONFIG: badConfig },
+          encoding: 'utf8',
+          timeout: 30_000,
+        });
+        expect(badDb.status).toBe(1);
+        expect(badDb.stderr).toMatch(/^[^\n]+\n$/);
+        expect(badDb.stderr).toMatch(expected);
+        expect(badDb.stderr).toContain(`${badConfig} (databaseUrl)`);
+        expect(badDb.stderr).not.toContain('zQ7x');
+      }
 
       // K-PLT-100: launcher mode keeps the server as is and adds KILO_LAUNCHER status lines.
       const lport = await freePort();

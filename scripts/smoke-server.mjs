@@ -2,6 +2,7 @@
 // Starts an unpacked kilo-server-<version>/ folder and checks /health and /setup/status, plus the
 // storefront (K-PLT-120): GET /boutique/ must serve the packaged store (200, html) and, on a fresh
 // server with no store data, GET /v1/public/storefront must answer 404 {"error":"store_not_found"}.
+// GET /storybook/ and its preview frame must serve the packaged Storybook (K-PLT-150).
 // Usage: node scripts/smoke-server.mjs <server folder> <expected version>
 // Runs on Linux and Windows. Needs no database: the server answers these routes unconfigured.
 import { spawn } from 'node:child_process';
@@ -31,7 +32,15 @@ const port = await new Promise((res, rej) => {
 
 const scratch = mkdtempSync(join(tmpdir(), 'kilo-smoke-'));
 const env = { ...process.env, PORT: String(port), KILO_CONFIG: join(scratch, 'none.json') };
-for (const k of ['KILO_DATABASE_URL', 'KILO_SOFTWARE_VERSION', 'KILO_ADMIN_TOKEN']) delete env[k];
+for (const k of [
+  'KILO_DATABASE_URL',
+  'KILO_SOFTWARE_VERSION',
+  'KILO_ADMIN_TOKEN',
+  'KILO_STORYBOOK',
+  'KILO_STORYBOOK_DIR',
+]) {
+  delete env[k];
+}
 
 // stdout holds a one-time setup token: not logged.
 const child = spawn('node', ['dist/main.js'], {
@@ -97,6 +106,12 @@ try {
   const shop = await fetchRaw('/boutique/');
   if (shop.status !== 200 || !shop.type.startsWith('text/html') || !/<html/i.test(shop.body)) {
     throw new Error(`/boutique/ returned ${shop.status} ${shop.type}, expected 200 text/html`);
+  }
+  for (const path of ['/storybook/', '/storybook/iframe.html']) {
+    const page = await fetchRaw(path);
+    if (page.status !== 200 || !page.type.startsWith('text/html') || !/<html/i.test(page.body)) {
+      throw new Error(`${path} returned ${page.status} ${page.type}, expected 200 text/html`);
+    }
   }
   const sf = await fetchRaw('/v1/public/storefront');
   let sfError;

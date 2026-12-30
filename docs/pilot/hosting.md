@@ -46,6 +46,11 @@ Les mots de passe et le jeton ne contiennent que des lettres et des chiffres. Le
 premier démarrage seulement : changer ensuite un mot de passe dans `.env` ne le change pas dans la base (utiliser
 `ALTER ROLE ... PASSWORD` dans `postgres`, puis relancer).
 
+**Si vous choisissez vos propres mots de passe** pour `KILO_OWNER_PASSWORD` et `KILO_APP_PASSWORD` : le kit les place
+dans les adresses `KILO_DATABASE_URL` et `KILO_MIGRATION_DATABASE_URL`, où les caractères spéciaux
+(`@ : / ? # % &` et les espaces) sont mal lus ou réencodés sans avertissement. Choisissez-les sans ces caractères : un
+encodage en pourcentage (`@` devient `%40`) ne convient pas ici, car la même valeur sert à créer le compte PostgreSQL.
+
 La base est configurée par les variables d'environnement : l'installateur guidé de l'application n'est pas utilisé ici.
 
 **Https.** Caddy demande et renouvelle seul un certificat Let's Encrypt pour `KILO_DOMAIN` dès que le DNS pointe vers la
@@ -53,6 +58,11 @@ machine et que les ports 80 et 443 sont ouverts. En cas d'échec : `docker compo
 Pour un essai sur votre ordinateur, `KILO_DOMAIN=localhost` produit un certificat local que le navigateur signale.
 
 La boutique est à `https://<domaine>/boutique/` (l'adresse racine y redirige).
+
+Design system : `https://<domaine>/storybook/` (catalogue des composants de l'interface, à partir de la version 0.1.2).
+**Décision provisoire** : cette page est **publique** (lecture seule, aucune donnée du magasin). Pour la masquer,
+ajouter `KILO_STORYBOOK=0` dans `deploy/.env`, puis lancer `docker compose -f deploy/compose.yaml up -d server` :
+l'adresse répond « 404 ».
 
 **Associer une caisse** (code à usage unique, `store-1` étant l'identifiant du magasin) :
 

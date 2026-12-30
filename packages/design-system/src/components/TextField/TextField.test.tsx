@@ -24,4 +24,13 @@ describe('TextField', () => {
     expect(screen.getByText('€')).toBeInTheDocument();
     expect(screen.getByLabelText('Prix')).toHaveAttribute('inputmode', 'decimal');
   });
+  it('is disabled: not typable, described as before', async () => {
+    const onChange = vi.fn();
+    render(<TextField label="Lot" disabled defaultValue="L1" onChange={onChange} />);
+    const input = screen.getByLabelText('Lot');
+    expect(input).toBeDisabled();
+    await userEvent.type(input, '2');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue('L1');
+  });
 });

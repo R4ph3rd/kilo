@@ -18,6 +18,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const shell = process.platform === 'win32';
 const databaseUrl = process.env.KILO_TEST_DATABASE_URL;
+const storybookBuilt = existsSync(join(root, 'apps/desktop/dist/storybook/index.html'));
 
 async function skipReason() {
   if (!databaseUrl) return 'KILO_TEST_DATABASE_URL is not set';
@@ -97,6 +98,11 @@ describe('packaged server after a hosting install', { skip }, () => {
     assert.deepEqual([...listed].sort(), locked, 'package-lock.json differs from pnpm-lock.yaml');
   });
 
+  it('ships the built Storybook in storybook/', () => {
+    assert.equal(existsSync(join(pkg, 'storybook', 'index.html')), storybookBuilt);
+    assert.equal(existsSync(join(pkg, 'storybook', 'iframe.html')), storybookBuilt);
+  });
+
   /** Starts the folder on an empty schema and uses the database through it. */
   async function boots(dir, label, entry = ['dist/main.js']) {
     const pg = createRequire(join(dir, 'package.json'))('pg');
@@ -118,6 +124,8 @@ describe('packaged server after a hosting install', { skip }, () => {
       };
       delete env.KILO_MIGRATION_DATABASE_URL;
       delete env.KILO_SOFTWARE_VERSION;
+      delete env.KILO_STORYBOOK;
+      delete env.KILO_STORYBOOK_DIR;
       child = spawn('node', entry, { cwd: dir, env });
       let log = '';
       child.stdout.on('data', (d) => (log += d));
@@ -131,6 +139,9 @@ describe('packaged server after a hosting install', { skip }, () => {
       }
       assert.ok(health, `no answer on /health\n${log}`);
       assert.deepEqual(await health.json(), { status: 'ok' });
+      // K-PLT-150: served from the package folder when the build was there to be copied.
+      const storybook = await globalThis.fetch(`${base}/storybook/`);
+      assert.equal(storybook.status, storybookBuilt ? 200 : 404, log);
       assert.match(log, /PostgreSQL ready, migrations applied: [1-9]/);
       const paired = await globalThis.fetch(`${base}/admin/pairing-codes`, {
         method: 'POST',

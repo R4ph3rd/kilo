@@ -24,14 +24,19 @@ function Demo({
   );
 }
 
-const meta = { title: 'Orders/CheckoutContact' } satisfies Meta;
-export default meta;
-type Story = StoryObj<typeof meta>;
+type DemoProps = Parameters<typeof Demo>[0];
 
-export const Desktop: Story = { parameters: desktop, render: () => <Demo /> };
-export const Mobile: Story = { parameters: mobile, render: () => <Demo /> };
+const meta = {
+  title: 'Orders/CheckoutContact',
+  render: (args) => <Demo {...args} />,
+} satisfies Meta<DemoProps>;
+export default meta;
+type Story = StoryObj<DemoProps>;
+
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
 export const WithError: Story = {
-  render: () => <Demo errors={{ phone: 'Saisissez un numéro à 10 chiffres.' }} />,
+  args: { errors: { phone: 'Saisissez un numéro à 10 chiffres.' } },
 };
-export const Disabled: Story = { render: () => <Demo disabled /> };
-export const WithoutEmail: Story = { render: () => <Demo showEmail={false} /> };
+export const Disabled: Story = { args: { disabled: true } };
+export const WithoutEmail: Story = { args: { showEmail: false } };

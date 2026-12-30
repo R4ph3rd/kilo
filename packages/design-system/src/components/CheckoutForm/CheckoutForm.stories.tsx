@@ -11,7 +11,13 @@ import { ProductDetail } from '../ProductDetail/ProductDetail';
 import { summaryLines } from '../../storefront/orderFixtures';
 import { CheckoutForm } from './CheckoutForm';
 
-function Checkout({ loading, error }: { loading?: boolean; error?: string }) {
+interface CheckoutDemoProps {
+  loading?: boolean;
+  disabled?: boolean;
+  error?: string;
+}
+
+function Checkout({ loading, disabled, error }: CheckoutDemoProps) {
   const [values, setValues] = useState({ name: 'Camille D.', phone: '', email: '' });
   const [slot, setSlot] = useState<string | null>('d1-10:30');
   const [consent, setConsent] = useState(false);
@@ -21,7 +27,13 @@ function Checkout({ loading, error }: { loading?: boolean; error?: string }) {
       <ProductDetail
         media={<OrderSummary lines={summaryLines} total={12_450_000} slot="samedi 26/12 à 10:30" />}
       >
-        <CheckoutForm submitLabel="Commander" onSubmit={() => {}} loading={loading} error={error}>
+        <CheckoutForm
+          submitLabel="Commander"
+          onSubmit={() => {}}
+          loading={loading}
+          disabled={disabled}
+          error={error}
+        >
           <CheckoutContact values={values} onChange={setValues} />
           <SlotPicker days={days} value={slot} onChange={setSlot} />
           <ConsentField
@@ -41,17 +53,21 @@ function Checkout({ loading, error }: { loading?: boolean; error?: string }) {
   );
 }
 
+type CheckoutArgs = Parameters<typeof Checkout>[0];
+
 const meta = {
   title: 'Orders/Checkout',
   parameters: { layout: 'fullscreen' },
-} satisfies Meta;
+  render: (args) => <Checkout {...args} />,
+} satisfies Meta<CheckoutArgs>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<CheckoutArgs>;
 
-export const Desktop: Story = { parameters: desktop, render: () => <Checkout /> };
-export const Mobile: Story = { parameters: mobile, render: () => <Checkout /> };
-export const Sending: Story = { parameters: mobile, render: () => <Checkout loading /> };
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
+export const Sending: Story = { parameters: mobile, args: { loading: true } };
 export const Failed: Story = {
   parameters: mobile,
-  render: () => <Checkout error="Le créneau vient d'être complet. Choisissez-en un autre." />,
+  args: { error: "Le créneau vient d'être complet. Choisissez-en un autre." },
 };
+export const Disabled: Story = { parameters: mobile, args: { disabled: true } };

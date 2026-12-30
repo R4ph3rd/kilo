@@ -11,9 +11,13 @@ const all = () => (
   </Inline>
 );
 
-const meta = { title: 'Orders/OrderStatusBadge' } satisfies Meta;
+const meta = {
+  title: 'Orders/OrderStatusBadge',
+  component: OrderStatusBadge,
+} satisfies Meta<typeof OrderStatusBadge>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Desktop: Story = { parameters: desktop, render: all };
-export const Mobile: Story = { parameters: mobile, render: all };
+export const Placed: Story = { args: { status: 'placed' } };
+export const Desktop: Story = { args: { status: 'placed' }, parameters: desktop, render: all };
+export const Mobile: Story = { args: { status: 'placed' }, parameters: mobile, render: all };

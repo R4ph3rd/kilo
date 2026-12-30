@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -276,5 +276,19 @@ describe('POST /setup/delete-existing guards (K-PLT-126)', () => {
       payload: {},
     });
     expect(r.statusCode).toBe(404);
+  });
+});
+
+describe('readConfig with invalid JSON (K-PLT-159)', () => {
+  it('never quotes the file, which holds secrets', async () => {
+    const p = join(await mkdtemp(join(tmpdir(), 'kilo-badcfg-')), 'kilo-server.json');
+    await writeFile(p, '{"adminToken": zQ7xW9kJ2vB5}');
+    const err = await readConfig(p).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    expect(err?.message).toContain(p);
+    expect(err?.message).not.toContain('zQ7x');
+    expect(err?.cause).toBeUndefined();
   });
 });

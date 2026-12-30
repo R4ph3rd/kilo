@@ -14,7 +14,8 @@ export function parseOrderTokenSecret(raw: string | undefined): string | undefin
   if (!v) return undefined;
   if (v.length < STATUS_SECRET_MIN_LENGTH)
     throw new Error(
-      `KILO_ORDER_TOKEN_SECRET must be at least ${STATUS_SECRET_MIN_LENGTH} characters`,
+      'KILO_ORDER_TOKEN_SECRET : valeur trop courte, le serveur ne démarre pas. Indiquez au ' +
+        `moins ${STATUS_SECRET_MIN_LENGTH} caractères (ou laissez vide).`,
     );
   return v;
 }
