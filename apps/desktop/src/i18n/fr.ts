@@ -552,6 +552,14 @@ export const fr = {
   'receiving.wrongProduct': 'Ce n’est pas le bon produit',
   'receiving.wrongProduct.done': 'Code associé à « {product} »',
   'receiving.validatedElsewhere.title': 'Réception {number} déjà validée',
+  'receiving.validatedElsewhere.lost': 'Elle a été validée sur un autre appareil. Non enregistré :',
+  'receiving.validatedElsewhere.quantity': 'quantité {quantity}',
+  'receiving.validatedElsewhere.lot': 'lot {lot}',
+  'receiving.validatedElsewhere.expiry': '{kind} {date}',
+  'receiving.validatedElsewhere.code': 'code {code}',
+  'receiving.validatedElsewhere.codeKept': 'Le code est gardé pour la prochaine réception.',
+  'receiving.validatedElsewhere.codesKept':
+    'Les {count} codes sont gardés pour la prochaine réception.',
   'receiving.validatedElsewhere.body':
     'Elle a été validée sur un autre appareil : votre dernière modification n’a pas été enregistrée.',
   'receiving.lines.noLot': 'sans lot',

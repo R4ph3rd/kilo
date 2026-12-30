@@ -8,7 +8,7 @@ import {
   type ReceptionLineValues,
 } from '@kilo/design-system';
 import type { ProductKind, SaleUnit } from '@kilo/core';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { isImpossibleDate, isoFromFr, parsePriceMicros } from '../../lib/format';
 import { priceErrorMessage } from './priceError';
@@ -42,6 +42,13 @@ export interface LineEditorProps {
   scanFill?: ScanFill;
   /** The confirmation is being written: nothing can be changed, cancelled or confirmed again. */
   busy?: boolean;
+  /** What is in the form and whether it differs from what it opened with. */
+  onDraft?: (draft: LineDraft) => void;
+}
+
+export interface LineDraft {
+  values: ReceptionLineValues;
+  changed: boolean;
 }
 
 export interface ScanFill {
@@ -102,6 +109,7 @@ export function LineEditor({
   scannedPacks = 0,
   scanFill,
   busy = false,
+  onDraft,
 }: LineEditorProps) {
   const [values, setValues] = useState<ReceptionLineValues>({
     packs: init.packs,
@@ -111,6 +119,13 @@ export function LineEditor({
     origin: init.origin,
     price: init.price,
     quantity: init.quantity,
+  });
+  const [opened] = useState(values);
+  useLayoutEffect(() => {
+    const changed = (Object.keys(values) as (keyof ReceptionLineValues)[]).some(
+      (k) => values[k] !== opened[k],
+    );
+    onDraft?.({ values, changed });
   });
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const [originError, setOriginError] = useState<string | undefined>();

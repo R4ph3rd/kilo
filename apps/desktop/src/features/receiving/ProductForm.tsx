@@ -13,7 +13,7 @@ import {
 } from '@kilo/design-system';
 import { EU_ALLERGENS_FR } from '@kilo/db';
 import type { ProductKind, SaleUnit } from '@kilo/core';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { parsePriceMicros, parseThreshold, parseWhole } from '../../lib/format';
 import { priceErrorMessage } from './priceError';
@@ -66,6 +66,8 @@ export interface ProductFormProps {
   onCancel: () => void;
   /** The sheet is being written: nothing can be changed or sent again. */
   busy?: boolean;
+  /** The typed name, and whether anything differs from what the sheet opened with. */
+  onDraft?: (draft: { name: string; changed: boolean }) => void;
 }
 
 export function ProductForm({
@@ -77,6 +79,7 @@ export function ProductForm({
   onSubmit,
   onCancel,
   busy = false,
+  onDraft,
 }: ProductFormProps) {
   const [name, setName] = useState(defaults.name);
   const [category, setCategory] = useState(defaults.category);
@@ -90,6 +93,24 @@ export function ProductForm({
   const [price, setPrice] = useState(defaults.price);
   const [lowStock, setLowStock] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const typed = JSON.stringify([
+    name,
+    category,
+    kind,
+    saleUnit,
+    vat,
+    allergens,
+    none,
+    origin,
+    packSize,
+    price,
+    lowStock,
+  ]);
+  const [opened] = useState(typed);
+  useLayoutEffect(() => {
+    onDraft?.({ name, changed: typed !== opened });
+  });
 
   const toggle = (a: string, on: boolean) => {
     setAllergens((cur) => (on ? [...cur, a] : cur.filter((x) => x !== a)));
