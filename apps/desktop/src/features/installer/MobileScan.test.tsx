@@ -5,7 +5,7 @@ import { App } from '../../App';
 import { canOpen, homeRoute, isMobileDeviceId, isMobileIdentity } from '../../app/access';
 import { ROUTES } from '../../app/router';
 import { t } from '../../i18n';
-import { makeStore } from '../../test/helpers';
+import { makeStore, seedKilo } from '../../test/helpers';
 
 const URL_OK = 'https://sync.example.test';
 const QR = `kilo-setup:1?url=${encodeURIComponent(URL_OK)}&code=ABCD2345&store=store-1`;
@@ -108,6 +108,8 @@ describe('mobile first run', () => {
     const fetch = fakeFetch(() => ({ status: 200, json: GRANT }));
     // The store already holds events written under this mobile identity.
     const store = new MemoryEventStore({ storeId: 'store-1', deviceId: 'mobile-abc' });
+    // Seeded and awaited: the app's own journal writes are fire-and-forget.
+    await seedKilo(store).recordSignIn('seed');
     openFirstRun(fetch, store);
     await paste(QR);
     fireEvent.click(await screen.findByRole('button', { name: t('auth.logout') }));
