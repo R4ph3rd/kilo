@@ -41,3 +41,23 @@
 - `SegmentedControl` has no `disabled` state.
 - Without evidence, `01` followed by a wrong check digit is kept as a supplier code instead of being rejected (K-RCV-018).
 - The `audit` and `year-perf` tests can exceed their budget on a loaded machine.
+
+## Second run, after the fixes of review round 1
+
+- Commit aaa03f7, with `main` 0.1.2 merged in; same machine, nothing else running, PostgreSQL 16.
+
+| Stage | Result | Detail |
+| --- | --- | --- |
+| Timed tests alone | pass | audit of a simulated month 2247 ms (budget 5 s) |
+| prettier, lint, typecheck, build | pass | |
+| core / db / design-system | pass | 907 / 694, 1 skipped / 833 |
+| server with PostgreSQL / desktop / store / launcher | pass | 635 / 843 / 47 / 22 |
+| analytics / scripts | pass | 213 / 56 |
+| desktop and store Playwright | pass | 49 and 28 |
+| Figma files `--check` | pass | |
+| `cargo check` | not run | |
+| GitHub CI | running on aaa03f7 when this was written | |
+
+During the integration, with four agents on the machine, four server integration tests timed out at 5 s and passed alone (32/32); none failed in this run.
+
+Of the open items above, now closed: `ToComplete` and the Stock sheet are under the write lock, `SegmentedControl` has `disabled`. The others stay open, see M10-16 to M10-19 in the checklist.
