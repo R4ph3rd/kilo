@@ -64,7 +64,11 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
     >
       <Stack gap={3}>
         <small className="caption">{frDate(info.delivery.date)}</small>
-        <DeliveryIssues deliveryId={info.delivery.id} onSettle={setNoting} />
+        {/* An open delivery has nothing to close: the wrong line is removed. */}
+        <DeliveryIssues
+          deliveryId={info.delivery.id}
+          {...(info.delivery.status === 'open' ? {} : { onSettle: setNoting })}
+        />
         {data.validatedDespiteRemoval.includes(info.delivery.id) && (
           <Banner tone="warning" title={t('receiving.removedButValidated.title')}>
             {t('receiving.removedButValidated.body')}

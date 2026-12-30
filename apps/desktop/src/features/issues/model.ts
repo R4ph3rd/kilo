@@ -5,8 +5,51 @@ import { isMobileDeviceId } from '../../app/access';
 import { t } from '../../i18n';
 import { fmtQty, frDate } from '../../lib/format';
 
-export const readDeliveryIssues = async (k: Kilo): Promise<DeliveryAlert[]> =>
-  k.queries.deliveryIssues();
+/** Above this many changed deliveries (first read, large sync), one pass over all is cheaper. */
+const ONE_BY_ONE = 20;
+
+type Seen = Map<string, { facts: string; cases: DeliveryAlert[] }>;
+const seenBy = new WeakMap<Kilo, Seen>();
+
+const order = (a: DeliveryAlert, b: DeliveryAlert) =>
+  [a.date, a.deliveryId, a.issueId].join(' ') < [b.date, b.deliveryId, b.issueId].join(' ')
+    ? -1
+    : 1;
+
+/**
+ * Every open case, for the list and the summary. Only the deliveries whose facts changed since the
+ * last read are checked again: a line written on one never re-checks the whole store.
+ */
+export async function readDeliveryIssues(k: Kilo): Promise<DeliveryAlert[]> {
+  const s = await k.state();
+  const seen: Seen = seenBy.get(k) ?? new Map();
+  seenBy.set(k, seen);
+  const changed = new Map<string, string>();
+  for (const [id, d] of s.deliveries) {
+    // Everything that can add or change a case; all of it only grows.
+    const facts = [
+      d.delivery.status,
+      d.lineHistory.length,
+      s.cancelledLines.get(id)?.size ?? 0,
+      s.deliveryValidations.get(id)?.length ?? 0,
+      s.deliveryLots.get(id)?.length ?? 0,
+      s.suppliers.get(d.delivery.supplierId)?.name ?? '',
+    ].join('|');
+    if (seen.get(id)?.facts !== facts) changed.set(id, facts);
+  }
+  const all = changed.size > ONE_BY_ONE ? await k.queries.deliveryIssues() : null;
+  for (const [id, facts] of changed) {
+    const cases = all ? all.filter((i) => i.deliveryId === id) : await k.queries.deliveryIssues(id);
+    seen.set(id, { facts, cases });
+  }
+  return (
+    [...seen.values()]
+      .flatMap((v) => v.cases)
+      // Settling only removes a case: no need to check the delivery again.
+      .filter((i) => !s.settledIssues.has(i.issueId))
+      .sort(order)
+  );
+}
 export const readOpeningConflicts = async (k: Kilo): Promise<OpeningConflict[]> =>
   k.queries.openingConflicts();
 

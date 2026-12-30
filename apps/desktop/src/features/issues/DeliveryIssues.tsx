@@ -2,7 +2,7 @@ import { Stack } from '@kilo/design-system';
 import { can } from '@kilo/db';
 import { useKiloQuery, useServices } from '../../app/services';
 import { CaseCard } from './CaseCard';
-import { deliveryCaseText, readDeliveryIssues } from './model';
+import { deliveryCaseText } from './model';
 
 /**
  * Every open case of one delivery. On an open delivery there is nothing to close: removing the
@@ -16,8 +16,9 @@ export function DeliveryIssues({
   onSettle?: (issueId: string) => void;
 }) {
   const { session, identity } = useServices();
-  const all = useKiloQuery(readDeliveryIssues);
-  const cases = all?.filter((i) => i.deliveryId === deliveryId) ?? [];
+  // This delivery only: a line written here never checks the rest of the store.
+  const found = useKiloQuery(async (k) => k.queries.deliveryIssues(deliveryId), [deliveryId]);
+  const cases = found ?? [];
   if (cases.length === 0) return null;
   const allowed = session.user !== null && can(session.user.role, 'receive');
   return (

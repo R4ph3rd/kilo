@@ -20,7 +20,8 @@ export function ReceivingScreen() {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const data = useKiloQuery(readReceiving);
   // `#/reception/delivery/<id>`: the link of a warning opens that delivery.
-  const [linked] = useState(
+  // Used once: leaving the delivery opened by the link must not show it again.
+  const [linked, setLinked] = useState(
     () => /^delivery\/(.+)$/.exec(parseSubRoute(window.location.hash) ?? '')?.[1] ?? null,
   );
   const [selected, setSelected] = useState<string | null>(linked);
@@ -41,6 +42,7 @@ export function ReceivingScreen() {
     [],
   );
   const open = (deliveryId: string) => {
+    setLinked(null);
     setHeld((cur) => ({
       ...cur,
       '': [],
@@ -64,6 +66,7 @@ export function ReceivingScreen() {
     });
   }
   const info = selected ? data.deliveries.find((d) => d.delivery.id === selected) : undefined;
+  if (linked !== null && linked === selected && info?.delivery.status === 'open') setLinked(null);
   const stale = data.deliveries.filter(
     (d) =>
       !dismissed.includes(d.delivery.id) &&
