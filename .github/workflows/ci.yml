@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: kilo_test
           POSTGRES_PASSWORD: kilo_test
@@ -101,7 +101,7 @@ jobs:
     needs: checks
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: kilo_test
           POSTGRES_PASSWORD: kilo_test

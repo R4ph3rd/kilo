@@ -5,8 +5,8 @@
 // measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
 // Usage: node scripts/package-figma-plugin.mjs [--out <dir>] [--check]
 //   --check only runs the staleness check. Needs git, `zip` and Chromium for Playwright
-//   (PW_CHROMIUM_PATH picks another one). SIGINT and SIGTERM stop the generator, put the committed
-//   files back and exit with 128 + the signal number.
+//   (PW_CHROMIUM_PATH picks another one). SIGINT, SIGTERM and SIGHUP stop the generator, put the
+//   committed files back and exit with 128 + the signal number.
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';
@@ -23,7 +23,8 @@ export const PLUGIN_FILES = ['manifest.json', 'code.js', 'ui.html'];
 export const FOLDER = 'kilo-figma-plugin';
 export const DATA_FILE = 'packages/design-system/figma/kilo-ds.json';
 
-const SIGNALS = ['SIGINT', 'SIGTERM'];
+// SIGHUP: the generator is detached, so a closed terminal only reaches this process.
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 /** How long an interrupted generator may take to stop before it is killed. */
 const GRACE_MS = 5000;
 
@@ -47,7 +48,8 @@ function signalGroup(pid, signal) {
 /** Stops pnpm and everything it started: a survivor could write the files again. */
 async function stopTree(pid, signal) {
   if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore' });
+    const kill = spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore' });
+    await new Promise((done) => kill.on('error', done).on('exit', done));
     return;
   }
   signalGroup(pid, signal);
@@ -109,7 +111,7 @@ const REGENERATE = 'Run `pnpm --filter @kilo/design-system figma` and commit the
  * Fails on a changed source before anything runs (K-PLT-157: this is what catches a change of
  * geometry only). Then runs the generator, throws when the committed files are stale, and calls
  * `use` while the fresh files are in place. The committed files are put back afterwards, also on
- * SIGINT and SIGTERM (throws Interrupted). Their date is passed to the generator, so that it does
+ * SIGINT, SIGTERM and SIGHUP (throws Interrupted). Their date is passed to the generator, so that it does
  * not depend on the history of the checkout.
  */
 export async function checkGenerated(root, generate = runGenerator, use = () => {}) {
