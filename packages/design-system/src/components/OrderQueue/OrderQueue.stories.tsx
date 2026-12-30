@@ -82,13 +82,14 @@ const till = (p: OrderQueueProps) => (
 const meta = {
   title: 'Orders/OrderQueue',
   parameters: { layout: 'fullscreen' },
-} satisfies Meta;
+  render: (args) => till({ ...filled, ...args }),
+} satisfies Meta<Partial<OrderQueueProps>>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<Partial<OrderQueueProps>>;
 
-export const Desktop: Story = { parameters: desktop, render: () => till(filled) };
-export const Mobile: Story = { parameters: mobile, render: () => till(filled) };
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
 export const Empty: Story = {
   parameters: desktop,
-  render: () => till({ incoming: [], preparing: [], ready: [] }),
+  args: { incoming: [], preparing: [], ready: [] },
 };

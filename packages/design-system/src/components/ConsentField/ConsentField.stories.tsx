@@ -4,13 +4,21 @@ import { desktop, mobile } from '../../storefront/orderFixtures';
 import { ProvisionalNotice } from '../ProvisionalNotice/ProvisionalNotice';
 import { ConsentField } from './ConsentField';
 
-function Demo({ error }: { error?: string }) {
-  const [checked, setChecked] = useState(false);
+interface DemoProps {
+  checked?: boolean;
+  disabled?: boolean;
+  error?: string;
+}
+
+// The args drive the look (disabled, error); without `checked` the box keeps its own state.
+function Demo({ checked, disabled, error }: DemoProps) {
+  const [own, setOwn] = useState(false);
   return (
     <ConsentField
       label="J'accepte que la boutique utilise mon nom et mon téléphone pour préparer ma commande."
-      checked={checked}
-      onChange={setChecked}
+      checked={checked ?? own}
+      onChange={setOwn}
+      disabled={disabled}
       error={error}
       link={<a href="#confidentialite">Lire la notice de confidentialité</a>}
       hint={
@@ -22,12 +30,14 @@ function Demo({ error }: { error?: string }) {
   );
 }
 
-const meta = { title: 'Orders/ConsentField' } satisfies Meta;
+const meta = {
+  title: 'Orders/ConsentField',
+  render: (args) => <Demo {...args} />,
+} satisfies Meta<DemoProps>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Desktop: Story = { parameters: desktop, render: () => <Demo /> };
-export const Mobile: Story = { parameters: mobile, render: () => <Demo /> };
-export const Missing: Story = {
-  render: () => <Demo error="Cochez la case pour envoyer la commande." />,
-};
+export const Desktop: Story = { parameters: desktop };
+export const Mobile: Story = { parameters: mobile };
+export const Missing: Story = { args: { error: 'Cochez la case pour envoyer la commande.' } };
+export const Disabled: Story = { args: { disabled: true } };

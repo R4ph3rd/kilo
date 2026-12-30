@@ -21,6 +21,11 @@ import {
 } from './pairing.js';
 import { registerSetupRoutes, type SetupController } from './setup.js';
 import { registerStaticStore, storeDirCandidates } from './static-store.js';
+import {
+  parseStorybookSwitch,
+  registerStaticStorybook,
+  storybookDirCandidates,
+} from './static-storybook.js';
 import { registerStorefront } from './storefront.js';
 import { DEFAULT_RETENTION_MONTHS } from './erasure.js';
 import { registerOrdering } from './ordering.js';
@@ -91,6 +96,13 @@ export interface AppOptions {
    * `store/` next to the packaged `dist/`, else `apps/store/dist`. `null` turns the store off.
    */
   storeDir?: string | null;
+  /** Serve Storybook at `/storybook/` (public). Defaults to `KILO_STORYBOOK`, else on. */
+  storybook?: boolean;
+  /**
+   * Directory of the built Storybook. Defaults to `KILO_STORYBOOK_DIR`, else `storybook/` next to
+   * the packaged `dist/`, else `apps/desktop/dist/storybook`. `null` turns it off.
+   */
+  storybookDir?: string | null;
 }
 
 /**
@@ -219,6 +231,8 @@ export function buildApp(options: AppOptions = {}) {
     ...(options.storefrontStoreId ? { storeId: options.storefrontStoreId } : {}),
   });
   registerStaticStore(app, storeDirCandidates(options.storeDir));
+  const storybook = options.storybook ?? parseStorybookSwitch(process.env.KILO_STORYBOOK);
+  registerStaticStorybook(app, storybook ? storybookDirCandidates(options.storybookDir) : []);
   // M9 (K-PLT-132): accounts, public order API and the device routes for order contacts.
   registerOrdering(app, {
     repo,

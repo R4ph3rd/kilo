@@ -77,6 +77,12 @@ postgresql://kilo_app:MOT_DE_PASSE_APPLICATION@HOTE/kilo?sslmode=require
 postgresql://kilo_owner:MOT_DE_PASSE_PROPRIETAIRE@HOTE/kilo?sslmode=require
 ```
 
+**Caractères spéciaux dans un mot de passe.** Dans ces adresses (`KILO_DATABASE_URL` et `KILO_MIGRATION_DATABASE_URL`),
+les caractères `@ : / ? # % &` et les espaces doivent être encodés en pourcentage (`@` devient `%40`), sinon ils sont
+mal lus ou réencodés sans avertissement. Le plus simple est un mot de passe sans ces caractères : ceux du paragraphe 0
+n'en contiennent pas, et les mots de passe générés par Neon ne contiennent que des lettres et des chiffres. La commande
+`CREATE ROLE` ci-dessus reçoit toujours le mot de passe tel quel, sans encodage.
+
 L'offre gratuite met la base en veille après quelques minutes sans activité : la première demande suivante prend un
 moment de plus. La caisse n'attend jamais le serveur pour vendre.
 
@@ -161,6 +167,10 @@ le certificat SSL. Puis, dans un navigateur :
 2. Le journal de l'application doit contenir `PostgreSQL ready, migrations applied`.
 3. `https://<domaine>/boutique/` affiche la boutique. Elle reste vide ou indique un magasin introuvable tant qu'aucune
    caisse n'a synchronisé.
+
+Design system : `https://<domaine>/storybook/` (catalogue des composants de l'interface, à partir de la version 0.1.2).
+**Décision provisoire** : cette page est **publique** (lecture seule, aucune donnée du magasin). Pour la masquer,
+ajoutez la variable `KILO_STORYBOOK=0` et redéployez : l'adresse répond alors « 404 ».
 
 Avec `KILO_HOSTED=1`, le serveur ne démarre pas si les variables de la base manquent. Contrôlez quand même la ligne du
 journal : c'est elle qui prouve que la base est utilisée.

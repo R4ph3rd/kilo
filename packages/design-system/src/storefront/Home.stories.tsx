@@ -453,6 +453,7 @@ const meta = {
   title: 'Storefront/Home',
   component: Home,
   parameters: { layout: 'fullscreen' },
+  excludeStories: ['SLIDES'],
 } satisfies Meta<typeof Home>;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -92,7 +92,15 @@ cpSync(join(staging, 'node_modules'), join(target, 'node_modules'), { recursive:
 // M8: the built online store (apps/store/dist, when it has been built) is served at /boutique/.
 const storeDist = join(repoRoot, 'apps', 'store', 'dist');
 if (existsSync(join(storeDist, 'index.html'))) {
-  cpSync(storeDist, join(target, 'store'), { recursive: true });
+  // A Storybook copy made by the store web build (K-PLT-120) is left out: the server has its own.
+  const nested = join(storeDist, 'storybook');
+  cpSync(storeDist, join(target, 'store'), { recursive: true, filter: (src) => src !== nested });
+}
+// K-PLT-150: the design-system Storybook (node scripts/build-storybook.mjs, when it has been built)
+// is served at /storybook/.
+const storybookDist = join(repoRoot, 'apps', 'desktop', 'dist', 'storybook');
+if (existsSync(join(storybookDist, 'index.html'))) {
+  cpSync(storybookDist, join(target, 'storybook'), { recursive: true });
 }
 // .bin holds symlinks to dev tools; nothing in the package uses them.
 rmSync(join(target, 'node_modules', '.bin'), { recursive: true, force: true });

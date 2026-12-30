@@ -120,3 +120,10 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M10-13 | Hand scanners on Android, Bluetooth above all, may send keys the WebView reports as « Unidentified »: a burst would not be detected. To test with the store's scanner | Camera or USB scanner | OPEN (hardware) |
 | M10-14 | A hand scanner that does not send the symbology identifier (AIM) gets no lot or date from a barcode carrying neither GTIN nor separator: it is kept whole as a supplier code. Turn the AIM identifier on when the scanner is chosen | Setting on the scanner | OPEN (hardware) |
 | M10-15 | Importing the same GeskoPro files again under another source name doubles the waiting stock and the sales history (review F8) | Always keep the default source name | OPEN |
+| FS-1 | Figma plugin never run in real Figma (only against the in-repo fake API); per-field typography binding is the residual risk. Human runs it once in Figma Desktop on a drafts file | Fake API only | OPEN |
+| FS-2 | `/storybook/` is public and shares the store's origin (customer session cookie); `KILO_STORYBOOK=0` hides it, a subdomain would isolate it | Public, same origin | OPEN (security) |
+| FS-3 | Figma plugin address: `kilo.local` gets `https://`; port 0 and dotted numbers above 255 are accepted | Accepted | OPEN |
+| FS-4 | Database startup error: a URL whose real `@host` is forgotten while the password contains `@` (`postgres://kilo:pa@ssword`) prints the part after `@` as the host; docs/modules/platform.md:68 should name this exception (backend-builder) | Undecidable case | OPEN (security) |
+| FS-5 | Typography écarts: buttons and chips inherit a 24 px line height instead of the label role's 20 px; no border-width token (stroke écarts) | Unchanged (visual change) | OPEN |
+| FS-6 | `deploy/.env.example` should list `KILO_STORYBOOK=1` (agents cannot read `.env*` files) | Human to add | OPEN |
+| FS-7 | Owners of `docs/modules/`, `docs/pilot/` and `docs/harness/CI.md` are not in the roster; assigned per task so far | Per task | OPEN (human) |

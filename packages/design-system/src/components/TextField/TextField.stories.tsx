@@ -23,3 +23,6 @@ export const Error: Story = {
 export const Suffix: Story = {
   args: { label: 'Prix du colis HT', suffix: '€', inputMode: 'decimal', defaultValue: '38,00' },
 };
+export const Disabled: Story = {
+  args: { label: 'N° de lot', defaultValue: 'L2411-07', hint: 'Lu dans le code', disabled: true },
+};

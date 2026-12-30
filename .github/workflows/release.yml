@@ -97,6 +97,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kilo/store build
+      - run: node scripts/build-storybook.mjs
       - run: pnpm --filter @kilo/server package
       - name: Archive
         env:
@@ -105,13 +106,14 @@ jobs:
           mkdir -p out
           test -d "apps/server/release/kilo-server-$VERSION"
           test -f "apps/server/release/kilo-server-$VERSION/store/index.html"
+          test -f "apps/server/release/kilo-server-$VERSION/storybook/index.html"
           tar -czf "out/kilo-server-$VERSION.tar.gz" -C apps/server/release "kilo-server-$VERSION"
           (cd apps/server/release && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION.zip" "kilo-server-$VERSION")
           # Hosting platforms (Hostinger) want the package files at the root of the zip, and
           # install node_modules themselves from package-lock.json (K-PLT-147).
           (cd "apps/server/release/kilo-server-$VERSION" && zip -qr "$GITHUB_WORKSPACE/out/kilo-server-$VERSION-hostinger.zip" . -x 'node_modules/*')
           listing="$(unzip -Z1 "out/kilo-server-$VERSION-hostinger.zip")"
-          for f in package.json package-lock.json vendor/kilo-core/package.json dist/main.js app.cjs store/index.html; do
+          for f in package.json package-lock.json vendor/kilo-core/package.json dist/main.js app.cjs store/index.html storybook/index.html; do
             grep -qxF "$f" <<< "$listing"
           done
           if grep -q '^node_modules/' <<< "$listing"; then
@@ -119,7 +121,9 @@ jobs:
             exit 1
           fi
           tar -tzf "out/kilo-server-$VERSION.tar.gz" | grep -qx "kilo-server-$VERSION/store/index.html"
+          tar -tzf "out/kilo-server-$VERSION.tar.gz" | grep -qx "kilo-server-$VERSION/storybook/index.html"
           unzip -l "out/kilo-server-$VERSION.zip" | grep -q "kilo-server-$VERSION/store/index.html"
+          unzip -l "out/kilo-server-$VERSION.zip" | grep -q "kilo-server-$VERSION/storybook/index.html"
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
@@ -246,8 +250,44 @@ jobs:
             apps/server-launcher/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
+  # Figma plugin zip (K-PLT-154). The script regenerates the plugin in Chromium, fails when the
+  # committed files are stale, and zips the fresh output (K-PLT-156).
+  build-figma-plugin:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browser
+        working-directory: packages/design-system
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Package the plugin
+        run: node scripts/package-figma-plugin.mjs --out out
+      - name: Archive
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          listing="$(unzip -Z1 "out/kilo-figma-plugin-$VERSION.zip" | LC_ALL=C sort)"
+          expected="$(printf 'kilo-figma-plugin/%s\n' code.js manifest.json ui.html)"
+          if [ "$listing" != "$expected" ]; then
+            echo "::error::unexpected content in the Figma plugin archive: $listing"
+            exit 1
+          fi
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kilo-figma-plugin
+          path: out/*.zip
+          if-no-files-found: error
+
   publish:
-    needs: [meta, ci, build-server, smoke-server, build-launcher]
+    needs: [meta, ci, build-server, smoke-server, build-launcher, build-figma-plugin]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -284,6 +324,7 @@ jobs:
           pick dl/kilo-launcher-windows '*.msi' "kilo-serveur-$VERSION-windows.msi"
           pick dl/kilo-launcher-macos-arm64 '*.dmg' "kilo-serveur-$VERSION-macos-arm64.dmg"
           pick dl/kilo-launcher-macos-x64 '*.dmg' "kilo-serveur-$VERSION-macos-x64.dmg"
+          pick dl/kilo-figma-plugin "kilo-figma-plugin-$VERSION.zip" "kilo-figma-plugin-$VERSION.zip"
           test -f dl/kilo-web/index.html
           test -f dl/kilo-web/config.json
           (cd dl/kilo-web && zip -qr "$GITHUB_WORKSPACE/assets/kilo-$VERSION-web.zip" .)
@@ -300,6 +341,7 @@ jobs:
             echo '---'
             echo
             echo '- `kilo-'"$VERSION"'-web.zip` : Boutique en ligne (click & collect, à héberger ou servie par le serveur Kilo à /boutique/)'
+            echo '- `kilo-figma-plugin-'"$VERSION"'.zip` : plugin Figma du design system (décompressez, puis importez `kilo-figma-plugin/manifest.json` dans Figma Desktop)'
             echo
             echo 'Versions pilote non signées : avertissement Windows SmartScreen, APK Android de débogage, application iOS pour simulateur uniquement. Vérifiez les empreintes avec `SHA256SUMS`.'
             echo

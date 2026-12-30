@@ -7,6 +7,8 @@ const meta = {
   title: 'Storefront/HeroBanner',
   component: HeroBanner,
   tags: ['autodocs'],
+  // `slides` is a fixture shared with other stories, not a story.
+  excludeStories: ['slides'],
 } satisfies Meta<typeof HeroBanner>;
 export default meta;
 type Story = StoryObj<typeof meta>;

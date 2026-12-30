@@ -5,6 +5,22 @@ Toutes les modifications notables de Kilo, par version. Format inspiré de
 regroupés dans la première version publique. Les décisions provisoires sont signalées par **Décision provisoire** : elles
 décrivent le comportement en vigueur, en attente de validation (`docs/plans/post-mvp-checklist.md`).
 
+## [0.1.2] - 2026-12-30 - Storybook et plugin Figma
+
+- Serveur : le design system (Storybook) est consultable à l'adresse `/storybook/`, en lecture seule et sans
+  authentification. La variable `KILO_STORYBOOK=0` le masque (elle est aussi transmise par le kit Docker Compose).
+- Design system dans Figma : un plugin construit un fichier Figma modifiable (variables, styles, composants avec
+  variantes). Voir `docs/design-system/FIGMA.md`.
+- Nouvelle archive `kilo-figma-plugin-0.1.2.zip` sur chaque version publiée, pour installer le plugin sans
+  télécharger tout le dépôt.
+- Interface : les champs et les cases à cocher désactivés ont un aspect enfoncé et atténué, distinct des champs
+  actifs.
+- Serveur : avec une valeur non reconnue dans `KILO_STORYBOOK`, `KILO_HOSTED`, `KILO_PII_RETENTION_MONTHS` ou
+  `KILO_ORDER_TOKEN_SECRET`, le serveur ne démarre pas et affiche un message en français qui nomme la variable.
+- Serveur : avec une adresse de base de données invalide ou une base injoignable, le serveur ne démarre pas et le
+  message indique la cause (utilisateur ou mot de passe refusé, base de données inexistante, serveur injoignable). Le
+  mot de passe n'est jamais affiché.
+
 ## [0.1.1] - 2026-12-27 - Hébergement Hostinger + Neon
 
 - Serveur : le paquet s'installe avec npm, comme le font les hébergeurs (`npm ci --omit=dev`).

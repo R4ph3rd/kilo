@@ -30,6 +30,12 @@ test('a finished section passes, whatever the other sections contain', () => {
   assert.deepEqual(changelogErrors(good, '0.2.0'), []);
 });
 
+test('an Unreleased section above the version is ignored, and is not a releasable version', () => {
+  const text = good.replace('## [0.2.0]', '## [Unreleased]\n\n- TODO (en cours)\n\n## [0.2.0]');
+  assert.deepEqual(changelogErrors(text, '0.2.0'), []);
+  assert.equal(changelogErrors(text, '0.3.0').length, 1);
+});
+
 test('placeholders in the heading or the body are refused', () => {
   for (const [text, label] of [
     [log(' - unreleased', '- Ready'), 'unreleased'],
