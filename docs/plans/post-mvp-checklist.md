@@ -105,3 +105,10 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M9-20 | Status-token secret `KILO_ORDER_TOKEN_SECRET`: setting or rotating it invalidates earlier guest links; to add to `deploy/.env.example` by the human (agents cannot read `.env*` files) | Compose variable only | OPEN |
 | M9-21 | Sign-in failure limiter (`FailureLimiter`) has no size cap | Not capped | OPEN (security) |
 | M9-22 | Hostinger + Neon hosting: customer name, phone, email and password hash are stored at Neon (EU region) and pass through Hostinger; declare both as subprocessors (processing register, DPA, customer notice). Path not tested end to end; Neon free plan limits (1 GB, 100 CU-hours: a till syncing all day keeps the compute awake) | Documented option | OPEN (legal) |
+| FS-1 | Figma plugin never run in real Figma (only against the in-repo fake API); per-field typography binding is the residual risk. Human runs it once in Figma Desktop on a drafts file | Fake API only | OPEN |
+| FS-2 | `/storybook/` is public and shares the store's origin (customer session cookie); `KILO_STORYBOOK=0` hides it, a subdomain would isolate it | Public, same origin | OPEN (security) |
+| FS-3 | Figma plugin address: `kilo.local` gets `https://`; port 0 and dotted numbers above 255 are accepted | Accepted | OPEN |
+| FS-4 | Database startup error: a URL whose real `@host` is forgotten while the password contains `@` (`postgres://kilo:pa@ssword`) prints the part after `@` as the host | Undecidable case | OPEN (security) |
+| FS-5 | Typography écarts: buttons and chips inherit a 24 px line height instead of the label role's 20 px; no border-width token (stroke écarts) | Unchanged (visual change) | OPEN |
+| FS-6 | `deploy/.env.example` should list `KILO_STORYBOOK=1` (agents cannot read `.env*` files) | Human to add | OPEN |
+| FS-7 | Owners of `docs/modules/`, `docs/pilot/` and `docs/harness/CI.md` are not in the roster; assigned per task so far | Per task | OPEN (human) |
