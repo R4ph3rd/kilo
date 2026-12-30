@@ -648,17 +648,32 @@ async function componentSet(target, component) {
 
 // ---- Run ----------------------------------------------------------------------------------
 
-/** "kilo.example.fr", "https://kilo.example.fr/storybook/" -> "https://kilo.example.fr". */
+// The sandbox has no URL global. Host, optional port and path: no space, user, query or fragment.
+const ADDRESS =
+  /^(https?:\/\/)?([a-z0-9\u00c0-\u024f](?:[a-z0-9\u00c0-\u024f.-]*[a-z0-9\u00c0-\u024f])?)(:\d{1,5})?(\/[a-z0-9\u00c0-\u024f._~%!$&'()*+,;=:@/-]*)?$/i;
+
+/**
+ * "kilo.example.fr", "https://kilo.example.fr/storybook/" -> "https://kilo.example.fr". Empty
+ * stays empty (relative links). Null when it is not an http(s) address: without a scheme the host
+ * must have a dot (or be localhost), so that a mistyped "https//…" is refused.
+ */
 function originOf(input) {
-  const text = String(input || '')
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/storybook$/, '');
+  const text = String(input || '').trim();
   if (!text) return '';
-  return /^https?:\/\//i.test(text) ? text : 'https://' + text;
+  const m = ADDRESS.exec(text);
+  if (!m || (!m[1] && m[2].indexOf('.') < 0 && m[2].toLowerCase() !== 'localhost')) return null;
+  const path = (m[4] || '')
+    .replace(/\/+$/, '')
+    .replace(/\/storybook$/i, '')
+    .replace(/\/+$/, '');
+  return (m[1] ? m[1].toLowerCase() : 'https://') + m[2] + (m[3] || '') + path;
 }
 
-async function run(confirm, domain) {
+const BAD_ADDRESS =
+  'Adresse non valide : saisissez une adresse comme https://kilo.example.fr, sans espace, ou ' +
+  'laissez le champ vide. Rien n’a été modifié.';
+
+async function run(confirm, storybook) {
   if (ownPages().length && !(await confirm())) {
     log('Annulé : rien n’a été modifié.');
     return null;
@@ -669,7 +684,7 @@ async function run(confirm, domain) {
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);
   state.loaded[FALLBACK_FONT.family + '/' + FALLBACK_FONT.style] = true;
-  state.storybook = originOf(domain);
+  state.storybook = storybook;
   figma.root.setPluginData('domain', state.storybook);
   await buildVariables();
   await buildStyles();
@@ -712,8 +727,14 @@ figma.ui.postMessage({ type: 'init', domain: figma.root.getPluginData('domain') 
 figma.ui.onmessage = async (message) => {
   if (message.type === 'confirm' && answer) answer(message.ok);
   if (message.type !== 'build') return;
+  const storybook = originOf(message.domain);
+  if (storybook === null) {
+    figma.ui.postMessage({ type: 'invalid', text: BAD_ADDRESS });
+    figma.ui.postMessage({ type: 'done' });
+    return;
+  }
   try {
-    await run(askReplace, message.domain);
+    await run(askReplace, storybook);
   } catch (error) {
     log('Erreur : ' + (error && error.message ? error.message : error));
     figma.notify('La construction a échoué, voir le journal.', { error: true });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TicketLine } from './TicketLine';
@@ -217,6 +217,8 @@ describe('TicketLine swipe actions', () => {
     expect(fg).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(wrap).toHaveClass('is-open');
+    // Enter moves focus to the first action on the next frame: wait for it before taking it back.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remise : Riz' })).toHaveFocus());
     fg.focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(wrap).not.toHaveClass('is-open');
