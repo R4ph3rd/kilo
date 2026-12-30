@@ -197,3 +197,40 @@ describe('row builders', () => {
     expect(rows[0]!.issues[0]).toMatchObject({ code: 'missing_value', severity: 'error' });
   });
 });
+
+describe('parseCsv: a quoted field that swallows rows (F6)', () => {
+  const header = 'Nom;Famille;Prix';
+
+  it('reports the first line and counts the rows it hides', () => {
+    const csv = parseCsv(
+      utf8([header, '"Pates;a;1', 'Riz;b;2', 'Sel;c;3', '"Lait";d;4'].join('\n')),
+    );
+    expect(csv.rows).toHaveLength(1);
+    expect(csv.issues).toEqual([
+      { line: 2, column: 'Nom', code: 'swallowed_rows', severity: 'warning', hiddenRows: 3 },
+    ]);
+  });
+
+  it('also between two neighbouring rows and between two different columns', () => {
+    for (const lines of [
+      ['"Pates;a;1', '"Riz";b;2'],
+      ['Pates;"a;1', 'Riz";b;2'],
+    ])
+      expect(parseCsv(utf8([header, ...lines].join('\n'))).issues).toMatchObject([
+        { line: 2, code: 'swallowed_rows', hiddenRows: 1 },
+      ]);
+  });
+
+  it('accepts a legitimate field on several lines', () => {
+    const csv = parseCsv(
+      utf8([header, 'Miel;"12 rue A; bât. 2', '69000 Lyon";4', '"Riz', 'complet";b;2'].join('\n')),
+    );
+    expect(csv.issues).toEqual([]);
+    expect(csv.rows).toHaveLength(2);
+  });
+
+  it('counts the rows behind a quote that is never closed', () => {
+    const csv = parseCsv(utf8([header, '"Pates;a;1', 'Riz;b;2', ''].join('\r\n')));
+    expect(csv.issues).toMatchObject([{ code: 'unterminated_quote', hiddenRows: 1 }]);
+  });
+});

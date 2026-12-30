@@ -62,6 +62,32 @@ function detectSeparator(text: string): CsvSeparator {
   return best;
 }
 
+/**
+ * File lines that the quoted cells of a record took in, after their first line. Blank lines do not
+ * count, except the one where the quote closes.
+ */
+const linesTakenIn = (cells: string[]): number =>
+  cells.reduce((n, c) => {
+    const after = c.split(/\r\n|\r|\n/).slice(1);
+    return n + after.filter((l, i) => i === after.length - 1 || l.trim() !== '').length;
+  }, 0);
+
+/**
+ * A quoted field on several lines is legitimate. It hides rows when it also holds separators: a
+ * whole row of them, or enough to leave the record with a wrong number of columns.
+ */
+function swallowedRows(
+  cells: string[],
+  headers: string[],
+  separator: CsvSeparator,
+): { column: string; hiddenRows: number } | null {
+  const long = cells.flatMap((c, i) => (/[\r\n]/.test(c) ? [i] : []));
+  const held = long.reduce((n, i) => n + cells[i]!.split(separator).length - 1, 0);
+  if (held === 0 || (held < headers.length - 1 && cells.length === headers.length)) return null;
+  const hiddenRows = linesTakenIn(long.map((i) => cells[i]!));
+  return hiddenRows > 0 ? { column: (headers[long[0]!] ?? '').trim(), hiddenRows } : null;
+}
+
 export function parseCsv(bytes: Uint8Array): ParsedCsv {
   const empty = (code: 'unsupported_encoding' | 'file_too_large'): ParsedCsv => ({
     encoding: 'utf-8',
@@ -90,6 +116,11 @@ export function parseCsv(bytes: Uint8Array): ParsedCsv {
   };
   const endRow = () => {
     endCell();
+    // The first record is the header; an unterminated quote has its own issue.
+    const header = records[0];
+    const hidden = header && !quoted ? swallowedRows(cells, header.cells, separator) : null;
+    if (hidden)
+      issues.push({ line: start, code: 'swallowed_rows', severity: 'warning', ...hidden });
     if (cells.some((c) => c.trim() !== '')) records.push({ line: start, cells });
     cells = [];
     start = line + 1;
@@ -114,8 +145,16 @@ export function parseCsv(bytes: Uint8Array): ParsedCsv {
       line++;
     } else if (ch !== '\r') cell += ch;
   }
-  if (quoted)
-    issues.push({ line: start, column: null, code: 'unterminated_quote', severity: 'error' });
+  if (quoted) {
+    const hiddenRows = linesTakenIn([cell.replace(/[\r\n]+$/, '')]);
+    issues.push({
+      line: start,
+      column: null,
+      code: 'unterminated_quote',
+      severity: 'error',
+      ...(hiddenRows > 0 ? { hiddenRows } : {}),
+    });
+  }
   if (cell !== '' || cells.length > 0) endRow();
 
   const header = records.shift();

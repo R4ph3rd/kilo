@@ -2,13 +2,16 @@
 // ticket, number, signature, closure, grand total, stock movement or lot is read or written.
 import {
   aggregateSalesRows,
+  checkSalesFiles,
   codeIdentity,
+  isCalendarDate,
   MAX_SALES_ROWS_PER_DAY,
   normalizeText,
   type EventDraft,
   type EventPayloads,
   type SalesAggregation,
   type SalesDayAggregate,
+  type SalesFilesCheck,
   type SalesImportInput,
   type SalesMatch,
   type SalesRow,
@@ -18,20 +21,37 @@ import { parisDay } from './dates.js';
 import { KiloError } from './errors.js';
 import { CatalogueView } from './import-plan.js';
 import type { PosDeps } from './pos-commands.js';
-import { salesDayDigest } from './sales-history.js';
-import { salesHistoryKey, type KiloState } from './state.js';
+import { isSuperseded, salesDayDigest } from './sales-history.js';
+import { salesHistoryKey, type ImportedSalesDay, type KiloState } from './state.js';
 
 export interface SalesImportOptions {
   /** Days with Kilo sales that the user chose to import anyway. */
   includeKiloDays?: string[];
+  /**
+   * Days present in several chosen files: indexes (`plan.files`) of the files to count. All of them
+   * adds up, one keeps it, none leaves the day out. Without a choice, identical days count once and
+   * differing days are not written.
+   */
+  dayFiles?: Record<string, number[]>;
+  /** Days already stored under another source that are to be added to it all the same. */
+  addToOtherSourceDays?: string[];
 }
 
 /**
- * `new` and `changed` are written. `unchanged`: identical content already there. `excluded_kilo`:
- * Kilo has sales that day. `future_day` and `too_many_rows` are refused.
+ * `new` and `changed` are written (`changed` replaces the stored day). `unchanged`: identical
+ * content already there. `excluded_kilo`: Kilo has sales that day. `file_overlap`: the chosen files
+ * differ on that day. `other_source`: stored under another source, writing would add up. These two
+ * wait for a choice. `future_day` and `too_many_rows` are refused.
  */
 export type SalesDayStatus =
-  'new' | 'changed' | 'unchanged' | 'excluded_kilo' | 'future_day' | 'too_many_rows';
+  | 'new'
+  | 'changed'
+  | 'unchanged'
+  | 'excluded_kilo'
+  | 'file_overlap'
+  | 'other_source'
+  | 'future_day'
+  | 'too_many_rows';
 
 export interface SalesDayReport {
   day: string;
@@ -44,9 +64,23 @@ export interface SalesDayReport {
   hasKiloSales: boolean;
 }
 
+/** A day of the files that the history already holds. */
+export interface SalesStoredConflict {
+  day: string;
+  source: string;
+  /** Same source: writing replaces the stored day. Another source: it would add to it. */
+  sameSource: boolean;
+  /** Same articles, quantities and amounts, or not. */
+  kind: 'identical' | 'overlap';
+  storedTotalTtcMicros: number;
+}
+
 export interface SalesMonthReport {
   month: string;
-  /** Every accepted line of the files: what to compare with the former reports. */
+  /**
+   * Every accepted line of the files, a day present in several counted as `dayFiles` says (one
+   * version while it waits for a choice): what to compare with the former reports.
+   */
   fileTotalTtcMicros: number;
   /** Days that are or will be in the history (new, changed, unchanged). */
   keptTotalTtcMicros: number;
@@ -61,6 +95,15 @@ export interface SalesImportPlan {
   period: { from: string; to: string } | null;
   totalTtcMicros: number;
   days: SalesDayReport[];
+  /** Names of the chosen files, in order: `dayFiles` refers to these indexes. */
+  files: string[];
+  /** Files whose whole content repeats an earlier one. */
+  repeatedFiles: SalesFilesCheck['repeatedFiles'];
+  /** Days present in several chosen files, identical or differing. */
+  fileConflicts: SalesFilesCheck['conflicts'];
+  storedConflicts: SalesStoredConflict[];
+  /** Lines where a quoted field took in `rows` lines of the file, which are not read. */
+  swallowedRows: { file: string; line: number; rows: number }[];
   months: SalesMonthReport[];
   unmatched: SalesAggregation['unmatched'];
   rejected: SalesAggregation['rejected'];
@@ -110,7 +153,72 @@ function matcher(view: CatalogueView, source: string) {
   };
 }
 
+const content = (d: SalesDayAggregate, kilo: boolean) => ({
+  ...(d.ticketCount === null ? {} : { ticketCount: d.ticketCount }),
+  rows: d.rows,
+  ...(kilo ? { withKiloSales: true as const } : {}),
+});
+
+/** Articles, quantities and amounts of a day, whatever their order. */
+const soldOf = (rows: ImportedSalesDay['rows']): string =>
+  JSON.stringify(
+    rows
+      .map(([id, unit, quantity, total, label]) =>
+        JSON.stringify([id ?? `~${label}`, unit, quantity, total]),
+      )
+      .sort(),
+  );
+
+function compareStored(
+  s: KiloState,
+  source: string,
+  d: SalesDayAggregate,
+  stored: readonly ImportedSalesDay[],
+): SalesStoredConflict[] {
+  const sold = soldOf(
+    d.rows.map((r) => [r.productId, r.unit, r.quantity, r.totalTtcMicros, r.label]),
+  );
+  const digest = salesDayDigest(content(d, s.kiloSaleDays.has(d.day)));
+  return stored.map((c) => ({
+    day: d.day,
+    source: c.source,
+    sameSource: c.source === source,
+    kind: (c.source === source ? c.digest === digest : soldOf(c.rows) === sold)
+      ? 'identical'
+      : 'overlap',
+    storedTotalTtcMicros: c.rows.reduce((n, r) => n + r[3], 0),
+  }));
+}
+
+/** Stored days by date, all sources. Superseded ones add nothing and are left out. */
+function storedByDay(s: KiloState): Map<string, ImportedSalesDay[]> {
+  const out = new Map<string, ImportedSalesDay[]>();
+  for (const d of s.salesHistory.values()) {
+    if (isSuperseded(s, d)) continue;
+    const of = out.get(d.day);
+    if (of) of.push(d);
+    else out.set(d.day, [d]);
+  }
+  for (const of of out.values()) of.sort((a, b) => (a.source < b.source ? -1 : 1));
+  return out;
+}
+
+/** The choices of the person, and the days the files leave undecided. */
+interface Choices {
+  kilo: Set<string>;
+  held: Set<string>;
+  otherSource: Set<string>;
+}
+
+const choicesOf = (options: SalesImportOptions, files: SalesFilesCheck): Choices => ({
+  kilo: new Set(options.includeKiloDays ?? []),
+  held: new Set(files.heldDays),
+  otherSource: new Set(options.addToOtherSourceDays ?? []),
+});
+
 interface Computed {
+  files: SalesFilesCheck;
+  stored: Map<string, ImportedSalesDay[]>;
   aggregation: SalesAggregation;
   days: { report: SalesDayReport; aggregate: SalesDayAggregate }[];
 }
@@ -128,23 +236,19 @@ export function createSalesCommands(deps: PosDeps) {
     s: KiloState,
     source: string,
     d: SalesDayAggregate,
-    included: Set<string>,
+    choices: Choices,
+    stored: Map<string, ImportedSalesDay[]>,
     today: string,
   ): SalesDayStatus {
     if (d.day > today) return 'future_day';
     const kilo = s.kiloSaleDays.has(d.day);
-    if (kilo && !included.has(d.day)) return 'excluded_kilo';
+    if (kilo && !choices.kilo.has(d.day)) return 'excluded_kilo';
+    if (choices.held.has(d.day)) return 'file_overlap';
     if (d.rows.length > MAX_SALES_ROWS_PER_DAY) return 'too_many_rows';
     const cur = s.salesHistory.get(salesHistoryKey(source, d.day));
-    if (!cur) return 'new';
+    if (!cur) return stored.has(d.day) && !choices.otherSource.has(d.day) ? 'other_source' : 'new';
     return cur.digest === salesDayDigest(content(d, kilo)) ? 'unchanged' : 'changed';
   }
-
-  const content = (d: SalesDayAggregate, kilo: boolean) => ({
-    ...(d.ticketCount === null ? {} : { ticketCount: d.ticketCount }),
-    rows: d.rows,
-    ...(kilo ? { withKiloSales: true as const } : {}),
-  });
 
   function compute(s: KiloState, input: SalesImportInput, options: SalesImportOptions): Computed {
     need(s);
@@ -152,17 +256,26 @@ export function createSalesCommands(deps: PosDeps) {
       throw new KiloError('invalid_input', 'source must match [A-Za-z0-9_-]{1,40}');
     if (!Array.isArray(input.sales))
       throw new KiloError('invalid_input', 'sales rows are required');
-    const aggregation = aggregateSalesRows(
-      input.sales,
-      matcher(new CatalogueView(s), input.source),
-    );
-    const included = new Set(options.includeKiloDays ?? []);
+    // The file reader never gives an impossible day; a caller that builds the rows might.
+    for (const row of input.sales)
+      if (row.day !== undefined && !isCalendarDate(row.day))
+        throw new KiloError('invalid_input', `${row.file}:${row.line}: no such day ${row.day}`);
+    let files: SalesFilesCheck;
+    try {
+      files = checkSalesFiles(input.sales, options.dayFiles);
+    } catch (e) {
+      if (e instanceof RangeError) throw new KiloError('invalid_input', e.message);
+      throw e;
+    }
+    const aggregation = aggregateSalesRows(files.rows, matcher(new CatalogueView(s), input.source));
+    const choices = choicesOf(options, files);
+    const stored = storedByDay(s);
     const today = parisDay(clock());
     const days = aggregation.days.map((aggregate) => ({
       aggregate,
       report: {
         day: aggregate.day,
-        status: statusOf(s, input.source, aggregate, included, today),
+        status: statusOf(s, input.source, aggregate, choices, stored, today),
         totalTtcMicros: aggregate.totalTtcMicros,
         ticketCount: aggregate.ticketCount,
         rows: aggregate.rows.length,
@@ -170,7 +283,7 @@ export function createSalesCommands(deps: PosDeps) {
         hasKiloSales: s.kiloSaleDays.has(aggregate.day),
       },
     }));
-    return { aggregation, days };
+    return { files, stored, aggregation, days };
   }
 
   const written = (status: SalesDayStatus) => status === 'new' || status === 'changed';
@@ -182,7 +295,7 @@ export function createSalesCommands(deps: PosDeps) {
       options: SalesImportOptions = {},
     ): Promise<SalesImportPlan> {
       return command(async (s) => {
-        const { aggregation, days } = compute(s, input, options);
+        const { files, stored, aggregation, days } = compute(s, input, options);
         const reports = days.map((d) => d.report);
         const months = new Map<string, SalesMonthReport>();
         const counts: SalesImportPlan['counts'] = {
@@ -190,6 +303,8 @@ export function createSalesCommands(deps: PosDeps) {
           changed: 0,
           unchanged: 0,
           excluded_kilo: 0,
+          file_overlap: 0,
+          other_source: 0,
           future_day: 0,
           too_many_rows: 0,
         };
@@ -218,6 +333,19 @@ export function createSalesCommands(deps: PosDeps) {
             : null,
           totalTtcMicros: total,
           days: reports,
+          files: files.files,
+          repeatedFiles: files.repeatedFiles,
+          fileConflicts: files.conflicts,
+          storedConflicts: days.flatMap(({ aggregate }) =>
+            compareStored(s, input.source, aggregate, stored.get(aggregate.day) ?? []),
+          ),
+          swallowedRows: input.sales.flatMap((r) =>
+            r.issues.flatMap((i) =>
+              i.code === 'swallowed_rows'
+                ? [{ file: r.file, line: r.line, rows: i.hiddenRows ?? 0 }]
+                : [],
+            ),
+          ),
           months: [...months.values()],
           unmatched: aggregation.unmatched,
           rejected: aggregation.rejected,
@@ -252,16 +380,17 @@ export function createSalesCommands(deps: PosDeps) {
       });
       const importId = makeId();
       const todo = computed.days.filter((d) => written(d.report.status));
-      const included = new Set(plan.options.includeKiloDays ?? []);
+      const choices = choicesOf(plan.options, computed.files);
       let count = 0;
       let unchanged = computed.days.filter((d) => d.report.status === 'unchanged').length;
       let excluded = computed.days.length - todo.length - unchanged;
       for (let i = 0; i < todo.length; i += size) {
         await command(async (s) => {
           const drafts: EventDraft[] = [];
+          const stored = storedByDay(s);
           for (const { aggregate } of todo.slice(i, i + size)) {
             // Checked again: a sale or a sync may have happened between two batches.
-            const status = statusOf(s, source, aggregate, included, parisDay(clock()));
+            const status = statusOf(s, source, aggregate, choices, stored, parisDay(clock()));
             if (status === 'unchanged') unchanged++;
             else if (!written(status)) excluded++;
             else {

@@ -71,6 +71,7 @@ export {
   type SalesImportOptions,
   type SalesImportPlan,
   type SalesMonthReport,
+  type SalesStoredConflict,
 } from './sales-commands.js';
 export {
   type ImportedMonth,

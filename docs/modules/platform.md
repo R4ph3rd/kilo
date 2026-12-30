@@ -334,6 +334,7 @@ Two offline devices can give the same alias, reference GTIN or item code to two 
 No vendor layout is assumed: CSV only, and the user chooses the column of each field.
 
 - Core (`packages/core/src/import/`): `parseCsv`, `suggestMapping`, `buildSupplierRows`, `buildProductRows`, `buildReferenceRows`, `buildStockRows`. Cells stay text. Columns that look like customer data are never suggested.
+- A quoted field may run over several lines. When it also holds separators (a whole row of them, or enough to leave a wrong number of columns), `parseCsv` adds the warning `swallowed_rows` with the first `line` and `hiddenRows`, the file lines it took in, which are not read. The row is kept. `unterminated_quote` carries `hiddenRows` too.
 - `planImport(input, options)` writes nothing. Products match by `externalRef`, then GTIN, then item code; a name is only a proposed conflict, resolved through `options.resolutions`. Suppliers have no code, so a same-name supplier is a conflict unless its `externalRef` is known.
 - `applyImport(plan)` refuses a plan computed before a catalogue change (`stale_plan`), appends in atomic batches and can be run again after an interruption.
 - A barcode whose supplier is unknown is held by a reference of « Fournisseur non renseigné » (`externalRef kilo/unknown-supplier`), so that a scan at a real supplier proposes the product.
@@ -360,9 +361,36 @@ FISCAL: imported sales are never Kilo tickets. They do not enter ticket numberin
 - Event `sales_history.imported`, one per (source, day): `{ source, importId, day, ticketCount?, rows: [{ productId | null, externalId?, label, quantity, unit, totalTtcMicros, vatBps? }], withKiloSales? }`. Closed payload guard: no customer, cashier or payment field. At most 10,000 rows a day.
 - Rules (`packages/core/src/import/sales.ts`): ticket lines or day totals are aggregated per Europe/Paris day; refunds are negative and net out; unmatched articles are kept with `productId: null` and their label. Columns that look like customer, cashier or payment data are never proposed and are ignored if mapped. When a file shows month-first dates, dates readable both ways are `ambiguous_date`. A bad line is rejected and reported with its amount.
 - Matching: `externalRef` of the source, then GTIN, then item code. Import the catalogue first: an unmatched row stays unmatched until the files are imported again.
-- Commands (manager only): `planSalesImport(input, { includeKiloDays })` (dry run), `applySalesImport(plan)` (refused `stale_plan` if the catalogue changed). Sales history never makes a catalogue plan stale.
+- Commands (manager only): `planSalesImport(input, options)` (dry run), `applySalesImport(plan)` (refused `stale_plan` if the catalogue changed). Sales history never makes a catalogue plan stale.
 - A day is replaced as a whole: give all the files covering a day in one call. Identical content writes nothing; changed content writes a new event and the latest by (at, event id) wins on every device.
+- A day that does not exist is rejected when the file is read (`invalid_date`) and refused by the commands (`invalid_input`, nothing written).
 - A day with Kilo sales is excluded unless listed in `includeKiloDays` (`withKiloSales: true`). Without that flag, a Kilo sale synced later hides the imported day, so nothing counts twice.
+### Nothing is added up twice without a choice (K-PLT-171)
+
+`input.sales` is the concatenation of the `buildSalesRows` results, one per chosen file, never sorted or filtered: the first row of each carries `fileStart`, which tells apart two files of the same name. A file with no data row has no index.
+
+The plan reports:
+
+| Field | Content | Default, nothing chosen |
+| --- | --- | --- |
+| `files` | names, in order; the indexes used below | |
+| `repeatedFiles` `{ file, sameAs }` | a file with the same lines as an earlier one, in any order | counted once |
+| `fileConflicts` `{ day, kind: 'identical', files: [{ file, lines, totalTtcMicros }], sharedArticles, counted }` | the same lines for that day in several files | counted once |
+| `fileConflicts`, `kind: 'overlap'` | several files have that day and differ, even with no article in common | day status `file_overlap`, not written |
+| `storedConflicts` `{ day, source, sameSource: true, kind, storedTotalTtcMicros }` | the source already holds the day | `identical`: `unchanged`; `overlap`: `changed`, the stored day is replaced, not added |
+| `storedConflicts`, `sameSource: false` | another source holds the day, and the query adds all sources | day status `other_source`, not written (unless this source already holds it) |
+| `swallowedRows` `{ file, line, rows }` | lines hidden by a quoted field | |
+
+The person's choice goes into the options of a new `planSalesImport` call, always with all the choices made so far (`{ ...plan.options, ... }`):
+
+- `dayFiles: { '2024-03-05': [0, 1] }`: the files to count that day. All of them adds up, one keeps that version, `[]` leaves the day out. An index that is not a file of the day is `invalid_input`.
+- `addToOtherSourceDays: ['2024-03-05']`: write the day although another source holds it.
+- `includeKiloDays`, as above.
+
+`applySalesImport(plan)` follows `plan.options`. A held day (`file_overlap`) still appears in `days`, `months.fileTotalTtcMicros` and `totalTtcMicros` with one version, the fullest, never the sum; it is left out of `keptTotalTtcMicros`. Choose the files again for each new set of files: the indexes change.
+
+Not covered: two devices importing the same days under two sources while offline both write.
+
 - Query `importedSalesHistory({ from, to })`: totals per month and per product, and `supersededDays`.
 - Sync: a push is capped by count and by 2 MiB of JSON (`SyncEngine.maxBatchBytes`). All devices and the server must run a version that knows the event before importing.
 - Z and closure events record the head hash of the log, which includes the import events when the import is done on the register itself.
