@@ -56,6 +56,8 @@ import {
 import type { EventStore } from '../event-store.js';
 import { can, settingAction, type Action } from '../users/roles.js';
 import { allClaims, codeClaims, codeOwner, duplicateCodes } from './codes.js';
+import { deliveryIssues, openingConflicts } from './issues.js';
+import { lineQuantity } from './quantity.js';
 import { KiloError } from './errors.js';
 import { GRID_TRIGGERS, gridDraft, type GridTrigger } from './grid.js';
 import { labelDraftForRefill, NO_SNAPSHOT } from './label-queue.js';
@@ -194,6 +196,11 @@ export interface ReassignCodeResult {
   key: string;
   fromSupplierProductId: Id;
   fromProductId: Id;
+}
+export interface CloseIssueInput {
+  issueId: string;
+  /** What was done, for the record. 1 to 500 characters. */
+  note: string;
 }
 export interface CreateFromScanInput {
   raw: string;
@@ -1351,6 +1358,27 @@ export function createKilo(config: KiloConfig) {
     },
 
     /**
+     * Closes a warning of `deliveryIssues` or `openingConflicts` once the person has dealt with
+     * it: appends `issue.settled` and changes nothing else. A delivery warning needs the right
+     * to receive, an opening stock one the manager. Settling twice writes nothing.
+     */
+    closeIssue(input: CloseIssueInput): Promise<void> {
+      return command(async (s) => {
+        const issueId = nonEmpty(input.issueId, 'issueId');
+        const opening = issueId.startsWith('opening:');
+        const action = opening ? 'settings' : 'receive';
+        needSettings(s, action);
+        const note = nonEmpty(input.note, 'note');
+        if (note.length > 500) bad('note too long');
+        if (s.settledIssues.has(issueId)) return;
+        const open = opening ? openingConflicts(s) : deliveryIssues(s);
+        if (!open.some((i) => i.issueId === issueId))
+          throw new KiloError('not_found', `issue ${issueId}`);
+        await emit([{ type: 'issue.settled', actor, payload: { issueId, note } }]);
+      });
+    },
+
+    /**
      * Withdraw a line of an open delivery: appends `delivery.line_cancelled`, the line events
      * stay. Throws `delivery_not_open` once validated (correct the stock instead) and
      * `line_not_found`. Removing twice writes nothing.
@@ -1422,11 +1450,7 @@ export function createKilo(config: KiloConfig) {
           if (line.binId && !s.containers.has(line.binId)) {
             errors.push({ lineId: line.id, code: 'bin_unknown', field: 'binId' });
           }
-          const quantity =
-            product.saleUnit === 'kg'
-              ? (line.netWeightGrams ??
-                (sp.packSizeGrams ? sp.packSizeGrams * line.packCount : null))
-              : (line.netUnits ?? (sp.packSizeUnits ? sp.packSizeUnits * line.packCount : null));
+          const quantity = lineQuantity(line, sp, product);
           if (quantity === null) {
             errors.push({
               lineId: line.id,
@@ -1447,11 +1471,13 @@ export function createKilo(config: KiloConfig) {
             owners.set(c.identity, c.productId);
         const codesNotRemembered: { lineId: Id; code: string; ownerProductId: Id }[] = [];
         const pricedNow = new Map<Id, number>();
+        const stocked: { lineId: Id; lotId: Id }[] = [];
         /** Unit cost proposed on in this delivery, per product. */
         const proposedNow = new Map<Id, number>();
 
         for (const { line, sp, product, needsInternalLot, quantity } of plans) {
           const lotId = makeId();
+          stocked.push({ lineId: line.id, lotId });
           const explicit = (line.lotNumber ?? '').trim();
           const internal = needsInternalLot || explicit === '';
           const lotNumber = internal
@@ -1561,7 +1587,11 @@ export function createKilo(config: KiloConfig) {
             },
           });
         }
-        drafts.push({ type: 'delivery.validated', actor, payload: { deliveryId } });
+        drafts.push({
+          type: 'delivery.validated',
+          actor,
+          payload: { deliveryId, lines: stocked },
+        });
         const events = await emit(drafts);
         try {
           // The delivery is final; a grid failure never undoes it (the nightly recompute catches up).

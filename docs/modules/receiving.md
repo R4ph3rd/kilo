@@ -109,6 +109,21 @@ While a line editor, a pack choice or a product form is open, a code is never ap
 
 Held codes are handled one at a time, oldest first, and never by themselves: « Continuer avec ce code » (once nothing else is open) processes it as a new scan, « Ignorer ce code » drops it, « Utiliser comme n° de lot » (when it was read in that field and the line is still on screen) makes it the lot number as read. A held code blocks validation of the delivery. Held codes are screen state, not events.
 
+### Two devices on one delivery (`deliveryIssues`)
+
+Kilo never removes or merges stock by itself: a sale may already have drawn from it. `queries.deliveryIssues(deliveryId?)` lists the cases on every device, with stable ids, until the goods are put right or a person closes them.
+
+| Code | What happened | What the person does |
+| --- | --- | --- |
+| `line_not_stocked` | A line of a validated delivery was stocked by no validation (added on another device). No lot, stock or register row: a recall would miss the goods | Check the goods, receive them in a new delivery with the same lot and date, then close |
+| `line_changed_not_stocked` | A version of a line was stocked, a change made elsewhere was not | Count the goods; receive the difference in a new delivery, or correct the stock down by inventory or loss, then close |
+| `validated_twice` | The delivery was validated on two devices: two sets of lots | Count the goods and set the extra lots right by inventory, then close |
+| `line_changed_twice` | Two devices changed one line: both versions are kept | Delivery open: remove the wrong version (the warning goes). Already validated: count, correct the stock, then close |
+
+`closeIssue({ issueId, note })` appends `issue.settled` `{ issueId, note }`: the author is the event's actor, the note is required (1 to 500 characters). It changes no stock. A delivery warning needs the right to receive, an opening stock one (`openingConflicts`) the manager; a mobile token cannot push the latter. A new fact (another validation, another version) gives a new id, so it is listed again. Errors: `forbidden`, `not_found`, `invalid_input`.
+
+`delivery.validated` records `lines` (line and lot ids). For validations written without it, lots are matched to lines on reference, lot number and date, preferring the same quantity.
+
 ## Lot rules
 
 - Packaged goods: lot and DLC or DDM required, blocking at validation (invariant 9).

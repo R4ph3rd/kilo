@@ -672,6 +672,11 @@ function isImportEvent(raw: unknown): boolean {
   )
     return true;
   if (e.type === 'stock.moved') return e.payload?.reason === 'opening';
+  // Closing a warning about opening stock is part of the import, unlike a delivery warning.
+  if (e.type === 'issue.settled') {
+    const id = e.payload?.['issueId'];
+    return typeof id === 'string' && id.startsWith('opening:');
+  }
   const created = /^(supplier|product|supplier_product)\.created$/.exec(e.type);
   if (!created) return false;
   const entity = e.payload?.[created[1] === 'supplier_product' ? 'supplierProduct' : created[1]!];

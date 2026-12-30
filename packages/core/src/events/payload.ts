@@ -408,7 +408,11 @@ const GUARDS: { [T in KiloEventType]: Check } = {
     }),
   }),
   'delivery.line_added': obj({ line: deliveryLine }),
-  'delivery.validated': obj({ deliveryId: str }),
+  'delivery.validated': obj({
+    deliveryId: str,
+    lines: optional(arrayOf(obj({ lineId: str, lotId: str }))),
+  }),
+  'issue.settled': strict({ issueId: str, note: str }),
   'delivery.line_cancelled': (v) =>
     strict({ deliveryId: str, lineId: str, reason: nullable(anyStr) })(v),
   'lot.created': obj({ lot }),

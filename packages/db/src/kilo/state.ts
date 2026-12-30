@@ -228,6 +228,22 @@ export interface OpeningRecord {
   at: string;
 }
 
+/** One `delivery.validated` event. */
+export interface ValidationRecord {
+  eventId: Id;
+  at: string;
+  deviceId: string;
+  actor: string;
+  lines: { lineId: Id; lotId: Id }[] | null;
+}
+
+export interface SettledIssue {
+  eventId: Id;
+  at: string;
+  actor: string;
+  note: string;
+}
+
 export type OpeningPending = EventPayloads['stock.opening_pending'] & { at: string };
 
 /** Key of the external identity index. NUL cannot appear in a name typed or read from a file. */
@@ -298,6 +314,14 @@ export class KiloState {
    * `openingKey`. A group written by two devices is stock entered twice.
    */
   readonly openingRecords = new Map<string, OpeningRecord[]>();
+  /** Every validation of a delivery: two devices may each have written one. */
+  readonly deliveryValidations = new Map<Id, ValidationRecord[]>();
+  /** Lots created by the validations of a delivery, with the device that wrote each. */
+  readonly deliveryLots = new Map<Id, { lotId: Id; deviceId: string }[]>();
+  /** The device that wrote each delivery line. */
+  readonly lineDevices = new Map<Id, string>();
+  /** `issue.settled` by issue id; the earliest one is kept. */
+  readonly settledIssues = new Map<string, SettledIssue>();
   /** Counts the events an import plan depends on (not sales, not technical events). */
   catalogRevision = 0;
   /** True when a reference or an alias was applied since the last `settle()`. */
@@ -732,6 +756,7 @@ export class KiloState {
         });
         break;
       case 'delivery.line_added': {
+        this.lineDevices.set(event.payload.line.id, event.deviceId);
         const d = this.deliveries.get(event.payload.line.deliveryId);
         if (d) {
           d.lineHistory.push(event.payload.line);
@@ -746,7 +771,25 @@ export class KiloState {
         ids.add(lineId);
         break;
       }
+      case 'issue.settled': {
+        const { issueId, note } = event.payload;
+        const cur = this.settledIssues.get(issueId);
+        const claim = { at: event.at, eventId: event.id };
+        if (!cur || claimBefore(claim, cur))
+          this.settledIssues.set(issueId, { ...claim, actor: event.actor, note });
+        break;
+      }
       case 'delivery.validated': {
+        const id = event.payload.deliveryId;
+        let validations = this.deliveryValidations.get(id);
+        if (!validations) this.deliveryValidations.set(id, (validations = []));
+        validations.push({
+          eventId: event.id,
+          at: event.at,
+          deviceId: event.deviceId,
+          actor: event.actor,
+          lines: event.payload.lines ?? null,
+        });
         const d = this.deliveries.get(event.payload.deliveryId);
         if (d) {
           d.delivery = { ...d.delivery, status: 'validated' };
@@ -763,6 +806,11 @@ export class KiloState {
           l.push(lot.id);
         }
         if (lot.origin) this.lastOriginByProduct.set(lot.productId, lot.origin);
+        if (lot.deliveryId) {
+          let l = this.deliveryLots.get(lot.deliveryId);
+          if (!l) this.deliveryLots.set(lot.deliveryId, (l = []));
+          l.push({ lotId: lot.id, deviceId: event.deviceId });
+        }
         break;
       }
       case 'container.created':
