@@ -82,6 +82,8 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-PLT-171 | platform (core, db) | backend-builder | sonnet | review 1 | F2, F6: a sales file chosen twice is never added up silently |
 | K-PLT-172 | platform (desktop) | frontend-builder | sonnet | K-PLT-171 for F2 | F1, F2, F5 on screen |
 | K-RCV-022 | receiving (desktop) | frontend-builder | sonnet | K-RCV-021 for F3 | F3, F7, F10 on screen |
+| K-RCV-023 | stock (desktop) | frontend-builder | sonnet | K-RCV-022 | Loss, settings and bin refill dialogs write once |
+| K-DSY-051 | design system | design-system-agent | sonnet | main 0.1.2 | Figma test, `SegmentedControl` disabled, `Dialog` cancelDisabled |
 | K-PLT-173 | build | build-agent | haiku | review 1 | F11: changelog, licence notice |
 
 Note: `main` used K-DSY-038 to 050 and K-PLT-150 to 166 for the Figma and Storybook work at the same time. The same IDs in this plan are other tasks; the fixes of review round 1 start at K-PLT-170 (the review calls them K-PLT-165 to 167).
