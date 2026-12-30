@@ -77,6 +77,12 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-DSY-042 | design system | design-system-agent | sonnet | K-PLT-163 | `outdated` state in `SyncStatus` and `TopBar`, same height |
 | K-PLT-164 | platform (desktop) | frontend-builder | sonnet | K-DSY-042 | Update-needed state never moves the sale tiles |
 | K-PLT-155 | e2e | frontend-builder | sonnet | all | Playwright at 390 px with a fake camera video: known EAN, unknown QR, GS1-128 with lot and date, offline; import then scan an imported product |
+| K-PLT-165 | platform (db) | backend-builder | sonnet | review 1 | F1, F4, F7, F9 |
+| K-RCV-021 | receiving (db) | backend-builder | sonnet | K-PLT-165 | F3: two devices on one delivery, every case listed |
+| K-PLT-166 | platform (core, db) | backend-builder | sonnet | review 1 | F2, F6: a sales file chosen twice is never added up silently |
+| K-PLT-167 | platform (desktop) | frontend-builder | sonnet | K-PLT-166 for F2 | F1, F2, F5 on screen |
+| K-RCV-022 | receiving (desktop) | frontend-builder | sonnet | K-RCV-021 for F3 | F3, F7, F10 on screen |
+| K-PLT-168 | build | build-agent | haiku | review 1 | F11: changelog, licence notice |
 
 ## Waves
 
