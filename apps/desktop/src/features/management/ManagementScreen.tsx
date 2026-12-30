@@ -2,6 +2,7 @@ import { ProgressBar, SegmentedControl, Stack } from '@kilo/design-system';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../../i18n';
 import { parseSubRoute } from '../../app/router';
+import { IssueSummary } from '../issues/IssueSummary';
 import { DynamicSettings } from '../settings/DynamicSettings';
 import { StorefrontScreen } from '../storefront/StorefrontScreen';
 import { BagTares } from './BagTares';
@@ -23,6 +24,8 @@ export function ManagementScreen() {
   );
   return (
     <Stack gap={6}>
+      {/* The import screens list the opening stock cases themselves. */}
+      {section !== 'import' && <IssueSummary onOpenImport={() => setSection('import')} />}
       <SegmentedControl
         label={t('management.sections')}
         value={section}

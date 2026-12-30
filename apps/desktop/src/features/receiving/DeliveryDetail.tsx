@@ -9,8 +9,11 @@ import {
   Stack,
   type DataTableRow,
 } from '@kilo/design-system';
+import { useState } from 'react';
 import { t } from '../../i18n';
 import { fmtQty, frDate } from '../../lib/format';
+import { CloseIssueDialog } from '../issues/CloseIssueDialog';
+import { DeliveryIssues } from '../issues/DeliveryIssues';
 import { cardLabels } from './cardLabels';
 import { kindOf, type DeliveryInfo, type ReceivingData } from './model';
 
@@ -46,6 +49,9 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
       price: eurPrecise(l.priceMicros),
     };
   });
+  const [noting, setNoting] = useState<string | null>(null);
+  // In place of the detail, never stacked on it.
+  if (noting) return <CloseIssueDialog issueId={noting} onClose={() => setNoting(null)} />;
   return (
     <Dialog
       title={t('receiving.detail.title', {
@@ -58,6 +64,7 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
     >
       <Stack gap={3}>
         <small className="caption">{frDate(info.delivery.date)}</small>
+        <DeliveryIssues deliveryId={info.delivery.id} onSettle={setNoting} />
         {data.validatedDespiteRemoval.includes(info.delivery.id) && (
           <Banner tone="warning" title={t('receiving.removedButValidated.title')}>
             {t('receiving.removedButValidated.body')}

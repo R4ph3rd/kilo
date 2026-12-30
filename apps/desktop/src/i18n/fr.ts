@@ -1018,6 +1018,65 @@ export const fr = {
   'receiving.line.priceSuffix': '€',
   'error.store_not_configured':
     'Configuration du magasin incomplète : le gérant doit saisir le nom du magasin dans Réglages.',
+  'error.label_blocked': 'Des étiquettes attendent un prix validé.',
+  'error.label_not_printed': 'Cette étiquette n’a jamais été imprimée.',
+  'error.template_invalid':
+    'Ce modèle d’étiquette ne contient pas toutes les mentions obligatoires.',
+  'error.label_build_failed':
+    'L’étiquette n’a pas pu être préparée : vérifiez la fiche du produit.',
+  'error.manual_weight_refused': 'La saisie manuelle du poids n’est pas autorisée dans ce magasin.',
+  'error.stale_plan': 'Le catalogue a changé pendant l’import : relancez la simulation.',
+  'error.already_recorded': 'Ce stock de départ est déjà enregistré.',
+  'error.bad_expiry_date': 'Cette date n’existe pas.',
+  'issues.mark': 'À vérifier',
+  'issues.settle': 'C’est réglé',
+  'issues.settle.title': 'Noter que c’est réglé',
+  'issues.settle.body':
+    'Ceci ne change pas le stock : l’avertissement disparaît et votre note est conservée.',
+  'issues.settle.note': 'Note : ce que vous avez vérifié ou fait',
+  'issues.todo': 'Que faire : {todo}',
+  'issues.devices': 'Appareils concernés : {devices}',
+  'issues.device.here': 'cet appareil',
+  'issues.device.phone': 'un téléphone (réf. {ref})',
+  'issues.device.other': 'un autre appareil (réf. {ref})',
+  'issues.device.unknown': 'un autre appareil',
+  'issues.product.unknown': 'Produit inconnu',
+  'issues.lot': 'lot {lot}',
+  'issues.date': 'DLC / DDM {date}',
+  'issues.quantity.packs': '{packs} colis, quantité non renseignée',
+  'issues.goods.line': 'Ligne saisie sur {device} : {product}, {quantity}, {lot}.',
+  'issues.goods.lot': 'En stock depuis {device} : {product}, {quantity}, {lot}.',
+  'issues.line_not_stocked.title': 'Une marchandise n’est pas entrée en stock',
+  'issues.line_not_stocked.what':
+    'Une ligne a été ajoutée sur un autre appareil et la validation de la réception ne l’a pas prise en compte. Elle n’est ni en stock ni au registre.',
+  'issues.line_not_stocked.todo':
+    'Vérifiez la marchandise, réceptionnez-la dans une nouvelle réception avec le même lot et la même date, puis touchez « C’est réglé ».',
+  'issues.line_changed_not_stocked.title': 'Une correction n’est pas entrée en stock',
+  'issues.line_changed_not_stocked.what':
+    'Une ligne a été modifiée sur un autre appareil : la réception a été validée sans cette modification.',
+  'issues.line_changed_not_stocked.todo':
+    'Comptez la marchandise. S’il en manque en stock, réceptionnez la différence dans une nouvelle réception. S’il y en a trop en stock, retirez le surplus dans Stock avec « Enregistrer une perte ». Puis touchez « C’est réglé ».',
+  'issues.validated_twice.title': 'Réception validée deux fois',
+  'issues.validated_twice.what':
+    'Cette réception a été validée sur deux appareils : la marchandise est comptée deux fois en stock.',
+  'issues.validated_twice.todo':
+    'Comptez la marchandise, retirez le surplus dans Stock avec « Enregistrer une perte », puis touchez « C’est réglé ».',
+  'issues.line_changed_twice.title': 'Une ligne a été modifiée sur deux appareils',
+  'issues.line_changed_twice.what': 'Les deux versions de la ligne sont gardées.',
+  'issues.line_changed_twice.todo':
+    'Comptez la marchandise et corrigez le stock : retirez un surplus dans Stock avec « Enregistrer une perte », réceptionnez un manque. Puis touchez « C’est réglé ».',
+  'issues.line_changed_twice.todo.open':
+    'Supprimez la mauvaise version dans les lignes de la réception avant de valider : l’avertissement disparaîtra.',
+  'issues.opening.title': 'Stock de départ saisi deux fois',
+  'issues.opening.what':
+    'Le stock de départ de « {product} » a été saisi sur deux appareils : il est compté deux fois.',
+  'issues.opening.todo':
+    'Comptez la marchandise, retirez le surplus dans Stock avec « Enregistrer une perte », puis touchez « C’est réglé ».',
+  'issues.summary.title': 'Réceptions et stock à vérifier ({count})',
+  'issues.summary.delivery': 'Réception {number} du {date}, {supplier} : {what}.',
+  'issues.summary.opening': '{product} : {what}.',
+  'issues.summary.openDelivery': 'Voir la réception {number}',
+  'issues.summary.openStock': 'Voir le stock de départ : {product}',
   'error.unknown': 'Action impossible. Réessayez ; vos données sont conservées.',
   'error.invalid_input': 'Saisie refusée : vérifiez les champs et réessayez.',
   'error.not_found': 'Élément introuvable : rechargez l’écran et réessayez.',

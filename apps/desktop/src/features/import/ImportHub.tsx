@@ -1,6 +1,7 @@
 import { Banner, Button, Inline, Panel, Stack, Text } from '@kilo/design-system';
 import { useState } from 'react';
 import { t } from '../../i18n';
+import { OpeningConflicts } from '../issues/OpeningConflicts';
 import { Provisional } from '../Provisional';
 import { CatalogueWizard } from './CatalogueWizard';
 import { SalesHistory } from './SalesHistory';
@@ -32,6 +33,7 @@ export default function ImportHub() {
     );
   return (
     <Stack gap={4}>
+      <OpeningConflicts />
       <Panel title={t('import.title')}>
         <Text>{t('import.intro')}</Text>
         <Banner tone="info" title={t('import.order.title')}>

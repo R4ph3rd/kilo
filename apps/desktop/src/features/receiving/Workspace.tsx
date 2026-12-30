@@ -34,6 +34,7 @@ import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
+import { DeliveryIssues } from '../issues/DeliveryIssues';
 import { useWriteLock } from '../../lib/useWriteLock';
 import { HeldCodes, type HeldCode } from './HeldCodes';
 import { LineEditor, type LineMatch, type ScanFill } from './LineEditor';
@@ -1327,6 +1328,7 @@ export function Workspace({
           {t('receiving.work.back')}
         </Button>
       </Inline>
+      <DeliveryIssues deliveryId={deliveryId} />
       <Button
         variant="secondary"
         size="xl"
