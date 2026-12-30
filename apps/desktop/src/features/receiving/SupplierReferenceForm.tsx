@@ -30,6 +30,7 @@ export function SupplierReferenceForm({
   suggestion,
   onSubmit,
   onCancel,
+  busy = false,
 }: {
   product: string;
   supplier: string;
@@ -37,6 +38,8 @@ export function SupplierReferenceForm({
   suggestion: ReferenceSuggestion;
   onSubmit: (values: ReferenceValues) => void;
   onCancel: () => void;
+  /** The reference is being written. */
+  busy?: boolean;
 }) {
   const [packSize, setPackSize] = useState(suggestion.packSize);
   const [price, setPrice] = useState(suggestion.price);
@@ -71,6 +74,7 @@ export function SupplierReferenceForm({
         )}
         <Grid min="size-ticket-w" gap={4}>
           <TextField
+            disabled={busy}
             label={t(
               saleUnit === 'kg'
                 ? 'receiving.product.packSize.kg'
@@ -82,6 +86,7 @@ export function SupplierReferenceForm({
             error={errors.packSize}
           />
           <TextField
+            disabled={busy}
             label={t('receiving.product.price')}
             suffix={t('receiving.line.priceSuffix')}
             inputMode="decimal"
@@ -91,10 +96,10 @@ export function SupplierReferenceForm({
           />
         </Grid>
         <Inline justify="end">
-          <Button variant="ghost" onClick={onCancel}>
+          <Button disabled={busy} variant="ghost" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" icon="check" onClick={submit}>
+          <Button disabled={busy} variant="primary" icon="check" onClick={submit}>
             {t('receiving.other.confirm')}
           </Button>
         </Inline>

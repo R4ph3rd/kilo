@@ -32,6 +32,10 @@ export function ReceivingScreen() {
     (codes: HeldCode[]) => onHeld(selected ?? '', codes),
     [onHeld, selected],
   );
+  const onLateScan = useCallback(
+    (raw: string) => setHeld((cur) => ({ ...cur, '': [...(cur[''] ?? []), { raw }] })),
+    [],
+  );
   const open = (deliveryId: string) => {
     setHeld((cur) => ({
       ...cur,
@@ -100,6 +104,7 @@ export function ReceivingScreen() {
           autoAdded={autoAdded}
           held={held[info.delivery.id] ?? []}
           onHeld={heldInDelivery}
+          onLateScan={onLateScan}
           onLineRemoved={() => setRemovedIn((c) => [...c, info.delivery.id])}
           onValidatedElsewhere={() => setRefused((c) => [...c, info.delivery.id])}
           onClose={() => setSelected(null)}

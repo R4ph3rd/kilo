@@ -446,6 +446,7 @@ export const fr = {
   'receiving.missing.expiryKind': 'type de date',
   'receiving.missing.quantity': 'quantité (conditionnement)',
   'receiving.missing.priceMicros': 'prix d’achat',
+  'receiving.missing.origin': 'origine',
   'receiving.notRememberable.title': 'Ce code ne peut pas être mémorisé',
   'receiving.notRememberable.body':
     'Il ne porte qu’un lot ou une date : le produit sera demandé à chaque réception.',
