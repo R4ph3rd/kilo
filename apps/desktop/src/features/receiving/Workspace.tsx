@@ -189,17 +189,6 @@ const KNOWN_STEPS = new Set<MatchResult['step']>([
   'bin',
 ]);
 
-/**
- * GS1 beyond doubt: a symbology identifier, a separator, the parenthesised form, a Digital Link or
- * a valid GTIN. The decoder also reads bare text such as « 10245 » as a lot: not enough to cut it.
- */
-function certainlyGs1(decoded: DecodedScan): boolean {
-  if (decoded.kind !== 'gs1') return false;
-  if (decoded.digitalLink || decoded.gtin !== undefined) return true;
-  // eslint-disable-next-line no-control-regex
-  return /^\](C1|d2|Q3)|^\(\d{2,4}\)|\x1d|<GS>|[|~]/.test(decoded.raw);
-}
-
 /** Line editor holding a field: one per line being scanned, else the line id. */
 const newEditor = (n: number) => `new-${n}`;
 const EDITOR_ID = 'line-editor-';
@@ -356,6 +345,31 @@ export function Workspace({
     },
     [guard],
   );
+
+  // Line editors whose confirmation is queued or being written. The ref refuses a second tap at
+  // once and is read by the scans; the state disables the editor.
+  const confirmingRef = useRef(new Set<string>());
+  const [confirming, setConfirming] = useState<ReadonlySet<string>>(new Set());
+  const confirmLine = useCallback(
+    (editor: string, work: () => Promise<void>) => {
+      if (confirmingRef.current.has(editor)) return;
+      const publish = () => setConfirming(new Set(confirmingRef.current));
+      confirmingRef.current.add(editor);
+      publish();
+      enqueue(async () => {
+        try {
+          await work();
+        } finally {
+          confirmingRef.current.delete(editor);
+          publish();
+        }
+      });
+    },
+    [enqueue],
+  );
+
+  /** Scans waiting behind a confirmation. */
+  const deferredRef = useRef(0);
 
   /** D1: a complete scan is a line at once; the same code, lot and date again is one pack more. */
   const addScanned = useCallback(
@@ -616,7 +630,17 @@ export function Workspace({
    */
   const onScan = useCallback(
     (raw: string, field: HTMLElement | null = null) => {
-      enqueue(async () => {
+      const later = () => {
+        deferredRef.current++;
+        enqueue(() => {
+          deferredRef.current--;
+          return handle();
+        });
+      };
+      const handle = async (): Promise<void> => {
+        // A line is about to close: a scan read just before the tap waits for it, so that it is
+        // not given to an editor whose values are already taken.
+        if (confirmingRef.current.size > 0) return later();
         const open = pendingRef.current;
         const editors = editorsRef.current;
         const holding = open !== null && HOLDING.has(open.kind);
@@ -625,18 +649,22 @@ export function Workspace({
           return;
         }
         const result = await kilo.scan(deliveryId, raw);
+        // Tapped while the code was being read.
+        if (confirmingRef.current.size > 0) return later();
         const decoded = result.decoded;
         const isKnown =
           decoded.gtin !== undefined ||
           decoded.embedded !== undefined ||
           KNOWN_STEPS.has(result.match.step);
-        const inField = editorOf(field);
+        // A field of a line written meanwhile is gone.
+        const inField = field?.isConnected ? editorOf(field) : null;
         const scanning = open?.kind === 'line' ? newEditor(open.n) : null;
         const only = [...(scanning ? [scanning] : []), ...editors];
         const target = inField ?? (only.length === 1 ? only[0]! : null);
         const lotField = inField !== null && field?.dataset['field'] === 'lot';
         if (!isKnown && target !== null) {
-          const gs1 = certainlyGs1(decoded);
+          // Core decides what proves a text is GS1: bare « 10245 » does not.
+          const gs1 = decoded.kind === 'gs1' && decoded.gs1Evidence;
           if (gs1 && (decoded.lot || decoded.expiry)) {
             giveToEditor(target, 0, {
               ...(decoded.lot ? { lot: decoded.lot } : {}),
@@ -674,7 +702,8 @@ export function Workspace({
         setOutcome({ status: 'recognised', message: t('receiving.held.camera'), raw });
         // The sound of a refusal: nothing was recorded.
         signalScan(false);
-      });
+      };
+      enqueue(handle);
     },
     [kilo, deliveryId, enqueue, processScan, giveToEditor, setHeld],
   );
@@ -702,7 +731,7 @@ export function Workspace({
   // ---- line actions ----
   // Queued with the scans: a code read right after a confirmation sees the line closed.
   const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineConfirm) =>
-    enqueue(async () => {
+    confirmLine(newEditor(p.n), async () => {
       const s = await kilo.state();
       const sp = s.supplierProducts.get(p.spId);
       const product = sp ? s.products.get(sp.productId) : undefined;
@@ -740,7 +769,7 @@ export function Workspace({
   };
 
   const confirmEdit = (line: DeliveryLine, init: LineInit, v: LineConfirm) =>
-    enqueue(async () => {
+    confirmLine(line.id, async () => {
       setLastAdd(null);
       const s = await kilo.state();
       const sp = s.supplierProducts.get(line.supplierProductId);
@@ -1115,6 +1144,8 @@ export function Workspace({
     setBusy(true);
     enqueue(async () => {
       try {
+        // A code read before this tap has not had its turn: validating now would leave it out.
+        if (deferredRef.current > 0) return;
         if (heldRef.current.length > 0) {
           setDeliveryIssue(t('receiving.held.blocksValidation'));
           return;
@@ -1237,8 +1268,11 @@ export function Workspace({
   // Offered only while the line whose « N° de lot » read the code is still on screen.
   const heldEditorShown =
     heldEditor !== undefined &&
+    !confirming.has(heldEditor) &&
     ((pending?.kind === 'line' && newEditor(pending.n) === heldEditor) ||
       editorIds.has(heldEditor));
+
+  const newLineBusy = pending?.kind === 'line' && confirming.has(newEditor(pending.n));
 
   const decisionPending = pending !== null && outcome !== null && !outcome.added;
   const closeCamera = () => setCamera(false);
@@ -1331,7 +1365,7 @@ export function Workspace({
       />
       {pending?.kind !== 'name' && pending?.kind !== 'rejected' && (
         <Inline justify="end">
-          <Button variant="secondary" icon="search" onClick={openSearch}>
+          <Button variant="secondary" icon="search" disabled={newLineBusy} onClick={openSearch}>
             {t('receiving.search.open')}
           </Button>
         </Inline>
@@ -1481,7 +1515,8 @@ export function Workspace({
                   })
               : undefined
           }
-          onConfirm={(v) => void confirmNew(pending, v)}
+          busy={newLineBusy}
+          onConfirm={(v) => confirmNew(pending, v)}
           onCancel={dismiss}
         />
       )}
@@ -1562,13 +1597,15 @@ export function Workspace({
                         })
                     : undefined
                 }
-                onConfirm={(v) => void confirmEdit(l, init, v)}
+                busy={confirming.has(l.id)}
+                onConfirm={(v) => confirmEdit(l, init, v)}
                 onCancel={issues.has(l.id) ? undefined : () => forgetLine(l.id)}
               />
               <Inline justify="end">
                 <Button
                   variant="ghost"
                   aria-label={`${t('receiving.lines.remove')} : ${hit.product.name}`}
+                  disabled={confirming.has(l.id)}
                   onClick={() => requestRemove(l)}
                 >
                   {t('receiving.lines.remove')}

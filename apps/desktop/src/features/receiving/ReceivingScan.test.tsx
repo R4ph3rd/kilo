@@ -220,8 +220,26 @@ describe('unknown code (never dropped)', () => {
   it('a code that cannot be remembered says so', async () => {
     const { user } = await setup();
     await openDelivery(user, 'BL-U5');
-    burst('10LOTONLY');
+    // The symbology identifier proves GS1: a lot alone names no product.
+    burst(']C110LOTONLY');
     expect(await screen.findByText(t('receiving.notRememberable.title'))).toBeInTheDocument();
+  });
+
+  it('takes a bare « 10245 » for a supplier code: no lot prefilled on the sheet or the line', async () => {
+    const { store, user } = await setup();
+    await openDelivery(user, 'BL-U7');
+    burst('10245');
+    const form = within(await screen.findByTestId('product-form'));
+    expect(screen.queryByText(t('receiving.notRememberable.title'))).toBeNull();
+    expect(screen.queryByDisplayValue('245')).toBeNull();
+    await user.type(form.getByLabelText(t('receiving.product.name')), 'Miel 250 g');
+    await user.type(form.getByLabelText(t('receiving.product.packSize.piece')), '6');
+    await user.type(form.getByLabelText(t('receiving.product.price')), '18,60');
+    await user.click(form.getByLabelText(t('receiving.product.allergens.none')));
+    await user.click(form.getByRole('button', { name: t('receiving.product.submit') }));
+    const line = within(await screen.findByTestId('line-editor'));
+    expect(line.getByLabelText(t('receiving.line.lot'))).toHaveValue('');
+    expect((await aliases(store)).map((a) => a.rawCode)).toEqual(['10245']);
   });
 
   it('code_taken names the owner', () => {

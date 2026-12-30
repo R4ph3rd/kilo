@@ -339,6 +339,10 @@ describe('delivery start', () => {
     await user.click(await screen.findByRole('button', { name: t('receiving.start.newSupplier') }));
     await user.type(screen.getByLabelText(t('receiving.start.supplierName')), 'Ferme du Lac');
     await user.click(screen.getByRole('button', { name: t('receiving.start.createSupplier') }));
+    // Written and selected: « Ouvrir » needs it.
+    await waitFor(() =>
+      expect(screen.getByLabelText(t('receiving.start.supplier'))).toHaveValue('Ferme du Lac'),
+    );
     await user.type(screen.getByLabelText(t('receiving.start.number')), 'BL-100');
     await user.click(screen.getByRole('button', { name: t('receiving.start.open') }));
     await screen.findByText(t('receiving.step.scan'));

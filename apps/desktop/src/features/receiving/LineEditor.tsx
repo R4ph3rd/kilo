@@ -40,6 +40,8 @@ export interface LineEditorProps {
   scannedPacks?: number;
   /** Lot or date read by the scanner for this open line. */
   scanFill?: ScanFill;
+  /** The confirmation is being written: nothing can be changed, cancelled or confirmed again. */
+  busy?: boolean;
 }
 
 export interface ScanFill {
@@ -99,6 +101,7 @@ export function LineEditor({
   id,
   scannedPacks = 0,
   scanFill,
+  busy = false,
 }: LineEditorProps) {
   const [values, setValues] = useState<ReceptionLineValues>({
     packs: init.packs,
@@ -199,10 +202,11 @@ export function LineEditor({
         confirmLabel={confirmLabel ?? t('receiving.line.confirm')}
         onConfirm={submit}
         onCancel={onCancel}
+        disabled={busy}
       />
       {onWrongProduct && (
         <Inline justify="end">
-          <Button variant="secondary" icon="search" onClick={onWrongProduct}>
+          <Button variant="secondary" icon="search" disabled={busy} onClick={onWrongProduct}>
             {t('receiving.wrongProduct')}
           </Button>
         </Inline>
