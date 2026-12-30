@@ -1,7 +1,6 @@
-import { Banner, Button, Inline, Stack } from '@kilo/design-system';
+import { Banner, Button, Stack } from '@kilo/design-system';
 import { useCallback, useState } from 'react';
-import { canOpen, isMobileIdentity } from '../../app/access';
-import { navigate, parseSubRoute } from '../../app/router';
+import { parseSubRoute } from '../../app/router';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { DeliveryStart } from './DeliveryStart';
@@ -12,12 +11,11 @@ import { Workspace, type NotRemembered } from './Workspace';
 const NONE: HeldCode[] = [];
 
 export function ReceivingScreen() {
-  const { kilo, lookup, session, identity } = useServices();
-  // Kept while the screen lives: scanned lines go without a question, removals are followed up.
+  const { kilo, lookup } = useServices();
+  // Kept while the screen lives: scanned lines go without a question.
   const [autoAdded] = useState(() => new Set<string>());
-  const [removedIn, setRemovedIn] = useState<string[]>([]);
+  // Deliveries where a write of this screen was refused: validated meanwhile, nothing recorded.
   const [refused, setRefused] = useState<string[]>([]);
-  const [dismissed, setDismissed] = useState<string[]>([]);
   const data = useKiloQuery(readReceiving);
   // `#/reception/delivery/<id>`: the link of a warning opens that delivery.
   // Used once: leaving the delivery opened by the link must not show it again.
@@ -67,40 +65,29 @@ export function ReceivingScreen() {
   }
   const info = selected ? data.deliveries.find((d) => d.delivery.id === selected) : undefined;
   if (linked !== null && linked === selected && info?.delivery.status === 'open') setLinked(null);
-  const stale = data.deliveries.filter(
-    (d) =>
-      !dismissed.includes(d.delivery.id) &&
-      (refused.includes(d.delivery.id) ||
-        (removedIn.includes(d.delivery.id) &&
-          data.validatedDespiteRemoval.includes(d.delivery.id))),
-  );
-  const canCorrect =
-    session.user !== null && canOpen(session.user.role, 'stock', isMobileIdentity(identity));
   return (
     <Stack gap={4}>
-      {stale.map((d) => (
-        <Banner
-          key={d.delivery.id}
-          tone="warning"
-          title={t('receiving.removedButValidated.named', {
-            number: d.delivery.deliveryNoteNumber,
-          })}
-          action={
-            <Inline gap={3}>
-              {canCorrect && (
-                <Button variant="secondary" icon="box" onClick={() => navigate('stock')}>
-                  {t('receiving.removedButValidated.open')}
-                </Button>
-              )}
-              <Button variant="ghost" onClick={() => setDismissed((c) => [...c, d.delivery.id])}>
+      {data.deliveries
+        .filter((d) => refused.includes(d.delivery.id))
+        .map((d) => (
+          <Banner
+            key={d.delivery.id}
+            tone="warning"
+            title={t('receiving.validatedElsewhere.title', {
+              number: d.delivery.deliveryNoteNumber,
+            })}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => setRefused((c) => c.filter((x) => x !== d.delivery.id))}
+              >
                 {t('common.ok')}
               </Button>
-            </Inline>
-          }
-        >
-          {t('receiving.removedButValidated.body')}
-        </Banner>
-      ))}
+            }
+          >
+            {t('receiving.validatedElsewhere.body')}
+          </Banner>
+        ))}
       {notRemembered.length > 0 && (
         <Banner
           tone="warning"
@@ -125,7 +112,6 @@ export function ReceivingScreen() {
           held={held[info.delivery.id] ?? []}
           onHeld={heldInDelivery}
           onLateScan={onLateScan}
-          onLineRemoved={() => setRemovedIn((c) => [...c, info.delivery.id])}
           onValidatedElsewhere={() => setRefused((c) => [...c, info.delivery.id])}
           onClose={() => setSelected(null)}
           onValidated={({ lots, labels, notRemembered: codes }) => {

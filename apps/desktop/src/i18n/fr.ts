@@ -551,11 +551,9 @@ export const fr = {
   'receiving.line.originRequired': 'Saisissez l’origine : obligatoire pour les fruits et légumes.',
   'receiving.wrongProduct': 'Ce n’est pas le bon produit',
   'receiving.wrongProduct.done': 'Code associé à « {product} »',
-  'receiving.removedButValidated.title': 'Ligne supprimée après validation',
-  'receiving.removedButValidated.named': 'Réception {number} déjà validée',
-  'receiving.removedButValidated.body':
-    'Elle a été validée sur un autre appareil avec une ligne supprimée : ce lot est en stock. Corrigez le stock sur la caisse, écran Stock (inventaire ou perte).',
-  'receiving.removedButValidated.open': 'Ouvrir le stock',
+  'receiving.validatedElsewhere.title': 'Réception {number} déjà validée',
+  'receiving.validatedElsewhere.body':
+    'Elle a été validée sur un autre appareil : votre dernière modification n’a pas été enregistrée.',
   'receiving.lines.noLot': 'sans lot',
   'receiving.choosePack.title': 'Quel conditionnement ?',
   'receiving.choosePack.body': 'Ce code existe en plusieurs formats et ne porte pas le poids.',
@@ -1067,6 +1065,11 @@ export const fr = {
     'Comptez la marchandise et corrigez le stock : retirez un surplus dans Stock avec « Enregistrer une perte », réceptionnez un manque. Puis touchez « C’est réglé ».',
   'issues.line_changed_twice.todo.open':
     'Supprimez la mauvaise version dans les lignes de la réception avant de valider : l’avertissement disparaîtra.',
+  'issues.line_removed_but_stocked.title': 'Une ligne supprimée est quand même en stock',
+  'issues.line_removed_but_stocked.what':
+    'La ligne a été supprimée sur un appareil, mais un autre avait validé la réception : la marchandise est en stock.',
+  'issues.line_removed_but_stocked.todo':
+    'Vérifiez la marchandise. Si elle n’est pas arrivée, retirez-la dans Stock avec « Enregistrer une perte ». Si elle est arrivée, il n’y a rien à changer. Puis touchez « C’est réglé ».',
   'issues.opening.title': 'Stock de départ saisi deux fois',
   'issues.opening.what':
     'Le stock de départ de « {product} » a été saisi sur deux appareils : il est compté deux fois.',

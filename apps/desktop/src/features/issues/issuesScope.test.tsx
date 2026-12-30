@@ -136,6 +136,37 @@ describe('a write on an open delivery (N1)', () => {
   });
 });
 
+describe('a removed line another device had validated (N3)', () => {
+  /** The open delivery seen by this device and by a phone, neither aware of what comes next. */
+  async function apart() {
+    const { store, kilo, current } = await deliveries();
+    const [line] = (await kilo.state()).activeLines(current.id);
+    const other = new MemoryEventStore({ storeId: 's', deviceId: 'mobile-ab12' });
+    await other.importRemote(await store.all());
+    const away = createKilo({ store: other, clock: CLOCK, actor: 'phone' });
+    return { store, kilo, other, away, deliveryId: current.id, lineId: line!.id };
+  }
+  const codes = async (kilo: Kilo) => (await readDeliveryIssues(kilo)).map((i) => i.code);
+
+  it('is listed when the removal arrives after the validation', async () => {
+    const { store, kilo, other, away, deliveryId, lineId } = await apart();
+    expect((await kilo.validateDelivery(deliveryId)).ok).toBe(true);
+    await away.removeLine({ deliveryId, lineId });
+    expect(await codes(kilo)).toEqual([]);
+    await store.importRemote(await other.all());
+    expect(await codes(kilo)).toEqual(['line_removed_but_stocked']);
+  });
+
+  it('is listed when the validation arrives after the removal', async () => {
+    const { store, kilo, other, away, deliveryId, lineId } = await apart();
+    await kilo.removeLine({ deliveryId, lineId });
+    expect((await away.validateDelivery(deliveryId)).ok).toBe(true);
+    expect(await codes(kilo)).toEqual([]);
+    await store.importRemote(await other.all());
+    expect(await codes(kilo)).toEqual(['line_removed_but_stocked']);
+  });
+});
+
 describe('a delivery opened from a warning (N4)', () => {
   it('opens nothing by itself on the way back', async () => {
     const { store, current } = await twoVersions();

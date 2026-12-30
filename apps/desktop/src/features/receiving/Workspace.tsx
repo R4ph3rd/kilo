@@ -212,8 +212,7 @@ export interface WorkspaceProps {
   data: ReceivingData;
   /** Ids of the lines added by a scan alone: removing them asks nothing. */
   autoAdded: Set<string>;
-  onLineRemoved: () => void;
-  /** The delivery was validated on another device: the line could not be removed. */
+  /** A write was refused: the delivery had been validated on another device. */
   onValidatedElsewhere: () => void;
   onClose: () => void;
   /** A code read while the delivery was being validated. */
@@ -268,7 +267,6 @@ export function Workspace({
   info,
   data,
   autoAdded,
-  onLineRemoved,
   onValidatedElsewhere,
   onClose,
   onValidated,
@@ -805,7 +803,6 @@ export function Workspace({
     write(`remove:${lineId}`, async () => {
       await orStale(async () => {
         await kilo.removeLine({ deliveryId, lineId });
-        onLineRemoved();
         autoAdded.delete(lineId);
         forgetLine(lineId);
         if (lastAddRef.current?.lineId === lineId) setLastAdd(null);
@@ -836,7 +833,6 @@ export function Workspace({
           if (autoAdded.delete(last.lineId)) autoAdded.add(line.id);
         } else {
           await kilo.removeLine({ deliveryId, lineId: last.lineId });
-          onLineRemoved();
           autoAdded.delete(last.lineId);
         }
         setOutcome(null);
