@@ -37,8 +37,9 @@ décrivent le comportement en vigueur, en attente de validation (`docs/plans/pos
   l'import. Un serveur ou un appareil plus ancien refuse de nouveaux types d'événements (liste : M10-6).
 - Import : à lancer sur un seul appareil de bureau, recommandé mais non imposé par le logiciel (M10-10). Importer le
   catalogue avant les ventes.
-- Import : garder le nom de source proposé par défaut. Un autre nom double le stock d'attente et l'historique des
-  ventes si les mêmes fichiers sont importés à nouveau (M10-15).
+- Import : garder le nom de source proposé par défaut. Importer à nouveau les mêmes fichiers sous un autre nom double le
+  stock d'attente. Pour les ventes, un jour déjà enregistré sous une autre provenance attend un choix avant d'être ajouté
+  (M10-15).
 - Non vérifié : aucun téléphone réel et aucun fichier GeskoPro réel n'ont encore été testés. La caméra dans les coques
   Tauri, Android et iOS, et la lecture de vrais colis restent à vérifier (M10-3, M10-4, M10-13).
 
