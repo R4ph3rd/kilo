@@ -121,6 +121,8 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | M10-14 | A hand scanner that does not send the symbology identifier (AIM) gets no lot or date from a barcode carrying neither GTIN nor separator: it is kept whole as a supplier code. Turn the AIM identifier on when the scanner is chosen | Setting on the scanner | OPEN (hardware) |
 | M10-16 | Two offline devices changing the item code of the same product at once: arrival order decides, so devices can differ | Change item codes from one device | OPEN |
 | M10-17 | A retry after a partly failed write (product sheet without a code, or code moved to a new product) can create a second product: needs one atomic command | Rare, local write | OPEN |
+| M10-18 | After a delivery validated twice, the surplus is removed with « Enregistrer une perte »: it counts as a loss in the statistics. A separate inventory correction may be needed | Recorded as a loss, with the note of « C'est réglé » | PLACEHOLDER (fiscal, traceability) |
+| M10-19 | `issue.settled`: a signed event that hides a warning and keeps the person's note; no stock or ticket change | Kept in the log | PLACEHOLDER (fiscal) |
 | M10-15 | Importing the same GeskoPro files again under another source name doubles the waiting stock and the sales history (review F8) | Always keep the default source name | OPEN |
 | FS-1 | Figma plugin never run in real Figma (only against the in-repo fake API); per-field typography binding is the residual risk. Human runs it once in Figma Desktop on a drafts file | Fake API only | OPEN |
 | FS-2 | `/storybook/` is public and shares the store's origin (customer session cookie); `KILO_STORYBOOK=0` hides it, a subdomain would isolate it | Public, same origin | OPEN (security) |

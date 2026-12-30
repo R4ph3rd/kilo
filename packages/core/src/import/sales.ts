@@ -54,6 +54,8 @@ export interface SalesMappingSuggestion {
 export interface SalesRow {
   file: string;
   line: number;
+  /** Set on the first line of a file: tells apart two chosen files of the same name. */
+  fileStart?: true;
   issues: SalesIssue[];
   /** Europe/Paris day, YYYY-MM-DD. */
   day?: string;
@@ -220,7 +222,10 @@ export function buildSalesRows(
 
   return csv.rows.map((row, n) => {
     const out: SalesRow = { file, line: row.line, issues: [...(fileIssues.get(row.line) ?? [])] };
-    if (n === 0) out.issues.push(...refused);
+    if (n === 0) {
+      out.fileStart = true;
+      out.issues.push(...refused);
+    }
     const issue = (code: SalesIssueCode, field: SalesField | null) => {
       const i = field === null ? undefined : used[field];
       out.issues.push({
@@ -348,6 +353,15 @@ export interface SalesAggregation {
   unmatched: SalesUnmatchedArticle[];
 }
 
+/** A row that counts: no error, and a day, a quantity and an amount. */
+export const isAcceptedSalesRow = (
+  row: SalesRow,
+): row is SalesRow & { day: string; quantity: number; totalTtcMicros: Micros } =>
+  !row.issues.some((i) => i.severity === 'error') &&
+  row.day !== undefined &&
+  row.quantity !== undefined &&
+  row.totalTtcMicros !== undefined;
+
 /** Identity of the article a line is about. */
 export function salesArticleKey(row: SalesRow): string {
   return JSON.stringify([
@@ -382,12 +396,7 @@ export function aggregateSalesRows(
   const matches = new Map<string, SalesMatch | null>();
   const fractional = new Set<string>();
   for (const row of rows) {
-    if (
-      row.issues.some((i) => i.severity === 'error') ||
-      row.day === undefined ||
-      row.quantity === undefined ||
-      row.totalTtcMicros === undefined
-    ) {
+    if (!isAcceptedSalesRow(row)) {
       rejected.push({
         file: row.file,
         line: row.line,
