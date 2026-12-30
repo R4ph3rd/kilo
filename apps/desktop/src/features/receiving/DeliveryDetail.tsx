@@ -1,5 +1,4 @@
 import {
-  Banner,
   DataTable,
   Dialog,
   EmptyState,
@@ -69,11 +68,6 @@ export function DeliveryDetail({ info, data, onClose }: DeliveryDetailProps) {
           deliveryId={info.delivery.id}
           {...(info.delivery.status === 'open' ? {} : { onSettle: setNoting })}
         />
-        {data.validatedDespiteRemoval.includes(info.delivery.id) && (
-          <Banner tone="warning" title={t('receiving.removedButValidated.title')}>
-            {t('receiving.removedButValidated.body')}
-          </Banner>
-        )}
         {rows.length === 0 ? (
           <EmptyState icon="truck" title={t('receiving.detail.empty')}>
             {t('receiving.detail.emptyBody')}

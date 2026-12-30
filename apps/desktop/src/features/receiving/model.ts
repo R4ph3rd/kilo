@@ -31,8 +31,6 @@ export interface ReceivingData {
   supplierProducts: Map<string, SupplierProduct>;
   containers: ContainerInfo[];
   deliveries: DeliveryInfo[];
-  /** Validated deliveries that stocked a line removed on another device before it knew. */
-  validatedDespiteRemoval: string[];
 }
 
 export async function readReceiving(kilo: Kilo): Promise<ReceivingData> {
@@ -49,23 +47,7 @@ export async function readReceiving(kilo: Kilo): Promise<ReceivingData> {
       Number(b.delivery.status === 'open') - Number(a.delivery.status === 'open') ||
       (a.delivery.date < b.delivery.date ? 1 : a.delivery.date > b.delivery.date ? -1 : 0),
   );
-  // A removal wins over a late line, never over a validation: more lots than lines shows it.
-  const stale = new Set<string>();
-  const extra = new Map<string, number>();
-  for (const lot of s.lots.values()) {
-    if (!lot.deliveryId || !s.cancelledLines.has(lot.deliveryId)) continue;
-    const key = `${lot.deliveryId} ${lot.supplierProductId}`;
-    extra.set(key, (extra.get(key) ?? 0) + 1);
-  }
-  for (const d of deliveries) {
-    for (const l of d.lines) {
-      const key = `${d.delivery.id} ${l.supplierProductId}`;
-      if (extra.has(key)) extra.set(key, extra.get(key)! - 1);
-    }
-  }
-  for (const [key, count] of extra) if (count > 0) stale.add(key.split(' ')[0]!);
   return {
-    validatedDespiteRemoval: [...stale],
     suppliers,
     products: new Map(s.products),
     supplierProducts: new Map(s.supplierProducts),

@@ -122,25 +122,49 @@ describe('removing a line', () => {
     await waitFor(async () => expect(await lines(store)).toHaveLength(0));
   });
 
-  it('says so when another device validated the line removed here', async () => {
-    const { store, user, kilo } = await setup();
-    await openDelivery(user, 'BL-5');
+  async function scannedThenPhoneValidates(number: string) {
+    const all = await setup();
+    const { store, user, kilo } = all;
+    await openDelivery(user, number);
     burst(COMPLETE);
     await screen.findByRole('article');
-
     const other = new MemoryEventStore({ storeId: 's', deviceId: 'other' });
     await other.importRemote(await store.all());
     const [deliveryId] = [...(await kilo.state()).deliveries.keys()];
+    const validate = async () => {
+      const away = createKilo({ store: other, clock: CLOCK, actor: 'other' });
+      expect((await away.validateDelivery(deliveryId!)).ok).toBe(true);
+      return other.all();
+    };
+    return { ...all, validate };
+  }
+
+  it('lists the case once when another device had validated the line removed here', async () => {
+    const { store, user, validate } = await scannedThenPhoneValidates('BL-5');
     await user.click(card().getByRole('button', { name: REMOVE }));
     await waitFor(async () => expect(await lines(store)).toHaveLength(0));
-    const otherKilo = createKilo({ store: other, clock: CLOCK, actor: 'other' });
-    expect((await otherKilo.validateDelivery(deliveryId!)).ok).toBe(true);
-    await act(async () => void (await store.importRemote(await other.all())));
+    const events = await validate();
+    await act(async () => void (await store.importRemote(events)));
 
-    const title = t('receiving.removedButValidated.named', { number: 'BL-5' });
+    expect((await screen.findAllByText(t('issues.mark'))).length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole('button', { name: t('receiving.list.detail') })[0]!);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findAllByText(t('issues.line_removed_but_stocked.title'))).toHaveLength(1);
+    expect(dialog.getAllByTestId('issue-case')).toHaveLength(1);
+  });
+
+  it('says that a removal refused by a validation was not recorded', async () => {
+    const { store, validate } = await scannedThenPhoneValidates('BL-5B');
+    const events = await validate();
+    const remove = card().getByRole('button', { name: REMOVE });
+    // The validation is in the log but the screen has not redrawn when the tap comes.
+    await act(async () => {
+      await store.importRemote(events);
+      fireEvent.click(remove);
+    });
+    const title = t('receiving.validatedElsewhere.title', { number: 'BL-5B' });
     expect(await screen.findByText(title)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: t('receiving.removedButValidated.open') }));
-    expect(window.location.hash).toBe('#/stock');
+    expect((await store.all()).filter((e) => e.type === 'delivery.line_cancelled')).toHaveLength(0);
   });
 });
 
