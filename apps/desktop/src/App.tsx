@@ -29,6 +29,7 @@ import { RecoveredLinesContext, RecoveryContext, type RecoveredLines } from './a
 import { errorMessage } from './lib/errors';
 import { RecoverBanner } from './features/pos/RecoverBanner';
 import { PrintProvider, usePrint } from './app/print';
+import { ReadFailureNotice } from './app/ReadFailureNotice';
 import { ASIDE_ID } from './app/aside';
 import type { Devices } from './app/services';
 import type { KeyPairStore } from './app/signer';
@@ -278,6 +279,7 @@ function Shell() {
               <StorageError />
               {/* Not on the till: a banner would move the tiles of an open ticket (invariant 7). */}
               {route !== 'sale' && <UpdateNotice />}
+              {route !== 'sale' && <ReadFailureNotice />}
               {setup &&
                 setup.missing.length > 0 &&
                 route !== 'settings' &&
