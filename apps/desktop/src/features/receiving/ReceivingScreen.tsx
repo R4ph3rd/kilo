@@ -1,21 +1,23 @@
-import { Banner, Button, Stack } from '@kilo/design-system';
-import { useCallback, useState } from 'react';
+import { Banner, Button, Stack, Text } from '@kilo/design-system';
+import { useCallback, useEffect, useState } from 'react';
 import { parseSubRoute } from '../../app/router';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
 import { DeliveryStart } from './DeliveryStart';
 import type { HeldCode } from './HeldCodes';
+import { nothingLost, type Unrecorded } from './unrecorded';
 import { readReceiving, validatedMessage } from './model';
 import { Workspace, type NotRemembered } from './Workspace';
 
 const NONE: HeldCode[] = [];
+const NOTICES = 'receiving-not-recorded';
 
 export function ReceivingScreen() {
   const { kilo, lookup } = useServices();
   // Kept while the screen lives: scanned lines go without a question.
   const [autoAdded] = useState(() => new Set<string>());
-  // Deliveries where a write of this screen was refused: validated meanwhile, nothing recorded.
-  const [refused, setRefused] = useState<string[]>([]);
+  // Validated elsewhere while something was not recorded: said until dismissed.
+  const [lost, setLost] = useState<Record<string, Unrecorded>>({});
   const data = useKiloQuery(readReceiving);
   // `#/reception/delivery/<id>`: the link of a warning opens that delivery.
   // Used once: leaving the delivery opened by the link must not show it again.
@@ -39,6 +41,36 @@ export function ReceivingScreen() {
     (raw: string) => setHeld((cur) => ({ ...cur, '': [...(cur[''] ?? []), { raw }] })),
     [],
   );
+  const report = useCallback((deliveryId: string, u: Unrecorded) => {
+    if (nothingLost(u)) return;
+    setLost((cur) => {
+      const was = cur[deliveryId] ?? { items: [], codes: [] };
+      return {
+        ...cur,
+        [deliveryId]: {
+          items: [...was.items, ...u.items],
+          codes: [...was.codes, ...u.codes],
+        },
+      };
+    });
+    if (u.codes.length > 0)
+      setHeld((cur) => ({ ...cur, '': [...(cur[''] ?? []), ...u.codes.map((raw) => ({ raw }))] }));
+  }, []);
+  const onRefused = useCallback((u: Unrecorded) => report(selected ?? '', u), [report, selected]);
+  const onGone = useCallback(
+    (u: Unrecorded) => {
+      report(selected ?? '', u);
+      setSelected(null);
+    },
+    [report, selected],
+  );
+  // The delivery on screen stays until it has said what it could not record.
+  const [working, setWorking] = useState<string | null>(null);
+  // The waiting codes scroll themselves into view: the notice above them must stay in sight.
+  useEffect(() => {
+    if (Object.keys(lost).length > 0)
+      document.getElementById(NOTICES)?.scrollIntoView?.({ block: 'nearest' });
+  }, [lost, selected]);
   const open = (deliveryId: string) => {
     setLinked(null);
     setHeld((cur) => ({
@@ -65,29 +97,39 @@ export function ReceivingScreen() {
   }
   const info = selected ? data.deliveries.find((d) => d.delivery.id === selected) : undefined;
   if (linked !== null && linked === selected && info?.delivery.status === 'open') setLinked(null);
+  const isOpen = info?.delivery.status === 'open';
+  if (info && isOpen && working !== info.delivery.id) setWorking(info.delivery.id);
   return (
     <Stack gap={4}>
-      {data.deliveries
-        .filter((d) => refused.includes(d.delivery.id))
-        .map((d) => (
-          <Banner
-            key={d.delivery.id}
-            tone="warning"
-            title={t('receiving.validatedElsewhere.title', {
-              number: d.delivery.deliveryNoteNumber,
-            })}
-            action={
-              <Button
-                variant="secondary"
-                onClick={() => setRefused((c) => c.filter((x) => x !== d.delivery.id))}
-              >
-                {t('common.ok')}
-              </Button>
-            }
-          >
-            {t('receiving.validatedElsewhere.body')}
-          </Banner>
-        ))}
+      <Stack gap={4} id={NOTICES}>
+        {data.deliveries
+          .filter((d) => lost[d.delivery.id] !== undefined)
+          .map((d) => (
+            <Banner
+              key={d.delivery.id}
+              tone="warning"
+              title={t('receiving.validatedElsewhere.title', {
+                number: d.delivery.deliveryNoteNumber,
+              })}
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setLost((cur) => {
+                      const next = { ...cur };
+                      delete next[d.delivery.id];
+                      return next;
+                    })
+                  }
+                >
+                  {t('common.ok')}
+                </Button>
+              }
+            >
+              <LostText lost={lost[d.delivery.id]!} />
+            </Banner>
+          ))}
+      </Stack>
       {notRemembered.length > 0 && (
         <Banner
           tone="warning"
@@ -101,7 +143,7 @@ export function ReceivingScreen() {
           {notRemembered.map((c) => t('receiving.notRemembered.line', { ...c })).join(' ')}
         </Banner>
       )}
-      {info && info.delivery.status === 'open' ? (
+      {info && (isOpen || working === info.delivery.id) ? (
         <Workspace
           key={info.delivery.id}
           kilo={kilo}
@@ -112,7 +154,8 @@ export function ReceivingScreen() {
           held={held[info.delivery.id] ?? []}
           onHeld={heldInDelivery}
           onLateScan={onLateScan}
-          onValidatedElsewhere={() => setRefused((c) => [...c, info.delivery.id])}
+          onRefused={onRefused}
+          onGone={onGone}
           onClose={() => setSelected(null)}
           onValidated={({ lots, labels, notRemembered: codes }) => {
             setSelected(null);
@@ -132,6 +175,25 @@ export function ReceivingScreen() {
           feedback={done}
           onFeedbackDismiss={() => setDone(null)}
         />
+      )}
+    </Stack>
+  );
+}
+
+function LostText({ lost }: { lost: Unrecorded }) {
+  if (lost.items.length === 0) return <>{t('receiving.validatedElsewhere.body')}</>;
+  return (
+    <Stack gap={1}>
+      <Text>{t('receiving.validatedElsewhere.lost')}</Text>
+      {lost.items.map((item, i) => (
+        <Text key={i}>{item}</Text>
+      ))}
+      {lost.codes.length > 0 && (
+        <Text>
+          {lost.codes.length > 1
+            ? t('receiving.validatedElsewhere.codesKept', { count: lost.codes.length })
+            : t('receiving.validatedElsewhere.codeKept')}
+        </Text>
       )}
     </Stack>
   );

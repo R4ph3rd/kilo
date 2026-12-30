@@ -251,3 +251,58 @@ test('the link of a warning opens an open delivery, and coming back opens nothin
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'C’est réglé' })).toHaveCount(0);
 });
+
+/** Review round 3, R2: what was typed on the phone is named when the register validates first. */
+test('a delivery validated on the register while the phone types: said, and nothing dropped', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const log: Relayed[] = [];
+  const types = () => log.map((e) => e.type);
+
+  await syncServerOf(context);
+  await relay(context, log);
+  await page.route(/openfoodfacts\.org/, (route) => route.abort());
+  await page.goto('/#/reception');
+  await signInAsManager(page);
+  await createSupplier(page);
+  await openDelivery(page, NUMBER);
+  await receive(page, parcels[0]!);
+  await expect.poll(types, { timeout: 40_000 }).toContain('delivery.line_added');
+
+  phoneContext = await browser.newContext({
+    ...(baseURL ? { baseURL } : {}),
+    viewport: { width: 390, height: 780 },
+  });
+  await relay(phoneContext, log);
+  const phone = await phoneContext.newPage();
+  await phone.addInitScript(() => {
+    (window as unknown as Record<string, unknown>)['Capacitor'] = {};
+  });
+  await phone.goto('/#/reception');
+  await phone.getByLabel('Texte de configuration').fill(QR);
+  await phone.getByLabel('Texte de configuration').press('Enter');
+  await phone.getByRole('button', { name: 'Reprendre' }).click({ timeout: 60_000 });
+  await phone
+    .getByRole('button', { name: /^Modifier/ })
+    .filter({ visible: true })
+    .click();
+  await phone.getByTestId('line-editor').getByLabel('N° de lot').fill('LOT-SAISI');
+
+  await page.getByRole('button', { name: 'Valider la réception' }).click();
+  await expect(page.getByText(/1 lot créé/)).toBeVisible();
+
+  const title = phone.getByText(`Réception ${NUMBER} déjà validée`);
+  await expect(title).toBeVisible({ timeout: 60_000 });
+  await expect(phone.getByText(/modification non enregistrée \(lot LOT-SAISI\)/)).toBeVisible();
+  // The line may already be in stock: its code is not offered again.
+  await expect(phone.getByTestId('held-codes')).toHaveCount(0);
+  await expect(title).toBeInViewport();
+  await shot(phone, '05-phone-not-recorded');
+  await phone.getByRole('button', { name: 'Compris' }).click();
+  await expect(title).toHaveCount(0);
+  await phoneContext.close();
+});

@@ -552,6 +552,26 @@ export const fr = {
   'receiving.wrongProduct': 'Ce n’est pas le bon produit',
   'receiving.wrongProduct.done': 'Code associé à « {product} »',
   'receiving.validatedElsewhere.title': 'Réception {number} déjà validée',
+  'receiving.validatedElsewhere.lost': 'Elle a été validée sur un autre appareil. Non enregistré :',
+  'receiving.validatedElsewhere.quantity': 'quantité {quantity}',
+  'receiving.validatedElsewhere.lot': 'lot {lot}',
+  'receiving.validatedElsewhere.expiry': '{kind} {date}',
+  'receiving.validatedElsewhere.code': 'code {code}',
+  'receiving.validatedElsewhere.edit':
+    '{product} : modification non enregistrée ({changes}). La ligne est peut-être déjà en stock avec ses anciennes valeurs, à vérifier dans le détail de la réception.',
+  'receiving.validatedElsewhere.productChange':
+    '{product} : changement de produit non enregistré. La ligne est peut-être déjà en stock avec l’ancien produit, à vérifier dans le détail de la réception.',
+  'receiving.validatedElsewhere.origin': 'origine {origin}',
+  'receiving.validatedElsewhere.price': 'prix {price} €',
+  'receiving.validatedElsewhere.cleared': '{field} effacé',
+  'receiving.validatedElsewhere.field.quantity': 'quantité',
+  'receiving.validatedElsewhere.field.lot': 'lot',
+  'receiving.validatedElsewhere.field.expiry': 'date',
+  'receiving.validatedElsewhere.field.origin': 'pays d’origine',
+  'receiving.validatedElsewhere.field.price': 'prix',
+  'receiving.validatedElsewhere.codeKept': 'Le code est gardé pour la prochaine réception.',
+  'receiving.validatedElsewhere.codesKept':
+    'Les {count} codes sont gardés pour la prochaine réception.',
   'receiving.validatedElsewhere.body':
     'Elle a été validée sur un autre appareil : votre dernière modification n’a pas été enregistrée.',
   'receiving.lines.noLot': 'sans lot',

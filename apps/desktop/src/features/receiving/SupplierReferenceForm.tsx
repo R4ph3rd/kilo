@@ -1,5 +1,5 @@
 import { Badge, Banner, Button, Grid, Inline, Panel, Stack, TextField } from '@kilo/design-system';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { parsePriceMicros, parseWhole } from '../../lib/format';
 import { priceErrorMessage } from './priceError';
@@ -31,6 +31,7 @@ export function SupplierReferenceForm({
   onSubmit,
   onCancel,
   busy = false,
+  onDraft,
 }: {
   product: string;
   supplier: string;
@@ -40,10 +41,16 @@ export function SupplierReferenceForm({
   onCancel: () => void;
   /** The reference is being written. */
   busy?: boolean;
+  /** Whether anything differs from the suggestion. */
+  onDraft?: (draft: { changed: boolean }) => void;
 }) {
   const [packSize, setPackSize] = useState(suggestion.packSize);
   const [price, setPrice] = useState(suggestion.price);
   const [errors, setErrors] = useState<{ packSize?: string; price?: string }>({});
+
+  useLayoutEffect(() => {
+    onDraft?.({ changed: packSize !== suggestion.packSize || price !== suggestion.price });
+  });
 
   const submit = () => {
     const e: { packSize?: string; price?: string } = {};

@@ -26,7 +26,7 @@ import {
   type ScanMissingField,
   type ScanResult,
 } from '@kilo/db';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isMobileApp } from '../installer/MobileScan';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -37,7 +37,13 @@ import { useScanner } from '../../lib/useScanner';
 import { DeliveryIssues } from '../issues/DeliveryIssues';
 import { useWriteLock } from '../../lib/useWriteLock';
 import { HeldCodes, type HeldCode } from './HeldCodes';
-import { LineEditor, type LineMatch, type ScanFill } from './LineEditor';
+import {
+  describeChanges,
+  describeUnrecorded,
+  type Unrecorded,
+  type UnrecordedParts,
+} from './unrecorded';
+import { LineEditor, type LineDraft, type LineMatch, type ScanFill } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
 import {
   initFromLine,
@@ -200,6 +206,24 @@ const EDITOR_ID = 'line-editor-';
 const editorOf = (field: HTMLElement | null): string | null =>
   field?.closest(`[id^="${EDITOR_ID}"]`)?.id.slice(EDITOR_ID.length) ?? null;
 
+const isNotOpen = (e: unknown): boolean => e instanceof KiloError && e.code === 'delivery_not_open';
+
+interface NewLineInfo {
+  product: string;
+  unit: 'kg' | 'piece';
+  init: LineInit;
+}
+
+interface Drafts {
+  /** `line` is set for a recorded line being edited. */
+  lines: Map<
+    string,
+    LineDraft & { line?: { product: string; unit: 'kg' | 'piece'; code: string | null } }
+  >;
+  product?: { name: string; changed: boolean };
+  reference?: { changed: boolean };
+}
+
 export interface NotRemembered {
   code: string;
   product: string;
@@ -212,8 +236,10 @@ export interface WorkspaceProps {
   data: ReceivingData;
   /** Ids of the lines added by a scan alone: removing them asks nothing. */
   autoAdded: Set<string>;
-  /** A write was refused: the delivery had been validated on another device. */
-  onValidatedElsewhere: () => void;
+  /** A scan or a write was refused: the delivery had been validated on another device. */
+  onRefused: (lost: Unrecorded) => void;
+  /** The delivery was validated elsewhere: leave it, with what was on screen and not recorded. */
+  onGone: (lost: Unrecorded) => void;
   onClose: () => void;
   /** A code read while the delivery was being validated. */
   onLateScan: (raw: string) => void;
@@ -267,7 +293,8 @@ export function Workspace({
   info,
   data,
   autoAdded,
-  onValidatedElsewhere,
+  onRefused,
+  onGone,
   onClose,
   onValidated,
   held,
@@ -339,7 +366,8 @@ export function Workspace({
     try {
       await work();
     } catch (e) {
-      setFault(errorMessage(e));
+      // Refused because validated elsewhere: what is on screen is reported when it is left.
+      if (!isNotOpen(e)) setFault(errorMessage(e));
     }
   }, []);
 
@@ -362,6 +390,10 @@ export function Workspace({
     [runLocked, enqueue],
   );
   const validatedRef = useRef(false);
+  // What the open forms hold, for the case where the delivery is validated elsewhere.
+  const drafts = useRef<Drafts>({ lines: new Map() });
+  /** New lines whose confirmation was tried. */
+  const triedRef = useRef(new Set<string>());
 
   /** Scans waiting behind a write. */
   const deferredRef = useRef(0);
@@ -618,6 +650,22 @@ export function Workspace({
     });
   }, []);
 
+  const refuseScan = useCallback(
+    (raw: string) => onRefused({ items: [describeUnrecorded({ code: raw })], codes: [raw] }),
+    [onRefused],
+  );
+  const processOrRefuse = useCallback(
+    async (raw: string) => {
+      try {
+        await processScan(raw);
+      } catch (e) {
+        if (!isNotOpen(e)) throw e;
+        refuseScan(raw);
+      }
+    },
+    [processScan, refuseScan],
+  );
+
   /**
    * One scan, whatever read it. With a line or a form waiting for a confirmation, a code is never
    * applied silently nor lost: it adds a pack to the line made from the same code, fills its lot or
@@ -637,11 +685,15 @@ export function Workspace({
         // that it is not given to a form whose values are already taken.
         if (lockRef.current.size > 0) return later();
         if (validatedRef.current) return onLateScan(raw);
+        // Validated elsewhere: nothing more is recorded here.
+        const state = await kilo.state();
+        if (state.deliveries.get(deliveryId)?.delivery.status !== 'open') return refuseScan(raw);
+        if (lockRef.current.size > 0) return later();
         const open = pendingRef.current;
         const editors = editorsRef.current;
         const holding = open !== null && HOLDING.has(open.kind);
         if (!holding && editors.length === 0) {
-          await processScan(raw);
+          await processOrRefuse(raw);
           return;
         }
         const result = await kilo.scan(deliveryId, raw);
@@ -702,7 +754,17 @@ export function Workspace({
       setFault(null);
       enqueue(handle);
     },
-    [kilo, deliveryId, enqueue, processScan, giveToEditor, setHeld, lockRef, onLateScan],
+    [
+      kilo,
+      deliveryId,
+      enqueue,
+      processOrRefuse,
+      refuseScan,
+      giveToEditor,
+      setHeld,
+      lockRef,
+      onLateScan,
+    ],
   );
 
   useScanner(onScan, true, { fields: { self: () => scanInput.current } });
@@ -712,7 +774,7 @@ export function Workspace({
       const [next, ...rest] = heldRef.current;
       if (next === undefined) return;
       setHeld(rest);
-      await processScan(next.raw);
+      await processOrRefuse(next.raw);
     });
 
   /** The person knows better: a code read in « N° de lot » is the lot number, as read. */
@@ -734,6 +796,7 @@ export function Workspace({
       const product = sp ? s.products.get(sp.productId) : undefined;
       if (!sp || !product) return;
       const expiry = isoFromFr(v.dlc) ?? '';
+      triedRef.current.add(newEditor(p.n));
       await kilo.addLine(deliveryId, {
         supplierProductId: sp.id,
         packCount: v.packs,
@@ -788,13 +851,13 @@ export function Workspace({
       forgetLine(line.id);
     });
 
-  /** A line that could not be written because the delivery was validated meanwhile. */
+  /** A removal or an undo refused because the delivery was validated meanwhile. */
   const orStale = async (work: () => Promise<void>) => {
     try {
       await work();
     } catch (e) {
-      if (!(e instanceof KiloError && e.code === 'delivery_not_open')) throw e;
-      onValidatedElsewhere();
+      if (!isNotOpen(e)) throw e;
+      onRefused({ items: [], codes: [], action: true });
     }
   };
 
@@ -1132,9 +1195,11 @@ export function Workspace({
   const pour = (containerId: string, lineId: string) =>
     write(FORM, async () => {
       setLastAdd(null);
-      await kilo.updateDraftLine(deliveryId, lineId, { toBin: true, binId: containerId });
-      setPending(null);
-      setScan({ state: 'idle' });
+      await orStale(async () => {
+        await kilo.updateDraftLine(deliveryId, lineId, { toBin: true, binId: containerId });
+        setPending(null);
+        setScan({ state: 'idle' });
+      });
     });
 
   const validate = () => {
@@ -1189,6 +1254,108 @@ export function Workspace({
     const product = sp ? data.products.get(sp.productId) : undefined;
     return sp && product ? { sp, product } : null;
   };
+  // ---- validated elsewhere ----
+  /** What is on screen and was not recorded. */
+  const collect = (): Unrecorded => {
+    const items: string[] = [];
+    const codes: string[] = [];
+    /** A line not recorded yet: the parcel scanned for it and the added ones are still to receive. */
+    const newLine = (editor: string, line: NewLineInfo, code: string | null, tried: boolean) => {
+      const draft = drafts.current.lines.get(editor);
+      if (code === null && !draft?.changed && !tried) return;
+      const values = draft?.values ?? line.init;
+      items.push(
+        describeUnrecorded({
+          product: line.product,
+          quantity: values.quantity ? values.quantity * values.packs : undefined,
+          unit: line.unit,
+          lot: values.lot,
+          dlc: values.dlc,
+          dlcKind: draft ? draft.values.dlcKind : line.init.kind,
+        }),
+      );
+      const parcels = 1 + (scanned.get(editor)?.packs ?? 0);
+      if (code) codes.push(...Array<string>(parcels).fill(code));
+    };
+    /**
+     * A recorded line may already be in stock: only the parcels scanned onto it while it was open
+     * are still to receive.
+     */
+    const recordedLine = (id: string) => {
+      const draft = drafts.current.lines.get(id);
+      if (!draft?.line) return;
+      const { product, unit, code } = draft.line;
+      const parcels = scanned.get(id)?.packs ?? 0;
+      if (!draft.changed && parcels === 0) return;
+      const { opened, values } = draft;
+      items.push(
+        t('receiving.validatedElsewhere.edit', {
+          product,
+          changes: describeChanges(opened, values, unit),
+        }),
+      );
+      if (code) codes.push(...Array<string>(parcels).fill(code));
+    };
+    const p = pendingRef.current;
+    const withCode = (code: string, parts: UnrecordedParts = {}) => {
+      items.push(describeUnrecorded({ ...parts, code: code || undefined }));
+      if (code) codes.push(code);
+    };
+    const correction =
+      p?.kind === 'name' || p?.kind === 'create' || p?.kind === 'other' ? p.correction : undefined;
+    if (correction?.lineId) {
+      // « Ce n’est pas le bon produit » on a recorded line: an edit of that line too.
+      const product = productOfLine(correction.fromSpId)?.product.name ?? '';
+      items.push(t('receiving.validatedElsewhere.productChange', { product }));
+      const parcels = scanned.get(correction.lineId)?.packs ?? 0;
+      codes.push(...Array<string>(parcels).fill(correction.raw));
+    } else if (p?.kind === 'line') {
+      const key = newEditor(p.n);
+      const unit = productOfLine(p.spId)?.product.saleUnit ?? 'kg';
+      newLine(
+        key,
+        { product: p.product, unit, init: p.init },
+        p.raw || null,
+        triedRef.current.has(key),
+      );
+    } else if (p?.kind === 'create') {
+      const form = drafts.current.product;
+      // A name without a code was typed in the search.
+      const typed = form?.changed || (p.source === 'new' && !p.raw && p.defaults.name !== '');
+      if (p.raw || typed)
+        withCode(p.raw, {
+          product: form?.name || undefined,
+          lot: p.decoded?.lot,
+          dlc: p.decoded?.expiry ? frDate(p.decoded.expiry.date) : undefined,
+          dlcKind: p.decoded?.expiry?.kind,
+        });
+    } else if (p?.kind === 'other') {
+      if (p.raw || drafts.current.reference?.changed)
+        withCode(p.raw, { product: data.products.get(p.productId)?.name });
+    } else if (p?.kind === 'name') {
+      if (p.code) withCode(p.code.raw);
+    } else if (p?.kind === 'choose' || p?.kind === 'search') {
+      withCode(p.raw);
+    }
+    for (const id of new Set([...editing, ...issues.keys()])) recordedLine(id);
+    return { items, codes };
+  };
+  const collectRef = useRef(collect);
+  useLayoutEffect(() => {
+    collectRef.current = collect;
+  });
+  const status = info.delivery.status;
+  const goneRef = useRef(false);
+  useEffect(() => {
+    if (status === 'open' || locked.size > 0) return;
+    // After the scans already queued: what they put on screen is counted.
+    enqueue(async () => {
+      if (goneRef.current || validatedRef.current || lockRef.current.size > 0) return;
+      goneRef.current = true;
+      onGone(collectRef.current());
+    });
+  }, [status, locked, enqueue, lockRef, onGone]);
+
   const editorIds = new Set([...editing, ...issues.keys()]);
   const tableLines = lines.filter((l) => !editorIds.has(l.id));
   const bulkLines = lines.filter(
@@ -1444,6 +1611,7 @@ export function Workspace({
       {pending?.kind === 'other' && (
         <SupplierReferenceForm
           key={pending.productId}
+          onDraft={(d) => (drafts.current.reference = d)}
           product={data.products.get(pending.productId)?.name ?? ''}
           supplier={info.supplierName}
           saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
@@ -1475,6 +1643,7 @@ export function Workspace({
       {pending?.kind === 'create' && (
         <ProductForm
           key={pending.raw || 'manual'}
+          onDraft={(d) => (drafts.current.product = d)}
           source={pending.source}
           defaults={pending.defaults}
           notice={pending.notice}
@@ -1508,6 +1677,7 @@ export function Workspace({
           kind={productOfLine(pending.spId)?.product.kind ?? 'packaged'}
           saleUnit={productOfLine(pending.spId)?.product.saleUnit ?? 'kg'}
           focusMissing={!camera}
+          onDraft={(d) => drafts.current.lines.set(newEditor(pending.n), d)}
           id={`${EDITOR_ID}${newEditor(pending.n)}`}
           scannedPacks={scanned.get(newEditor(pending.n))?.packs}
           scanFill={scanned.get(newEditor(pending.n))?.fill}
@@ -1585,6 +1755,16 @@ export function Workspace({
               <LineEditor
                 key={l.id}
                 id={`${EDITOR_ID}${l.id}`}
+                onDraft={(d) =>
+                  drafts.current.lines.set(l.id, {
+                    ...d,
+                    line: {
+                      product: hit.product.name,
+                      unit: hit.product.saleUnit,
+                      code: l.scannedCode ?? null,
+                    },
+                  })
+                }
                 scannedPacks={scanned.get(l.id)?.packs}
                 scanFill={scanned.get(l.id)?.fill}
                 product={hit.product.name}
