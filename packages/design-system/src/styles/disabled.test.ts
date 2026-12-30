@@ -34,6 +34,13 @@ describe('disabled fields (R-G3)', () => {
     expect(value).toContain('.kl-input textarea:disabled');
     expect(value).toContain('color:var(--ink-muted)');
   });
+  it('segmented control: no ink pill, muted text, outlined selection', () => {
+    expect(body('.kl-seg[aria-disabled=true] .kl-slide__pill')).toContain('display:none');
+    expect(body('.kl-seg[aria-disabled=true] button:disabled')).toContain('color:var(--ink-muted)');
+    const selected = body('.kl-seg[aria-disabled=true] button[aria-pressed=true]:disabled');
+    expect(selected).toContain('background:var(--surface-sunken)');
+    expect(selected).toContain('var(--ink-muted)');
+  });
   it('keeps the strike through for slots disabled by themselves', () => {
     const orders = readFileSync(resolve(import.meta.dirname, 'orders.css'), 'utf8');
     expect(orders).toMatch(/\.kl-slots__slot\[disabled\] \{\s*text-decoration: line-through;/);

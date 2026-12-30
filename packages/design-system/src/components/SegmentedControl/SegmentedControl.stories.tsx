@@ -20,3 +20,6 @@ export const SaleMode: Story = {
     ],
   },
 };
+export const Disabled: Story = {
+  args: { ...SaleMode.args, disabled: true },
+};
