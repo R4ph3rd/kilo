@@ -88,6 +88,8 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-RCV-024 | receiving (db) | backend-builder | sonnet | review 2 | N3, N6 |
 | K-RCV-025 | receiving (desktop) | frontend-builder | sonnet | K-RCV-024 | N1, N3, N4 |
 | K-PLT-174 | build | build-agent | haiku | review 2 | N2, N5 |
+| K-PLT-175 | platform (desktop) | frontend-builder | sonnet | found by `/test` | A failed read is retried and reported; the screen no longer stays blank |
+| K-RCV-026 | receiving (desktop) | frontend-builder | sonnet | review 3 | R2: a scan or typed values are never lost when another device validates |
 
 Note: `main` used K-DSY-038 to 050 and K-PLT-150 to 166 for the Figma and Storybook work at the same time. The same IDs in this plan are other tasks; the fixes of review round 1 start at K-PLT-170 (the review calls them K-PLT-165 to 167).
 

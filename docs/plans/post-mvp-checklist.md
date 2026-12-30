@@ -133,3 +133,6 @@ Status values: OPEN (to decide after the MVP), PLACEHOLDER-UI (open, and shown a
 | FS-5 | Typography écarts: buttons and chips inherit a 24 px line height instead of the label role's 20 px; no border-width token (stroke écarts) | Unchanged (visual change) | OPEN |
 | FS-6 | `deploy/.env.example` should list `KILO_STORYBOOK=1` (agents cannot read `.env*` files) | Human to add | OPEN |
 | FS-7 | Owners of `docs/modules/`, `docs/pilot/` and `docs/harness/CI.md` are not in the roster; assigned per task so far | Per task | OPEN (human) |
+| M10-22 | Two devices both change a line, both versions are stocked, then one version is removed offline: the surplus is not listed (review R1, 1 random run in 400) | Validate a delivery from one device | OPEN |
+| M10-23 | A device still on 0.1.2 validates without naming its lines: with the same goods and no lot number, a surplus or shortage may not be listed (review R3) | Update every device first | OPEN |
+| M10-24 | The till shows no notice when a read of its data fails (it retries), so that tiles never move | Silent retry on the till | OPEN |
