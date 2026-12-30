@@ -46,6 +46,11 @@ Les mots de passe et le jeton ne contiennent que des lettres et des chiffres. Le
 premier démarrage seulement : changer ensuite un mot de passe dans `.env` ne le change pas dans la base (utiliser
 `ALTER ROLE ... PASSWORD` dans `postgres`, puis relancer).
 
+**Si vous choisissez vos propres mots de passe** pour `KILO_OWNER_PASSWORD` et `KILO_APP_PASSWORD` : le kit les place
+dans les adresses `KILO_DATABASE_URL` et `KILO_MIGRATION_DATABASE_URL`, où les caractères spéciaux
+(`@ : / ? # % &` et les espaces) sont mal lus ou réencodés sans avertissement. Choisissez-les sans ces caractères : un
+encodage en pourcentage (`@` devient `%40`) ne convient pas ici, car la même valeur sert à créer le compte PostgreSQL.
+
 La base est configurée par les variables d'environnement : l'installateur guidé de l'application n'est pas utilisé ici.
 
 **Https.** Caddy demande et renouvelle seul un certificat Let's Encrypt pour `KILO_DOMAIN` dès que le DNS pointe vers la

@@ -5,11 +5,13 @@
 // measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
 // Usage: node scripts/package-figma-plugin.mjs [--out <dir>] [--check]
 //   --check only runs the staleness check. Needs git, `zip` and Chromium for Playwright
-//   (PW_CHROMIUM_PATH picks another one).
-import { execFileSync, spawnSync } from 'node:child_process';
+//   (PW_CHROMIUM_PATH picks another one). SIGINT and SIGTERM stop the generator, put the committed
+//   files back and exit with 128 + the signal number.
+import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -21,14 +23,62 @@ export const PLUGIN_FILES = ['manifest.json', 'code.js', 'ui.html'];
 export const FOLDER = 'kilo-figma-plugin';
 export const DATA_FILE = 'packages/design-system/figma/kilo-ds.json';
 
-function runGenerator(root, env) {
-  const r = spawnSync('pnpm', ['--filter', '@kilo/design-system', 'figma'], {
+const SIGNALS = ['SIGINT', 'SIGTERM'];
+/** How long an interrupted generator may take to stop before it is killed. */
+const GRACE_MS = 5000;
+
+export class Interrupted extends Error {
+  constructor(signal) {
+    super(`interrupted by ${signal}, the committed Figma files are restored`);
+    this.exitCode = 128 + constants.signals[signal];
+  }
+}
+
+/** False once no process of the group is left. */
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Stops pnpm and everything it started: a survivor could write the files again. */
+async function stopTree(pid, signal) {
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore' });
+    return;
+  }
+  signalGroup(pid, signal);
+  for (let waited = 0; signalGroup(pid, 0) && waited < 2 * GRACE_MS; waited += 50) {
+    if (waited === GRACE_MS) signalGroup(pid, 'SIGKILL');
+    await sleep(50);
+  }
+}
+
+/** Runs the generator. Not spawnSync: that would hold the signal handlers back until it ends. */
+async function runGenerator(root, env, abort) {
+  const windows = process.platform === 'win32';
+  const child = spawn('pnpm', ['--filter', '@kilo/design-system', 'figma'], {
     cwd: root,
     env,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
+    // Its own process group, so that the whole tree can be signalled. No stdin: a background
+    // group that reads the terminal is suspended.
+    stdio: ['ignore', 'inherit', 'inherit'],
+    detached: !windows,
+    shell: windows,
   });
-  if (r.status !== 0) throw new Error('the Figma generator failed');
+  let stopped;
+  const stop = () => (stopped = stopTree(child.pid, abort.reason));
+  abort.addEventListener('abort', stop, { once: true });
+  try {
+    const status = await new Promise((done, fail) => child.on('error', fail).on('exit', done));
+    await stopped;
+    if (status !== 0) throw new Error('the Figma generator failed');
+  } finally {
+    abort.removeEventListener('abort', stop);
+  }
 }
 
 const DATA_LINE = /^const DATA = (.*);$/m;
@@ -58,10 +108,11 @@ const REGENERATE = 'Run `pnpm --filter @kilo/design-system figma` and commit the
 /**
  * Fails on a changed source before anything runs (K-PLT-157: this is what catches a change of
  * geometry only). Then runs the generator, throws when the committed files are stale, and calls
- * `use` while the fresh files are in place. The committed files are put back afterwards. Their date is passed to the
- * generator, so that it does not depend on the history of the checkout.
+ * `use` while the fresh files are in place. The committed files are put back afterwards, also on
+ * SIGINT and SIGTERM (throws Interrupted). Their date is passed to the generator, so that it does
+ * not depend on the history of the checkout.
  */
-export function checkGenerated(root, generate = runGenerator, use = () => {}) {
+export async function checkGenerated(root, generate = runGenerator, use = () => {}) {
   const read = () => ({
     json: readFileSync(join(root, DATA_FILE), 'utf8'),
     code: readFileSync(join(root, PLUGIN_DIR, 'code.js'), 'utf8'),
@@ -73,8 +124,20 @@ export function checkGenerated(root, generate = runGenerator, use = () => {}) {
       `The generated Figma files are stale: sources changed, regenerate.\n${REGENERATE}`,
     );
   }
+  const abort = new globalThis.AbortController();
+  const interrupt = (signal) => abort.abort(signal);
+  for (const s of SIGNALS) process.on(s, interrupt);
+  const stopIfInterrupted = () => {
+    if (abort.signal.aborted) throw new Interrupted(abort.signal.reason);
+  };
   try {
-    generate(root, { ...process.env, KILO_FIGMA_DATE: date });
+    try {
+      await generate(root, { ...process.env, KILO_FIGMA_DATE: date }, abort.signal);
+    } finally {
+      // A signal received during synchronous work is delivered on the next turn of the loop.
+      await sleep(10);
+      stopIfInterrupted();
+    }
     const stale = staleness(committed, read());
     if (stale.length) {
       throw new Error(
@@ -85,11 +148,14 @@ export function checkGenerated(root, generate = runGenerator, use = () => {}) {
   } finally {
     writeFileSync(join(root, DATA_FILE), committed.json);
     writeFileSync(join(root, PLUGIN_DIR, 'code.js'), committed.code);
+    await sleep(10);
+    for (const s of SIGNALS) process.off(s, interrupt);
+    stopIfInterrupted();
   }
 }
 
 /** Writes <outDir>/kilo-figma-plugin-<version>.zip from freshly generated files, returns its path. */
-export function packageFigmaPlugin({ root, outDir, generate }) {
+export async function packageFigmaPlugin({ root, outDir, generate }) {
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const zip = resolve(outDir, `${FOLDER}-${version}.zip`);
   return checkGenerated(root, generate, () => {
@@ -108,22 +174,22 @@ export function packageFigmaPlugin({ root, outDir, generate }) {
   });
 }
 
-function main() {
+async function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const args = process.argv.slice(2);
   const at = args.indexOf('--out');
   const outDir = at >= 0 ? args[at + 1] : join(root, 'dist');
   try {
     if (args.includes('--check')) {
-      checkGenerated(root);
+      await checkGenerated(root);
       process.stdout.write('generated Figma files are up to date\n');
     } else {
-      process.stdout.write(`${packageFigmaPlugin({ root, outDir })}\n`);
+      process.stdout.write(`${await packageFigmaPlugin({ root, outDir })}\n`);
     }
   } catch (e) {
     process.stderr.write(`${e.message}\n`);
-    process.exit(1);
+    process.exit(e instanceof Interrupted ? e.exitCode : 1);
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
