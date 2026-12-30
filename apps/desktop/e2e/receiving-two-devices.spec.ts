@@ -179,3 +179,75 @@ test('two devices validate one delivery offline: warned after the sync, then set
   await expect(phone.getByText('À vérifier')).toHaveCount(0, { timeout: 60_000 });
   await phoneContext.close();
 });
+
+test('the link of a warning opens an open delivery, and coming back opens nothing', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const log: Relayed[] = [];
+  const types = () => log.map((e) => e.type);
+
+  await syncServerOf(context);
+  const tillOnline = await relay(context, log);
+  await page.route(/openfoodfacts\.org/, (route) => route.abort());
+  await page.goto('/#/reception');
+  await signInAsManager(page);
+  await createSupplier(page);
+  await openDelivery(page, NUMBER);
+  await receive(page, parcels[0]!);
+  await expect.poll(types, { timeout: 40_000 }).toContain('delivery.line_added');
+
+  phoneContext = await browser.newContext({
+    ...(baseURL ? { baseURL } : {}),
+    viewport: { width: 390, height: 780 },
+  });
+  const phoneOnline = await relay(phoneContext, log);
+  const phone = await phoneContext.newPage();
+  await phone.addInitScript(() => {
+    (window as unknown as Record<string, unknown>)['Capacitor'] = {};
+  });
+  await phone.goto('/#/reception');
+  await phone.getByLabel('Texte de configuration').fill(QR);
+  await phone.getByLabel('Texte de configuration').press('Enter');
+  await phone.getByRole('button', { name: 'Reprendre' }).click({ timeout: 60_000 });
+  await expect(phone.getByRole('button', { name: 'Valider la réception' })).toBeVisible();
+
+  // Both change the lot of the same line, offline: both versions are kept after the sync.
+  await tillOnline(false);
+  await phoneOnline(false);
+  for (const [device, lot] of [
+    [page, 'LOT-CAISSE'],
+    [phone, 'LOT-TELEPHONE'],
+  ] as const) {
+    await device
+      .getByRole('button', { name: /^Modifier/ })
+      .filter({ visible: true })
+      .click();
+    await device.getByTestId('line-editor').getByLabel('N° de lot').fill(lot);
+    await device.getByRole('button', { name: 'Enregistrer la ligne' }).click();
+    await expect(device.getByTestId('line-editor')).toBeHidden();
+  }
+  await tillOnline(true);
+  await phoneOnline(true);
+  await expect(page.getByText('Une ligne a été modifiée sur deux appareils')).toBeVisible({
+    timeout: 60_000,
+  });
+  await phoneContext.close();
+
+  await page.evaluate(() => {
+    window.location.hash = '#/management';
+  });
+  await page
+    .getByTestId('issue-summary')
+    .getByRole('button', { name: `Voir la réception ${NUMBER}` })
+    .click();
+  await page.getByRole('button', { name: 'Retour aux réceptions' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Reprendre' }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'C’est réglé' })).toHaveCount(0);
+});
