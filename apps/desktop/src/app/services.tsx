@@ -40,6 +40,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  useId,
 } from 'react';
 import {
   clearSync,
@@ -65,6 +66,7 @@ import {
   type ArchiveFetch,
 } from '../features/compliance/archives';
 import { createNewSigner, loadOrCreateSigner, type KeyPairStore } from './signer';
+import { setReadFailing } from './readFailures';
 import { SOFTWARE_VERSION } from './version';
 import { publishTestHook } from './testHook';
 import { normalizeServerUrl } from './serverUrl';
@@ -721,13 +723,24 @@ export function useKiloState(): { kilo: Kilo | null; version: number } {
   return { kilo, version };
 }
 
-/** Runs an async read against the Kilo API and re-runs it after every event. */
+/** First retry of a failed read; doubled each time up to the ceiling. */
+const RETRY_MS = 250;
+const RETRY_MAX_MS = 5000;
+
+/**
+ * Runs an async read against the Kilo API and re-runs it after every event. A failed read keeps the
+ * last value and is tried again by itself: without that a screen stays blank until something is
+ * written. From the second failure in a row the shell says so.
+ */
 export function useKiloQuery<T>(
   read: (kilo: Kilo) => Promise<T>,
   extra: unknown[] = [],
 ): T | undefined {
   const { kilo, version } = useKiloState();
   const [value, setValue] = useState<T>();
+  const [attempt, setAttempt] = useState(0);
+  const failures = useRef(0);
+  const id = useId();
   const readRef = useRef(read);
   useEffect(() => {
     readRef.current = read;
@@ -736,15 +749,28 @@ export function useKiloQuery<T>(
   useEffect(() => {
     if (!kilo) return;
     let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     readRef
       .current(kilo)
       .then((v) => {
-        if (alive) setValue(v);
+        if (!alive) return;
+        failures.current = 0;
+        setReadFailing(id, false);
+        setValue(v);
       })
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        if (!alive) return;
+        failures.current += 1;
+        console.error('Kilo read failed', e);
+        if (failures.current > 1) setReadFailing(id, true);
+        const delay = Math.min(RETRY_MS * 2 ** (failures.current - 1), RETRY_MAX_MS);
+        retry = setTimeout(() => setAttempt((n) => n + 1), delay);
+      });
     return () => {
       alive = false;
+      clearTimeout(retry);
     };
-  }, [kilo, version, key]);
+  }, [kilo, version, key, attempt, id]);
+  useEffect(() => () => setReadFailing(id, false), [id]);
   return value;
 }

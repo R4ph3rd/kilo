@@ -19,6 +19,13 @@ const RECEIVER: User = { id: 'u-receiver', name: 'Réceptionnaire', role: 'recei
 /** Wait budget for a screen that mounts and reads the store: 8 s, the same as `asyncUtilTimeout` in test/helpers. */
 const SCREEN_LOAD = { timeout: 8000 };
 
+/** K-PLT-175: what is on screen when a wait gives up, which the cut DOM of the log hides. */
+function withScreenState(error: Error): Error {
+  const page = document.querySelector('main')?.textContent ?? '(no main)';
+  error.message = `${error.message}\nhash: ${window.location.hash}\nmain: ${page}`;
+  return error;
+}
+
 interface Rig {
   store: ReturnType<typeof makeStore>;
   kilo: Kilo;
@@ -184,7 +191,7 @@ describe('Étiquettes: print queue', () => {
       await screen.findByRole(
         'button',
         { name: t('pricing.tab.queueCount', { count: 1 }) },
-        SCREEN_LOAD,
+        { ...SCREEN_LOAD, onTimeout: withScreenState },
       ),
     ).toHaveAttribute('aria-pressed', 'true');
   });

@@ -1080,6 +1080,9 @@ export const fr = {
   'issues.summary.opening': '{product} : {what}.',
   'issues.summary.openDelivery': 'Voir la réception {number}',
   'issues.summary.openStock': 'Voir le stock de départ : {product}',
+  'app.readFailed.title': 'Lecture des données impossible',
+  'app.readFailed.body':
+    'Kilo réessaie tout seul. Si ce message reste, fermez puis rouvrez Kilo. Vos données sont conservées.',
   'error.unknown': 'Action impossible. Réessayez ; vos données sont conservées.',
   'error.invalid_input': 'Saisie refusée : vérifiez les champs et réessayez.',
   'error.not_found': 'Élément introuvable : rechargez l’écran et réessayez.',
