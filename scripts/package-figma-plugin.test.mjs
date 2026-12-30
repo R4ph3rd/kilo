@@ -209,6 +209,7 @@ const posixOnly = process.platform === 'win32' && 'needs POSIX signals';
 for (const [signal, status] of [
   ['SIGINT', 130],
   ['SIGTERM', 143],
+  ['SIGHUP', 129],
 ]) {
   test(`--check restores the files on ${signal}`, { skip: posixOnly }, async () => {
     await withRepo(async ({ root: made, read }) => {
