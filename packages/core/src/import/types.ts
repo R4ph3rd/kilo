@@ -9,6 +9,7 @@ export type CsvSeparator = ';' | ',' | '\t';
 export type ImportIssueCode =
   | 'unsupported_encoding'
   | 'unterminated_quote'
+  | 'swallowed_rows'
   | 'extra_cells'
   | 'file_too_large'
   | 'scientific_notation'
@@ -35,6 +36,8 @@ export interface ImportIssue {
   code: ImportIssueCode;
   /** `error`: the row is rejected. `warning`: the value is ignored, the row is kept. */
   severity: 'error' | 'warning';
+  /** `swallowed_rows` and `unterminated_quote`: file lines that a quoted field took in. */
+  hiddenRows?: number;
 }
 
 export interface CsvRow {
