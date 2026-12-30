@@ -34,6 +34,7 @@ import { errorMessage, scanErrorMessage } from '../../lib/errors';
 import { fmtQty, frDate, isoFromFr, microsToInput } from '../../lib/format';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { HeldCodes, type HeldCode } from './HeldCodes';
 import { LineEditor, type LineMatch, type ScanFill } from './LineEditor';
 import { NameSearch, type NameHit } from './NameSearch';
@@ -189,6 +190,9 @@ const KNOWN_STEPS = new Set<MatchResult['step']>([
   'bin',
 ]);
 
+/** Lock key of the one form open at a time: sheet, reference, name search, bin. */
+const FORM = 'form';
+
 /** Line editor holding a field: one per line being scanned, else the line id. */
 const newEditor = (n: number) => `new-${n}`;
 const EDITOR_ID = 'line-editor-';
@@ -211,6 +215,8 @@ export interface WorkspaceProps {
   /** The delivery was validated on another device: the line could not be removed. */
   onValidatedElsewhere: () => void;
   onClose: () => void;
+  /** A code read while the delivery was being validated. */
+  onLateScan: (raw: string) => void;
   /** Codes scanned while something was waiting for a confirmation, oldest first. */
   held: HeldCode[];
   onHeld: (codes: HeldCode[]) => void;
@@ -267,6 +273,7 @@ export function Workspace({
   onValidated,
   held,
   onHeld,
+  onLateScan,
 }: WorkspaceProps) {
   const { session } = useServices();
   const deliveryId = info.delivery.id;
@@ -306,7 +313,6 @@ export function Workspace({
   });
   const [deliveryIssue, setDeliveryIssue] = useState<string | null>(null);
   const [fault, setFault] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const token = useRef(0);
   const scanInput = useRef<HTMLInputElement>(null);
   const [camera, setCamera] = useState(false);
@@ -332,7 +338,6 @@ export function Workspace({
 
   const guard = useCallback(async (work: () => Promise<void>) => {
     try {
-      setFault(null);
       await work();
     } catch (e) {
       setFault(errorMessage(e));
@@ -346,29 +351,20 @@ export function Workspace({
     [guard],
   );
 
-  // Line editors whose confirmation is queued or being written. The ref refuses a second tap at
-  // once and is read by the scans; the state disables the editor.
-  const confirmingRef = useRef(new Set<string>());
-  const [confirming, setConfirming] = useState<ReadonlySet<string>>(new Set());
-  const confirmLine = useCallback(
-    (editor: string, work: () => Promise<void>) => {
-      if (confirmingRef.current.has(editor)) return;
-      const publish = () => setConfirming(new Set(confirmingRef.current));
-      confirmingRef.current.add(editor);
-      publish();
-      enqueue(async () => {
-        try {
-          await work();
-        } finally {
-          confirmingRef.current.delete(editor);
-          publish();
-        }
-      });
+  // Every write of this screen goes through the lock: a second tap does nothing, what is being
+  // written is disabled, and the scans wait for it.
+  const lock = useWriteLock();
+  const { run: runLocked, ref: lockRef, locked } = lock;
+  const write = useCallback(
+    (key: string, work: () => Promise<void>) => {
+      setFault(null);
+      runLocked(key, work, enqueue);
     },
-    [enqueue],
+    [runLocked, enqueue],
   );
+  const validatedRef = useRef(false);
 
-  /** Scans waiting behind a confirmation. */
+  /** Scans waiting behind a write. */
   const deferredRef = useRef(0);
 
   /** D1: a complete scan is a line at once; the same code, lot and date again is one pack more. */
@@ -638,9 +634,10 @@ export function Workspace({
         });
       };
       const handle = async (): Promise<void> => {
-        // A line is about to close: a scan read just before the tap waits for it, so that it is
-        // not given to an editor whose values are already taken.
-        if (confirmingRef.current.size > 0) return later();
+        // Something is being written: a scan, even read just before the tap, waits for it, so
+        // that it is not given to a form whose values are already taken.
+        if (lockRef.current.size > 0) return later();
+        if (validatedRef.current) return onLateScan(raw);
         const open = pendingRef.current;
         const editors = editorsRef.current;
         const holding = open !== null && HOLDING.has(open.kind);
@@ -650,7 +647,7 @@ export function Workspace({
         }
         const result = await kilo.scan(deliveryId, raw);
         // Tapped while the code was being read.
-        if (confirmingRef.current.size > 0) return later();
+        if (lockRef.current.size > 0) return later();
         const decoded = result.decoded;
         const isKnown =
           decoded.gtin !== undefined ||
@@ -703,15 +700,16 @@ export function Workspace({
         // The sound of a refusal: nothing was recorded.
         signalScan(false);
       };
+      setFault(null);
       enqueue(handle);
     },
-    [kilo, deliveryId, enqueue, processScan, giveToEditor, setHeld],
+    [kilo, deliveryId, enqueue, processScan, giveToEditor, setHeld, lockRef, onLateScan],
   );
 
   useScanner(onScan, true, { fields: { self: () => scanInput.current } });
 
   const continueHeld = () =>
-    enqueue(async () => {
+    write('held', async () => {
       const [next, ...rest] = heldRef.current;
       if (next === undefined) return;
       setHeld(rest);
@@ -731,7 +729,7 @@ export function Workspace({
   // ---- line actions ----
   // Queued with the scans: a code read right after a confirmation sees the line closed.
   const confirmNew = (p: Extract<Pending, { kind: 'line' }>, v: LineConfirm) =>
-    confirmLine(newEditor(p.n), async () => {
+    write(newEditor(p.n), async () => {
       const s = await kilo.state();
       const sp = s.supplierProducts.get(p.spId);
       const product = sp ? s.products.get(sp.productId) : undefined;
@@ -769,7 +767,7 @@ export function Workspace({
   };
 
   const confirmEdit = (line: DeliveryLine, init: LineInit, v: LineConfirm) =>
-    confirmLine(line.id, async () => {
+    write(line.id, async () => {
       setLastAdd(null);
       const s = await kilo.state();
       const sp = s.supplierProducts.get(line.supplierProductId);
@@ -803,7 +801,7 @@ export function Workspace({
 
   const remove = (lineId: string) => {
     setConfirmRemove(null);
-    enqueue(() =>
+    write(`remove:${lineId}`, () =>
       orStale(async () => {
         await kilo.removeLine({ deliveryId, lineId });
         onLineRemoved();
@@ -825,7 +823,7 @@ export function Workspace({
   };
 
   const undo = () =>
-    enqueue(() =>
+    write('undo', () =>
       orStale(async () => {
         const last = lastAddRef.current;
         if (!last) return;
@@ -893,7 +891,7 @@ export function Workspace({
   };
 
   const confirmOther = (p: Extract<Pending, { kind: 'other' }>, v: ReferenceValues) =>
-    guard(async () => {
+    write(FORM, async () => {
       const s = await kilo.state();
       const product = s.products.get(p.productId);
       if (!product) return;
@@ -943,7 +941,7 @@ export function Workspace({
     });
 
   const submitProduct = (p: Extract<Pending, { kind: 'create' }>, v: ProductValues) =>
-    guard(async () => {
+    write(FORM, async () => {
       const newProduct = {
         name: v.name,
         category: v.category,
@@ -1063,7 +1061,7 @@ export function Workspace({
   };
 
   const pickByName = (hit: NameHit, code: CodeContext | null, correction?: Correction) =>
-    guard(async () => {
+    write(FORM, async () => {
       const s = await kilo.state();
       const sp = hit.sp;
       if (correction && sp) {
@@ -1133,7 +1131,7 @@ export function Workspace({
 
   const [pourLine, setPourLine] = useState('');
   const pour = (containerId: string, lineId: string) =>
-    guard(async () => {
+    write(FORM, async () => {
       setLastAdd(null);
       await kilo.updateDraftLine(deliveryId, lineId, { toBin: true, binId: containerId });
       setPending(null);
@@ -1141,51 +1139,47 @@ export function Workspace({
     });
 
   const validate = () => {
-    setBusy(true);
-    enqueue(async () => {
-      try {
-        // A code read before this tap has not had its turn: validating now would leave it out.
-        if (deferredRef.current > 0) return;
-        if (heldRef.current.length > 0) {
-          setDeliveryIssue(t('receiving.held.blocksValidation'));
-          return;
-        }
-        const res = await kilo.validateDelivery(deliveryId);
-        if (res.ok) {
-          const s = await kilo.state();
-          onValidated({
-            lots: res.events.filter((e) => e.type === 'lot.created').length,
-            labels: res.events.filter((e) => e.type === 'label.queued').length,
-            notRemembered: res.codesNotRemembered.map((c) => ({
-              code: c.code,
-              product: s.products.get(c.ownerProductId)?.name ?? '',
-            })),
-          });
-          return;
-        }
-        const next = new Map<string, LineIssues>();
-        let general: string | null = null;
-        for (const e of res.errors) {
-          if (e.lineId === null) {
-            general = t(`receiving.err.${e.code}`);
-            continue;
-          }
-          const cur = next.get(e.lineId) ?? {};
-          if (e.field === 'lotNumber') cur.lot = t('receiving.err.lot_required');
-          else if (e.field === 'expiry' || e.field === 'expiryKind')
-            cur.dlc = t(
-              e.code === 'bad_expiry_date'
-                ? 'receiving.err.bad_expiry_date'
-                : 'receiving.err.expiry_required',
-            );
-          else cur.other = t(`receiving.err.${e.code}`);
-          next.set(e.lineId, cur);
-        }
-        setIssues(next);
-        setDeliveryIssue(general);
-      } finally {
-        setBusy(false);
+    write('validate', async () => {
+      // A code read before this tap has not had its turn: validating now would leave it out.
+      if (deferredRef.current > 0) return;
+      if (heldRef.current.length > 0) {
+        setDeliveryIssue(t('receiving.held.blocksValidation'));
+        return;
       }
+      const res = await kilo.validateDelivery(deliveryId);
+      if (res.ok) {
+        validatedRef.current = true;
+        const s = await kilo.state();
+        onValidated({
+          lots: res.events.filter((e) => e.type === 'lot.created').length,
+          labels: res.events.filter((e) => e.type === 'label.queued').length,
+          notRemembered: res.codesNotRemembered.map((c) => ({
+            code: c.code,
+            product: s.products.get(c.ownerProductId)?.name ?? '',
+          })),
+        });
+        return;
+      }
+      const next = new Map<string, LineIssues>();
+      let general: string | null = null;
+      for (const e of res.errors) {
+        if (e.lineId === null) {
+          general = t(`receiving.err.${e.code}`);
+          continue;
+        }
+        const cur = next.get(e.lineId) ?? {};
+        if (e.field === 'lotNumber') cur.lot = t('receiving.err.lot_required');
+        else if (e.field === 'expiry' || e.field === 'expiryKind')
+          cur.dlc = t(
+            e.code === 'bad_expiry_date'
+              ? 'receiving.err.bad_expiry_date'
+              : 'receiving.err.expiry_required',
+          );
+        else cur.other = t(`receiving.err.${e.code}`);
+        next.set(e.lineId, cur);
+      }
+      setIssues(next);
+      setDeliveryIssue(general);
     });
   };
 
@@ -1268,11 +1262,13 @@ export function Workspace({
   // Offered only while the line whose « N° de lot » read the code is still on screen.
   const heldEditorShown =
     heldEditor !== undefined &&
-    !confirming.has(heldEditor) &&
+    !locked.has(heldEditor) &&
     ((pending?.kind === 'line' && newEditor(pending.n) === heldEditor) ||
       editorIds.has(heldEditor));
 
-  const newLineBusy = pending?.kind === 'line' && confirming.has(newEditor(pending.n));
+  const formBusy = locked.has(FORM);
+  const validating = locked.has('validate');
+  const newLineBusy = validating || (pending?.kind === 'line' && locked.has(newEditor(pending.n)));
 
   const decisionPending = pending !== null && outcome !== null && !outcome.added;
   const closeCamera = () => setCamera(false);
@@ -1288,7 +1284,7 @@ export function Workspace({
         </Button>
       )}
       {outcome.added && lastAdd && (
-        <Button variant="secondary" size="lg" onClick={undo}>
+        <Button variant="secondary" size="lg" disabled={locked.has('undo')} onClick={undo}>
           {t('receiving.added.undo')}
         </Button>
       )}
@@ -1365,7 +1361,12 @@ export function Workspace({
       />
       {pending?.kind !== 'name' && pending?.kind !== 'rejected' && (
         <Inline justify="end">
-          <Button variant="secondary" icon="search" disabled={newLineBusy} onClick={openSearch}>
+          <Button
+            variant="secondary"
+            icon="search"
+            disabled={newLineBusy || formBusy}
+            onClick={openSearch}
+          >
             {t('receiving.search.open')}
           </Button>
         </Inline>
@@ -1380,7 +1381,7 @@ export function Workspace({
           tone="success"
           title={t('receiving.added.title', { product: lastAdd.product })}
           action={
-            <Button variant="secondary" onClick={undo}>
+            <Button variant="secondary" disabled={locked.has('undo')} onClick={undo}>
               {t('receiving.added.undo')}
             </Button>
           }
@@ -1423,9 +1424,10 @@ export function Workspace({
           supplierId={supplierId}
           supplierName={info.supplierName}
           linksCode={pending.code !== null && isLinkable(pending.code.raw)}
-          onPick={(h) => void pickByName(h, pending.code, pending.correction)}
+          onPick={(h) => pickByName(h, pending.code, pending.correction)}
           onCreate={(name) => createByName(name, pending.code, pending.correction)}
           // The code stays: closing the search comes back to what was on screen.
+          busy={formBusy}
           onClose={() =>
             pending.correction ? cancelCorrection(pending.correction) : setPending(pending.back)
           }
@@ -1446,13 +1448,20 @@ export function Workspace({
           supplier={info.supplierName}
           saleUnit={data.products.get(pending.productId)?.saleUnit ?? 'kg'}
           suggestion={suggestFor(pending)}
-          onSubmit={(v) => void confirmOther(pending, v)}
+          busy={formBusy}
+          onSubmit={(v) => confirmOther(pending, v)}
           onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
       {((pending?.kind === 'create' && !pending.correction) || pending?.kind === 'search') && (
         <Inline justify="end">
-          <Button variant="secondary" size="lg" icon="search" onClick={openSearch}>
+          <Button
+            variant="secondary"
+            size="lg"
+            icon="search"
+            disabled={formBusy}
+            onClick={openSearch}
+          >
             {t('receiving.link.open')}
           </Button>
         </Inline>
@@ -1470,7 +1479,8 @@ export function Workspace({
           defaults={pending.defaults}
           notice={pending.notice}
           showLowStock={session.user?.role === 'manager'}
-          onSubmit={(v) => void submitProduct(pending, v)}
+          busy={formBusy}
+          onSubmit={(v) => submitProduct(pending, v)}
           onCancel={() => (pending.correction ? cancelCorrection(pending.correction) : dismiss())}
         />
       )}
@@ -1542,7 +1552,8 @@ export function Workspace({
                   <Button
                     variant="primary"
                     icon="box"
-                    onClick={() => pourSelected && void pour(container.id, pourSelected.id)}
+                    disabled={formBusy}
+                    onClick={() => pourSelected && pour(container.id, pourSelected.id)}
                   >
                     {t('receiving.bin.pour', { code: container.qrCode })}
                   </Button>
@@ -1597,7 +1608,7 @@ export function Workspace({
                         })
                     : undefined
                 }
-                busy={confirming.has(l.id)}
+                busy={validating || locked.has(l.id)}
                 onConfirm={(v) => confirmEdit(l, init, v)}
                 onCancel={issues.has(l.id) ? undefined : () => forgetLine(l.id)}
               />
@@ -1605,7 +1616,7 @@ export function Workspace({
                 <Button
                   variant="ghost"
                   aria-label={`${t('receiving.lines.remove')} : ${hit.product.name}`}
-                  disabled={confirming.has(l.id)}
+                  disabled={validating || locked.has(l.id)}
                   onClick={() => requestRemove(l)}
                 >
                   {t('receiving.lines.remove')}
@@ -1665,7 +1676,13 @@ export function Workspace({
         )}
       </Stack>
       <Inline justify="end">
-        <Button variant="pay" size="xl" icon="check" disabled={busy} onClick={validate}>
+        <Button
+          variant="pay"
+          size="xl"
+          icon="check"
+          disabled={validating || formBusy}
+          onClick={validate}
+        >
           {t('receiving.validate.button')}
         </Button>
       </Inline>

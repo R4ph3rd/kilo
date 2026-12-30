@@ -64,6 +64,8 @@ export interface ProductFormProps {
   notice?: { tone: 'info' | 'warning'; title: string; body?: string };
   onSubmit: (values: ProductValues) => void;
   onCancel: () => void;
+  /** The sheet is being written: nothing can be changed or sent again. */
+  busy?: boolean;
 }
 
 export function ProductForm({
@@ -74,6 +76,7 @@ export function ProductForm({
   showLowStock = false,
   onSubmit,
   onCancel,
+  busy = false,
 }: ProductFormProps) {
   const [name, setName] = useState(defaults.name);
   const [category, setCategory] = useState(defaults.category);
@@ -94,6 +97,7 @@ export function ProductForm({
   };
 
   const submit = () => {
+    if (busy) return;
     const e: Record<string, string> = {};
     if (name.trim() === '') e.name = t('receiving.product.err.name');
     if (category.trim() === '') e.category = t('receiving.product.err.category');
@@ -139,12 +143,14 @@ export function ProductForm({
         )}
         <Grid min="size-ticket-w" gap={4}>
           <TextField
+            disabled={busy}
             label={t('receiving.product.name')}
             value={name}
             onChange={(ev) => setName(ev.target.value)}
             error={errors.name}
           />
           <TextField
+            disabled={busy}
             label={t('receiving.product.category')}
             value={category}
             onChange={(ev) => setCategory(ev.target.value)}
@@ -160,7 +166,7 @@ export function ProductForm({
                 { value: 'bulk', label: t('receiving.product.kind.bulk') },
               ]}
               value={kind}
-              onChange={(v) => setKind(v as ProductKind)}
+              onChange={(v) => !busy && setKind(v as ProductKind)}
             />
           </Stack>
           <Stack gap={1}>
@@ -172,22 +178,25 @@ export function ProductForm({
                 { value: 'piece', label: t('receiving.product.unit.piece') },
               ]}
               value={saleUnit}
-              onChange={(v) => setSaleUnit(v as SaleUnit)}
+              onChange={(v) => !busy && setSaleUnit(v as SaleUnit)}
             />
           </Stack>
           <Select
+            disabled={busy}
             label={t('receiving.product.vat')}
             options={VAT.map((v) => v.label)}
             value={vat}
             onChange={(ev) => setVat(ev.target.value)}
           />
           <TextField
+            disabled={busy}
             label={t('receiving.product.origin')}
             value={origin}
             onChange={(ev) => setOrigin(ev.target.value)}
           />
           {!standalone && (
             <TextField
+              disabled={busy}
               label={t(
                 saleUnit === 'kg'
                   ? 'receiving.product.packSize.kg'
@@ -201,6 +210,7 @@ export function ProductForm({
           )}
           {!standalone && (
             <TextField
+              disabled={busy}
               label={t('receiving.product.price')}
               suffix={t('receiving.line.priceSuffix')}
               inputMode="decimal"
@@ -211,6 +221,7 @@ export function ProductForm({
           )}
           {showLowStock && (
             <TextField
+              disabled={busy}
               label={t('product.lowStock')}
               hint={t('product.lowStock.hint')}
               suffix={t(saleUnit === 'kg' ? 'product.lowStock.kg' : 'product.lowStock.piece')}
@@ -226,6 +237,7 @@ export function ProductForm({
           <Grid min="size-ticket-w" gap={2}>
             {ALLERGENS.map((a) => (
               <Checkbox
+                disabled={busy}
                 key={a}
                 label={a}
                 checked={allergens.includes(a)}
@@ -234,6 +246,7 @@ export function ProductForm({
             ))}
           </Grid>
           <Checkbox
+            disabled={busy}
             label={t('receiving.product.allergens.none')}
             checked={none}
             onChange={(ev) => {
@@ -244,10 +257,10 @@ export function ProductForm({
           {errors.allergens && <Banner tone="danger" title={errors.allergens} />}
         </Stack>
         <Inline justify="end">
-          <Button variant="ghost" onClick={onCancel}>
+          <Button disabled={busy} variant="ghost" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" icon="check" onClick={submit}>
+          <Button disabled={busy} variant="primary" icon="check" onClick={submit}>
             {t('receiving.product.submit')}
           </Button>
         </Inline>

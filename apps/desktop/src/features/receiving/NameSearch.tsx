@@ -23,6 +23,8 @@ export interface NameSearchProps {
   onPick: (hit: NameHit) => void;
   onCreate: (name: string) => void;
   onClose: () => void;
+  /** The choice is being written. */
+  busy?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export function NameSearch({
   onPick,
   onCreate,
   onClose,
+  busy = false,
 }: NameSearchProps) {
   const [query, setQuery] = useState('');
   const hits: NameHit[] = [];
@@ -61,11 +64,12 @@ export function NameSearch({
       <Stack gap={3}>
         <Inline justify="between" align="center">
           <b className="heading">{t('receiving.search.title')}</b>
-          <Button variant="ghost" onClick={onClose}>
+          <Button disabled={busy} variant="ghost" onClick={onClose}>
             {t('receiving.search.close')}
           </Button>
         </Inline>
         <SearchField
+          disabled={busy}
           placeholder={t('receiving.search.field')}
           value={query}
           autoFocus
@@ -78,6 +82,7 @@ export function NameSearch({
         <Stack gap={2}>
           {shown.map((h) => (
             <Button
+              disabled={busy}
               key={`${h.product.id}:${h.sp?.id ?? 'new'}`}
               variant="secondary"
               block
@@ -94,7 +99,7 @@ export function NameSearch({
           {t(linksCode ? 'receiving.search.withCode' : 'receiving.search.noCode')}
         </small>
         <Inline justify="end">
-          <Button variant="secondary" icon="plus" onClick={() => onCreate(name)}>
+          <Button disabled={busy} variant="secondary" icon="plus" onClick={() => onCreate(name)}>
             {name === ''
               ? t('receiving.search.createEmpty')
               : t('receiving.search.create', { name })}

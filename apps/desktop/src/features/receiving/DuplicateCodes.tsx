@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useKiloQuery } from '../../app/services';
 import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { correctCode } from './correction';
 import { packLabel } from './model';
 
@@ -41,16 +42,19 @@ export function DuplicateCodes({ kilo }: { kilo: Kilo }) {
   const entries = useKiloQuery(readDuplicates);
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   if (!entries || entries.length === 0) return null;
 
-  const run = async (work: () => Promise<unknown>) => {
-    try {
-      setError(null);
-      await work();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
+  const run = (work: () => Promise<unknown>) =>
+    lock.run('codes', async () => {
+      try {
+        setError(null);
+        await work();
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    });
 
   return (
     <Panel title={t('receiving.duplicates.title', { count: entries.length })}>
@@ -69,11 +73,12 @@ export function DuplicateCodes({ kilo }: { kilo: Kilo }) {
             {owners.map((o) =>
               d.kind === 'code' ? (
                 <Button
+                  disabled={busy}
                   key={o.supplierProductId}
                   variant="secondary"
                   block
                   onClick={() =>
-                    void run(() =>
+                    run(() =>
                       correctCode(kilo, {
                         raw: d.code,
                         supplierId: d.supplierId!,
@@ -88,6 +93,7 @@ export function DuplicateCodes({ kilo }: { kilo: Kilo }) {
               ) : (
                 <Inline key={o.productId} gap={3} align="end">
                   <TextField
+                    disabled={busy}
                     label={t('receiving.duplicates.newCode', { product: o.name })}
                     inputMode="numeric"
                     value={codes[`${key} ${o.productId}`] ?? ''}
@@ -96,10 +102,11 @@ export function DuplicateCodes({ kilo }: { kilo: Kilo }) {
                     }
                   />
                   <Button
+                    disabled={busy}
                     variant="secondary"
                     aria-label={t('receiving.duplicates.saveFor', { product: o.name })}
                     onClick={() =>
-                      void run(async () => {
+                      run(async () => {
                         const code = (codes[`${key} ${o.productId}`] ?? '').trim();
                         if (!/^\d{1,13}$/.test(code) || code === d.code)
                           throw new UiError(t('receiving.duplicates.badCode'));

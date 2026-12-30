@@ -19,6 +19,7 @@ import {
 import type { SalesImportInput, SalesRow } from '@kilo/core';
 import { KiloError, type ApplySalesImportResult, type SalesImportPlan } from '@kilo/db';
 import { useState } from 'react';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { holdAppBusy } from '../../app/busy';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -118,6 +119,9 @@ export function SalesWizard({
   const [stale, setStale] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<ApplySalesImportResult | null>(null);
+  // One launch at a time, from the first tap: the ticket is read before the dialog shows.
+  const lock = useWriteLock();
+  const applying = lock.locked.size > 0;
   if (!kilo) return null;
 
   const groups = [...new Map(files.map((f) => [signature(f), f])).values()];
@@ -489,8 +493,8 @@ export function SalesWizard({
             <Button
               variant="primary"
               size="lg"
-              disabled={toWrite === 0 || ticket.open || !!busy}
-              onClick={() => void apply()}
+              disabled={toWrite === 0 || ticket.open || !!busy || applying}
+              onClick={() => lock.run('apply', apply)}
             >
               {t('import.apply')}
             </Button>

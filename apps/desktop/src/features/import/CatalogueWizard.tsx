@@ -17,6 +17,7 @@ import {
 import type { ImportInput, ProductRow, ReferenceRow, StockRow, SupplierRow } from '@kilo/core';
 import { KiloError, type ImportPlan } from '@kilo/db';
 import { useState } from 'react';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { holdAppBusy } from '../../app/busy';
 import { useServices } from '../../app/services';
 import { t } from '../../i18n';
@@ -109,6 +110,9 @@ export function CatalogueWizard({
   const [stale, setStale] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<{ events: number; complete: boolean } | null>(null);
+  // One launch at a time, from the first tap: the ticket is read before the dialog shows.
+  const lock = useWriteLock();
+  const applying = lock.locked.size > 0;
   if (!kilo) return null;
 
   const loaded = SLOTS.filter((s) => files[s] && !files[s].error);
@@ -413,10 +417,15 @@ export function CatalogueWizard({
           />
           {writes === 0 && <Banner tone="info" title={t('import.report.nothingToWrite')} />}
           <Inline gap={3} justify="between">
-            <Button variant="secondary" onClick={() => setStep('preview')}>
+            <Button variant="secondary" disabled={applying} onClick={() => setStep('preview')}>
               {t('import.back')}
             </Button>
-            <Button variant="primary" size="lg" disabled={!ready} onClick={() => void apply()}>
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={!ready || applying}
+              onClick={() => lock.run('apply', apply)}
+            >
               {t('import.apply')}
             </Button>
           </Inline>

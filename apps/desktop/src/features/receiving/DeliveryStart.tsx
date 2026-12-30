@@ -19,6 +19,7 @@ import { t } from '../../i18n';
 import { errorMessage, UiError } from '../../lib/errors';
 import { signalScan } from '../../lib/scanFeedback';
 import { useScanner } from '../../lib/useScanner';
+import { useWriteLock } from '../../lib/useWriteLock';
 import { HeldCodes, type HeldCode } from './HeldCodes';
 import { frDate, todayParis } from '../../lib/format';
 import { canOpen, isMobileIdentity } from '../../app/access';
@@ -76,6 +77,10 @@ export function DeliveryStart({
     { fields: {} },
   );
 
+  // One write at a time: a second tap makes neither a second supplier nor a second delivery.
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
+
   const run = async (work: () => Promise<void>) => {
     try {
       setError(null);
@@ -86,24 +91,28 @@ export function DeliveryStart({
   };
 
   const createSupplier = () =>
-    run(async () => {
-      const s = await kilo.createSupplier({ name });
-      setName('');
-      setNewSupplier(false);
-      // The new supplier is selected by its name; homonyms get a counter in the list.
-      setSupplier(s.name);
-    });
+    lock.run('start', () =>
+      run(async () => {
+        const s = await kilo.createSupplier({ name });
+        setName('');
+        setNewSupplier(false);
+        // The new supplier is selected by its name; homonyms get a counter in the list.
+        setSupplier(s.name);
+      }),
+    );
 
   const open = () =>
-    run(async () => {
-      const idx = labels.indexOf(supplier);
-      const chosen = idx >= 0 ? data.suppliers[idx] : undefined;
-      if (!chosen) throw new UiError(t('receiving.start.err.supplier'));
-      if (number.trim() === '') throw new UiError(t('receiving.start.err.number'));
-      const d = await kilo.openDelivery({ supplierId: chosen.id, number, date });
-      setNumber('');
-      onOpen(d.id);
-    });
+    lock.run('start', () =>
+      run(async () => {
+        const idx = labels.indexOf(supplier);
+        const chosen = idx >= 0 ? data.suppliers[idx] : undefined;
+        if (!chosen) throw new UiError(t('receiving.start.err.supplier'));
+        if (number.trim() === '') throw new UiError(t('receiving.start.err.number'));
+        const d = await kilo.openDelivery({ supplierId: chosen.id, number, date });
+        setNumber('');
+        onOpen(d.id);
+      }),
+    );
 
   const statusBadge = (status: string) =>
     status === 'open' ? (
@@ -142,44 +151,54 @@ export function DeliveryStart({
           {error && <Banner tone="danger" title={error} />}
           <Inline align="end" gap={4}>
             <Select
+              disabled={busy}
               label={t('receiving.start.supplier')}
               options={[placeholder, ...labels]}
               value={supplier}
               onChange={(e) => setSupplier(e.target.value)}
             />
-            <Button variant="secondary" icon="plus" onClick={() => setNewSupplier((v) => !v)}>
+            <Button
+              disabled={busy}
+              variant="secondary"
+              icon="plus"
+              onClick={() => setNewSupplier((v) => !v)}
+            >
               {t('receiving.start.newSupplier')}
             </Button>
           </Inline>
           {newSupplier && (
             <Inline align="end" gap={4}>
               <TextField
+                disabled={busy}
                 label={t('receiving.start.supplierName')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <Button variant="secondary" icon="check" onClick={() => void createSupplier()}>
+              <Button disabled={busy} variant="secondary" icon="check" onClick={createSupplier}>
                 {t('receiving.start.createSupplier')}
               </Button>
             </Inline>
           )}
           <Inline align="end" gap={4}>
             <TextField
+              disabled={busy}
               label={t('receiving.start.number')}
               value={number}
               onChange={(e) => setNumber(e.target.value)}
             />
             <TextField
+              disabled={busy}
               label={t('receiving.start.date')}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
-            <Button variant="primary" size="lg" icon="truck" onClick={() => void open()}>
+            <Button disabled={busy} variant="primary" size="lg" icon="truck" onClick={open}>
               {t('receiving.start.open')}
             </Button>
             {canCreateProduct && (
               <Button
+                disabled={busy}
                 variant="secondary"
                 icon="plus"
                 onClick={() => navigate('stock', 'new')}
