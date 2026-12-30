@@ -1,7 +1,13 @@
 import { isLanHost } from '@kilo/core';
 import pg from 'pg';
 import { buildApp } from './app.js';
-import { archiveConfig, configPath, readConfig, resolveDatabaseSettings } from './config.js';
+import {
+  archiveConfig,
+  ConfigSyntaxError,
+  configPath,
+  readConfig,
+  resolveDatabaseSettings,
+} from './config.js';
 import { retentionJob } from './erasure.js';
 import { HOSTED_MISSING_DATABASE_MESSAGE } from './hosted.js';
 import {
@@ -39,7 +45,7 @@ try {
     console.error((err as Error).message);
     process.exit(1);
   }
-  const { storybook, hosted, retentionMonths, orderTokenSecret } = startupEnv;
+  const { storybook, hosted, retentionMonths, orderTokenSecret, tokens, trustProxy } = startupEnv;
   // Env wins over the config file (`kilo-server.json`, written by the guided installer).
   const cfgPath = configPath();
   if (hasResetConfigFlag(process.argv.slice(2))) {
@@ -61,7 +67,7 @@ try {
     console.error(HOSTED_MISSING_DATABASE_MESSAGE);
     process.exit(1);
   }
-  const port = Number(process.env.PORT ?? fileConfig?.port ?? 3000);
+  const port = startupEnv.port ?? fileConfig?.port ?? 3000;
   const adminToken = process.env.KILO_ADMIN_TOKEN ?? fileConfig?.adminToken;
 
   let initial: ServerEventRepository;
@@ -117,6 +123,8 @@ try {
     hosted,
     storybook,
     retentionMonths,
+    tokens,
+    trustProxy,
     ...(orderTokenSecret ? { orderTokenSecret } : {}),
     allowedOrigins: fileConfig?.allowedOrigins ?? [],
     ...(adminToken ? { adminToken } : {}),
@@ -175,7 +183,11 @@ try {
       console.log(line);
   }
 } catch (err) {
-  if (!launcher) throw err;
+  if (!launcher) {
+    if (!(err instanceof ConfigSyntaxError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
   reporter.error(err);
   process.exit(1);
 }

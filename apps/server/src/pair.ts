@@ -27,12 +27,39 @@ export function parsePairArgs(argv: string[], env: Record<string, string | undef
   };
 }
 
+/**
+ * `fetch` quotes the header or the URL it rejects, so both are checked first with messages that
+ * never include the value (K-PLT-159).
+ */
+function checkRequestSecrets(url: string, adminToken: string): void {
+  try {
+    new Headers({ authorization: `Bearer ${adminToken}` });
+  } catch {
+    throw new Error(
+      'KILO_ADMIN_TOKEN : valeur invalide. Attendu : un jeton sur une seule ligne, sans caractère ' +
+        'spécial.',
+    );
+  }
+  let parsed: URL | undefined;
+  try {
+    parsed = new URL(url);
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed || !/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error(
+      'KILO_SERVER_URL ou --url : adresse invalide. Attendu : http://hote:port, sans identifiants.',
+    );
+  }
+}
+
 export async function runPair(
   args: PairArgs,
   adminToken: string | undefined,
   fetchFn: typeof fetch = fetch,
 ): Promise<{ code: string; expiresAt: string }> {
   if (!adminToken) throw new Error('KILO_ADMIN_TOKEN is not set');
+  checkRequestSecrets(args.url, adminToken);
   const res = await fetchFn(`${args.url.replace(/\/+$/, '')}/admin/pairing-codes`, {
     method: 'POST',
     headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
