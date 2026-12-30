@@ -84,6 +84,26 @@ describe('a scanned code is recognised at the next receipt', () => {
     for (const e of await store.all()) expect(validateEventShape(e)).toBeUndefined();
   });
 
+  it('remembers a bare code that only begins like a GS1 field, with no lot', async () => {
+    const { kilo, supplier } = await setup();
+    const p = await kilo.createProduct(product('Lentilles'));
+    const sp = await kilo.createSupplierProduct({
+      supplierId: supplier.id,
+      productId: p.id,
+      ...reference,
+    });
+    const d = await open(kilo, supplier.id);
+    const first = await kilo.scan(d.id, '10245');
+    expect(first.match).toEqual({ step: 'create', code: '10245' });
+    expect(first.decoded.lot).toBeUndefined();
+    expect(first.rememberable).toBe(true);
+    await kilo.linkCode({ raw: '10245', supplierId: supplier.id, productId: p.id });
+    const again = await kilo.scan(d.id, '10245');
+    expect(again.match).toMatchObject({ step: 'alias', supplierProductId: sp.id });
+    expect(again.proposal).toMatchObject({ lotNumber: null, expiry: null });
+    expect([...(await kilo.state()).codeAliases.values()].map((a) => a.rawCode)).toEqual(['10245']);
+  });
+
   it('accepts a 512 character key through addCodeAlias', async () => {
     const { kilo, supplier } = await setup();
     const p = await kilo.createProduct(product('P'));
@@ -96,7 +116,7 @@ describe('a scanned code is recognised at the next receipt', () => {
       kilo.addCodeAlias({ rawCode, codeType: 'QR', supplierProductId: sp.id });
     expect((await add('x'.repeat(512))).rawCode).toHaveLength(512);
     await expect(add('x'.repeat(513))).rejects.toMatchObject({ code: 'invalid_input' });
-    await expect(add('10LOT42')).rejects.toMatchObject({ code: 'code_not_rememberable' });
+    await expect(add(']C110LOT42')).rejects.toMatchObject({ code: 'code_not_rememberable' });
   });
 });
 
@@ -208,14 +228,14 @@ describe('createFromScan and linkCode', () => {
   it('never remembers a lot-only code, but still creates the product', async () => {
     const { kilo, supplier } = await setup();
     const r = await kilo.createFromScan({
-      raw: '10LOT42',
+      raw: ']C110LOT42',
       supplierId: supplier.id,
       product: product('P'),
       reference,
     });
     expect(r).toMatchObject({ alias: null, rememberable: false });
     const d = await open(kilo, supplier.id);
-    expect(await kilo.scan(d.id, '10LOT42')).toMatchObject({
+    expect(await kilo.scan(d.id, ']C110LOT42')).toMatchObject({
       rememberable: false,
       complete: false,
     });
