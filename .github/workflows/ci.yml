@@ -135,13 +135,9 @@ jobs:
           psql --version
       # Installed once: both suites use the same @playwright/test version and browser cache.
       - name: Install Playwright browser
+        id: browser
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
-      # K-PLT-154: regenerates kilo-ds.json and figma/plugin/code.js and fails when the committed
-      # files are stale. Measured geometry is not compared, it differs between machines
-      # (K-PLT-156). Here because the generator needs the Chromium installed above.
-      - name: Figma files are up to date
-        run: node scripts/package-figma-plugin.mjs --check
       # Desktop e2e then store e2e (`pnpm e2e`). Each Playwright webServer builds its own app
       # (the desktop one with Storybook, for its shell.spec.ts storybook test).
       - run: pnpm e2e --trace off
@@ -161,6 +157,13 @@ jobs:
             apps/store/playwright-report
             apps/store/test-results
           if-no-files-found: ignore
+      # K-PLT-154: regenerates kilo-ds.json and figma/plugin/code.js and fails when the committed
+      # files are stale. Measured geometry is not compared, it differs between machines
+      # (K-PLT-156). In this job because the generator needs the Chromium installed above; last and
+      # run even after a failed e2e, so that neither result hides the other.
+      - name: Figma files are up to date
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: node scripts/package-figma-plugin.mjs --check
 
   build-web:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
