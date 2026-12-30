@@ -29,6 +29,18 @@ export const Danger: Story = {
   },
 };
 
+/** While the app saves: nothing can close the dialog, confirm is disabled too. */
+export const CancelDisabled: Story = {
+  args: {
+    inline: true,
+    title: 'Annuler le ticket ?',
+    confirmLabel: 'Annuler le ticket',
+    cancelDisabled: true,
+    confirmDisabled: true,
+    children: 'Enregistrement en cours.',
+  },
+};
+
 export const Info: Story = {
   args: {
     inline: true,

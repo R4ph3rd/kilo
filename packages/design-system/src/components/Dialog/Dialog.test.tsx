@@ -109,6 +109,75 @@ describe('Dialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+  describe('cancelDisabled', () => {
+    it('makes cancel, the cross, Escape and the scrim inert; confirm still works', async () => {
+      const onCancel = vi.fn();
+      const onConfirm = vi.fn();
+      const { container } = render(
+        <Dialog
+          title="T"
+          confirmLabel="Ok"
+          cancelDisabled
+          onCancel={onCancel}
+          onConfirm={onConfirm}
+        >
+          x
+        </Dialog>,
+      );
+      const cancel = screen.getByRole('button', { name: 'Annuler' });
+      const cross = screen.getByRole('button', { name: 'Fermer la fenêtre' });
+      expect(cancel).toBeDisabled();
+      expect(cross).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Ok' })).toHaveFocus();
+      await userEvent.click(cancel);
+      await userEvent.click(cross);
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(container.querySelector('.kl-scrim')!);
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+      await userEvent.click(screen.getByRole('button', { name: 'Ok' }));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+    it('keeps focus in the dialog when every button gets disabled, then works again', async () => {
+      const onCancel = vi.fn();
+      const view = (busy: boolean) => (
+        <Dialog
+          title="T"
+          confirmLabel="Ok"
+          confirmDisabled={busy}
+          cancelDisabled={busy}
+          onCancel={onCancel}
+        >
+          x
+        </Dialog>
+      );
+      const { rerender } = render(view(false));
+      expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+      rerender(view(true));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveFocus();
+      await userEvent.tab();
+      expect(dialog).toHaveFocus();
+      await userEvent.tab({ shift: true });
+      expect(dialog).toHaveFocus();
+      rerender(view(false));
+      await userEvent.keyboard('{Escape}');
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+    it('disables the single button of an info dialog', async () => {
+      const onCancel = vi.fn();
+      render(
+        <Dialog info cancelDisabled title="T" onCancel={onCancel}>
+          x
+        </Dialog>,
+      );
+      expect(screen.getByRole('button', { name: 'Fermer' })).toBeDisabled();
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+  });
+
   describe('blocking', () => {
     it('renders no buttons, aria-busy, focus on the dialog', () => {
       render(
