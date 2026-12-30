@@ -67,6 +67,7 @@ function StockDialog({
       title={t('import.todo.stock.dialog', { product: entry.productName })}
       confirmLabel={t('import.todo.save')}
       confirmDisabled={busy || lot.trim() === '' || !expiry}
+      cancelDisabled={busy}
       // Not left while the stock is being written.
       onCancel={() => lock.ref.current.size === 0 && onClose()}
       onConfirm={() => lock.run('save', save)}
@@ -140,6 +141,7 @@ function AllergenDialog({
       title={t('import.todo.allergens.dialog', { product: product.name })}
       confirmLabel={t('import.todo.save')}
       confirmDisabled={busy || (!none && chosen.length === 0)}
+      cancelDisabled={busy}
       onCancel={() => lock.ref.current.size === 0 && onClose()}
       onConfirm={() => lock.run('save', save)}
     >

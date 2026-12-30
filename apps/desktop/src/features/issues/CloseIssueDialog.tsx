@@ -29,6 +29,7 @@ export function CloseIssueDialog({ issueId, onClose }: { issueId: string; onClos
       title={t('issues.settle.title')}
       confirmLabel={t('issues.settle')}
       confirmDisabled={busy || note.trim() === ''}
+      cancelDisabled={busy}
       // Not left while the note is being written.
       onCancel={() => lock.ref.current.size === 0 && onClose()}
       onConfirm={() => lock.run('close', save)}

@@ -290,6 +290,8 @@ describe('a form being written', () => {
     const held = holdWrites(store);
     await user.click(form.getByRole('button', { name: t('receiving.product.submit') }));
     for (const control of [
+      form.getByRole('button', { name: t('receiving.product.kind.produce') }),
+      form.getByRole('button', { name: t('receiving.product.unit.kg') }),
       ...form.getAllByRole('textbox'),
       ...form.getAllByRole('checkbox'),
       form.getByRole('combobox'),
@@ -408,5 +410,47 @@ describe('a form being written', () => {
     expect(await screen.findByTestId('held-codes')).toHaveTextContent(UNKNOWN);
     expect(screen.queryByText(t('receiving.step.scan'))).toBeNull();
     expect(await count(store, 'delivery.validated')).toBe(1);
+  });
+});
+
+describe('the removal dialog while it writes', () => {
+  async function askRemoval() {
+    const { store, user } = await setup();
+    await openDelivery(user);
+    scan(GTIN_A);
+    const line = within(await screen.findByTestId('line-editor'));
+    await user.type(line.getByLabelText(t('receiving.line.lot')), 'M1');
+    await user.type(line.getByLabelText(t('receiving.line.dlc')), '01/06/2027');
+    await user.click(button(t('receiving.line.confirm')));
+    await waitFor(() => expect(screen.queryByTestId('line-editor')).toBeNull());
+    const removeLine = { name: `${t('receiving.lines.remove')} : ${NAME}` };
+    await user.click(screen.getAllByRole('button', removeLine)[0]!);
+    const dialog = within(screen.getByRole('dialog'));
+    const control = (name: string) => dialog.getByRole('button', { name });
+    return { store, user, control };
+  }
+
+  it('stays, with no way out, until the line is removed once', async () => {
+    const { store, user, control } = await askRemoval();
+    const held = holdWrites(store);
+    twoTaps(control(t('receiving.lines.removeConfirm')));
+    expect(control(t('receiving.lines.removeConfirm'))).toBeDisabled();
+    expect(control(t('common.cancel'))).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await held.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await count(store, 'delivery.line_cancelled')).toBe(1);
+  });
+
+  it('is released and says why when the removal fails', async () => {
+    const { store, user, control } = await askRemoval();
+    const held = holdWrites(store);
+    await user.click(control(t('receiving.lines.removeConfirm')));
+    await held.fail();
+    expect(control(t('receiving.lines.removeConfirm'))).toBeEnabled();
+    expect(control(t('common.cancel'))).toBeEnabled();
+    expect(within(screen.getByRole('dialog')).getByText(t('error.unknown'))).toBeInTheDocument();
+    expect(await lines(store)).toHaveLength(1);
   });
 });
