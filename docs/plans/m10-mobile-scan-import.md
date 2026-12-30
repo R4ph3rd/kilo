@@ -71,6 +71,7 @@ Not verified: real Android or iOS device, native restart persistence, phone to s
 | K-PLT-162 | platform (db, server) | backend-builder | sonnet | K-PLT-154 | A device updated late fetches again the events it had rejected; compressed pulls |
 | K-RCV-017 | receiving (desktop) | frontend-builder | sonnet | K-RCV-016 | A hand-scanner burst never lands in a form field |
 | K-RCV-018 | receiving (core, db) | backend-builder | sonnet | K-RCV-017 | A bare « 10245 » is never read as lot « 245 »: GS1 only with evidence |
+| K-RCV-019 | receiving, import (desktop) | frontend-builder | sonnet | K-RCV-017 | Product, reference, supplier and delivery forms and the import launch cannot be sent twice |
 | K-PLT-163 | platform (desktop) | frontend-builder | sonnet | K-PLT-162, K-PLT-161 | « Mise à jour nécessaire » shown from `needsUpdate`; wizard tests on the K-ANA-015 files |
 | K-DSY-042 | design system | design-system-agent | sonnet | K-PLT-163 | `outdated` state in `SyncStatus` and `TopBar`, same height |
 | K-PLT-164 | platform (desktop) | frontend-builder | sonnet | K-DSY-042 | Update-needed state never moves the sale tiles |
