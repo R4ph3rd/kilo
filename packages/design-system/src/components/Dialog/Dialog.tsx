@@ -14,8 +14,10 @@ export interface DialogProps extends CommonProps {
   /** Information only: a single close button (`closeLabel`, Fermer), focused on open. Escape and the button call `onCancel`. `confirmLabel`, `onConfirm` and `danger` are ignored. */
   info?: boolean;
   closeLabel?: string;
-  /** Disables the confirm button (for example while a form is incomplete). Cancel and Escape stay available. */
+  /** Disables the confirm button (for example while a form is incomplete). Cancel and Escape stay available, unless `cancelDisabled`. */
   confirmDisabled?: boolean;
+  /** Nothing closes the dialog through `onCancel` for now (for example while saving): cancel button (or info button) and close cross disabled, Escape and scrim inert. Ignored when `blocking`. */
+  cancelDisabled?: boolean;
   /** Render without the scrim (for documentation or embedding). */
   inline?: boolean;
   /** Long operation: no action buttons, Escape and scrim do nothing, focus stays on the dialog, aria-busy. Put a ProgressBar in children. */
@@ -46,6 +48,7 @@ export function Dialog({
   info,
   closeLabel = 'Fermer',
   confirmDisabled,
+  cancelDisabled,
   onConfirm,
   onCancel,
   inline,
@@ -82,6 +85,12 @@ export function Dialog({
       previous?.focus?.();
     };
   }, [inline, blocking]);
+  // Disabling the focused button would drop focus out of the modal: keep it on the dialog.
+  useEffect(() => {
+    if (inline || blocking || !cancelDisabled) return;
+    const active = document.activeElement;
+    if (!ref.current?.contains(active) || active?.matches(':disabled')) ref.current?.focus();
+  }, [inline, blocking, cancelDisabled, confirmDisabled]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (blocking) {
       if (e.key === 'Escape' || e.key === 'Tab') {
@@ -93,16 +102,22 @@ export function Dialog({
     }
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onCancel?.();
+      if (!cancelDisabled) onCancel?.();
       return;
     }
     if (e.key !== 'Tab' || inline) return;
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
     const first = items[0];
     const last = items[items.length - 1];
-    if (!first || !last) return;
+    if (!first || !last) {
+      e.preventDefault();
+      return;
+    }
     const active = document.activeElement;
-    if (e.shiftKey && (active === first || !ref.current?.contains(active))) {
+    if (
+      e.shiftKey &&
+      (active === first || active === ref.current || !ref.current?.contains(active))
+    ) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && (active === last || !ref.current?.contains(active))) {
@@ -121,7 +136,7 @@ export function Dialog({
       aria-modal={!inline}
       aria-labelledby={titleId}
       aria-busy={blocking ? true : undefined}
-      tabIndex={blocking ? -1 : undefined}
+      tabIndex={blocking || cancelDisabled !== undefined ? -1 : undefined}
     >
       <div className="kl-dialog__head">
         <h2 id={titleId} className="title">
@@ -132,6 +147,7 @@ export function Dialog({
             className="kl-dialog__close"
             icon="x"
             label={dismissLabel}
+            disabled={cancelDisabled}
             onClick={onCancel}
           />
         )}
@@ -140,12 +156,12 @@ export function Dialog({
       {!blocking && (
         <div className="kl-dialog__actions">
           {info ? (
-            <Button variant="primary" size="lg" onClick={onCancel}>
+            <Button variant="primary" size="lg" disabled={cancelDisabled} onClick={onCancel}>
               {closeLabel}
             </Button>
           ) : (
             <>
-              <Button variant="secondary" size="lg" onClick={onCancel}>
+              <Button variant="secondary" size="lg" disabled={cancelDisabled} onClick={onCancel}>
                 {cancelLabel}
               </Button>
               <Button
@@ -169,7 +185,10 @@ export function Dialog({
       className="kl-scrim"
       onMouseDown={(e) => {
         if (blocking) e.preventDefault();
-        else if (e.target === e.currentTarget && (dismissOnScrim ?? !danger)) onCancel?.();
+        else if (e.target !== e.currentTarget) return;
+        // A tap on the scrim must not pull focus out while nothing can close the dialog.
+        else if (cancelDisabled) e.preventDefault();
+        else if (dismissOnScrim ?? !danger) onCancel?.();
       }}
     >
       {box}

@@ -47,11 +47,12 @@ describe('generated data is current', () => {
     }
   });
   it('leaves the Storybook background out of the variants (F1)', () => {
-    // Only page components paint `bg` themselves.
+    // Only page and full-screen components paint `bg` themselves, on their exact root class.
+    const own = ['kl-page', 'kl-scanov'];
     const painted = data.components.flatMap((c) =>
       c.variants
         .map((v) => data.nodes[v.node])
-        .filter((n) => n.f && n.f.v === 'bg' && n.n !== 'kl-page')
+        .filter((n) => n.f && n.f.v === 'bg' && !own.includes(n.n))
         .map(() => c.name),
     );
     expect(painted).toEqual([]);
