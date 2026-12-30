@@ -76,7 +76,8 @@ export interface LineValidation {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function validDate(s: string): boolean {
+/** True for a `YYYY-MM-DD` day that exists in the calendar (no 31 February, no month 13). */
+export function isCalendarDate(s: string): boolean {
   const m = ISO_DATE.exec(s);
   if (!m) return false;
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
@@ -98,8 +99,12 @@ export function validateLine(line: ReceivingLine, product: LineProduct): LineVal
     }
   }
   if (expiry !== null && expiry !== '') {
-    if (!validDate(expiry)) errors.push({ code: 'bad_expiry_date', field: 'expiry' });
-    else if (line.receptionDate && validDate(line.receptionDate) && expiry < line.receptionDate) {
+    if (!isCalendarDate(expiry)) errors.push({ code: 'bad_expiry_date', field: 'expiry' });
+    else if (
+      line.receptionDate &&
+      isCalendarDate(line.receptionDate) &&
+      expiry < line.receptionDate
+    ) {
       warnings.push({ code: 'expiry_before_reception', field: 'expiry' });
     }
   }

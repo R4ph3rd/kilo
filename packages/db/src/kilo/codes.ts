@@ -49,7 +49,7 @@ const order = (a: CodeClaim, b: CodeClaim): number =>
   claimBefore(a.claim, b.claim) ? -1 : claimBefore(b.claim, a.claim) ? 1 : 0;
 
 /** Every claim on a code (reference GTINs, aliases, reassignments), earliest first. */
-function allClaims(state: KiloState): CodeClaim[] {
+export function allClaims(state: KiloState): CodeClaim[] {
   const out: CodeClaim[] = [];
   const add = (identity: string, sp: SupplierProduct, claim: Claim, aliasId: Id | null) => {
     const moved = aliasId === null ? undefined : state.codeReassignments.get(aliasId);
@@ -63,6 +63,7 @@ function allClaims(state: KiloState): CodeClaim[] {
       claim,
       aliasId,
       reassignment: moved !== undefined,
+      ...(moved?.supersedes ? { supersedes: moved.supersedes } : {}),
     });
   };
   for (const sp of state.supplierProducts.values()) {
@@ -163,7 +164,10 @@ export function duplicateCodes(state: KiloState): DuplicateCode[] {
     if (moved) {
       const later = group.filter(
         (c) =>
-          !c.reassignment && c.productId !== moved.productId && claimBefore(moved.claim, c.claim),
+          !c.reassignment &&
+          c.productId !== moved.productId &&
+          claimBefore(moved.claim, c.claim) &&
+          !moved.supersedes?.includes(c.claim.eventId),
       );
       if (later.length === 0) continue;
       group = [moved, ...later];

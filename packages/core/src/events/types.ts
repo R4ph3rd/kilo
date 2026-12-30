@@ -99,6 +99,11 @@ export interface EventPayloads {
     fromSupplierProductId: Id;
     toSupplierProductId: Id;
     reason: string | null;
+    /**
+     * Events that claimed this code and were known when it was corrected. They lose to this
+     * correction even when its device's clock is behind theirs.
+     */
+    supersedes?: Id[];
   };
   'delivery.opened': { delivery: Delivery };
   'delivery.line_added': { line: DeliveryLine };
@@ -107,7 +112,16 @@ export interface EventPayloads {
    * « cancelled »: the chain audit refuses type names that claim to remove history.
    */
   'delivery.line_cancelled': { deliveryId: Id; lineId: Id; reason: string | null };
-  'delivery.validated': { deliveryId: Id };
+  'delivery.validated': {
+    deliveryId: Id;
+    /** The lines stocked and the lot of each. Absent from validations written before M10. */
+    lines?: { lineId: Id; lotId: Id }[];
+  };
+  /**
+   * A person has dealt with a case two offline devices created (see `deliveryIssues` and
+   * `openingConflicts`). It only hides the warning: no stock or line changes.
+   */
+  'issue.settled': { issueId: string; note: string };
   'lot.created': { lot: Lot };
   'container.created': { container: Container };
   'container.filled': { fill: ContainerFill };
@@ -379,6 +393,7 @@ const EVENT_TYPE_MAP: { [T in KiloEventType]: true } = {
   'delivery.line_added': true,
   'delivery.line_cancelled': true,
   'delivery.validated': true,
+  'issue.settled': true,
   'lot.created': true,
   'container.created': true,
   'container.filled': true,
