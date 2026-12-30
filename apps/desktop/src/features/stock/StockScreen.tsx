@@ -456,7 +456,10 @@ function ThresholdDialog({
 }) {
   const [value, setValue] = useState(thresholdText(product.lowStockThreshold, product.saleUnit));
   const [error, setError] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   const submit = async () => {
+    setError(null);
     const parsed = parseThreshold(value, product.saleUnit);
     if (parsed === undefined) return setError(t('receiving.product.err.lowStock'));
     try {
@@ -471,8 +474,11 @@ function ThresholdDialog({
     <Dialog
       title={t('stock.settings.title', { product: product.productName })}
       confirmLabel={t('product.lowStock.confirm')}
-      onConfirm={() => void submit()}
-      onCancel={onClose}
+      confirmDisabled={busy}
+      cancelDisabled={busy}
+      onConfirm={() => lock.run('save', submit)}
+      // Not left while it is being written.
+      onCancel={() => lock.ref.current.size === 0 && onClose()}
     >
       <Stack gap={3}>
         {error && <Banner tone="danger" title={error} />}
@@ -482,6 +488,7 @@ function ThresholdDialog({
           suffix={t(product.saleUnit === 'kg' ? 'product.lowStock.kg' : 'product.lowStock.piece')}
           inputMode="numeric"
           value={value}
+          disabled={busy}
           onChange={(e) => setValue(e.target.value)}
         />
       </Stack>
@@ -507,7 +514,10 @@ function LossDialog({
   const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   const submit = async () => {
+    setError(null);
     const chosen = product.lotDetails[labels.indexOf(lot)];
     const amount = parseMilli(qty);
     if (!chosen) return;
@@ -530,8 +540,11 @@ function LossDialog({
       title={t('stock.loss.title', { product: product.productName })}
       confirmLabel={t('stock.loss.confirm')}
       danger
-      onConfirm={() => void submit()}
-      onCancel={onClose}
+      confirmDisabled={busy}
+      cancelDisabled={busy}
+      onConfirm={() => lock.run('save', submit)}
+      // Not left while it is being written.
+      onCancel={() => lock.ref.current.size === 0 && onClose()}
     >
       <Stack gap={3}>
         {error && <Banner tone="danger" title={error} />}
@@ -539,17 +552,20 @@ function LossDialog({
           label={t('stock.loss.lot')}
           options={labels}
           value={lot}
+          disabled={busy}
           onChange={(e) => setLot(e.target.value)}
         />
         <TextField
           label={t(product.saleUnit === 'kg' ? 'stock.loss.qty.kg' : 'stock.loss.qty.piece')}
           inputMode="decimal"
           value={qty}
+          disabled={busy}
           onChange={(e) => setQty(e.target.value)}
         />
         <TextField
           label={t('stock.loss.reason')}
           value={reason}
+          disabled={busy}
           onChange={(e) => setReason(e.target.value)}
         />
       </Stack>
@@ -574,7 +590,10 @@ function RefillDialog({
   const [lot, setLot] = useState(labels[0] ?? '');
   const [qty, setQty] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const lock = useWriteLock();
+  const busy = lock.locked.size > 0;
   const submit = async () => {
+    setError(null);
     const chosen = lots[labels.indexOf(lot)];
     const grams = parseMilli(qty);
     if (!chosen) return setError(t('stock.refill.err.lot'));
@@ -591,8 +610,11 @@ function RefillDialog({
     <Dialog
       title={t('stock.refill.title', { code: bin.code })}
       confirmLabel={t('stock.refill.confirm')}
-      onConfirm={() => void submit()}
-      onCancel={onClose}
+      confirmDisabled={busy}
+      cancelDisabled={busy}
+      onConfirm={() => lock.run('save', submit)}
+      // Not left while it is being written.
+      onCancel={() => lock.ref.current.size === 0 && onClose()}
     >
       <Stack gap={3}>
         <small className="caption">{t('stock.refill.body')}</small>
@@ -602,6 +624,7 @@ function RefillDialog({
             label={t('stock.refill.lot')}
             options={labels}
             value={lot}
+            disabled={busy}
             onChange={(e) => setLot(e.target.value)}
           />
         )}
@@ -609,6 +632,7 @@ function RefillDialog({
           label={t('stock.refill.qty')}
           inputMode="decimal"
           value={qty}
+          disabled={busy}
           onChange={(e) => setQty(e.target.value)}
         />
       </Stack>
