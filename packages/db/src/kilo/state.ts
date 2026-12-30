@@ -320,6 +320,8 @@ export class KiloState {
   readonly deliveryLots = new Map<Id, { lotId: Id; deviceId: string }[]>();
   /** The device that wrote each delivery line. */
   readonly lineDevices = new Map<Id, string>();
+  /** The devices that removed each line id (`delivery.line_cancelled`). */
+  readonly lineRemovers = new Map<Id, Set<string>>();
   /** `issue.settled` by issue id; the earliest one is kept. */
   readonly settledIssues = new Map<string, SettledIssue>();
   /** Counts the events an import plan depends on (not sales, not technical events). */
@@ -769,6 +771,9 @@ export class KiloState {
         let ids = this.cancelledLines.get(deliveryId);
         if (!ids) this.cancelledLines.set(deliveryId, (ids = new Set()));
         ids.add(lineId);
+        let by = this.lineRemovers.get(lineId);
+        if (!by) this.lineRemovers.set(lineId, (by = new Set()));
+        by.add(event.deviceId);
         break;
       }
       case 'issue.settled': {

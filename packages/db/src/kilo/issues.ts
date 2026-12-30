@@ -40,7 +40,9 @@ export type DeliveryIssueKind =
   /** The delivery was validated on two devices: its goods are in stock twice. */
   | 'validated_twice'
   /** Two devices changed one line: both versions are kept. */
-  | 'line_changed_twice';
+  | 'line_changed_twice'
+  /** A line removed on one device was stocked by the validation of another. */
+  | 'line_removed_but_stocked';
 
 export interface AlertLine {
   lineId: Id;
@@ -82,7 +84,10 @@ export interface DeliveryAlert {
   date: string;
   /** The lines concerned; empty for `validated_twice`. */
   lines: AlertLine[];
-  /** `validated_twice`: every lot of the delivery. `line_changed_*`: lots of the stocked versions. */
+  /**
+   * `validated_twice`: every lot of the delivery. `line_changed_*`: lots of the stocked versions.
+   * `line_removed_but_stocked`: lots of the removed line.
+   */
   lots: AlertLot[];
   validations: { eventId: Id; deviceId: string; actor: string; at: string }[];
   devices: string[];
@@ -104,13 +109,14 @@ function rootOf(line: DeliveryLine, byId: ReadonlyMap<Id, DeliveryLine>): Id {
 /**
  * Which lots each line version was stocked in. A validation names them; one written before M10
  * does not, and its lots are matched on reference, lot number and date, preferring the same
- * quantity and the current version of a line.
+ * quantity and the current version of a line. A removed line only takes a lot no other line can.
  */
 function stockedLots(
   state: KiloState,
   d: DeliveryState,
   validations: readonly ValidationRecord[],
   active: ReadonlySet<Id>,
+  removed: (line: DeliveryLine) => boolean,
 ): Map<Id, Id[]> {
   const out = new Map<Id, Id[]>();
   const add = (lineId: Id, lotId: Id) => out.set(lineId, [...(out.get(lineId) ?? []), lotId]);
@@ -125,11 +131,13 @@ function stockedLots(
     }
     let left = lots.filter((l) => l.deviceId === v.deviceId);
     const taken = new Set<Id>();
-    for (const [sameQuantity, current] of [
-      [true, true],
-      [true, false],
-      [false, true],
-      [false, false],
+    for (const [sameQuantity, among] of [
+      [true, 'current'],
+      [true, 'kept'],
+      [false, 'current'],
+      [true, 'removed'],
+      [false, 'kept'],
+      [false, 'removed'],
     ] as const) {
       left = left.filter(({ lotId }) => {
         const lot = state.lots.get(lotId);
@@ -137,7 +145,7 @@ function stockedLots(
         const line = lines.find(
           (l) =>
             !taken.has(l.id) &&
-            (!current || active.has(l.id)) &&
+            (among === 'current' ? active.has(l.id) : removed(l) === (among === 'removed')) &&
             l.supplierProductId === lot.supplierProductId &&
             l.expiry === lot.expiry &&
             (lot.internal ? !l.lotNumber : l.lotNumber === lot.lotNumber) &&
@@ -178,7 +186,10 @@ export function deliveryIssues(state: KiloState, deliveryId?: Id): DeliveryAlert
     }
     const twice = [...families.values()].some((f) => f.length > 1);
     if (validations.length === 0 && !twice) continue;
-    const stocked = stockedLots(state, d, validations, new Set(active.map((l) => l.id)));
+    // Removed: withdrawn itself, or no version of the line is left (an edit of it was withdrawn).
+    const removed = (l: DeliveryLine) =>
+      state.isLineCancelled(id, l.id) || !families.has(rootOf(l, byId));
+    const stocked = stockedLots(state, d, validations, new Set(active.map((l) => l.id)), removed);
 
     const lineOf = (l: DeliveryLine): AlertLine => {
       const sp = state.supplierProducts.get(l.supplierProductId);
@@ -216,13 +227,20 @@ export function deliveryIssues(state: KiloState, deliveryId?: Id): DeliveryAlert
         ];
       });
     const validationIds = validations.map((v) => v.eventId).sort(cmp);
-    const push = (code: DeliveryIssueKind, key: string, lines: AlertLine[], lots: AlertLot[]) => {
+    const push = (
+      code: DeliveryIssueKind,
+      key: string,
+      lines: AlertLine[],
+      lots: AlertLot[],
+      others: string[] = [],
+    ) => {
       const issueId = `delivery:${code}:${id}:${key}`;
       if (state.settledIssues.has(issueId)) return;
       const devices = [
         ...lines.map((l) => l.deviceId),
         ...lots.map((l) => l.deviceId),
         ...validations.map((v) => v.deviceId),
+        ...others,
       ];
       out.push({
         issueId,
@@ -260,6 +278,26 @@ export function deliveryIssues(state: KiloState, deliveryId?: Id): DeliveryAlert
         const code = versionLots.length > 0 ? 'line_changed_not_stocked' : 'line_not_stocked';
         push(code, family[0]!.id, [lineOf(family[0]!)], lotsOf(versionLots));
       }
+    }
+    // Only a validation can have stocked a removed line, and one that knew of the removal did not.
+    const dropped = new Map<Id, DeliveryLine[]>();
+    for (const l of d.lineHistory) {
+      if (!stocked.has(l.id) || !removed(l)) continue;
+      const root = rootOf(l, byId);
+      dropped.set(root, [...(dropped.get(root) ?? []), l]);
+    }
+    for (const [root, versions] of [...dropped].sort((a, b) => cmp(a[0], b[0]))) {
+      const lines = versions.map(lineOf).sort((a, b) => cmp(a.lineId, b.lineId));
+      const removers = d.lineHistory
+        .filter((l) => rootOf(l, byId) === root)
+        .flatMap((l) => [...(state.lineRemovers.get(l.id) ?? [])]);
+      push(
+        'line_removed_but_stocked',
+        `${lines.map((l) => l.lineId).join('+')}:${validationIds.join('+')}`,
+        lines,
+        lotsOf(lines.flatMap((l) => l.lotIds)),
+        removers,
+      );
     }
   }
   return out.sort(
