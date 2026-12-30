@@ -276,7 +276,8 @@ function Shell() {
                 </Dialog>
               )}
               <StorageError />
-              <UpdateNotice />
+              {/* Not on the till: a banner would move the tiles of an open ticket (invariant 7). */}
+              {route !== 'sale' && <UpdateNotice />}
               {setup &&
                 setup.missing.length > 0 &&
                 route !== 'settings' &&
