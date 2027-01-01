@@ -20,6 +20,7 @@ const page = (figma, name) => figma.root.children.find((p) => p.name === name);
 const frames = (figma) =>
   figma.root.children.flatMap((p) => p.findAll((n) => !!n.getPluginData('frame')));
 const frame = (figma, key) => frames(figma).find((f) => f.getPluginData('frame') === key);
+const JOURNEY = 'Caisse — Vente et retours et retour';
 /** As the layer panel lists them: the last child first. */
 const panel = (node) => node.children.slice().reverse();
 
@@ -36,7 +37,7 @@ describe('screens in the plugin', () => {
   });
 
   it('creates the pages of the plan in order, each section behind an empty separator', () => {
-    const groups = data.pages.map((g) => g.name);
+    const groups = data.pages.map((g) => g.title || g.name);
     const foundations = [
       'Couleurs',
       'Typographie',
@@ -52,10 +53,10 @@ describe('screens in the plugin', () => {
       '———  COMPOSANTS  ———',
       ...groups,
       '———  CAISSE  ———',
-      '10 Caisse — Vente',
-      '11 Caisse — Retour',
+      // The fixture's « retour » is in no journey; its link merges it with « vente ».
+      'Caisse — Vente et retours et retour',
       '———  BOUTIQUE  ———',
-      '30 Boutique — Accueil',
+      'Boutique — Accueil',
       '———  ANNEXES  ———',
       'Écarts',
       'Rapport de fidélité',
@@ -83,25 +84,28 @@ describe('screens in the plugin', () => {
 
   it('puts the content on white cards in columns, one per component in index order', () => {
     const group = data.pages.find((g) => g.components.includes('Button'));
-    const cards = cardsOf(group.name);
+    const cards = cardsOf(group.title || group.name);
     expect(cards.map((c) => c.name)).toEqual(group.components);
     for (const card of cards) {
       expect(card.layoutMode).toBe('VERTICAL');
       expect(card.paddingTop).toBe(64);
-      expect(card.topLeftRadius).toBe(8);
+      expect(card.topLeftRadius).toBe(10);
+      expect(card.boundVariables.topLeftRadius.name).toBe('rayon/radius-sm');
       expect(card.fills[0].boundVariables.color).toBeDefined();
       expect(card.strokes).toHaveLength(1);
       expect(card.children[0].characters).toBe(card.name);
       expect(card.children[0].fontSize).toBe(48);
     }
-    const [grid] = page(figma, group.name).children.filter((n) => n.name.startsWith('Grille'));
+    const [grid] = page(figma, group.title || group.name).children.filter((n) =>
+      n.name.startsWith('Grille'),
+    );
     expect(grid.itemSpacing).toBe(160);
     expect(grid.children[0].itemSpacing).toBe(160);
   });
 
   it('lays each set on labelled axes without two variants on one spot', () => {
     const group = data.pages.find((g) => g.components.includes('Button'));
-    const box = cardsOf(group.name)
+    const box = cardsOf(group.title || group.name)
       .find((c) => c.name === 'Button')
       .children.find((n) => n.name === 'Grille des variantes');
     const set = box.children.find((n) => n.type === 'COMPONENT_SET');
@@ -137,7 +141,7 @@ describe('screens in the plugin', () => {
   });
 
   it('draws a flow as a white card: title band, labelled steps 200 px apart', () => {
-    const section = page(figma, '10 Caisse — Vente').children.find((n) => n.type === 'SECTION');
+    const section = page(figma, JOURNEY).children.find((n) => n.name === '10 Caisse — Vente');
     expect(section.fills[0].boundVariables.color).toBeDefined();
     const titles = section.findAll((n) => n.name === 'Titre');
     expect([titles[0].characters, titles[0].fontSize]).toEqual(['Vente', 96]);
@@ -153,7 +157,7 @@ describe('screens in the plugin', () => {
   });
 
   it('builds sections and frames that read in order in the layer panel', () => {
-    const section = page(figma, '10 Caisse — Vente').children.find((n) => n.type === 'SECTION');
+    const section = page(figma, JOURNEY).children.find((n) => n.name === '10 Caisse — Vente');
     expect(
       panel(section)
         .filter((f) => f.type === 'FRAME')
@@ -195,28 +199,76 @@ describe('screens in the plugin', () => {
     const to = frame(figma, 'till/vente/paiement/Till/light');
     const [reaction] = from.children[1].reactions;
     expect(reaction.actions[0]).toMatchObject({ navigation: 'NAVIGATE', destinationId: to.id });
-    expect(logs(figma).join('\n')).toContain('1 renvois « → Suite »');
-    expect(page(figma, '10 Caisse — Vente').flowStartingPoints[0].nodeId).toBe(from.id);
+    expect(page(figma, JOURNEY).flowStartingPoints[0].nodeId).toBe(from.id);
   });
 
-  it('labels a step that goes on another page, with a link to the frame', async () => {
-    const suites = () => figma.root.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite'));
+  it('keeps every link of a journey on its page: no « Suite » label', () => {
     const pay = frame(figma, 'till/vente/paiement/Till/light');
     const to = frame(figma, 'till/retour/a/Till/light');
-    const [label] = suites();
-    expect(suites()).toHaveLength(1);
-    expect(label.characters).toBe('→ Suite : 11 Caisse — Retour / 11.01 Retour — choix du ticket');
+    expect(pay.children[1].reactions[0].actions[0].destinationId).toBe(to.id);
+    expect(figma.root.findAll((n) => !!n.getPluginData('suite'))).toEqual([]);
+  });
+
+  it('stacks the flows of a journey under one header', () => {
+    const own = panel(page(figma, JOURNEY));
+    expect(own.map((n) => n.name)).toEqual([
+      `En-tête — ${JOURNEY}`,
+      '10 Caisse — Vente',
+      '11 Caisse — Retour',
+    ]);
+    expect(own[0].children[1].characters).toBe('2 flux, 5 écrans : Vente, Retour.');
+    const counts = own[1].findAll((n) => n.name === 'Couverture du flux')[0];
+    expect(counts.characters).toBe('2 étapes · 3 états · 2 liens');
+  });
+
+  it('opens presentation mode on each flow, by name and viewport', () => {
+    const names = (name) => page(figma, name).flowStartingPoints.map((p) => p.name);
+    expect(names(JOURNEY)).toEqual(['Caisse — Vente', 'Caisse — Retour']);
+    expect(names('Boutique — Accueil')).toEqual([
+      'Boutique — Accueil · Mobile',
+      'Boutique — Accueil · Desktop',
+    ]);
+  });
+
+  it('labels a step left on another page, with a link to the frame', async () => {
+    const apart = structuredClone(screens);
+    apart.index.find((p) => p.key === 'till/retour').journey = 'Caisse — Ailleurs';
+    const other = await run(createFakeFigma(), { screens: apart });
+    const suites = other.root.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite'));
+    const pay = frame(other, 'till/vente/paiement/Till/light');
+    const to = frame(other, 'till/retour/a/Till/light');
+    const [label] = suites;
+    expect(suites).toHaveLength(1);
+    expect(label.characters).toBe('→ Suite : Caisse — Ailleurs / 11.01 Retour — choix du ticket');
     expect(label.hyperlink).toEqual({ type: 'NODE', value: to.id });
     expect(label.parent).toBe(pay.parent);
     expect(label.x).toBe(pay.x);
     expect(label.y).toBeGreaterThanOrEqual(pay.y + pay.height);
     expect(pay.children[1].reactions).toHaveLength(0);
-  });
+    expect(logs(other).join('\n')).toContain('1 renvois « → Suite »');
+  }, 120000);
+
+  it('opens a dialog as an overlay, goes back with BACK, and keeps one click per layer', async () => {
+    const dialog = structuredClone(screens);
+    const [vente] = dialog.chunks[0].pages;
+    const spec = vente.sections[0].frames.find((f) => f.key === 'till/vente/vide/Till/light');
+    const to = 'till/vente/ouvert/Till/light';
+    spec.link = { to, path: [1], overlay: true };
+    spec.more = [
+      { to, path: [0], back: true },
+      { to, path: [1] },
+    ];
+    const other = await run(createFakeFigma(), { screens: dialog });
+    const from = frame(other, spec.key);
+    expect(from.children[1].reactions[0].actions[0]).toMatchObject({ navigation: 'OVERLAY' });
+    expect(from.children[0].reactions[0].actions).toEqual([{ type: 'BACK' }]);
+    expect(logs(other).join('\n')).toContain('1 transitions sur un calque déjà relié');
+  }, 120000);
 
   it('lists every page with a link in the contents', () => {
     const table = page(figma, 'Sommaire').findAll((n) => n.name === 'Tableau des pages')[0];
     const rows = table.children.map((r) => r.children.map((c) => c.characters));
-    expect(rows).toContainEqual(['10 Caisse — Vente', 'Caisse : Vente', '4']);
+    expect(rows).toContainEqual(['10 Caisse — Vente', JOURNEY, '4']);
     expect(rows.at(-1)).toEqual(['Total', '3 flux', '7']);
     const linked = table.children.filter((r) => r.children[0].hyperlink);
     expect(linked.length).toBe(rows.length - 2);

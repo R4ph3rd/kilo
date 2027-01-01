@@ -678,7 +678,29 @@ const FOUNDATIONS = [
   ['found:icons', 'Icônes et illustrations', 'Les icônes et les images du système.'],
 ];
 
-/** Every unit of the file, in order: one per page on a paid plan, grouped on three pages else. */
+/**
+ * The page of each unit. The flows of a journey share one, since Figma cannot link two pages: its
+ * first unit opens it with the header.
+ */
+function onPages(list) {
+  const journeys = {};
+  for (const unit of list) {
+    const journey = unit.flow && (unit.flow.journey || unit.title);
+    unit.pageTitle = journey || unit.title;
+    unit.pageKey = journey ? 'journey:' + journey : unit.id;
+    unit.head = !journeys[unit.pageKey];
+    if (!journey) continue;
+    const page = journeys[unit.pageKey] || { head: unit, flows: [], screens: 0 };
+    journeys[unit.pageKey] = page;
+    page.flows.push(unit.flow.flow);
+    page.screens += unit.flow.frames;
+    page.head.description =
+      page.flows.length + ' flux, ' + page.screens + ' écrans : ' + page.flows.join(', ') + '.';
+  }
+  return list;
+}
+
+/** Every unit of the file, in order: a page or a journey each on a paid plan, three pages else. */
 function units() {
   const list = [];
   const add = (id, title, starter, section, description, more) => {
@@ -701,29 +723,30 @@ function units() {
   open('comp');
   for (const group of DATA.pages) {
     const names = group.components.join(', ');
-    add('comp:' + group.name, group.name, 1, 'comp', names, { group: group });
+    add('comp:' + group.name, group.title || group.name, 1, 'comp', names, { group: group });
   }
   let current = '';
   for (const flow of flowPages()) {
     const section = APP_SECTIONS[flow.app] || 'launcher';
     if (section !== current) open(section);
     current = section;
-    const description = flow.app + ' : ' + flow.flow + ', ' + flow.frames + ' écrans.';
-    add('flow:' + flow.key, flow.title, 2, section, description, { flow: flow });
+    add('flow:' + flow.key, flow.title, 2, section, '', { flow: flow });
   }
   open('annex');
   add('ecarts', 'Écarts', 0, 'annex', 'Les valeurs du système qui n’ont pas de jeton.');
   add('fidelity', 'Rapport de fidélité', 0, 'annex', 'Ce que Figma n’a pas pu reproduire.');
-  return list;
+  return onPages(list);
 }
 
 /** @returns {{starter, targets: {unit, page}[], unused}} */
 async function preparePages() {
   let list = units();
-  const claimed = claimPages(list.length);
+  const keys = [];
+  for (const unit of list) if (keys.indexOf(unit.pageKey) < 0) keys.push(unit.pageKey);
+  const claimed = claimPages(keys.length);
   let pages = claimed.pages;
   if (!pages.length) throw new Error(NO_PAGE);
-  const starter = pages.length < list.length;
+  const starter = pages.length < keys.length;
   const unused = claimed.unused;
   if (starter) {
     list = list.filter((unit) => !unit.separator);
@@ -743,9 +766,9 @@ async function preparePages() {
     }
   }
   const at = (i) => pages[Math.min(i, pages.length - 1)];
-  const targets = list.map((unit, i) => ({
+  const targets = list.map((unit) => ({
     unit: unit,
-    page: starter ? at(unit.starter) : pages[i],
+    page: starter ? at(unit.starter) : pages[keys.indexOf(unit.pageKey)],
   }));
   // Without separator pages, a title band opens each section on its page.
   if (starter) {
@@ -757,7 +780,7 @@ async function preparePages() {
     }
   }
   pages.forEach((page, i) => {
-    page.name = starter ? STARTER_PAGES[i] : list[i].title;
+    page.name = starter ? STARTER_PAGES[i] : list.find((u) => u.pageKey === keys[i]).pageTitle;
   });
   return { starter: starter, targets: targets, pages: pages, unused: unused };
 }
@@ -855,7 +878,7 @@ const totalsLine = () =>
 
 // ---- Documentation frames ------------------------------------------------------------------
 
-const DOC = { text: 960, gap: 160, padding: 64, radius: 8, column: 5000 };
+const DOC = { text: 960, gap: 160, padding: 64, radius: 10, column: 5000 };
 
 async function docText(text, fontSize, weight, options) {
   const opts = options || {};
@@ -885,8 +908,8 @@ function pad(node, value) {
 
 /** The top of a unit: title, one line, version and Storybook link. */
 async function header(unit) {
-  const node = stack('En-tête — ' + unit.title, false, 16);
-  node.appendChild(await display(unit.title, 96));
+  const node = stack('En-tête — ' + unit.pageTitle, false, 16);
+  node.appendChild(await display(unit.pageTitle, 96));
   node.appendChild(await docText(unit.description, 24, 500, { width: DOC.text * 2 }));
   const version = 'Version ' + DATA.meta.version + ' · généré le ' + DATA.meta.date;
   node.appendChild(await docText(version, 20, 600, { colour: 'ink-muted' }));
@@ -906,7 +929,7 @@ async function band(title) {
 /** Places the band and the header of a unit at the next free line of its page. */
 async function openUnit(target) {
   if (target.band) place(target, await band(target.band), 80);
-  place(target, await header(target.unit), 80);
+  if (target.unit.head) place(target, await header(target.unit), 80);
 }
 
 /** A white card with its title. It waits on the page until `grid` takes it. */
@@ -919,6 +942,8 @@ async function card(target, name, title, description) {
   node.strokes = [solid({ v: 'line' })];
   node.strokeWeight = 1;
   for (const r of RADII) node[r] = DOC.radius;
+  const radius = state.variables['Rayons/rayon/radius-sm'];
+  if (radius) for (const r of RADII) node.setBoundVariable(r, radius);
   node.setPluginData('unit', target.unit.id);
   target.page.appendChild(node);
   node.appendChild(await display(title, 48));
@@ -1361,7 +1386,12 @@ async function titleBand(unit, sections) {
     colour: 'ink-muted',
   });
   list.name = 'Étapes';
-  return [title, list];
+  const flow = unit.flow;
+  if (!flow.steps) return [title, list];
+  const counts = flow.steps + ' étapes · ' + flow.states + ' états · ' + flow.links + ' liens';
+  const coverage = await docText(counts, 24, 700);
+  coverage.name = 'Couverture du flux';
+  return [title, coverage, list];
 }
 
 /** Puts the band at the top of a section and returns the height it takes. */
@@ -1495,14 +1525,43 @@ async function suite(from, to, key) {
   node.hyperlink = { type: 'NODE', value: to.node.id };
 }
 
+/** The reaction of a link: a step back, a dialog over the screen, or the next screen. */
+function actionOf(link, to) {
+  if (link.back) return { type: 'BACK' };
+  return {
+    type: 'NODE',
+    destinationId: to.node.id,
+    navigation: link.overlay ? 'OVERLAY' : 'NAVIGATE',
+    transition: null,
+    preserveScrollPosition: false,
+  };
+}
+
+/** One flow starting point per flow and viewport, on its first screen, named after it. */
+function startingPoints(frames, pages) {
+  const starts = new Map(pages.map((p) => [p, []]));
+  for (const entry of SC.index) {
+    const flow = flowData(entry.key).page;
+    const first = flow.sections[0].frames.filter(
+      (f) => f.col === 0 && f.row === 0 && f.theme === 'light' && frames[f.key],
+    );
+    for (const spec of first) {
+      const from = frames[spec.key];
+      const name = flow.app + ' — ' + flow.flow + (first.length > 1 ? ' · ' + spec.viewport : '');
+      starts.get(from.page).push({ nodeId: from.node.id, name: name });
+    }
+  }
+  for (const page of pages) {
+    if (starts.get(page).length) page.flowStartingPoints = starts.get(page);
+  }
+}
+
 /**
- * « On click, navigate to » on the layer the scenario clicks. Figma links within one page only: a
- * step on another page gets a visible « Suite » label with a link to it instead.
+ * A reaction on each layer the scenario clicks. Figma links within one page only, which the
+ * journeys are made for: a step left on another page gets a visible « Suite » label instead.
  */
 async function prototype(pages) {
   const frames = screenFrames(pages);
-  const starts = new Map(pages.map((p) => [p, []]));
-  const reached = {};
   const specs = [];
   for (const chunk of state.chunks) {
     for (const page of chunk.pages) {
@@ -1513,47 +1572,37 @@ async function prototype(pages) {
   }
   let links = 0;
   let apart = 0;
+  let shared = 0;
   for (const page of pages) {
     for (const old of page.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite')))
       old.remove();
   }
   for (const spec of specs) {
     const from = frames[spec.key];
-    const to = frames[spec.link.to];
-    if (!from || !to) continue;
-    if (from.page !== to.page) {
-      await suite(from, to, spec.key);
-      apart += 1;
-      continue;
+    if (!from) continue;
+    const taken = new Map();
+    for (const link of [spec.link].concat(spec.more || [])) {
+      const to = frames[link.to];
+      if (!to) continue;
+      if (from.page !== to.page) {
+        await suite(from, to, spec.key);
+        apart += 1;
+        continue;
+      }
+      let node = from.node;
+      for (const i of link.path) node = (node.children && node.children[i]) || node;
+      // A layer has one click: the first transition keeps it.
+      if (taken.has(node)) shared += 1;
+      else taken.set(node, actionOf(link, to));
     }
-    let node = from.node;
-    for (const i of spec.link.path) node = (node.children && node.children[i]) || node;
-    await node.setReactionsAsync([
-      {
-        trigger: { type: 'ON_CLICK' },
-        actions: [
-          {
-            type: 'NODE',
-            destinationId: to.node.id,
-            navigation: 'NAVIGATE',
-            transition: null,
-            preserveScrollPosition: false,
-          },
-        ],
-      },
-    ]);
-    reached[spec.link.to] = true;
-    links += 1;
+    for (const entry of Array.from(taken)) {
+      await entry[0].setReactionsAsync([{ trigger: { type: 'ON_CLICK' }, actions: [entry[1]] }]);
+      links += 1;
+    }
   }
-  for (const spec of specs) {
-    const from = frames[spec.key];
-    if (from && !reached[spec.key] && spec.link.path)
-      starts.get(from.page).push({ nodeId: from.node.id, name: from.node.name });
-  }
-  for (const page of pages) {
-    if (starts.get(page).length) page.flowStartingPoints = starts.get(page);
-  }
+  startingPoints(frames, pages);
   if (links) log('Prototype : ' + links + ' liens.');
+  if (shared) log(shared + ' transitions sur un calque déjà relié, non posées.');
   if (apart) log(apart + ' renvois « → Suite » vers un écran d’une autre page.');
 }
 
@@ -1583,12 +1632,13 @@ async function summaryPage(target, targets) {
     const count = unit.flow ? unit.flow.frames : 0;
     total += count;
     const content = unit.flow
-      ? unit.flow.app + ' : ' + unit.flow.flow
+      ? unit.pageTitle
       : unit.group
         ? unit.group.components.length + ' composants'
         : '';
     const line = await row([unit.title, content, unit.flow ? String(count) : ''], 500);
-    const first = t.page.children.find((n) => n.getPluginData('unit') === unit.id);
+    const own = t.page.children.filter((n) => n.getPluginData('unit') === unit.id);
+    const first = own.find((n) => n.type === 'SECTION') || own[0];
     if (first) line.children[0].hyperlink = { type: 'NODE', value: first.id };
     table.appendChild(line);
   }

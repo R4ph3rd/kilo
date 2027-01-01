@@ -13,13 +13,14 @@ import { chromium } from '@playwright/test';
 import prettier from 'prettier';
 import { bundle } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
-import { parseIndex, parseJournal } from './lib/docs.mjs';
+import { groupTitle, parseIndex, parseJournal } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
 import { captureScreens, CHROMIUM_ARGS, CHROMIUM_ENV } from './lib/screens/capture.mjs';
 import { externalize } from './lib/screens/files.mjs';
 import { writeChunks } from './lib/screens/write.mjs';
 import { deriveClasses, nestComponents, rootOfStory } from './lib/screens/match.mjs';
+import { checkInventory, flowCoverage, INVENTORIES } from './lib/screens/inventory.mjs';
 import { loadApps, planScreens } from './lib/screens/plan.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
@@ -192,6 +193,20 @@ async function screensOf(library, matcher) {
   const apps = await loadApps(resolve(option('--apps') || join(repo, 'apps')));
   if (!apps.length) return emptyScreens();
   const plan = planScreens(apps);
+  // Before the browser: a screen or a transition of an inventory without a scenario stops here.
+  const missing = apps.flatMap(({ dir }) => {
+    const file = join(repo, 'docs/design-system/screens', INVENTORIES[dir] || '');
+    // Another `--apps` directory is not what the inventories describe.
+    if (option('--apps') || !INVENTORIES[dir] || !existsSync(file)) return [];
+    return checkInventory(plan, dir, readFileSync(file, 'utf8'));
+  });
+  if (missing.length)
+    throw new Error(`Inventaire non couvert (${missing.length}) :\n  ${missing.join('\n  ')}`);
+  for (const f of flowCoverage(plan))
+    console.log(
+      `${f.journey} | ${f.title} : ${f.steps} étapes, ${f.states} états, ${f.links} liens` +
+        (f.alone.length ? `, sans transition : ${f.alone.join(' ')}` : ''),
+    );
   const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
   const env = { ...process.env, ...CHROMIUM_ENV };
   const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath, env });
@@ -358,7 +373,8 @@ async function main() {
   const names = new Set(components.map((c) => c.name));
   const pages = docs.sections
     .map((s) => ({ name: s.name, components: s.components.filter((n) => names.has(n)) }))
-    .filter((p) => p.components.length);
+    .filter((p) => p.components.length)
+    .map((p) => ({ title: groupTitle(p.name), ...p }));
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
   const ecarts = builder.ecarts();
   nestComponents({ components, nodes, svgs });

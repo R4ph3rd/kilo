@@ -2,6 +2,7 @@
 // once. Each screen is serialized like a component story, in the light and the dark theme.
 /* global console, document, window */
 import { serialize } from '../serialize.mjs';
+import { transitionsOf } from './plan.mjs';
 
 /** Without them a glyph or an icon can rasterize differently from one run to the next. */
 export const CHROMIUM_ARGS = ['--disable-partial-raster', '--disable-skia-runtime-opts'];
@@ -108,13 +109,21 @@ async function runOne(browser, handle, run, executablePath) {
     await run.step.go(page, ctx);
     if (page.url() === 'about:blank') throw new Error('go n’a ouvert aucune page');
     await settleScreen(page);
-    let click = null;
-    if (run.step.next && run.step.next.click) {
-      const target = page.locator(run.step.next.click).first();
-      const box = await target.boundingBox({ timeout: 2000 }).catch(() => null);
-      if (box) click = { x: box.x, y: box.y, w: box.width, h: box.height };
+    const clicks = [];
+    for (const next of transitionsOf(run.step)) {
+      let click = null;
+      if (next.click) {
+        const target = page.locator(next.click).first();
+        const box = await target.boundingBox({ timeout: 2000 }).catch(() => null);
+        if (box) click = { x: box.x, y: box.y, w: box.width, h: box.height };
+      }
+      clicks.push(click);
     }
-    return { ...(await snapshot(page, viewport)), click };
+    const overlay = await page.evaluate(
+      (selector) => !!document.querySelector(selector),
+      '[role="alertdialog"], [role="dialog"]:not(.kl-drawer--inline), dialog[open]',
+    );
+    return { ...(await snapshot(page, viewport)), clicks, overlay };
   } finally {
     await context.close();
   }

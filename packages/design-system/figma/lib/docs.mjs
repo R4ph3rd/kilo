@@ -1,5 +1,29 @@
 // Sections and component summaries read from docs/design-system/INDEX.md.
 
+/** The Figma page of each INDEX.md group, in French like the rest of the file. */
+export const GROUP_TITLES = {
+  Foundations: 'Fondamentaux',
+  Actions: 'Actions',
+  Forms: 'Formulaires',
+  Feedback: 'Messages et états',
+  Navigation: 'Navigation',
+  Checkout: 'Encaissement',
+  Receiving: 'Réception',
+  'Stock and traceability': 'Stock et traçabilité',
+  'Pricing and labels': 'Prix et étiquettes',
+  Storefront: 'Boutique en ligne',
+  'Checkout, account and orders': 'Commande en ligne et compte',
+  'App layout primitives': 'Mise en page',
+};
+
+export function groupTitle(name) {
+  if (!GROUP_TITLES[name])
+    throw new Error(
+      `INDEX.md : groupe « ${name} » sans titre dans GROUP_TITLES (figma/lib/docs.mjs)`,
+    );
+  return `Composants — ${GROUP_TITLES[name]}`;
+}
+
 /**
  * @returns {{sections: {name, components: string[]}[], summaries: Record<string,string>,
  *   notes: Record<string,string>}}
