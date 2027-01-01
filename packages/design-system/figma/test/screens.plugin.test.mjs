@@ -35,23 +35,125 @@ describe('screens in the plugin', () => {
     expect(figma.messages.filter((m) => m.type === 'progress').at(-1).label).toBe('Terminé');
   });
 
-  it('creates the pages of the plan in order', () => {
-    const groups = data.pages.map((g) => `03 Composants — ${g.name}`);
+  it('creates the pages of the plan in order, each section behind an empty separator', () => {
+    const groups = data.pages.map((g) => g.name);
+    const foundations = [
+      'Couleurs',
+      'Typographie',
+      'Espacements, rayons, tailles',
+      'Icônes et illustrations',
+    ];
     expect(pageNames(figma).slice(1)).toEqual([
-      '00 Couverture',
-      '01 Sommaire',
-      '02 Fondations',
+      'Couverture',
+      'Sommaire',
+      'Journal des versions',
+      '———  FONDATIONS  ———',
+      ...foundations,
+      '———  COMPOSANTS  ———',
       ...groups,
+      '———  CAISSE  ———',
       '10 Caisse — Vente',
       '11 Caisse — Retour',
+      '———  BOUTIQUE  ———',
       '30 Boutique — Accueil',
-      '90 Écarts',
+      '———  ANNEXES  ———',
+      'Écarts',
+      'Rapport de fidélité',
     ]);
+    const separators = figma.root.children.filter((p) => p.name.startsWith('———'));
+    expect(separators.map((p) => p.children.length)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('opens every page with a header: a large title, a line, the version and Storybook', () => {
+    for (const p of figma.root.children.slice(1).filter((x) => !x.name.startsWith('———'))) {
+      const head = panel(p)[0];
+      expect([p.name, head.name]).toEqual([p.name, `En-tête — ${p.name}`]);
+      expect([head.x, head.y]).toEqual([0, 0]);
+      expect(head.children[0].characters).toBe(p.name);
+      expect(head.children[0].fontSize).toBe(96);
+      expect(head.children[2].characters).toContain(`Version ${data.meta.version}`);
+      expect(head.children[3].characters).toContain('/storybook/');
+    }
+  });
+
+  const cardsOf = (name) =>
+    page(figma, name)
+      .children.find((n) => n.name.startsWith('Grille — '))
+      .children.flatMap((column) => column.children);
+
+  it('puts the content on white cards in columns, one per component in index order', () => {
+    const group = data.pages.find((g) => g.components.includes('Button'));
+    const cards = cardsOf(group.name);
+    expect(cards.map((c) => c.name)).toEqual(group.components);
+    for (const card of cards) {
+      expect(card.layoutMode).toBe('VERTICAL');
+      expect(card.paddingTop).toBe(64);
+      expect(card.topLeftRadius).toBe(8);
+      expect(card.fills[0].boundVariables.color).toBeDefined();
+      expect(card.strokes).toHaveLength(1);
+      expect(card.children[0].characters).toBe(card.name);
+      expect(card.children[0].fontSize).toBe(48);
+    }
+    const [grid] = page(figma, group.name).children.filter((n) => n.name.startsWith('Grille'));
+    expect(grid.itemSpacing).toBe(160);
+    expect(grid.children[0].itemSpacing).toBe(160);
+  });
+
+  it('lays each set on labelled axes without two variants on one spot', () => {
+    const group = data.pages.find((g) => g.components.includes('Button'));
+    const box = cardsOf(group.name)
+      .find((c) => c.name === 'Button')
+      .children.find((n) => n.name === 'Grille des variantes');
+    const set = box.children.find((n) => n.type === 'COMPONENT_SET');
+    const spots = set.children.map((v) => `${v.x}:${v.y}`);
+    expect(new Set(spots).size).toBe(spots.length);
+    const labels = box.children.filter((n) => n.type === 'TEXT').map((n) => n.characters);
+    expect(labels.some((text) => /^\w+=/.test(text))).toBe(true);
+    for (const variant of set.children) {
+      expect(variant.x + variant.width).toBeLessThanOrEqual(set.width);
+      expect(variant.y + variant.height).toBeLessThanOrEqual(set.height);
+    }
+  });
+
+  it('shows the foundations as cards, one per token group', () => {
+    expect(cardsOf('Couleurs').map((c) => c.name)).toEqual(['Couleurs Clair', 'Couleurs Sombre']);
+    expect(cardsOf('Espacements, rayons, tailles').map((c) => c.name)).toEqual([
+      'Espacements',
+      'Rayons',
+      'Cibles tactiles',
+      'Tailles',
+      'Points de rupture',
+      'Ombres',
+    ]);
+    expect(cardsOf('Icônes et illustrations')[0].name).toBe('Icônes');
+  });
+
+  it('names its own layers', () => {
+    const own = figma.root.children.flatMap((p) =>
+      p.children.filter((n) => n.type === 'FRAME').flatMap((n) => [n, ...n.findAll(() => true)]),
+    );
+    const unnamed = own.filter((n) => n.name === 'FRAME' && !n.getPluginData('frame'));
+    expect(unnamed.filter((n) => n.parent.name.startsWith('Grille'))).toEqual([]);
+  });
+
+  it('draws a flow as a white card: title band, labelled steps 200 px apart', () => {
+    const section = page(figma, '10 Caisse — Vente').children.find((n) => n.type === 'SECTION');
+    expect(section.fills[0].boundVariables.color).toBeDefined();
+    const titles = section.findAll((n) => n.name === 'Titre');
+    expect([titles[0].characters, titles[0].fontSize]).toEqual(['Vente', 96]);
+    const vide = frame(figma, 'till/vente/vide/Till/light');
+    const pay = frame(figma, 'till/vente/paiement/Till/light');
+    expect(pay.x - (vide.x + vide.width)).toBeGreaterThanOrEqual(200);
+    const step = section.findAll((n) => n.name === `Étape — ${vide.name}`)[0];
+    expect(step.fontSize).toBe(32);
+    expect(step.x).toBe(vide.x);
+    expect(step.y + step.height).toBeLessThanOrEqual(vide.y);
+    const state = section.findAll((n) => n.name.startsWith('État — '));
+    expect(state.length).toBeGreaterThan(0);
   });
 
   it('builds sections and frames that read in order in the layer panel', () => {
-    const [section] = page(figma, '10 Caisse — Vente').children;
-    expect(section.type).toBe('SECTION');
+    const section = page(figma, '10 Caisse — Vente').children.find((n) => n.type === 'SECTION');
     expect(
       panel(section)
         .filter((f) => f.type === 'FRAME')
@@ -112,7 +214,7 @@ describe('screens in the plugin', () => {
   });
 
   it('lists every page with a link in the contents', () => {
-    const table = page(figma, '01 Sommaire').findAll((n) => n.name === 'Tableau des pages')[0];
+    const table = page(figma, 'Sommaire').findAll((n) => n.name === 'Tableau des pages')[0];
     const rows = table.children.map((r) => r.children.map((c) => c.characters));
     expect(rows).toContainEqual(['10 Caisse — Vente', 'Caisse : Vente', '4']);
     expect(rows.at(-1)).toEqual(['Total', '3 flux', '7']);
@@ -136,10 +238,16 @@ describe('three pages (Starter)', () => {
     const figma = await run(createFakeFigma({ maxPages: 3, maxModes: 1 }));
     expect(logs(figma).filter((l) => l.startsWith('Erreur'))).toEqual([]);
     expect(pageNames(figma)).toEqual(['Couverture & fondations', 'Composants', 'Écrans']);
-    const cover = panel(page(figma, 'Couverture & fondations'));
-    expect(cover[0].characters).toContain('design system');
-    const all = page(figma, 'Écrans');
-    expect(panel(all).map((s) => s.name)).toEqual([
+    const bands = (name) =>
+      panel(page(figma, name))
+        .filter((n) => n.name.startsWith('Bandeau — '))
+        .map((n) => n.children[0].characters);
+    expect(bands('Couverture & fondations')).toEqual(['FONDATIONS', 'ANNEXES']);
+    expect(bands('Composants')).toEqual(['COMPOSANTS']);
+    expect(bands('Écrans')).toEqual(['CAISSE', 'BOUTIQUE']);
+    expect(panel(page(figma, 'Couverture & fondations'))[0].name).toBe('En-tête — Couverture');
+    const all = panel(page(figma, 'Écrans')).filter((n) => n.type === 'SECTION');
+    expect(all.map((s) => s.name)).toEqual([
       '10 Caisse — Vente',
       '11 Caisse — Retour',
       '30 Boutique — Accueil',

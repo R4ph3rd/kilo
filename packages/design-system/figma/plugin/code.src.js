@@ -653,37 +653,77 @@ const STARTER_PAGES = ['Couverture & fondations', 'Composants', 'Écrans'];
 
 const flowPages = () => SC.index;
 
+/** The sections of the page tree, each opened by an empty separator page (paid plans). */
+const SECTIONS = {
+  found: 'FONDATIONS',
+  comp: 'COMPOSANTS',
+  till: 'CAISSE',
+  store: 'BOUTIQUE',
+  launcher: 'LANCEUR SERVEUR',
+  annex: 'ANNEXES',
+};
+const APP_SECTIONS = { Caisse: 'till', Boutique: 'store' };
+
+const FOUNDATIONS = [
+  ['found:colours', 'Couleurs', 'Les jetons de couleur, une carte par thème.'],
+  ['found:type', 'Typographie', 'Les styles de texte et les variables typographiques.'],
+  [
+    'found:sizes',
+    'Espacements, rayons, tailles',
+    'Les échelles d’espacement, de rayon, de taille, les cibles tactiles et les ombres.',
+  ],
+  ['found:icons', 'Icônes et illustrations', 'Les icônes et les images du système.'],
+];
+
 /** Every unit of the file, in order: one per page on a paid plan, grouped on three pages else. */
 function units() {
-  const list = [
-    { id: 'cover', title: '00 Couverture', starter: 0 },
-    { id: 'sommaire', title: '01 Sommaire', starter: 0 },
-    { id: 'foundations', title: '02 Fondations', starter: 0 },
-  ];
-  for (const group of DATA.pages) {
-    list.push({
-      id: 'comp:' + group.name,
-      title: '03 Composants — ' + group.name,
-      starter: 1,
-      group: group,
+  const list = [];
+  const add = (id, title, starter, section, description, more) => {
+    const unit = Object.assign(
+      { id: id, title: title, starter: starter, section: section, description: description },
+      more,
+    );
+    list.push(unit);
+    return unit;
+  };
+  const open = (section) =>
+    add('sep:' + section, '———  ' + SECTIONS[section] + '  ———', 0, section, '', {
+      separator: true,
     });
+  add('cover', 'Couverture', 0, null, 'Composants, jetons et écrans du logiciel Kilo.');
+  add('sommaire', 'Sommaire', 0, null, 'Toutes les pages, avec un lien.');
+  add('journal', 'Journal des versions', 0, null, 'Les changements de Kilo, version par version.');
+  open('found');
+  for (const f of FOUNDATIONS) add(f[0], f[1], 0, 'found', f[2]);
+  open('comp');
+  for (const group of DATA.pages) {
+    const names = group.components.join(', ');
+    add('comp:' + group.name, group.name, 1, 'comp', names, { group: group });
   }
+  let current = '';
   for (const flow of flowPages()) {
-    list.push({ id: 'flow:' + flow.key, title: flow.title, starter: 2, flow: flow });
+    const section = APP_SECTIONS[flow.app] || 'launcher';
+    if (section !== current) open(section);
+    current = section;
+    const description = flow.app + ' : ' + flow.flow + ', ' + flow.frames + ' écrans.';
+    add('flow:' + flow.key, flow.title, 2, section, description, { flow: flow });
   }
-  list.push({ id: 'ecarts', title: '90 Écarts', starter: 0 });
+  open('annex');
+  add('ecarts', 'Écarts', 0, 'annex', 'Les valeurs du système qui n’ont pas de jeton.');
+  add('fidelity', 'Rapport de fidélité', 0, 'annex', 'Ce que Figma n’a pas pu reproduire.');
   return list;
 }
 
 /** @returns {{starter, targets: {unit, page}[], unused}} */
 async function preparePages() {
-  const list = units();
+  let list = units();
   const claimed = claimPages(list.length);
   let pages = claimed.pages;
   if (!pages.length) throw new Error(NO_PAGE);
   const starter = pages.length < list.length;
   const unused = claimed.unused;
   if (starter) {
+    list = list.filter((unit) => !unit.separator);
     for (const page of pages.slice(STARTER_PAGES.length)) unused.push(page);
     pages = pages.slice(0, STARTER_PAGES.length);
     // A new file comes with an empty « Page 1 » that counts in the limit: it makes the third page.
@@ -704,6 +744,15 @@ async function preparePages() {
     unit: unit,
     page: starter ? at(unit.starter) : pages[i],
   }));
+  // Without separator pages, a title band opens each section on its page.
+  if (starter) {
+    const opened = {};
+    for (const target of targets) {
+      const section = target.unit.section;
+      if (section && !opened[section]) target.band = SECTIONS[section];
+      opened[section] = true;
+    }
+  }
   pages.forEach((page, i) => {
     page.name = starter ? STARTER_PAGES[i] : list[i].title;
   });
@@ -801,129 +850,297 @@ const storybookUrl = (path) => state.storybook + path;
 const totalsLine = () =>
   DATA.totals.distinct + ' écarts distincts (' + DATA.totals.occurrences + ' occurrences)';
 
-async function coverPage(target) {
-  const meta = DATA.meta;
-  place(target, await label(meta.name + ' : design system', 800, 64, 'Bricolage Grotesque'));
-  place(target, await label('Version ' + meta.version, 600, 22));
-  place(target, await label('Généré le ' + meta.date, 500, 18));
-  const url = storybookUrl(meta.storybook);
-  const link = await label('Storybook : ' + url, 500, 18);
+// ---- Documentation frames ------------------------------------------------------------------
+
+const DOC = { text: 960, gap: 160, padding: 64, radius: 8, column: 5000 };
+
+async function docText(text, fontSize, weight, options) {
+  const opts = options || {};
+  const node = await label(text, weight, fontSize, opts.family);
+  node.fills = [solid({ v: opts.colour || 'ink' })];
+  if (opts.width) {
+    // Resize first: it would otherwise leave the text on a fixed height.
+    node.resize(opts.width, node.height);
+    node.textAutoResize = 'HEIGHT';
+  }
+  return node;
+}
+
+const display = (text, fontSize, colour) =>
+  docText(text, fontSize, 800, { family: 'Bricolage Grotesque', colour: colour });
+
+async function storyLink(path) {
+  const url = storybookUrl(path);
+  const link = await docText('Storybook : ' + url, 20, 500, { colour: 'ink-muted' });
   if (state.storybook) link.hyperlink = { type: 'URL', value: url };
-  place(target, link, 48);
+  return link;
+}
+
+function pad(node, value) {
+  for (const p of PADS) node[p] = value;
+}
+
+/** The top of a unit: title, one line, version and Storybook link. */
+async function header(unit) {
+  const node = stack('En-tête — ' + unit.title, false, 16);
+  node.appendChild(await display(unit.title, 96));
+  node.appendChild(await docText(unit.description, 24, 500, { width: DOC.text * 2 }));
+  const version = 'Version ' + DATA.meta.version + ' · généré le ' + DATA.meta.date;
+  node.appendChild(await docText(version, 20, 600, { colour: 'ink-muted' }));
+  node.appendChild(await storyLink(DATA.meta.storybook));
+  return node;
+}
+
+/** The section title of a page that has no separator pages (Starter). */
+async function band(title) {
+  const node = stack('Bandeau — ' + title, false, 0);
+  pad(node, DOC.padding);
+  node.fills = [solid({ v: 'ink' })];
+  node.appendChild(await display(title, 96, 'ink-inverse'));
+  return node;
+}
+
+/** Places the band and the header of a unit at the next free line of its page. */
+async function openUnit(target) {
+  if (target.band) place(target, await band(target.band), 80);
+  place(target, await header(target.unit), 80);
+}
+
+/** A white card with its title. It waits on the page until `grid` takes it. */
+async function card(target, name, title, description) {
+  const node = stack(name, false, 24);
+  pad(node, DOC.padding);
+  const space = state.variables['Espacements/espacement/space-16'];
+  if (space) for (const p of PADS) node.setBoundVariable(p, space);
+  node.fills = [solid({ v: 'surface' })];
+  node.strokes = [solid({ v: 'line' })];
+  node.strokeWeight = 1;
+  for (const r of RADII) node[r] = DOC.radius;
+  node.setPluginData('unit', target.unit.id);
+  target.page.appendChild(node);
+  node.appendChild(await display(title, 48));
+  if (description)
+    node.appendChild(await docText(description, 20, 500, { width: DOC.text, colour: 'ink-muted' }));
+  return node;
+}
+
+/** The cards of a unit in columns, read top to bottom then left to right. */
+function grid(target, cards) {
+  const node = stack('Grille — ' + target.unit.title, true, DOC.gap);
+  const total = cards.reduce((sum, c) => sum + c.height + DOC.gap, 0);
+  const limit = Math.max(DOC.column, total / 4);
+  let column = null;
+  let height = 0;
+  for (const item of cards) {
+    if (!column || (height && height + item.height > limit)) {
+      column = stack('Colonne ' + (node.children.length + 1), false, DOC.gap);
+      node.appendChild(column);
+      height = 0;
+    }
+    column.appendChild(item);
+    height += item.height + DOC.gap;
+  }
+  place(target, node, DOC.gap);
+}
+
+// ---- Cover, contents and journal pages -----------------------------------------------------
+
+async function textCard(target, name, title, lines, description) {
+  const node = await card(target, name, title, description);
+  node.appendChild(await docText(lines.join('\n') || 'Aucun', 18, 500, { width: DOC.text }));
+  return node;
+}
+
+async function coverPage(target) {
+  await openUnit(target);
   const reading = [
-    'Comment lire ce fichier :',
     'Sommaire : toutes les pages, avec un lien et le nombre d’écrans.',
     'Fondations puis Composants : variables, styles et ensembles de variantes.',
-    'Caisse, Boutique, Lanceur serveur : une page par flux, les étapes de gauche à droite,',
+    'Caisse, Boutique, Lanceur serveur : les flux, les étapes de gauche à droite,',
     'les variantes d’état en dessous. Nom d’un écran : flux.étape Écran — état.',
     'Le mode présentation suit les clics du parcours.',
   ];
-  place(target, await label(reading.join('\n'), 500, 16), 48);
-  place(target, await label('Écarts (valeurs sans jeton) : ' + totalsLine(), 700, 22));
   const kinds = Object.keys(DATA.totals.byKind).map((kind) => {
     const t = DATA.totals.byKind[kind];
     return kind + ' : ' + t.distinct + ' (' + t.occurrences + '). ' + (KINDS[kind] || '');
   });
-  place(target, await label(kinds.join('\n') || 'Aucun', 600, 14));
-  const lines = DATA.ecarts.slice(0, 80).map((e) => e.kind + ' ' + e.value + ' : ' + e.count);
-  if (DATA.ecarts.length > 80)
-    lines.push('… liste complète dans kilo-ds.json (' + DATA.ecarts.length + ')');
-  place(target, await label(lines.join('\n'), 500, 14));
+  grid(target, [
+    await textCard(target, 'Lecture', 'Comment lire ce fichier', reading),
+    await textCard(target, 'Écarts', 'Écarts', kinds, 'Valeurs sans jeton : ' + totalsLine()),
+  ]);
 }
 
+async function journalPage(target) {
+  await openUnit(target);
+  const cards = [];
+  for (const entry of DATA.journal || []) {
+    cards.push(
+      await textCard(target, entry.version, entry.version, entry.lines, entry.title || ''),
+    );
+  }
+  if (!cards.length) {
+    const lines = ['Version ' + DATA.meta.version + '. Le détail est dans CHANGELOG.md.'];
+    cards.push(await textCard(target, 'Version courante', DATA.meta.version, lines));
+  }
+  grid(target, cards);
+}
+
+// ---- Foundations ---------------------------------------------------------------------------
+
 async function swatches(modeName, modeId, colours) {
-  const board = stack('Couleurs ' + modeName, false, 8);
-  board.paddingTop = 16;
-  board.paddingBottom = 16;
-  board.paddingLeft = 16;
-  board.paddingRight = 16;
+  const board = stack('Nuancier ' + modeName, false, 8);
+  pad(board, 16);
   if (modeId) board.setExplicitVariableModeForCollection(state.collections.Couleurs, modeId);
   board.fills = [solid({ v: 'bg' })];
-  const title = await label(modeName, 700, 18);
-  title.fills = [solid({ v: 'ink' })];
-  board.appendChild(title);
   for (const v of colours.variables) {
     const row = stack(v.token, true, 12);
     const chip = figma.createRectangle();
+    chip.name = 'Pastille';
     chip.resize(48, 48);
     chip.fills = [solid({ v: v.token })];
     row.appendChild(chip);
-    const name = await label(v.name, 500, 14);
-    name.fills = [solid({ v: 'ink' })];
-    row.appendChild(name);
+    row.appendChild(await docText(v.name, 14, 500));
     board.appendChild(row);
   }
   return board;
 }
 
-async function tokensPage(target) {
-  const colours = DATA.tokens.collections.find((c) => c.name === 'Couleurs');
-  const collection = state.collections.Couleurs;
-  const boards = stack('Couleurs', true, 24);
-  for (const mode of collection.modes)
-    boards.appendChild(await swatches(mode.name, mode.modeId, colours));
-  place(target, boards, 48);
+const collectionSpec = (name) => DATA.tokens.collections.find((c) => c.name === name);
 
-  const scale = stack('Échelle typographique', false, 16);
-  for (const spec of DATA.tokens.textStyles) {
-    const sample = await label(
-      spec.name + ' : 0,742 kg, 6,30 €/kg',
-      spec.weight,
-      spec.size,
-      spec.family,
-    );
-    await sample.setTextStyleIdAsync(state.textStyles[spec.name].id);
-    scale.appendChild(sample);
+async function colourCards(target) {
+  const colours = collectionSpec('Couleurs');
+  const cards = [];
+  for (const mode of state.collections.Couleurs.modes) {
+    const node = await card(target, 'Couleurs ' + mode.name, mode.name, 'Thème ' + mode.name + '.');
+    node.appendChild(await swatches(mode.name, mode.modeId, colours));
+    cards.push(node);
   }
-  place(target, scale, 48);
+  return cards;
+}
 
-  const groups = [
-    [
-      'Espacements',
-      (node, v) => node.setBoundVariable('width', state.variables['Espacements/' + v.name]),
-    ],
-    [
-      'Rayons',
-      (node, v) =>
-        RADII.forEach((r) => node.setBoundVariable(r, state.variables['Rayons/' + v.name])),
-    ],
-    [
-      'Cibles tactiles',
-      (node, v) => node.setBoundVariable('height', state.variables['Cibles tactiles/' + v.name]),
-    ],
-  ];
-  for (const group of groups) {
-    const spec = DATA.tokens.collections.find((c) => c.name === group[0]);
-    const board = stack(group[0], false, 8);
+async function typeCards(target) {
+  const styles = await card(
+    target,
+    'Styles de texte',
+    'Styles de texte',
+    'L’échelle typographique.',
+  );
+  for (const spec of DATA.tokens.textStyles) {
+    const sample = await docText(spec.name + ' : 0,742 kg, 6,30 €/kg', spec.size, spec.weight, {
+      family: spec.family,
+    });
+    await sample.setTextStyleIdAsync(state.textStyles[spec.name].id);
+    styles.appendChild(sample);
+  }
+  const spec = collectionSpec('Typographie');
+  const lines = spec ? spec.variables.map((v) => v.name + ' : ' + v.values[0]) : [];
+  return [styles, await textCard(target, 'Variables', 'Variables', lines)];
+}
+
+const SCALES = [
+  [
+    'Espacements',
+    (node, variable) => node.setBoundVariable('width', variable),
+    (v) => [size(v.values[0]), 16],
+  ],
+  [
+    'Rayons',
+    (node, variable) => RADII.forEach((r) => node.setBoundVariable(r, variable)),
+    () => [64, 64],
+  ],
+  [
+    'Cibles tactiles',
+    (node, variable) => node.setBoundVariable('height', variable),
+    () => [64, 64],
+  ],
+  ['Tailles'],
+  ['Points de rupture'],
+];
+
+async function sizeCards(target) {
+  const cards = [];
+  for (const scale of SCALES) {
+    const spec = collectionSpec(scale[0]);
+    if (!spec) continue;
+    const node = await card(target, scale[0], scale[0], spec.variables.length + ' jetons.');
     for (const v of spec.variables) {
       const row = stack(v.token, true, 12);
-      const sample = figma.createRectangle();
-      sample.resize(
-        group[0] === 'Espacements' ? size(v.values[0]) : 64,
-        group[0] === 'Espacements' ? 16 : 64,
-      );
-      sample.fills = [solid({ v: 'lilac-soft' })];
-      group[1](sample, v);
-      row.appendChild(sample);
-      row.appendChild(await label(v.name + ' : ' + v.values[0], 500, 14));
-      board.appendChild(row);
+      if (scale[1]) {
+        const sample = figma.createRectangle();
+        sample.name = 'Spécimen';
+        const box = scale[2](v);
+        sample.resize(box[0], box[1]);
+        sample.fills = [solid({ v: 'lilac-soft' })];
+        scale[1](sample, state.variables[scale[0] + '/' + v.name]);
+        row.appendChild(sample);
+      }
+      row.appendChild(await docText(v.name + ' : ' + v.values[0], 14, 500));
+      node.appendChild(row);
     }
-    place(target, board, 48);
+    cards.push(node);
   }
-
-  const shadows = stack('Ombres', true, 48);
+  const shadows = await card(target, 'Ombres', 'Ombres', 'Les styles d’effet.');
+  const row = stack('Spécimens d’ombre', true, 48);
   for (const spec of DATA.tokens.effectStyles) {
     const item = stack(spec.token, false, 8);
-    const card = figma.createFrame();
-    card.resize(160, 96);
-    card.fills = [solid({ v: 'surface' })];
-    await card.setEffectStyleIdAsync(state.effectStyles[spec.token].id);
-    item.appendChild(card);
-    item.appendChild(await label(spec.name, 500, 14));
-    shadows.appendChild(item);
+    const sample = figma.createFrame();
+    sample.name = 'Spécimen';
+    sample.resize(160, 96);
+    sample.fills = [solid({ v: 'surface' })];
+    await sample.setEffectStyleIdAsync(state.effectStyles[spec.token].id);
+    item.appendChild(sample);
+    item.appendChild(await docText(spec.name, 14, 500));
+    row.appendChild(item);
   }
-  place(target, shadows);
+  shadows.appendChild(row);
+  cards.push(shadows);
+  return cards;
 }
+
+const GALLERIES = [
+  ['Icon', 'Icônes', 12],
+  ['CategoryIllustration', 'Illustrations de catégorie', 6],
+  ['ProductImage', 'Images de produit', 6],
+];
+
+/** Instances of the picture sets, for a look at all of them side by side. */
+async function pictureCards(target) {
+  const cards = [];
+  for (const gallery of GALLERIES) {
+    const set = state.sets[gallery[0]];
+    if (!set) continue;
+    const variants = Object.keys(set).map((key) => set[key]);
+    const node = await card(target, gallery[1], gallery[1], 'Composant « ' + gallery[0] + ' ».');
+    let line = null;
+    for (let i = 0; i < variants.length; i++) {
+      if (i % gallery[2] === 0) {
+        line = stack('Rangée ' + (i / gallery[2] + 1), true, 32);
+        node.appendChild(line);
+      }
+      const values = variants[i].name.split(', ').map((part) => part.slice(part.indexOf('=') + 1));
+      const item = stack(values.join(' '), false, 8);
+      item.appendChild(variants[i].createInstance());
+      item.appendChild(await docText(values.join('\n'), 12, 500, { colour: 'ink-muted' }));
+      line.appendChild(item);
+    }
+    cards.push(node);
+  }
+  return cards;
+}
+
+const FOUNDATION_CARDS = {
+  'found:colours': colourCards,
+  'found:type': typeCards,
+  'found:sizes': sizeCards,
+  'found:icons': pictureCards,
+};
+
+async function foundationPage(target) {
+  await openUnit(target);
+  grid(target, await FOUNDATION_CARDS[target.unit.id](target));
+}
+
+// ---- Components ----------------------------------------------------------------------------
 
 function variantName(component, variant) {
   return Object.keys(component.properties)
@@ -934,20 +1151,113 @@ function variantName(component, variant) {
 /** The sets nested in the others, in the order they depend on each other. */
 const NESTED = ['Icon', 'CategoryIllustration', 'ProductImage'];
 
-/** Puts the title and the set of a component at the next free line of its page. */
-function placeSet(target, built) {
-  built.title.x = 0;
-  built.title.y = target.y;
-  target.y += built.title.height + 16;
-  built.set.x = 0;
-  built.set.y = target.y;
-  target.y += built.set.height + 80;
+const GRID = { gap: 32, width: 3200 };
+
+/**
+ * Which property runs along the columns: the one with the most values whose columns stay readable.
+ * The others give the rows. Without one, a variant per row.
+ */
+function variantAxes(component, nodes) {
+  const keys = Object.keys(component.properties).filter((key) => {
+    const first = component.variants[0].props[key];
+    return component.variants.some((v) => v.props[key] !== first);
+  });
+  const along = (axis) => {
+    const columns = [];
+    const rows = [];
+    const cells = component.variants.map((variant, i) => {
+      const column = axis ? axis + '=' + variant.props[axis] : '';
+      const row = keys
+        .filter((key) => key !== axis)
+        .map((key) => key + '=' + variant.props[key])
+        .join(' · ');
+      if (columns.indexOf(column) < 0) columns.push(column);
+      if (rows.indexOf(row) < 0) rows.push(row);
+      return { node: nodes[i], column: columns.indexOf(column), row: rows.indexOf(row) };
+    });
+    const widths = columns.map(() => 0);
+    const heights = rows.map(() => 0);
+    for (const cell of cells) {
+      widths[cell.column] = Math.max(widths[cell.column], cell.node.width);
+      heights[cell.row] = Math.max(heights[cell.row], cell.node.height);
+    }
+    return { columns: columns, rows: rows, cells: cells, widths: widths, heights: heights };
+  };
+  const count = (key) => new Set(component.variants.map((v) => v.props[key])).size;
+  const ordered = keys.slice().sort((a, b) => count(b) - count(a));
+  for (const axis of ordered) {
+    const layout = along(axis);
+    const width = layout.widths.reduce((sum, w) => sum + w + GRID.gap, 0);
+    if (width <= GRID.width) return layout;
+  }
+  return along(null);
 }
 
-async function componentSet(target, component) {
-  const title = await label(component.name, 700, 30, 'Bricolage Grotesque');
-  title.setPluginData('unit', target.unit.id);
-  target.page.appendChild(title);
+const starts = (sizes, gap) => {
+  const out = [gap];
+  for (const value of sizes) out.push(out[out.length - 1] + value + gap);
+  return out;
+};
+
+/** The set laid out on its axes, with a label above each column and before each row. */
+async function variantGrid(component, set, nodes) {
+  const layout = variantAxes(component, nodes);
+  const heads = [];
+  const sides = [];
+  for (let i = 0; i < layout.columns.length; i++) {
+    const node = await docText(layout.columns[i], 16, 600, { colour: 'ink-muted' });
+    layout.widths[i] = Math.max(layout.widths[i], node.width);
+    heads.push(node);
+  }
+  for (let i = 0; i < layout.rows.length; i++) {
+    const node = await docText(layout.rows[i], 16, 600, { colour: 'ink-muted' });
+    layout.heights[i] = Math.max(layout.heights[i], node.height);
+    sides.push(node);
+  }
+  const xs = starts(layout.widths, GRID.gap);
+  const ys = starts(layout.heights, GRID.gap);
+  for (const cell of layout.cells) {
+    cell.node.x = xs[cell.column];
+    cell.node.y = ys[cell.row];
+  }
+  const width = xs[xs.length - 1];
+  const height = ys[ys.length - 1];
+  set.resizeWithoutConstraints(size(width), size(height));
+
+  const box = figma.createFrame();
+  box.name = 'Grille des variantes';
+  box.fills = [];
+  box.clipsContent = false;
+  const left = layout.rows.some((r) => r)
+    ? Math.max.apply(
+        null,
+        sides.map((n) => n.width),
+      ) + GRID.gap
+    : 0;
+  const top = layout.columns.some((c) => c) ? 40 : 0;
+  box.appendChild(set);
+  set.x = left;
+  set.y = top;
+  heads.forEach((node, i) => {
+    if (!layout.columns[i]) return node.remove();
+    box.appendChild(node);
+    node.x = left + xs[i];
+    node.y = 0;
+  });
+  sides.forEach((node, i) => {
+    if (!layout.rows[i]) return node.remove();
+    box.appendChild(node);
+    node.x = 0;
+    node.y = top + ys[i];
+  });
+  box.resizeWithoutConstraints(size(left + width), size(top + height));
+  return box;
+}
+
+/** The card of a component: description, Storybook link, variant grid, usage notes. */
+async function componentCard(target, component) {
+  const box = await card(target, component.name, component.name, component.description);
+  box.appendChild(await storyLink(component.storyPath));
 
   const nodes = [];
   const byKey = {};
@@ -971,35 +1281,20 @@ async function componentSet(target, component) {
   state.sets[component.name] = byKey;
   const set = figma.combineAsVariants(nodes, target.page);
   set.name = component.name;
-  set.setPluginData('unit', target.unit.id);
   set.setPluginData('component', component.name);
   set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
   if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
-  // combineAsVariants leaves the variants on top of each other: lay them out in rows.
-  const gap = 32;
-  let x = gap;
-  let y = gap;
-  let row = 0;
-  let width = 0;
-  for (const node of set.children) {
-    if (x > gap && x + node.width > 2000) {
-      x = gap;
-      y += row + gap;
-      row = 0;
-    }
-    node.x = x;
-    node.y = y;
-    x += node.width + gap;
-    row = Math.max(row, node.height);
-    width = Math.max(width, x);
+  box.appendChild(await variantGrid(component, set, nodes));
+  if (component.notes) {
+    box.appendChild(await docText('Notes d’usage', 24, 700));
+    box.appendChild(await docText(component.notes, 18, 500, { width: DOC.text }));
   }
-  set.resizeWithoutConstraints(size(width), size(y + row + gap));
-  return { title: title, set: set };
+  return box;
 }
 
 // ---- Screens ------------------------------------------------------------------------------
 
-const GAP = { slot: 40, column: 120, row: 80, padding: 80, section: 200 };
+const GAP = { slot: 40, column: 200, row: 120, padding: 80, section: 200, label: 16 };
 
 /** Starter has one mode per collection: a dark screen is rebound to the dark collection. */
 function rebindDark(node, dark) {
@@ -1049,42 +1344,89 @@ async function buildFrame(spec, chunk) {
   return frame;
 }
 
-/** Steps left to right, viewports side by side, state rows below their step. */
-async function buildSection(title, frames, chunk) {
+/** The name of a flow and its steps, at the top of its card. */
+async function titleBand(unit, sections) {
+  const steps = [];
+  for (const sub of sections) {
+    for (const spec of sub.frames) if (spec.row === 0 && !steps[spec.col]) steps[spec.col] = spec;
+  }
+  const names = steps.filter((spec) => spec).map((spec) => spec.name);
+  const title = await display(unit.flow.flow, 96);
+  title.name = 'Titre';
+  const list = await docText(names.join('  →  '), 24, 500, {
+    width: DOC.text * 2,
+    colour: 'ink-muted',
+  });
+  list.name = 'Étapes';
+  return [title, list];
+}
+
+/** Puts the band at the top of a section and returns the height it takes. */
+function addBand(section, nodes) {
+  let y = GAP.padding;
+  for (const node of nodes) {
+    section.appendChild(node);
+    node.x = GAP.padding;
+    node.y = y;
+    y += node.height + GAP.label;
+  }
+  return nodes.length ? y - GAP.padding + GAP.row - GAP.label : 0;
+}
+
+const bandWidth = (nodes) =>
+  nodes.reduce((width, node) => Math.max(width, node.width + 2 * GAP.padding), 0);
+
+/** Steps left to right, viewports side by side, state rows below their step, each one labelled. */
+async function buildSection(title, frames, chunk, head) {
   const section = figma.createSection();
   section.name = title;
+  section.fills = [solid({ v: 'surface' })];
+  const top = addBand(section, head);
   const built = [];
   const widths = [];
   const heights = [];
+  const labels = [];
   const cells = {};
   for (const spec of frames) {
     const node = await buildFrame(spec, chunk);
     section.appendChild(node);
+    const text = await docText(spec.name, spec.row ? 24 : 32, 700, { width: node.width });
+    text.name = (spec.row ? 'État — ' : 'Étape — ') + spec.name;
+    section.appendChild(text);
     const cell = spec.col + ':' + spec.row;
     const offset = cells[cell] || 0;
-    built.push({ spec: spec, node: node, offset: offset });
+    built.push({ spec: spec, node: node, text: text, offset: offset });
     cells[cell] = offset + node.width + GAP.slot;
     widths[spec.col] = Math.max(widths[spec.col] || 0, offset + node.width);
     heights[spec.row] = Math.max(heights[spec.row] || 0, node.height);
+    labels[spec.row] = Math.max(labels[spec.row] || 0, text.height + GAP.label);
     await tick();
   }
-  const starts = (sizes, gap) => {
+  const along = (count, sizeOf, gap, from) => {
     const out = [];
-    let at = GAP.padding;
-    for (let i = 0; i < sizes.length; i++) {
+    let at = from;
+    for (let i = 0; i < count; i++) {
       out.push(at);
-      at += (sizes[i] || 0) + gap;
+      at += sizeOf(i) + gap;
     }
     out.push(at - gap + GAP.padding);
     return out;
   };
-  const xs = starts(widths, GAP.column);
-  const ys = starts(heights, GAP.row);
+  const xs = along(widths.length, (i) => widths[i] || 0, GAP.column, GAP.padding);
+  const ys = along(
+    heights.length,
+    (i) => (labels[i] || 0) + (heights[i] || 0),
+    GAP.row,
+    GAP.padding + top,
+  );
   for (const item of built) {
     item.node.x = xs[item.spec.col] + item.offset;
-    item.node.y = ys[item.spec.row];
+    item.node.y = ys[item.spec.row] + labels[item.spec.row];
+    item.text.x = item.node.x;
+    item.text.y = ys[item.spec.row];
   }
-  section.resizeWithoutConstraints(size(xs[xs.length - 1]), size(ys[ys.length - 1]));
+  const width = Math.max(xs[xs.length - 1], bandWidth(head));
+  section.resizeWithoutConstraints(size(width), size(ys[ys.length - 1]));
   return section;
 }
 
@@ -1096,37 +1438,36 @@ function flowData(key) {
   throw new Error('écrans manquants : ' + key);
 }
 
-async function flowUnit(target, starter) {
+/** One card (a white section) per flow, holding its sub-flows when there are several. */
+async function flowUnit(target) {
   const found = flowData(target.unit.flow.key);
   state.locals = { byNode: {}, list: [], names: {}, frame: '' };
+  await openUnit(target);
+  const subs = found.page.sections;
+  const head = await titleBand(target.unit, subs);
   const sections = [];
-  for (const sub of found.page.sections) {
-    sections.push(await buildSection(sub.title, sub.frames, found.chunk));
+  for (const sub of subs) {
+    const own = subs.length > 1 ? [] : head;
+    sections.push(await buildSection(sub.title, sub.frames, found.chunk, own));
   }
-  const locals = state.locals.list.length ? localSection(state.locals.list) : null;
-  if (!starter) {
-    for (const section of sections) place(target, section, GAP.section);
-    if (locals) place(target, locals, GAP.section);
-    return;
-  }
-  // One section per flow, holding its sub-flows when there are several.
   let outer = sections[0];
   if (sections.length > 1) {
     outer = figma.createSection();
-    let y = GAP.padding;
-    let width = 0;
+    outer.fills = [solid({ v: 'surface' })];
+    let y = GAP.padding + addBand(outer, head);
+    let width = bandWidth(head);
     for (const section of sections) {
       outer.appendChild(section);
       section.x = GAP.padding;
       section.y = y;
       y += section.height + GAP.row;
-      width = Math.max(width, section.width);
+      width = Math.max(width, section.width + 2 * GAP.padding);
     }
-    outer.resizeWithoutConstraints(size(width + 2 * GAP.padding), size(y - GAP.row + GAP.padding));
+    outer.resizeWithoutConstraints(size(width), size(y - GAP.row + GAP.padding));
   }
   outer.name = target.unit.title;
   place(target, outer, GAP.section);
-  if (locals) place(target, locals, GAP.section);
+  if (state.locals.list.length) place(target, localSection(state.locals.list), GAP.section);
 }
 
 /** Every screen frame of the file by its key. */
@@ -1220,21 +1561,22 @@ async function row(cells, weight) {
   const widths = [520, 360, 120];
   for (let i = 0; i < cells.length; i++) {
     const text = await label(cells[i], weight, 14);
-    text.textAutoResize = 'HEIGHT';
     text.resize(widths[i], 20);
+    text.textAutoResize = 'HEIGHT';
     line.appendChild(text);
   }
   return line;
 }
 
 async function summaryPage(target, targets) {
-  place(target, await label('Sommaire', 800, 48, 'Bricolage Grotesque'), 32);
+  await openUnit(target);
+  const box = await card(target, 'Pages', 'Pages', 'Cliquer un nom ouvre la page.');
   const table = stack('Tableau des pages', false, 12);
   table.appendChild(await row(['Page', 'Contenu', 'Écrans'], 700));
   let total = 0;
   for (const t of targets) {
     const unit = t.unit;
-    if (unit.id === 'sommaire') continue;
+    if (unit.id === 'sommaire' || unit.separator) continue;
     const count = unit.flow ? unit.flow.frames : 0;
     total += count;
     const content = unit.flow
@@ -1248,7 +1590,8 @@ async function summaryPage(target, targets) {
     table.appendChild(line);
   }
   table.appendChild(await row(['Total', flowPages().length + ' flux', String(total)], 700));
-  place(target, table);
+  box.appendChild(table);
+  grid(target, [box]);
 }
 
 const screenEcarts = () =>
@@ -1258,13 +1601,34 @@ const screenEcarts = () =>
   });
 
 async function ecartsPage(target) {
-  place(target, await label('Écarts', 800, 48, 'Bricolage Grotesque'), 32);
-  place(target, await label('Composants : ' + totalsLine(), 700, 22));
+  await openUnit(target);
   const own = DATA.ecarts.map((e) => e.kind + ' ' + e.value + ' : ' + e.count);
-  place(target, await label(own.join('\n') || 'Aucun', 500, 14), 48);
-  place(target, await label('Écrans : ' + SC.ecarts.length + ' écarts distincts', 700, 22));
-  const lines = screenEcarts();
-  place(target, await label(lines.join('\n') || 'Aucun', 500, 14));
+  const screens = SC.ecarts.length + ' écarts distincts.';
+  grid(target, [
+    await textCard(target, 'Écarts des composants', 'Composants', own, totalsLine() + '.'),
+    await textCard(target, 'Écarts des écrans', 'Écrans', screenEcarts(), screens),
+  ]);
+}
+
+async function fidelityPage(target) {
+  await openUnit(target);
+  const refused = Object.keys(state.refused).map((key) => key + ' : ' + state.refused[key]);
+  grid(target, [
+    await textCard(
+      target,
+      'Réglages refusés',
+      'Réglages d’instance refusés',
+      refused,
+      'Refusés par Figma pendant cette exécution.',
+    ),
+    await textCard(
+      target,
+      'Polices de remplacement',
+      'Polices de remplacement',
+      Object.keys(state.fallbacks),
+    ),
+    await textCard(target, 'Éléments ignorés', 'Éléments ignorés', DATA.skipped || []),
+  ]);
 }
 
 // ---- Screen chunks ------------------------------------------------------------------------
@@ -1370,7 +1734,7 @@ function collectSets(pages) {
 }
 
 /** Rebuilt on every run: they sum up the rest. */
-const SUMMARIES = ['cover', 'sommaire', 'ecarts'];
+const SUMMARIES = ['cover', 'sommaire', 'ecarts', 'fidelity'];
 
 async function run(confirm, storybook) {
   const before = saved();
@@ -1385,7 +1749,7 @@ async function run(confirm, storybook) {
   let done = resume ? before.done : [];
   // Instances follow their component: a component left to build rebuilds them all, and the screens.
   if (plan.targets.some((t) => t.unit.group && done.indexOf(t.unit.id) < 0))
-    done = done.filter((id) => id === 'foundations');
+    done = done.filter((id) => id.indexOf('found:') === 0 && id !== 'found:icons');
   state.chunks = await loadChunks();
   state.sets = {};
   state.slot = null;
@@ -1411,53 +1775,66 @@ async function run(confirm, storybook) {
   }
 
   // Components and screens first: the cover, contents and écarts pages come last.
-  const work = plan.targets.filter((t) => SUMMARIES.indexOf(t.unit.id) < 0);
   const byId = (id) => plan.targets.find((t) => t.unit.id === id);
+  const work = plan.targets.filter((t) => SUMMARIES.indexOf(t.unit.id) < 0 && !t.unit.separator);
+  // The picture gallery shows instances: it is built after the components, before the screens.
+  const gallery = work.findIndex((t) => t.unit.id === 'found:icons');
+  const moved = work.splice(gallery, 1)[0];
+  const firstFlow = work.findIndex((t) => t.unit.flow);
+  work.splice(firstFlow < 0 ? work.length : firstFlow, 0, moved);
   const total = work.length + SUMMARIES.length;
   const progress = (n, text) =>
     figma.ui.postMessage({ type: 'progress', done: n, total: total, label: text });
-  await coverPage(byId('cover'));
+  // Where the next node of a unit goes: below the rest, ignoring the nested cards that wait.
+  const freeLine = (target) => {
+    const waiting = Object.keys(built).map((name) => built[name]);
+    return bottom({ children: target.page.children.filter((c) => waiting.indexOf(c) < 0) });
+  };
+  const built = {};
   let sets = 0;
   let step = 0;
-  const built = {};
+  const start = async (id, make) => {
+    const target = byId(id);
+    if (done.indexOf(id) >= 0) return;
+    target.y = freeLine(target);
+    await make(target);
+  };
+  await start('cover', coverPage);
+  await start('journal', journalPage);
   for (const name of NESTED) {
     const target = work.find(
       (t) =>
         t.unit.group && t.unit.group.components.indexOf(name) >= 0 && done.indexOf(t.unit.id) < 0,
     );
     if (!target) continue;
-    target.y = bottom(target.page);
-    built[name] = await componentSet(
-      target,
-      DATA.components.find((c) => c.name === name),
-    );
+    const component = DATA.components.find((c) => c.name === name);
+    built[name] = await componentCard(target, component);
+    built[name].y = -built[name].height - DOC.gap;
   }
   for (const target of work) {
     const unit = target.unit;
+    if (unit.id === 'journal') continue;
     progress(step++, unit.title);
     if (done.indexOf(unit.id) >= 0) {
       if (unit.group) sets += unit.group.components.length;
       continue;
     }
-    // The nested sets wait out of the way until their turn.
-    const waiting = Object.keys(built).map((name) => built[name]);
-    target.y = bottom({
-      children: target.page.children.filter(
-        (c) => !waiting.some((b) => b.title === c || b.set === c),
-      ),
-    });
-    if (unit.id === 'foundations') await tokensPage(target);
+    target.y = freeLine(target);
+    if (unit.section === 'found') await foundationPage(target);
     else if (unit.group) {
+      await openUnit(target);
+      const cards = [];
       for (const name of unit.group.components) {
         const component = DATA.components.find((c) => c.name === name);
-        placeSet(target, built[name] || (await componentSet(target, component)));
+        cards.push(built[name] || (await componentCard(target, component)));
         delete built[name];
         sets += 1;
         log(sets + '/' + DATA.components.length + ' ' + name);
         await tick();
       }
+      grid(target, cards);
     } else {
-      await flowUnit(target, plan.starter);
+      await flowUnit(target);
       log('Écrans : ' + unit.title + ' (' + unit.flow.frames + ')');
     }
     done.push(unit.id);
@@ -1465,12 +1842,9 @@ async function run(confirm, storybook) {
     await tick();
   }
   await prototype(plan.pages);
-  const ecarts = byId('ecarts');
-  ecarts.y = bottom(ecarts.page);
-  await ecartsPage(ecarts);
-  const summary = byId('sommaire');
-  summary.y = bottom(summary.page);
-  await summaryPage(summary, plan.targets);
+  await start('ecarts', ecartsPage);
+  await start('fidelity', fidelityPage);
+  await start('sommaire', (target) => summaryPage(target, plan.targets));
   for (const page of plan.pages) {
     restack(page, plan.targets);
     orderForPanel(page);
