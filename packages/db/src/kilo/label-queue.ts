@@ -21,6 +21,7 @@ import {
   type LabelKind,
   type LabelTemplateConfig,
   type PrintJob,
+  compareEventStamps,
 } from '@kilo/core';
 import type { KiloState } from './state.js';
 
@@ -50,13 +51,13 @@ export function activeTemplate(s: KiloState, kind: LabelKind): LabelTemplateConf
   return s.labelTemplates.get(kind)?.template ?? DEFAULT_TEMPLATES[kind];
 }
 
-/** Jobs in the order they were queued (event time, then event id). */
+/** Jobs in the order they were queued (event order). */
 export function orderedJobs(s: KiloState): PrintJob[] {
   return [...s.printJobs.values()].sort((a, b) => {
     const x = s.printJobAt.get(a.id);
     const y = s.printJobAt.get(b.id);
-    if (x && y && x.at !== y.at) return x.at < y.at ? -1 : 1;
-    if (x && y && x.eventId !== y.eventId) return x.eventId < y.eventId ? -1 : 1;
+    const order = x && y ? compareEventStamps(x, y) : 0;
+    if (order !== 0) return order;
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 }

@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test';
 import { CHROMIUM_ARGS } from '../../../../packages/design-system/figma/lib/screens/capture.mjs';
 import { flows, start } from '../scenarios.mjs';
 import { NOW } from './env.mjs';
+import { escapeTrap } from './escapes.mjs';
 
 export const OUT = resolve(import.meta.dirname, '..', '.out');
 
@@ -18,9 +19,11 @@ export async function run({ name = 'run', reuse = false, only = null, workers = 
   mkdirSync(dir, { recursive: true });
   const ctx = {};
   const server = await start(ctx);
+  const trap = await escapeTrap();
   const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_PATH,
     args: CHROMIUM_ARGS,
+    proxy: trap.proxy,
   });
   const jobs = [];
   for (const f of flows)
@@ -88,7 +91,9 @@ export async function run({ name = 'run', reuse = false, only = null, workers = 
   } finally {
     await browser.close();
     await server.stop();
+    await trap.stop();
   }
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(records, null, 1));
+  writeFileSync(join(dir, 'escapes.json'), JSON.stringify(trap.hosts));
   return records;
 }

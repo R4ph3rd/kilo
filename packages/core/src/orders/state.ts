@@ -1,5 +1,6 @@
 // Order life cycle (D5) and the event-sourced projection. Order-tolerant and idempotent: the
 // result depends on the set of events only, never on their arrival order or repetitions.
+import { compareEventStamps, type EventStamp } from '../events/order.js';
 import type { EventOf, KiloEvent } from '../events/types.js';
 import { err, ok, type Result } from '../pos/result.js';
 import { estimateLine } from './pricing.js';
@@ -51,9 +52,9 @@ interface OrderFacts {
 /** Serialisable reducer state: facts per order id. */
 export type OrderSource = Record<string, OrderFacts>;
 
-/** The earliest event by (at, id) wins. */
-const first = <E extends { at: string; id: string }>(cur: E | undefined, next: E): E =>
-  !cur || next.at < cur.at || (next.at === cur.at && next.id < cur.id) ? next : cur;
+/** The earliest event in event order wins. */
+const first = <E extends EventStamp>(cur: E | undefined, next: E): E =>
+  !cur || compareEventStamps(next, cur) < 0 ? next : cur;
 
 /** Applies one event (mutates and returns the source). Other event types are ignored. */
 export function reduceOrderSource(source: OrderSource, event: KiloEvent): OrderSource {

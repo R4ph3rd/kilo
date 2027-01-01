@@ -57,7 +57,6 @@
   "ReviewQueue": "tarification.file",
   "Rules": "tarification.regles",
   "SaleScreen": "ouverture.enregistre",
-  "ScaleSimulator": "vente.interrompu",
   "SecretField": "installation.comptes",
   "SettingsScreen": "ouverture.essai",
   "ShelfWeighing": "etiquettes.pesee",

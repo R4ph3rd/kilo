@@ -1,7 +1,7 @@
 /* global navigator */
 // Settings: theme, users, store mentions, mobile pairing, about, trial dataset, crash screen.
 import { addStaff, click, dialog, pressPin, route, till } from '../lib/app.mjs';
-import { envOf, NOW } from '../lib/env.mjs';
+import { envOf } from '../lib/env.mjs';
 import { hang, json } from '../lib/mocks.mjs';
 import { btn, flow, then } from './common.mjs';
 
@@ -38,8 +38,6 @@ const about = (p) => p.getByTestId('about-panel');
 const loaded = then(
   (page, ctx) => till(page, ctx, { data: 'none', to: 'settings' }),
   async (p) => {
-    // The dataset needs a clock that moves: at a frozen instant its price proposals tie.
-    await p.clock.setSystemTime(new Date(NOW));
     envOf(p).sync.on('/v1/storefront/images', hang);
     await p
       .getByTestId('trial-panel')

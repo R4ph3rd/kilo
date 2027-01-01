@@ -105,8 +105,12 @@ export function initScript() {
   // Only the scenarios whose frame is the paper ask for it; elsewhere the dialog is just closed.
   window.print = () => {
     if (!window.__figmaKeepPrint) return;
+    // The paper is what is not hidden at this moment (app/print.tsx hides the rest).
+    const html = [...document.body.children]
+      .filter((el) => !el.hidden && el.tagName !== 'SCRIPT')
+      .map((el) => el.innerHTML)
+      .join('');
     const root = document.getElementById('root');
-    const html = root.innerHTML;
     window.__figmaPrintSnapshot();
     timeout(() => {
       root.innerHTML = html;

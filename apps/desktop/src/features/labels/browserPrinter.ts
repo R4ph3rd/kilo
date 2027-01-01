@@ -13,9 +13,9 @@ export interface LabelSheetJob {
 }
 
 /**
- * Label printer through the system driver: the documents are shown alone on the page (the shell
- * drops its navigation, see LabelsScreen) and the browser print dialog is requested. The pending
- * job lives here, not in a component, so it survives the shell swapping to the print view.
+ * Label printer through the system driver: the documents are shown alone on the page (see
+ * `PrintView`) and the browser print dialog is requested. The pending job lives here, not in a
+ * component: `print` is a port call that resolves once the sheet has been handled.
  */
 export class BrowserLabelPrinter implements LabelPrinter {
   private job: LabelSheetJob | null = null;

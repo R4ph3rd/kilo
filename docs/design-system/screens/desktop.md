@@ -2,7 +2,7 @@
 
 Fichier généré par `node apps/desktop/figma/inventory.mjs` à partir de `apps/desktop/figma/scenarios.mjs` : ne pas le modifier à la main. Les chemins des sources sont relatifs à `apps/desktop/src/`.
 
-Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours, 204 étapes, 210 variantes d’état, soit 414 états et 453 cadres.
+Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours, 205 étapes, 211 variantes d’état, soit 416 états et 455 cadres.
 
 - Gabarits : Caisse 1280 × 800, Tablette 1024 × 768 (écrans utilisés sur tablette), Mobile 390 × 844.
 - Tous les écrans sont en thème clair ; un état représentatif par écran existe aussi en thème sombre.
@@ -21,12 +21,12 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours,
 | 07 | Prix | 5 | 5 | 11 |
 | 08 | Réception | 17 | 14 | 32 |
 | 09 | Stock | 11 | 11 | 23 |
-| 10 | Étiquettes | 13 | 12 | 26 |
+| 10 | Étiquettes | 13 | 13 | 27 |
 | 11 | Tarification | 8 | 12 | 22 |
 | 12 | Commandes | 12 | 8 | 24 |
 | 13 | Gestion | 8 | 10 | 19 |
 | 14 | Clôture Z | 4 | 3 | 8 |
-| 15 | Registre et conformité | 14 | 14 | 30 |
+| 15 | Registre et conformité | 15 | 14 | 31 |
 | 16 | Restauration | 6 | 3 | 10 |
 | 17 | Synchronisation | 4 | 2 | 7 |
 | 18 | Réglages | 10 | 13 | 24 |
@@ -738,6 +738,7 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours,
 
 - Caisse 1280 × 800 · `features/labels/ShelfWeighing.tsx`
 - Suite : `role=button[name="Peser et imprimer"]` vers 10.08
+- État « étiquette imprimée, confirmation à l’écran » — Pesée en rayon (`etiquettes.pesee-faite`) · Caisse 1280 × 800 · `features/labels/ShelfWeighing.tsx`
 - État « impression refusée : produit sans code article » — Pesée en rayon (`etiquettes.pesee-refusee`) · Caisse 1280 × 800 · `features/labels/ShelfWeighing.tsx`
 
 **10.08 Planche d’étiquettes — étiquette de pesée envoyée à l’imprimante** (`etiquettes.pesee-imprimee`)
@@ -1004,28 +1005,32 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours,
 
 - Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 
-### Recherche montante
-
-**15.03 Recherche montante — produit et jour à choisir** (`registre.montante`)
+**15.03 Registre imprimé — registre envoyé à l’impression** (`registre.impression`)
 
 - Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 
-**15.04 Recherche montante — lots vendus ce jour** (`registre.montante-resultat`)
+### Recherche montante
+
+**15.04 Recherche montante — produit et jour à choisir** (`registre.montante`)
+
+- Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
+
+**15.05 Recherche montante — lots vendus ce jour** (`registre.montante-resultat`)
 
 - Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 - État « aucune vente ce jour » — Recherche montante (`registre.montante-vide`) · Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 
 ### Clé et audit
 
-**15.05 Conformité — clé enregistrée** (`conformite.ecran`)
+**15.06 Conformité — clé enregistrée** (`conformite.ecran`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/compliance/ComplianceScreen.tsx`
-- Suite : `role=button[name="Lancer l’audit"]` vers 15.06
+- Suite : `role=button[name="Lancer l’audit"]` vers 15.07
 - État « clé de signature manquante » — Conformité (`conformite.sans-cle`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`
 - État « création d’une clé (dialogue, décision provisoire) » — Conformité (`conformite.creer-cle`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`, `features/Provisional.tsx`
 - État « création de clé en échec » — Conformité (`conformite.cle-echec`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`
 
-**15.06 Conformité — audit de la chaîne conforme** (`conformite.audit`)
+**15.07 Conformité — audit de la chaîne conforme** (`conformite.audit`)
 
 - Caisse 1280 × 800 · `features/compliance/AuditPanel.tsx`
 - État « point à vérifier (horloge reculée) » — Conformité (`conformite.audit-alerte`) · Caisse 1280 × 800 · `features/compliance/AuditPanel.tsx`
@@ -1033,49 +1038,49 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours,
 
 ### Clôtures de période
 
-**15.07 Conformité — périodes à clôturer (décision provisoire)** (`conformite.clotures`)
+**15.08 Conformité — périodes à clôturer (décision provisoire)** (`conformite.clotures`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
-- Suite : `role=button[name=/^Clôturer le mois/] >> nth=0` vers 15.08
+- Suite : `role=button[name=/^Clôturer le mois/] >> nth=0` vers 15.09
 - État « aucune période terminée à clôturer » — Conformité (`conformite.clotures-aucune`) · Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
 
-**15.08 Conformité — clôture du mois (dialogue)** (`conformite.cloturer`)
+**15.09 Conformité — clôture du mois (dialogue)** (`conformite.cloturer`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
-- Suite : `role=dialog >> role=button[name=/^Clôturer le mois/]` vers 15.09
+- Suite : `role=dialog >> role=button[name=/^Clôturer le mois/]` vers 15.10
 
-**15.09 Conformité — mois clôturé** (`conformite.cloture-faite`)
+**15.10 Conformité — mois clôturé** (`conformite.cloture-faite`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
 
 ### Historique et journal
 
-**15.10 Conformité — historique des clôtures** (`conformite.historique`)
+**15.11 Conformité — historique des clôtures** (`conformite.historique`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
-- Suite : `[data-testid="closure-history"] >> role=button >> nth=0` vers 15.11
+- Suite : `[data-testid="closure-history"] >> role=button >> nth=0` vers 15.12
 - État « aucune clôture » — Conformité (`conformite.historique-vide`) · Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
 
-**15.11 Conformité — détail d’un Z (dialogue)** (`conformite.z-detail`)
+**15.12 Conformité — détail d’un Z (dialogue)** (`conformite.z-detail`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
 
-**15.12 Conformité — journal technique** (`conformite.journal`)
+**15.13 Conformité — journal technique** (`conformite.journal`)
 
 - Caisse 1280 × 800 · `features/compliance/TechJournal.tsx`
 - État « aucune entrée sur la période » — Conformité (`conformite.journal-vide`) · Caisse 1280 × 800 · `features/compliance/TechJournal.tsx`
 
 ### Archives
 
-**15.13 Conformité — archives mensuelles (décision provisoire)** (`conformite.archives`)
+**15.14 Conformité — archives mensuelles (décision provisoire)** (`conformite.archives`)
 
 - Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
-- Suite : `role=button[name=/^Télécharger/] >> nth=0` vers 15.14
+- Suite : `role=button[name=/^Télécharger/] >> nth=0` vers 15.15
 - État « aucune archive » — Conformité (`conformite.archives-vide`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 - État « archives hors ligne » — Conformité (`conformite.archives-hors-ligne`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 - État « accès aux archives refusé » — Conformité (`conformite.archives-refus`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 
-**15.14 Conformité — archive téléchargée** (`conformite.archive-telechargee`)
+**15.15 Conformité — archive téléchargée** (`conformite.archive-telechargee`)
 
 - Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 
@@ -1358,8 +1363,6 @@ Ces états existent dans le code mais n’ont pas de cadre.
 | État | Source | Raison |
 | --- | --- | --- |
 | Imprimante de tickets indisponible | `features/pos/SaleScreen.tsx` | La version web n’a pas d’imprimante (`devices.printer` est nul). |
-| Registre envoyé à l’impression | `features/register/RegisterScreen.tsx` | L’écran est remonté quand l’impression démarre et le dialogue s’ouvre avant que ses données soient relues. |
-| Pesée en rayon : message de réussite | `features/labels/ShelfWeighing.tsx` | Le composant est remonté par la vue d’impression ; le message est perdu. |
 | Conformité : clôture de période refusée | `features/compliance/ClosuresPanel.tsx` | Le bouton n’est actif que lorsque la clôture est acceptable. |
 | Conformité : archives sur un appareil non associé | `features/compliance/ArchivesPanel.tsx` | Variante de texte du cadre « archives hors ligne ». |
 | Restauration : contrôle en cours, événements refusés, échec d’écriture du remplacement | `features/restore/RestoreScreen.tsx` | États fugaces ou qui demandent une panne de la base locale. |
@@ -1372,10 +1375,6 @@ Ces états existent dans le code mais n’ont pas de cadre.
 
 Constatées à l’écran ; aucune n’est corrigée par cette tâche.
 
-1. Les étiquettes de bac impriment `kilo:bin:<code>` (`packages/core/src/labels/document.ts`) mais la réception ne reconnaît que `KILO-BIN:<id>` (`packages/core/src/receiving/decode.ts`).
-2. La réussite d’une pesée en rayon et l’impression du registre sont perturbées par le remontage de l’écran au moment d’imprimer.
-3. Le compteur de quantité des retours (`RefundSelector`, design system) s’affiche en ovale surdimensionné.
-4. À 390 px de large, la barre du haut est tronquée (nom du magasin, « Se déconnecter », état de synchronisation).
-5. Les champs de date natifs suivent la langue du navigateur : en Chromium sans interface en français ils affichent le format américain.
-6. Le chargement d’un jeu d’essai échoue (« proposition déjà traitée ») si l’horloge du poste n’avance pas.
-7. Deux épinglages de produits très rapprochés peuvent n’en garder qu’un : la liste écrite part de l’état affiché, pas encore relu (`features/pos/SaleScreen.tsx`).
+1. Le compteur de quantité des retours (`RefundSelector`, design system) s’affiche en ovale surdimensionné.
+2. À 390 px de large, la barre du haut est tronquée (nom du magasin, « Se déconnecter », état de synchronisation).
+3. Les champs de date natifs suivent la langue du navigateur : en Chromium sans interface en français ils affichent le format américain.

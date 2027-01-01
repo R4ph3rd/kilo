@@ -23,9 +23,11 @@ import type {
   User,
   ZTotals,
 } from '@kilo/core';
-import type { EventPayloads, PriceRuleLevel } from '@kilo/core';
+import type { EventOrigin, EventPayloads, EventStamp, PriceRuleLevel } from '@kilo/core';
 import {
   addToGrandTotals,
+  compareEventOrigins,
+  compareEventStamps,
   emptyStorefrontSource,
   LOW_STOCK_PREFIX,
   reduceStorefrontSource,
@@ -53,9 +55,8 @@ export interface SaleRecord {
 }
 
 /** One `settings.changed` in a key's history (FISCAL). */
-export interface SettingChange {
+export interface SettingChange extends EventOrigin {
   ms: number;
-  id: string;
   value: SettingValue;
 }
 
@@ -113,20 +114,18 @@ export interface DeviceKeyRecord {
   algorithm: 'ECDSA-P256-SHA256';
 }
 
-export interface PriceRuleRecord {
+export interface PriceRuleRecord extends EventStamp {
   level: PriceRuleLevel;
   targetId: string | null;
   targetMarginBps: Bps;
   floorMarginBps: Bps;
   stepMicros: Micros | null;
-  at: string;
   eventId: Id;
 }
 
 /** What one `label.printed` event froze. The first non-reprint record is the original print. */
-export interface PrintRecord {
+export interface PrintRecord extends EventStamp {
   eventId: Id;
-  at: string;
   jobId: Id;
   snapshotId: Id | null;
   templateId: Id | null;
@@ -136,9 +135,8 @@ export interface PrintRecord {
   reprint: boolean;
 }
 
-export interface LabelBinding {
+export interface LabelBinding extends EventStamp {
   snapshotId: Id;
-  at: string;
   eventId: Id;
 }
 
@@ -164,8 +162,9 @@ export interface DeliveryState {
 }
 
 interface FillRef {
+  /** Fill time (`filledAt`). */
   at: string;
-  id: Id;
+  event: EventOrigin;
   fill: ContainerFill;
 }
 
@@ -222,11 +221,11 @@ export class KiloState {
   readonly containers = new Map<Id, ContainerState>();
   readonly users = new Map<Id, User>();
   readonly printJobs = new Map<Id, PrintJob>();
-  /** Event time and id of each `label.queued`, in queue order of arrival. */
-  readonly printJobAt = new Map<Id, { at: string; eventId: Id }>();
+  /** Event stamp and id of each `label.queued`, in queue order of arrival. */
+  readonly printJobAt = new Map<Id, EventStamp & { eventId: Id }>();
   /** `label.bound`: effective snapshot of a job queued before its price was validated. */
   readonly labelBindings = new Map<Id, LabelBinding>();
-  /** `label.printed` records per job, ordered by (at, event id). */
+  /** `label.printed` records per job, in event order (`compareEventStamps`). */
   readonly printRecords = new Map<Id, PrintRecord[]>();
   /** Printed price-embedded labels by EAN-13 (first print wins): what the till compares against. */
   readonly printedByEan = new Map<
@@ -242,10 +241,10 @@ export class KiloState {
   >();
   /** EAN-13 codes of labels a sale line carried: those labels are sold. */
   readonly soldEans = new Set<string>();
-  /** Active stored template per kind, latest save by (time, event id). */
+  /** Active stored template per kind, latest save in event order. */
   readonly labelTemplates = new Map<
     LabelKind,
-    { template: LabelTemplateConfig; at: string; eventId: Id }
+    EventStamp & { template: LabelTemplateConfig; eventId: Id }
   >();
   /** Remaining quantity per lot (sum of signed stock.moved). */
   readonly stockByLot = new Map<Id, number>();
@@ -268,13 +267,17 @@ export class KiloState {
   readonly snapshotsByProduct = new Map<Id, PriceSnapshot[]>();
   readonly proposals = new Map<Id, EventPayloads['price.proposed']>();
   readonly validations = new Map<Id, EventPayloads['price.validated']>();
-  /** Event time of each proposal. */
-  readonly proposalAt = new Map<Id, string>();
+  /** Stamp of each `price.proposed` event, by proposal id. */
+  readonly proposalStamps = new Map<Id, EventStamp>();
+  /** Stamp of each `price.validated` event, by proposal id. */
+  private readonly validationStamps = new Map<Id, EventStamp>();
+  /** Stamp of the `price.validated` event behind each snapshot. */
+  private readonly snapshotStamps = new Map<Id, EventStamp>();
   /** Proposal ids per product, in event order. */
   readonly proposalsByProduct = new Map<Id, Id[]>();
   /** Proposals ignored by the manager (`price.rejected`). */
   readonly rejections = new Map<Id, { reason: string | null; at: string }>();
-  /** Current margin rules by `level|targetId`; the latest write by (time, event id) wins. */
+  /** Current margin rules by `level|targetId`; the latest write in event order wins. */
   readonly priceRules = new Map<string, PriceRuleRecord>();
   readonly salesById = new Map<Id, SaleRecord>();
   /** `${deviceId}|${day}` -> sales, in event order. */
@@ -291,8 +294,8 @@ export class KiloState {
   /** Current settings (`settings.changed`), last write wins by event order. */
   readonly settings = new Map<string, SettingValue>();
   /**
-   * FISCAL: append-only history of `settings.changed` per key, kept sorted by (at ms, event id)
-   * so the result does not depend on arrival order. Read by `settingsAt`.
+   * FISCAL: append-only history of `settings.changed` per key, kept sorted by (at ms, device,
+   * chain position) so the result does not depend on arrival order. Read by `settingsAt`.
    */
   readonly settingsHistory = new Map<string, SettingChange[]>();
   /** Product id by in-store weighed-label item code (first claim wins). */
@@ -349,7 +352,7 @@ export class KiloState {
    * Version of a persisted projection. Bump when `apply` changes meaning; a change in the set of
    * state fields invalidates it too (see `projectionVersion`).
    */
-  static readonly PROJECTION_VERSION = 1;
+  static readonly PROJECTION_VERSION = 2;
 
   /** True on a store loaded with a pilot dataset (« magasin d'essai »). Derived from settings. */
   get trialStore(): boolean {
@@ -417,15 +420,20 @@ export class KiloState {
 
   /**
    * The current lot of a bin is the lot of its latest fill by fill time (`filledAt`, then
-   * event id), never by arrival order, so a live projection and a rebuild agree under any
+   * event order), never by arrival order, so a live projection and a rebuild agree under any
    * import order (invariant 6). `lotClosedAt` follows the same order.
    */
-  private placeFill(eventId: Id, fill: ContainerFill): void {
+  private placeFill(event: EventOrigin, fill: ContainerFill): void {
     const c = this.containers.get(fill.containerId)!;
     let refs = this.fillRefs.get(fill.containerId);
     if (!refs) this.fillRefs.set(fill.containerId, (refs = []));
-    const ref: FillRef = { at: fill.filledAt, id: eventId, fill };
-    const before = (a: FillRef, b: FillRef) => a.at < b.at || (a.at === b.at && a.id < b.id);
+    const ref: FillRef = {
+      at: fill.filledAt,
+      event: { deviceId: event.deviceId, seq: event.seq },
+      fill,
+    };
+    const before = (a: FillRef, b: FillRef) =>
+      a.at < b.at || (a.at === b.at && compareEventOrigins(a.event, b.event) < 0);
     let i = refs.length;
     while (i > 0 && before(ref, refs[i - 1]!)) i--;
     refs.splice(i, 0, ref);
@@ -577,7 +585,7 @@ export class KiloState {
         break;
       case 'container.filled': {
         const fill = event.payload.fill;
-        if (this.containers.has(fill.containerId)) this.placeFill(event.id, fill);
+        if (this.containers.has(fill.containerId)) this.placeFill(event, fill);
         if ((this.lastFillByLot.get(fill.lotId) ?? '') < fill.filledAt)
           this.lastFillByLot.set(fill.lotId, fill.filledAt);
         this.entries(fill.lotId).push({ kind: 'fill', pos, at: fill.filledAt, fill });
@@ -608,11 +616,17 @@ export class KiloState {
           const ms = Date.parse(event.at);
           let h = this.settingsHistory.get(key);
           if (!h) this.settingsHistory.set(key, (h = []));
-          const entry: SettingChange = { ms: Number.isNaN(ms) ? 0 : ms, id: event.id, value };
+          const entry: SettingChange = {
+            ms: Number.isNaN(ms) ? 0 : ms,
+            deviceId: event.deviceId,
+            seq: event.seq,
+            value,
+          };
           let i = h.length;
           while (
             i > 0 &&
-            (h[i - 1]!.ms > entry.ms || (h[i - 1]!.ms === entry.ms && h[i - 1]!.id > entry.id))
+            (h[i - 1]!.ms > entry.ms ||
+              (h[i - 1]!.ms === entry.ms && compareEventOrigins(h[i - 1]!, entry) > 0))
           )
             i--;
           h.splice(i, 0, entry);
@@ -624,7 +638,7 @@ export class KiloState {
       case 'price.proposed': {
         const p = event.payload;
         if (!this.proposals.has(p.proposalId)) {
-          this.proposalAt.set(p.proposalId, event.at);
+          this.proposalStamps.set(p.proposalId, stampOf(event));
           let l = this.proposalsByProduct.get(p.productId);
           if (!l) this.proposalsByProduct.set(p.productId, (l = []));
           l.push(p.proposalId);
@@ -644,14 +658,14 @@ export class KiloState {
         const p = event.payload;
         const key = priceRuleKey(p.level, p.targetId ?? null);
         const cur = this.priceRules.get(key);
-        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
+        if (!cur || compareEventStamps(cur, event) < 0)
           this.priceRules.set(key, {
             level: p.level,
             targetId: p.targetId ?? null,
             targetMarginBps: p.targetMarginBps,
             floorMarginBps: p.floorMarginBps,
             stepMicros: p.stepMicros ?? null,
-            at: event.at,
+            ...stampOf(event),
             eventId: event.id,
           });
         break;
@@ -673,6 +687,7 @@ export class KiloState {
       case 'price.validated':
         this.latestSnapshotByProduct.set(event.payload.productId, event.payload.snapshotId);
         this.validations.set(event.payload.proposalId, event.payload);
+        this.validationStamps.set(event.payload.proposalId, stampOf(event));
         this.resolveSnapshot(event.payload.proposalId);
         break;
       case 'sale.abandoned': {
@@ -829,7 +844,7 @@ export class KiloState {
       }
       case 'label.queued':
         if (!this.printJobs.has(event.payload.job.id)) {
-          this.printJobAt.set(event.payload.job.id, { at: event.at, eventId: event.id });
+          this.printJobAt.set(event.payload.job.id, { ...stampOf(event), eventId: event.id });
           const printed = (this.printRecords.get(event.payload.job.id)?.length ?? 0) > 0;
           this.printJobs.set(
             event.payload.job.id,
@@ -840,16 +855,16 @@ export class KiloState {
       case 'label.bound': {
         const { jobId, snapshotId } = event.payload;
         const cur = this.labelBindings.get(jobId);
-        // The latest binding by (time, event id) wins on every device, whatever the arrival order.
-        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
-          this.labelBindings.set(jobId, { snapshotId, at: event.at, eventId: event.id });
+        // The latest binding in event order wins on every device, whatever the arrival order.
+        if (!cur || compareEventStamps(cur, event) < 0)
+          this.labelBindings.set(jobId, { snapshotId, ...stampOf(event), eventId: event.id });
         break;
       }
       case 'label.printed': {
         const p = event.payload;
         const rec: PrintRecord = {
           eventId: event.id,
-          at: event.at,
+          ...stampOf(event),
           jobId: p.jobId,
           snapshotId: p.snapshotId ?? p.document?.priceSnapshotId ?? null,
           templateId: p.templateId ?? null,
@@ -874,7 +889,7 @@ export class KiloState {
         let l = this.printRecords.get(p.jobId);
         if (!l) this.printRecords.set(p.jobId, (l = []));
         l.push(rec);
-        l.sort((a, b) => (a.at === b.at ? (a.eventId < b.eventId ? -1 : 1) : a.at < b.at ? -1 : 1));
+        l.sort(compareEventStamps);
         const j = this.printJobs.get(p.jobId);
         if (j) this.printJobs.set(j.id, { ...j, status: 'printed' });
         break;
@@ -882,8 +897,8 @@ export class KiloState {
       case 'label_template.saved': {
         const t = event.payload.template;
         const cur = this.labelTemplates.get(t.kind);
-        if (!cur || cur.at < event.at || (cur.at === event.at && cur.eventId < event.id))
-          this.labelTemplates.set(t.kind, { template: t, at: event.at, eventId: event.id });
+        if (!cur || compareEventStamps(cur, event) < 0)
+          this.labelTemplates.set(t.kind, { template: t, ...stampOf(event), eventId: event.id });
         break;
       }
       case 'user.created':
@@ -938,10 +953,18 @@ export class KiloState {
       origin: p.origin,
     };
     this.snapshots.set(snap.id, snap);
+    this.snapshotStamps.set(snap.id, this.validationStamps.get(proposalId)!);
     let l = this.snapshotsByProduct.get(snap.productId);
     if (!l) this.snapshotsByProduct.set(snap.productId, (l = []));
     l.push(snap);
-    l.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    // Same start of validity: the later validation is in force.
+    l.sort((a, b) =>
+      a.at !== b.at
+        ? a.at < b.at
+          ? -1
+          : 1
+        : compareEventStamps(this.snapshotStamps.get(a.id)!, this.snapshotStamps.get(b.id)!),
+    );
   }
 
   /** Snapshot in force at `at`: latest one starting at or before it (null if all start later). */
@@ -991,6 +1014,9 @@ export class KiloState {
     };
   }
 }
+
+/** The stamp of an event, without the rest of it. */
+const stampOf = (e: EventStamp): EventStamp => ({ at: e.at, deviceId: e.deviceId, seq: e.seq });
 
 /** Grand totals after a Z written before they were stored: fold its totals into the running ones. */
 function grandAfterLegacyZ(
