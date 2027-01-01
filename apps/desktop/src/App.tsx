@@ -128,7 +128,7 @@ function Shell() {
   const { session, kilo, drafts, reportError, identity, unpair } = useServices();
   const mobile = isMobileIdentity(identity);
   const setup = useKiloQuery(async (k) => k.queries.storeSetup());
-  const { printing, ticket } = usePrint();
+  const { ticket } = usePrint();
   useTheme();
   const trialStore = useKiloQuery(async (k) => (await k.state()).trialStore);
   const arrivals = useOrderArrivals();
@@ -191,14 +191,13 @@ function Shell() {
       setRecoverBusy(false);
     }
   };
-  if (ticket) return <TicketPrintView />;
   const ready = recovered || !kilo;
-  // A print view replaces the whole shell so the paper carries only the document.
-  if (printing) return <Section route={route} />;
   return (
     <RecoveryContext.Provider value={ready}>
       <RecoveredLinesContext.Provider value={recoveredState}>
         <ArrivalsContext.Provider value={arrivals}>
+          {/* Beside the shell, never instead of it: printing keeps the screen mounted. */}
+          {ticket && <TicketPrintView />}
           <PageLayout
             nav={
               <SideNav

@@ -1,4 +1,5 @@
 import {
+  decodePinned,
   encodePinned,
   POS_PINNED_KEY,
   presetToDiscount,
@@ -25,7 +26,6 @@ import {
   SegmentedControl,
   Stack,
   TicketPanel,
-  Toast,
   eur,
   formatGrams,
   parseCents,
@@ -76,7 +76,6 @@ import { Provisional } from '../Provisional';
 import { ScaleSimulator } from './ScaleSimulator';
 import { WeighPanel, type WeighAdd } from './WeighPanel';
 
-const TOAST_MS = 4000;
 const GRID_CHECK_MS = 5 * 60_000;
 const ALL = '';
 type Notice = { tone: 'info' | 'warning' | 'danger'; text: string } | null;
@@ -99,9 +98,9 @@ export function SaleScreen() {
   const [outOfStock, setOutOfStock] = useState<{ name: string; run: () => void } | null>(null);
   const [paying, setPaying] = useState(false);
   const [printReceipt, setPrintReceipt] = useState(false);
+  const pinWrites = useRef<Promise<void>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [toast, setToast] = useState<string | null>(() => print.takeNotice());
   // Confirmation of a user action (sale, hold, abandon): shown next to the controls, then gone.
   const [feedback, setFeedback] = useState<{ message: string; key: number } | null>(null);
   const confirmed = (message: string) => setFeedback((f) => ({ message, key: (f?.key ?? 0) + 1 }));
@@ -114,13 +113,7 @@ export function SaleScreen() {
   const [cancelHeld, setCancelHeld] = useState<string | null>(null);
   const [discount, setDiscount] = useState<DiscountStep>(null);
   const [tick, setTick] = useState(0);
-  const held = useKiloQuery(async () => drafts.list(), [heldOpen, toast, feedback?.key, tick]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  const held = useKiloQuery(async () => drafts.list(), [heldOpen, feedback?.key, tick]);
 
   const open = activeCount(draft) > 0 || draft.lines.length > 0 || draft.order !== undefined;
   const pending = pendingWeigh(draft);
@@ -443,7 +436,9 @@ export function SaleScreen() {
           }
           confirmed(message);
         } else {
-          print.printTicket(doc, message);
+          print.printTicket(doc);
+          // The receipt is asked for sale by sale.
+          setPrintReceipt(false);
           confirmed(message);
         }
       } else confirmed(message);
@@ -512,16 +507,21 @@ export function SaleScreen() {
     const r = discountPreview(discountBase(discount.scope), discountSpec(discount));
     discountView = r.ok ? { preview: r.micros } : { error: t(`pos.discount.err.${r.error}`) };
   }
-  const pinTile = async (productId: string) => {
+  // One write at a time, each from the list as stored: a second tap made before the screen has
+  // read the first one back must not drop it.
+  const pinTile = (productId: string) => {
     if (!kilo) return;
-    const next = pinnedIds.includes(productId)
-      ? pinnedIds.filter((x) => x !== productId)
-      : [...pinnedIds, productId];
-    try {
-      await kilo.setSetting(POS_PINNED_KEY, encodePinned(next));
-    } catch (e) {
-      fail(e);
-    }
+    pinWrites.current = pinWrites.current.then(async () => {
+      try {
+        const stored = decodePinned((await kilo.queries.settings())[POS_PINNED_KEY]);
+        const next = stored.includes(productId)
+          ? stored.filter((x) => x !== productId)
+          : [...stored, productId];
+        await kilo.setSetting(POS_PINNED_KEY, encodePinned(next));
+      } catch (e) {
+        fail(e);
+      }
+    });
   };
   const applyDiscount = (chosen?: { id: string }) => {
     if (!discount) return;
@@ -579,7 +579,7 @@ export function SaleScreen() {
       selected={pinEdit && pinnedIds.includes(i.product.id)}
       data-testid={reason ? `dyn-${i.product.id}` : `tile-${i.product.id}`}
       onAdd={() => {
-        if (pinEdit) void pinTile(i.product.id);
+        if (pinEdit) pinTile(i.product.id);
         else pick(i.product.id);
       }}
     />
@@ -679,7 +679,6 @@ export function SaleScreen() {
   return (
     <Stack gap={4}>
       {aside ? createPortal(ticketColumn, aside) : ticketColumn}
-      {toast && <Toast>{toast}</Toast>}
       {notice && <Banner tone={notice.tone} title={notice.text} />}
       {preview.lines.some((l) => l.labelOutdated) && <Provisional id="f11" compact />}
       {draft.lines.some((l) => l.kind === 'weight' && l.weightSource === 'manual') && (

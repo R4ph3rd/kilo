@@ -1,10 +1,11 @@
-/* global history, location, window */
+/* global window */
 // The Vente screen: grid, weighing, free amount, ticket, discounts, held tickets, recovery.
 import {
   at,
   CASHIER,
   click,
   dialog,
+  hideSimulator,
   kilo,
   route,
   scaleOff,
@@ -97,7 +98,10 @@ const interrupted = then(full, tap('lentilles'), tap('miel'), async (page) => {
   await open(page);
   await signIn(page);
   await page.getByTestId('recover-banner').waitFor();
-  await page.evaluate(() => history.replaceState(null, '', `${location.pathname}${location.hash}`));
+  // Reloaded with the scale simulator: drop it and mount the section again, so that it never
+  // depends on whether something happened to re-render the screen.
+  await hideSimulator(page);
+  await route(page, 'sale');
 });
 const manualWeight = then(
   sale(),
