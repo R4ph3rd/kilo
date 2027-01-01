@@ -14,7 +14,7 @@ export function TextField({ label, suffix, hint, error, required, id, ...p }: Te
   const auto = useId();
   const i = id || auto;
   return (
-    <div className={cx('kl-field', error && 'is-error')}>
+    <div data-kl="TextField" className={cx('kl-field', error && 'is-error')}>
       <label htmlFor={i}>
         {label}
         {required && <span className="kl-req"> obligatoire</span>}

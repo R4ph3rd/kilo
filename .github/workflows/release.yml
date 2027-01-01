@@ -251,7 +251,9 @@ jobs:
           if-no-files-found: error
 
   # Figma plugin zip (K-PLT-154). The script regenerates the plugin in Chromium, fails when the
-  # committed files are stale, and zips the fresh output (K-PLT-156).
+  # committed files are stale, and zips the fresh output (K-PLT-156). The app scenarios build the
+  # store, the server and the apps they show themselves: install and Chromium are all they need
+  # (K-PLT-167).
   build-figma-plugin:
     needs: meta
     runs-on: ubuntu-latest
@@ -273,8 +275,11 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          listing="$(unzip -Z1 "out/kilo-figma-plugin-$VERSION.zip" | LC_ALL=C sort)"
-          expected="$(printf 'kilo-figma-plugin/%s\n' code.js manifest.json ui.html)"
+          zip="out/kilo-figma-plugin-$VERSION.zip"
+          listing="$(unzip -Z1 "$zip" | LC_ALL=C sort)"
+          # manifest.json `ui` is "ui.html", or ui.html and the screen chunk files.
+          ui="$(unzip -p "$zip" kilo-figma-plugin/manifest.json | jq -r '.ui | if type == "object" then .[] else . end')"
+          expected="$(printf 'kilo-figma-plugin/%s\n' code.js manifest.json $ui | LC_ALL=C sort)"
           if [ "$listing" != "$expected" ]; then
             echo "::error::unexpected content in the Figma plugin archive: $listing"
             exit 1

@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -17,6 +18,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
+import { chunkHtml, manifestUi } from '../packages/design-system/figma/lib/screens/files.mjs';
 import { sourcesFingerprint } from '../packages/design-system/figma/lib/sources.mjs';
 import { digestDifferences, figmaDigest } from './figma-digest.mjs';
 import {
@@ -29,6 +31,43 @@ import {
 const skip = process.platform === 'win32' && 'needs the zip and unzip tools';
 const CODE = `${PLUGIN_DIR}/code.js`;
 const CSS = 'packages/design-system/src/styles/kilo.css';
+const MANIFEST = `${PLUGIN_DIR}/manifest.json`;
+const chunkFile = (name) => `${PLUGIN_DIR}/${name}.html`;
+const manifest = (names) => json({ name: 'Kilo', main: 'code.js', ui: manifestUi(names) });
+
+/** One screen page with two linked frames, as a chunk holds it; `w` stands for the geometry. */
+const page = (key, { w = 100, name = `${key} vide`, to = `${key}/b` } = {}) => ({
+  key,
+  title: `10 ${key}`,
+  app: 'Caisse',
+  flow: key,
+  sections: [
+    {
+      title: key,
+      frames: [
+        { key: `${key}/a`, name, node: w, link: { to, path: [w] } },
+        { key: `${key}/b`, name: `${key} plein`, node: 0 },
+      ],
+    },
+  ],
+});
+
+/** Writes kilo-ds.json, code.js, manifest.json and one chunk file per page. */
+function writeChunked(write, made, pages) {
+  const names = pages.map((_, i) => `screens-${i + 1}`);
+  const d = made();
+  d.screens = { chunks: [], files: names };
+  write(DATA_FILE, json(d));
+  write(CODE, code(d));
+  write(MANIFEST, manifest(names));
+  pages.forEach((p, i) =>
+    write(chunkFile(names[i]), chunkHtml({ pages: [p], nodes: [], svgs: [] }, i)),
+  );
+}
+const chunkFiles = (root) =>
+  readdirSync(join(root, PLUGIN_DIR))
+    .filter((f) => f.startsWith('screens-'))
+    .sort();
 
 /** One file per input of the fingerprint, besides package.json. */
 const SOURCES = {
@@ -76,7 +115,8 @@ async function withRepo(run) {
   try {
     write('package.json', '{"version":"9.8.7"}');
     for (const [file, text] of Object.entries(SOURCES)) write(file, text);
-    for (const f of ['manifest.json', 'ui.html']) write(`${PLUGIN_DIR}/${f}`, f);
+    write(`${PLUGIN_DIR}/ui.html`, 'ui.html');
+    write(MANIFEST, manifest([]));
     const sources = sourcesFingerprint(root);
     /** kilo-ds.json and code.js as committed or generated for these sources. */
     const made = (options) => data({ sources, ...options });
@@ -115,6 +155,65 @@ test('the zip holds the three plugin files, with the fresh code.js', { skip }, a
     assert.equal(read(CODE), code(made()));
     assert.equal(read(DATA_FILE), json(made()));
   });
+});
+
+test('a chunked plugin is zipped with its chunks and put back', { skip }, async () => {
+  await withRepo(async ({ root, write, made, read }) => {
+    writeChunked(write, made, [page('vente'), page('retour')]);
+    const committed = read(chunkFile('screens-1'));
+    // Another machine: other geometry, and the chunks cut elsewhere.
+    const generate = () =>
+      writeChunked(write, made, [
+        page('vente', { w: 103 }),
+        page('retour', { w: 7 }),
+        { ...page('vente'), sections: [] },
+      ]);
+    await assert.rejects(checkGenerated(root, generate), /screen page 10 vente/);
+    const fresh = () =>
+      writeChunked(write, made, [page('vente', { w: 103 }), page('retour', { w: 7 })]);
+    const zip = await packageFigmaPlugin({ root, outDir: join(root, 'out'), generate: fresh });
+    assert.deepEqual(
+      list(zip),
+      ['code.js', 'manifest.json', 'screens-1.html', 'screens-2.html', 'ui.html'].map(
+        (f) => `kilo-figma-plugin/${f}`,
+      ),
+    );
+    assert.deepEqual(chunkFiles(root), ['screens-1.html', 'screens-2.html']);
+    assert.equal(read(chunkFile('screens-1')), committed);
+  });
+});
+
+test('chunks are compared by content, and new ones are removed', async () => {
+  await withRepo(async ({ root, write, made, read }) => {
+    writeChunked(write, made, [page('vente'), page('retour')]);
+    const committed = [read(MANIFEST), read(chunkFile('screens-2'))];
+    for (const changed of [
+      [page('vente'), page('retour', { name: 'autre' })],
+      [page('vente'), page('retour', { to: 'vente/a' })],
+      [page('retour'), page('vente')],
+      [page('vente'), page('retour'), page('prix')],
+    ]) {
+      const generate = () => writeChunked(write, made, changed);
+      await assert.rejects(checkGenerated(root, generate), /screen page/);
+      assert.deepEqual(chunkFiles(root), ['screens-1.html', 'screens-2.html']);
+      assert.deepEqual([read(MANIFEST), read(chunkFile('screens-2'))], committed);
+    }
+  });
+});
+
+test('a committed chunk file or manifest entry that does not match fails', async () => {
+  for (const [file, text, message] of [
+    [chunkFile('screens-3'), 'leftover', /not the chunk files/],
+    [MANIFEST, manifest([]), /`ui` does not list/],
+  ]) {
+    await withRepo(async ({ root, write, made }) => {
+      const pages = [page('vente'), page('retour')];
+      writeChunked(write, made, pages);
+      write(file, text);
+      const generate = () => writeChunked(write, made, pages);
+      await assert.rejects(checkGenerated(root, generate), message);
+    });
+  }
 });
 
 test('stale files fail, no zip is written and the files are put back', { skip }, async () => {
@@ -178,12 +277,41 @@ test('the digest ignores measured geometry and keeps order, texts and bindings',
   assert.deepEqual(differs(added), ['component Button']);
 });
 
+test('the digest covers the screen structure, not their geometry, variants or écarts', () => {
+  const withScreens = (pages, more = {}) => {
+    const d = data();
+    d.screens = { chunks: [{ pages, nodes: [], svgs: [] }], ...more };
+    return figmaDigest(d);
+  };
+  const base = withScreens([page('vente'), page('retour')]);
+  const differs = (b) => digestDifferences(base, b);
+  const moved = withScreens([page('vente', { w: 5 }), page('retour')], {
+    variants: { sets: { Button: [] }, nodes: [1], svgs: [] },
+    ecarts: [{ kind: 'x' }],
+  });
+  assert.deepEqual(differs(moved), []);
+  assert.deepEqual(differs(withScreens([page('vente'), page('retour', { name: 'x' })])), [
+    'screen page 10 retour',
+  ]);
+  assert.deepEqual(differs(withScreens([page('vente', { to: 'x' }), page('retour')])), [
+    'screen page 10 vente',
+  ]);
+  assert.deepEqual(differs(withScreens([page('retour'), page('vente')])), ['screen page order']);
+  const title = page('vente');
+  title.title = '11 vente';
+  assert.deepEqual(differs(withScreens([title, page('retour')])), ['screen page 10 vente']);
+  const order = page('vente');
+  order.sections[0].frames.reverse();
+  assert.deepEqual(differs(withScreens([order, page('retour')])), ['screen page 10 vente']);
+});
+
 /** The files the script needs to run from a copy of the repository. */
 const SCRIPT_FILES = [
   'scripts/package-figma-plugin.mjs',
   'scripts/figma-digest.mjs',
   'packages/design-system/figma/lib/sources.mjs',
   'packages/design-system/figma/lib/date.mjs',
+  'packages/design-system/figma/lib/screens/files.mjs',
 ];
 
 /**
@@ -193,7 +321,15 @@ const SCRIPT_FILES = [
 const SLOW_PNPM = `#!/usr/bin/env node
 const { spawn } = require('node:child_process');
 const { writeFileSync } = require('node:fs');
-const files = ${JSON.stringify([DATA_FILE, CODE])};
+const files = ${JSON.stringify([
+  DATA_FILE,
+  CODE,
+  MANIFEST,
+  chunkFile('screens-1'),
+  chunkFile('screens-2'),
+  // One more than committed: it has to go.
+  chunkFile('screens-3'),
+])};
 const late = \`setTimeout(() => {
   for (const f of \${JSON.stringify(files)}) require('node:fs').writeFileSync(f, 'late');
 }, 2000);\`;
@@ -212,18 +348,19 @@ for (const [signal, status] of [
   ['SIGHUP', 129],
 ]) {
   test(`--check restores the files on ${signal}`, { skip: posixOnly }, async () => {
-    await withRepo(async ({ root: made, read }) => {
+    await withRepo(async ({ root: temp, write, read }) => {
       // Resolved: the script compares its own real path with the one it is started with.
-      const root = realpathSync(made);
+      const root = realpathSync(temp);
       const here = dirname(fileURLToPath(import.meta.url));
       for (const file of SCRIPT_FILES) {
         mkdirSync(dirname(join(root, file)), { recursive: true });
         copyFileSync(join(here, '..', file), join(root, file));
       }
       // The copies are sources of the fingerprint: commit the files again for this tree.
-      const committed = data({ sources: sourcesFingerprint(root) });
-      writeFileSync(join(root, DATA_FILE), json(committed));
-      writeFileSync(join(root, CODE), code(committed));
+      const sources = sourcesFingerprint(root);
+      writeChunked(write, () => data({ sources }), [page('vente'), page('retour')]);
+      const files = [DATA_FILE, CODE, MANIFEST, chunkFile('screens-1'), chunkFile('screens-2')];
+      const committed = files.map((file) => read(file));
       mkdirSync(join(root, 'bin'));
       writeFileSync(join(root, 'bin', 'pnpm'), SLOW_PNPM);
       chmodSync(join(root, 'bin', 'pnpm'), 0o755);
@@ -246,8 +383,11 @@ for (const [signal, status] of [
         assert.match(stderr, new RegExp(`interrupted by ${signal}`));
         // Longer than the delay of the late write: nothing of the generator survived.
         await sleep(2500);
-        assert.equal(read(CODE), code(committed));
-        assert.equal(read(DATA_FILE), json(committed));
+        assert.deepEqual(
+          files.map((file) => read(file)),
+          committed,
+        );
+        assert.deepEqual(chunkFiles(root), ['screens-1.html', 'screens-2.html']);
       } finally {
         child.kill('SIGKILL');
       }

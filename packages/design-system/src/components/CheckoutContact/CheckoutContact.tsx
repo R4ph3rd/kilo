@@ -50,6 +50,7 @@ export function CheckoutContact({
     onChange({ ...values, [key]: e.target.value });
   return (
     <fieldset
+      data-kl="CheckoutContact"
       className={cx('kl-fieldset', className)}
       id={id}
       data-testid={testId}

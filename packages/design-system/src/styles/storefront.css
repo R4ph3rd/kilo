@@ -815,6 +815,8 @@
   border-bottom: 1px solid var(--line);
 }
 .kl-drawer__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: var(--text-title);
 }
 .kl-drawer__body {

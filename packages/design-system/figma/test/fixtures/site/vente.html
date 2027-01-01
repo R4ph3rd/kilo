@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vente (fixture)</title>
+    <link rel="stylesheet" href="/ds/index.css" />
+  </head>
+  <body>
+    <header><h1 class="title">Vente</h1></header>
+    <main>
+      <div data-kl="Banner" class="kl-banner kl-tone-info" role="status">
+        <svg
+          class="kl-icon"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+        >
+          <circle cx="12" cy="12" r="10" />
+        </svg>
+        <div><strong>Balance prête</strong></div>
+      </div>
+      <button type="button" class="kl-btn kl-btn--primary kl-btn--md" id="pay">
+        <span>Encaisser</span>
+      </button>
+      <button type="button" class="kl-btn kl-btn--primary kl-btn--md">
+        <span>Annuler le ticket en cours</span>
+      </button>
+      <div class="kl-stack-l"><p>Total 6,30 €</p></div>
+    </main>
+    <script>
+      const state = new URLSearchParams(location.search).get('state') || 'vide';
+      document.querySelector('strong').textContent =
+        state === 'vide' ? 'Balance prête' : 'Ticket ouvert';
+      document.getElementById('pay').onclick = () => (location.search = '?state=paiement');
+    </script>
+  </body>
+</html>

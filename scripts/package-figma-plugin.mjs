@@ -2,19 +2,29 @@
 // Zips the Figma plugin as kilo-figma-plugin-<version>.zip (folder kilo-figma-plugin/), generated on
 // the spot, after checking that the committed generated files are up to date (K-PLT-154). "Up to
 // date" compares the fingerprint of the sources (meta.sources), then the generated content without
-// measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs).
+// measured geometry, which differs between machines (K-PLT-156, figma-digest.mjs). A big set of
+// screens is shipped as plugin/screens-<n>.html chunk files listed by manifest.json (K-PLT-167).
 // Usage: node scripts/package-figma-plugin.mjs [--out <dir>] [--check]
 //   --check only runs the staleness check. Needs git, `zip` and Chromium for Playwright
 //   (PW_CHROMIUM_PATH picks another one). SIGINT, SIGTERM and SIGHUP stop the generator, put the
 //   committed files back and exit with 128 + the signal number.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { constants, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
+import { manifestUi } from '../packages/design-system/figma/lib/screens/files.mjs';
 import { sourcesFingerprint } from '../packages/design-system/figma/lib/sources.mjs';
 import { digestDifferences, figmaDigest } from './figma-digest.mjs';
 
@@ -22,6 +32,17 @@ export const PLUGIN_DIR = 'packages/design-system/figma/plugin';
 export const PLUGIN_FILES = ['manifest.json', 'code.js', 'ui.html'];
 export const FOLDER = 'kilo-figma-plugin';
 export const DATA_FILE = 'packages/design-system/figma/kilo-ds.json';
+
+const SCREEN_FILE = /^screens-\d+\.html$/;
+
+/** The screen chunk files present, none when the screens are embedded in code.js. */
+export const screenFiles = (root) =>
+  readdirSync(join(root, PLUGIN_DIR))
+    .filter((f) => SCREEN_FILE.test(f))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+/** Everything that makes up the plugin: the fixed files, then the screen chunks. */
+export const pluginFiles = (root) => [...PLUGIN_FILES, ...screenFiles(root)];
 
 // SIGHUP: the generator is detached, so a closed terminal only reaches this process.
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -92,17 +113,72 @@ function splitCode(code) {
   return { data: JSON.parse(data[1]), source: code.replace(DATA_LINE, '') };
 }
 
+const CHUNK_DATA = /, data: ([^\n]*) \} \}, '\*'\);$/m;
+
+/** The names of the chunk files the data points to. */
+const listed = (data) => data.screens?.files ?? [];
+
+/** The screen chunks, read from the chunk files when the data does not hold them. */
+function screenChunks(data, files) {
+  if (!data.screens?.files) return data.screens?.chunks ?? [];
+  return data.screens.files.flatMap((name) => {
+    const found = CHUNK_DATA.exec(files.get(`${name}.html`) ?? '');
+    return found ? [JSON.parse(found[1])] : [];
+  });
+}
+
+/**
+ * Whether manifest.json and the chunk files are those the data lists. Not compared between
+ * committed and fresh: where the chunks are cut depends on measured sizes.
+ */
+function chunkProblems(data, { manifest, chunks }) {
+  const names = listed(data);
+  const out = [];
+  if (!isDeepStrictEqual([...chunks.keys()].sort(), names.map((name) => `${name}.html`).sort()))
+    out.push(`${PLUGIN_DIR}/screens-*.html: not the chunk files kilo-ds.json lists`);
+  if (!isDeepStrictEqual(JSON.parse(manifest).ui, manifestUi(names)))
+    out.push('manifest.json: `ui` does not list the screen chunks of kilo-ds.json');
+  return out;
+}
+
+const withoutUi = (manifest) => ({ ...JSON.parse(manifest), ui: undefined });
+
 /** What of the committed files does not match the fresh ones, geometry aside. */
 export function staleness(committed, fresh) {
-  const data = figmaDigest(JSON.parse(committed.json));
+  const [before, after] = [committed, fresh].map((files) => {
+    const data = JSON.parse(files.json);
+    return { data, digest: figmaDigest(data, screenChunks(data, files.chunks)) };
+  });
   const code = splitCode(committed.code);
-  const out = digestDifferences(data, figmaDigest(JSON.parse(fresh.json))).map(
-    (d) => `kilo-ds.json: ${d}`,
-  );
-  if (!isDeepStrictEqual(code.data, JSON.parse(committed.json)))
+  const out = digestDifferences(before.digest, after.digest).map((d) => `kilo-ds.json: ${d}`);
+  if (!isDeepStrictEqual(code.data, before.data))
     out.push('code.js: its data is not that of kilo-ds.json');
   if (code.source !== splitCode(fresh.code).source) out.push('code.js: the plugin source');
+  if (!isDeepStrictEqual(withoutUi(committed.manifest), withoutUi(fresh.manifest)))
+    out.push('manifest.json');
+  out.push(...chunkProblems(before.data, committed));
   return out;
+}
+
+/** The generated files as they are on disk. */
+function readGenerated(root) {
+  const read = (file) => readFileSync(join(root, file), 'utf8');
+  return {
+    json: read(DATA_FILE),
+    code: read(`${PLUGIN_DIR}/code.js`),
+    manifest: read(`${PLUGIN_DIR}/manifest.json`),
+    chunks: new Map(screenFiles(root).map((f) => [f, read(`${PLUGIN_DIR}/${f}`)])),
+  };
+}
+
+/** Puts them back, and removes the chunk files that were not there. */
+function writeGenerated(root, { json, code, manifest, chunks }) {
+  const write = (file, text) => writeFileSync(join(root, file), text);
+  write(DATA_FILE, json);
+  write(`${PLUGIN_DIR}/code.js`, code);
+  write(`${PLUGIN_DIR}/manifest.json`, manifest);
+  for (const f of screenFiles(root)) if (!chunks.has(f)) rmSync(join(root, PLUGIN_DIR, f));
+  for (const [f, text] of chunks) write(`${PLUGIN_DIR}/${f}`, text);
 }
 
 const REGENERATE = 'Run `pnpm --filter @kilo/design-system figma` and commit the result.';
@@ -115,11 +191,7 @@ const REGENERATE = 'Run `pnpm --filter @kilo/design-system figma` and commit the
  * not depend on the history of the checkout.
  */
 export async function checkGenerated(root, generate = runGenerator, use = () => {}) {
-  const read = () => ({
-    json: readFileSync(join(root, DATA_FILE), 'utf8'),
-    code: readFileSync(join(root, PLUGIN_DIR, 'code.js'), 'utf8'),
-  });
-  const committed = read();
+  const committed = readGenerated(root);
   const { date, sources } = JSON.parse(committed.json).meta;
   if (sources !== sourcesFingerprint(root)) {
     throw new Error(
@@ -140,7 +212,7 @@ export async function checkGenerated(root, generate = runGenerator, use = () => 
       await sleep(10);
       stopIfInterrupted();
     }
-    const stale = staleness(committed, read());
+    const stale = staleness(committed, readGenerated(root));
     if (stale.length) {
       throw new Error(
         `The generated Figma files are stale:\n  ${stale.join('\n  ')}\n${REGENERATE}`,
@@ -148,8 +220,7 @@ export async function checkGenerated(root, generate = runGenerator, use = () => 
     }
     return use();
   } finally {
-    writeFileSync(join(root, DATA_FILE), committed.json);
-    writeFileSync(join(root, PLUGIN_DIR, 'code.js'), committed.code);
+    writeGenerated(root, committed);
     await sleep(10);
     for (const s of SIGNALS) process.off(s, interrupt);
     stopIfInterrupted();
@@ -164,7 +235,8 @@ export async function packageFigmaPlugin({ root, outDir, generate }) {
     const stage = mkdtempSync(join(tmpdir(), 'kilo-figma-'));
     try {
       mkdirSync(join(stage, FOLDER));
-      for (const f of PLUGIN_FILES) copyFileSync(join(root, PLUGIN_DIR, f), join(stage, FOLDER, f));
+      for (const f of pluginFiles(root))
+        copyFileSync(join(root, PLUGIN_DIR, f), join(stage, FOLDER, f));
       mkdirSync(dirname(zip), { recursive: true });
       // `zip` adds to an existing archive: start from none. -D: no directory entry.
       rmSync(zip, { force: true });

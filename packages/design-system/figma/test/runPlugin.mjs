@@ -7,9 +7,14 @@ export const codePath = resolve(import.meta.dirname, '../plugin/code.js');
 
 export async function runPlugin(
   figma,
-  { answer = true, domain = '', source = readFileSync(codePath, 'utf8') } = {},
+  { answer = true, domain = '', source = readFileSync(codePath, 'utf8'), uiFiles } = {},
 ) {
-  new Function('figma', '__html__', 'setTimeout', source)(figma, '<p></p>', setTimeout);
+  new Function('figma', '__html__', 'setTimeout', '__uiFiles__', source)(
+    figma,
+    '<p></p>',
+    setTimeout,
+    uiFiles,
+  );
   const original = figma.ui.postMessage;
   figma.ui.postMessage = (m) => {
     original(m);

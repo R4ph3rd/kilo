@@ -30,6 +30,7 @@ export function Banner({
 }: BannerProps) {
   return (
     <div
+      data-kl="Banner"
       className={cx('kl-banner', 'kl-tone-' + BANNER_TONE[tone], className)}
       id={id}
       data-testid={testId}
