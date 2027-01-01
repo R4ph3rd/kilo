@@ -91,7 +91,7 @@ export function DayClose({
   const vatTax = (vat ?? []).reduce((s, v) => s + microsToCents(v.tax), 0);
   const vatBase = (vat ?? []).reduce((s, v) => s + microsToCents(v.base), 0);
   return (
-    <section className={cx('kl-card', className)} id={id} data-testid={testId}>
+    <section data-kl="DayClose" className={cx('kl-card', className)} id={id} data-testid={testId}>
       <h3 className="heading">Clôture journalière (Z) · {date}</h3>
       <Block title="Paiements par mode">
         <dl className="kl-kv">

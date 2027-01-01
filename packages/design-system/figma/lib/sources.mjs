@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { INPUTS } from './date.mjs';
+import { inputsOf } from './date.mjs';
 
 // Tests do not feed the generator; dot files and editor leftovers differ from machine to machine.
 const skipped = (name) => /\.test\./.test(name) || /^\.|~$|^Thumbs\.db$/.test(name);
@@ -64,7 +64,7 @@ function files(root, inputs) {
 }
 
 /** Input files git does not track yet, hence missing from the fingerprint. */
-export function untrackedInputs(root, inputs = INPUTS) {
+export function untrackedInputs(root, inputs = inputsOf(root)) {
   try {
     if (!existsSync(join(root, '.git'))) return [];
     return counted(gitList(root, ['--others', '--exclude-standard'], inputs), inputs);
@@ -92,7 +92,7 @@ function content(file) {
  * @param {string[]} [inputs] files and directories relative to it
  * @returns {string} sha256, 64 hexadecimal characters
  */
-export function sourcesFingerprint(root, inputs = INPUTS) {
+export function sourcesFingerprint(root, inputs = inputsOf(root)) {
   const hash = createHash('sha256');
   // Code unit order, not the locale's.
   for (const path of files(root, inputs).sort()) {

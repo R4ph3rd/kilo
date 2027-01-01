@@ -2,9 +2,18 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
+//     [--apps <dir>] [--no-screens] [--allow-screen-failures]
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +23,11 @@ import { bundle } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
+import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
+import { captureScreens, CHROMIUM_ARGS } from './lib/screens/capture.mjs';
+import { externalize, manifestUi } from './lib/screens/files.mjs';
+import { deriveClasses, rootOfStory } from './lib/screens/match.mjs';
+import { loadApps, planScreens } from './lib/screens/plan.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
@@ -177,6 +191,43 @@ async function snapshot(page) {
   return light ? { light, dark } : null;
 }
 
+/** Runs the app scenarios; without any, the screens are empty. */
+async function screensOf(library, matcher) {
+  if (args.includes('--no-screens')) return emptyScreens();
+  const apps = await loadApps(resolve(option('--apps') || join(repo, 'apps')));
+  if (!apps.length) return emptyScreens();
+  const plan = planScreens(apps);
+  const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath });
+  try {
+    const started = Date.now();
+    const { shots, failures } = await captureScreens(browser, plan.runs, {
+      executablePath,
+      jobs: Number(process.env.KILO_FIGMA_JOBS) || undefined,
+    });
+    if (failures.length && !args.includes('--allow-screen-failures'))
+      throw new Error(`Écrans en échec (${failures.length}) :\n  ${failures.join('\n  ')}`);
+    for (const f of failures) console.warn('écran en échec :', f);
+    console.log(`écrans capturés en ${Math.round((Date.now() - started) / 1000)} s`);
+    return buildScreens(plan, shots, library, matcher);
+  } finally {
+    await browser.close();
+  }
+}
+
+/** The screen chunk files and the manifest that lists them. */
+function writeChunks(files) {
+  const dir = join(here, 'plugin');
+  for (const name of readdirSync(dir))
+    if (/^screens-\d+\.html$/.test(name)) rmSync(join(dir, name));
+  for (const f of files) writeFileSync(join(dir, `${f.name}.html`), f.content);
+  const path = join(dir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  const ui = manifestUi(files.map((f) => f.name));
+  if (JSON.stringify(manifest.ui) === JSON.stringify(ui)) return;
+  writeFileSync(path, `${JSON.stringify({ ...manifest, ui }, null, 2)}\n`);
+}
+
 async function main() {
   const untracked = untrackedInputs(repo);
   if (untracked.length)
@@ -213,6 +264,10 @@ async function main() {
     }
     await page.close();
   };
+
+  function sourceOf(comp) {
+    return readFileSync(comp.file, 'utf8');
+  }
 
   async function capture(page, comp) {
     const folder = comp.file.split('/').slice(-2)[0];
@@ -256,7 +311,7 @@ async function main() {
         skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
         continue;
       }
-      variants.push({ ...v, snap });
+      variants.push({ ...v, snap, root: rootOfStory(snap.light, comp.name, sourceOf(comp)) });
       if (shots && !shot) {
         shot = true;
         await page.screenshot({ path: join(shots, `${comp.name}.png`) });
@@ -280,6 +335,11 @@ async function main() {
   // Converted afterwards, in export order, so that the output does not depend on the workers.
   const components = [];
   const inert = [];
+  const classes = deriveClasses(
+    results
+      .filter(Boolean)
+      .map((r) => ({ name: r.comp.name, variants: r.variants.map((v) => v.root) })),
+  );
   for (const result of results.filter(Boolean)) {
     const { comp, own } = result;
     const variants = result.variants.map((v) => ({
@@ -299,7 +359,12 @@ async function main() {
       description: docs.summaries[comp.name] || '',
       storyPath: `/storybook/?path=/story/${own[0].id}`,
       properties,
-      variants: kept.variants.map((v) => ({ props: v.props, node: v.node })),
+      match: classes[comp.name] ? { classes: classes[comp.name] } : null,
+      variants: kept.variants.map((v) => ({
+        props: v.props,
+        node: v.node,
+        cls: v.root ? v.root.cls : [],
+      })),
     });
   }
   skipped.sort();
@@ -310,6 +375,9 @@ async function main() {
     .filter((p) => p.components.length);
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
   const ecarts = builder.ecarts();
+  const matcher = createMatcher(tokens);
+  const captured = only ? emptyScreens() : await screensOf({ components, nodes, svgs }, matcher);
+  const { screens, files } = externalize(captured);
   const data = {
     meta: {
       name: tokens.name,
@@ -326,6 +394,7 @@ async function main() {
     totals: totals(ecarts),
     ecarts,
     skipped,
+    screens,
   };
   if (only) {
     console.log('--only: files not written');
@@ -337,6 +406,7 @@ async function main() {
     join(here, 'plugin/code.js'),
     bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
   );
+  writeChunks(files);
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
@@ -345,6 +415,13 @@ async function main() {
   );
   for (const [kind, t] of Object.entries(data.totals.byKind))
     console.log(`  ${kind}: ${t.distinct} distincts, ${t.occurrences} occurrences`);
+  const size = JSON.stringify(captured).length;
+  console.log(
+    `écrans : ${captured.index.reduce((a, p) => a + p.frames, 0)} cadres, ` +
+      `${captured.index.length} flux, ${(size / 1e6).toFixed(2)} Mo, ${files.length} fichiers séparés`,
+  );
+  const unmatched = components.filter((c) => !c.match).map((c) => c.name);
+  console.log('composants sans identification propre :', unmatched.join(', ') || 'aucun');
   for (const s of skipped) console.log('ignoré:', s);
   for (const s of inert) console.log('sans effet sur le rendu:', s);
 }

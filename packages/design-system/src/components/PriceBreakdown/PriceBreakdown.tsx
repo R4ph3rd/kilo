@@ -26,7 +26,12 @@ export function PriceBreakdown({
 }: PriceBreakdownProps) {
   const refused = floorPrice != null && rounded < floorPrice;
   return (
-    <section className={cx('kl-card', className)} id={id} data-testid={testId}>
+    <section
+      data-kl="PriceBreakdown"
+      className={cx('kl-card', className)}
+      id={id}
+      data-testid={testId}
+    >
       <h3 className="heading">Calcul du prix</h3>
       <dl className="kl-kv">
         {rows.map(([k, v]) => (

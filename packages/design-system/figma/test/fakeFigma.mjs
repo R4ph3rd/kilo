@@ -1,3 +1,4 @@
+/* global queueMicrotask */
 // Minimal in-repo stand-in for the Figma plugin API used by plugin/code.src.js.
 // It enforces the constraints that make real plugins throw (fonts not loaded, invalid bindings,
 // absolute positioning outside auto layout, variants on mismatched properties).
@@ -45,6 +46,7 @@ export function createFakeFigma({
       this.type = type;
       this.name = type;
       this.children = type === 'TEXT' || type === 'RECTANGLE' ? undefined : [];
+      this.reactions = [];
       this.parent = null;
       this.x = 0;
       this.y = 0;
@@ -81,11 +83,44 @@ export function createFakeFigma({
     }
     appendChild(child) {
       if (!this.children) fail(`${this.type} cannot have children`);
+      if (this.type === 'INSTANCE' || this.inInstance()) fail('an instance keeps its layers');
       if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1);
       child.parent = this;
       this.children.push(child);
     }
+    inInstance() {
+      for (let n = this.parent; n; n = n.parent) if (n.type === 'INSTANCE') return true;
+      return false;
+    }
+    createInstance() {
+      if (this.type !== 'COMPONENT') fail('createInstance is for components');
+      count('createInstance');
+      const copy = (node) => {
+        const out = Object.create(Object.getPrototypeOf(node));
+        Object.assign(out, node, { id: `n${++ids}`, data: {}, parent: null, reactions: [] });
+        if (node.children)
+          out.children = node.children.map((c) => Object.assign(copy(c), { parent: out }));
+        return out;
+      };
+      const instance = copy(this);
+      instance.type = 'INSTANCE';
+      instance.mainComponent = this;
+      return instance;
+    }
+    async setReactionsAsync(reactions) {
+      for (const { trigger, actions } of reactions) {
+        if (trigger.type !== 'ON_CLICK') fail('unknown trigger');
+        for (const action of actions) {
+          const to = byId(action.destinationId);
+          if (!to || to.type !== 'FRAME') fail('destination must be a frame');
+          if (!['PAGE', 'SECTION'].includes(to.parent.type)) fail('destination not top level');
+          if (pageOf(to) !== pageOf(this)) fail('destination on another page');
+        }
+      }
+      this.reactions = reactions;
+    }
     resize(w, h) {
+      if (this.inInstance()) fail('cannot resize a layer of an instance');
       if (!(w >= 0.01 && h >= 0.01)) fail(`bad size ${w}x${h}`);
       this.width = w;
       this.height = h;
@@ -129,6 +164,9 @@ export function createFakeFigma({
       ]);
     }
   }
+
+  const byId = (id) => [root, ...root.findAll(() => true)].find((n) => n.id === id);
+  const pageOf = (node) => (node.type === 'PAGE' ? node : node.parent && pageOf(node.parent));
 
   class Text extends Node {
     constructor() {
@@ -201,7 +239,15 @@ export function createFakeFigma({
       onmessage: null,
       postMessage: (m) => figma.messages.push(m),
     },
-    showUI: () => count('showUI'),
+    showUI(html) {
+      count('showUI');
+      // A screen chunk document posts its data as soon as it runs.
+      const script = /<script>\n([\s\S]*)\n<\/script>/.exec(html);
+      if (!script) return;
+      new Function('parent', script[1])({
+        postMessage: (m) => queueMicrotask(() => figma.ui.onmessage(m.pluginMessage)),
+      });
+    },
     notify: () => count('notify'),
     closePlugin: () => count('closePlugin'),
     async listAvailableFontsAsync() {
@@ -225,6 +271,12 @@ export function createFakeFigma({
     },
     createFrame: () => (count('createFrame'), new Node('FRAME')),
     createRectangle: () => (count('createRectangle'), new Node('RECTANGLE')),
+    createSection() {
+      count('createSection');
+      const section = new Node('SECTION');
+      figma.currentPage.appendChild(section);
+      return section;
+    },
     createText: () => (count('createText'), new Text()),
     createComponent: () => (count('createComponent'), new Node('COMPONENT')),
     createNodeFromSvg(svg) {
