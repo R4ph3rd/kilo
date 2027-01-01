@@ -7,7 +7,10 @@ import { flows } from './scenarios.mjs';
 
 const OUT = resolve(import.meta.dirname, '../../../docs/design-system/screens/desktop.md');
 const two = (n) => String(n).padStart(2, '0');
-const size = (v) => `${v.name} ${v.width} × ${v.height}`;
+const LABEL = { Till: 'Caisse', Tablet: 'Tablette', Mobile: 'Mobile' };
+const size = (v) => `${LABEL[v.name]} ${v.width} × ${v.height}`;
+/** Without the invisible characters that keep columns apart in Figma. */
+const plain = (title) => title.replaceAll('\u200b', '');
 
 /** Main steps in order, each with the state variations that hang from it. */
 function grouped(steps) {
@@ -68,14 +71,18 @@ flows.forEach((flow, f) => {
       section = main.section;
       lines.push('', `### ${section}`);
     }
-    lines.push('', `**${number.get(main.id)} ${main.title} — ${main.state}** (\`${main.id}\`)`, '');
+    lines.push(
+      '',
+      `**${number.get(main.id)} ${plain(main.title)} — ${main.state}** (\`${main.id}\`)`,
+      '',
+    );
     lines.push(`- ${meta(main)}`);
     if (main.next)
       lines.push(
         `- Suite : \`${main.next.click}\` vers ${number.get(main.next.stepId) ?? `\`${main.next.stepId}\``}`,
       );
     for (const v of variants)
-      lines.push(`- État « ${v.state} » — ${v.title} (\`${v.id}\`) · ${meta(v)}`);
+      lines.push(`- État « ${v.state} » — ${plain(v.title)} (\`${v.id}\`) · ${meta(v)}`);
   }
 });
 
@@ -108,6 +115,7 @@ lines.push(
   '4. À 390 px de large, la barre du haut est tronquée (nom du magasin, « Se déconnecter », état de synchronisation).',
   '5. Les champs de date natifs suivent la langue du navigateur : en Chromium sans interface en français ils affichent le format américain.',
   '6. Le chargement d’un jeu d’essai échoue (« proposition déjà traitée ») si l’horloge du poste n’avance pas.',
+  '7. Deux épinglages de produits très rapprochés peuvent n’en garder qu’un : la liste écrite part de l’état affiché, pas encore relu (`features/pos/SaleScreen.tsx`).',
   '',
 );
 

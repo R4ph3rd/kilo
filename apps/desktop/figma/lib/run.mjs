@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { CHROMIUM_ARGS } from '../../../../packages/design-system/figma/lib/screens/capture.mjs';
 import { flows, start } from '../scenarios.mjs';
+import { NOW } from './env.mjs';
 
 export const OUT = resolve(import.meta.dirname, '..', '.out');
 
@@ -16,7 +18,10 @@ export async function run({ name = 'run', reuse = false, only = null, workers = 
   mkdirSync(dir, { recursive: true });
   const ctx = {};
   const server = await start(ctx);
-  const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+  const browser = await chromium.launch({
+    executablePath: process.env.PW_CHROMIUM_PATH,
+    args: CHROMIUM_ARGS,
+  });
   const jobs = [];
   for (const f of flows)
     for (const step of f.steps)
@@ -33,6 +38,7 @@ export async function run({ name = 'run', reuse = false, only = null, workers = 
       timezoneId: 'Europe/Paris',
       serviceWorkers: 'block',
     });
+    await context.clock.install({ time: new Date(NOW) });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     return { context, page };

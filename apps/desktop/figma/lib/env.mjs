@@ -33,8 +33,9 @@ export async function reset(page, ctx = {}, flags = {}) {
   }
   env.base = base;
   await page.context().setOffline(false);
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // Leave the app before dropping its mocks, so that nothing it still sends gets out.
   await page.goto(`${base}/__blank`);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await env.cdp.send('Storage.clearDataForOrigin', { origin: base, storageTypes: 'all' });
   await page.evaluate((f) => {
     localStorage.clear();

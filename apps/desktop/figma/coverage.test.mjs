@@ -1,52 +1,51 @@
-/* global process */
-// Every screen, panel or dialog component under src/features must be on screen in at least one
-// scenario frame. Run with `node --test apps/desktop/figma/coverage.test.mjs` (a few minutes).
+// Fails when a screen, panel or dialog component of the till is reached by no scenario. No browser.
+//   node --test apps/desktop/figma/coverage.test.mjs
 //
-// Why runtime tracing: static analysis of the scenarios cannot tell which branches of a component
-// tree a click sequence reaches. The list of components is read from the sources; what is reached
-// is read from the React fiber tree of every frame (the build is unminified, so names survive),
-// counting only components that drew something.
-//
-// `KILO_FIGMA_MANIFEST=<manifest.json>` checks an existing run instead of running the scenarios.
+// Why a record: static analysis of the scenarios cannot tell which branches of a component tree a
+// click sequence reaches. The list of components is read from the sources; what is reached was read
+// from the React fiber tree of every frame (unminified build, so names survive), counting only
+// components that drew something. `node figma/run.mjs` writes that record (reached.json) after a
+// complete clean run: a new component fails here until a scenario shows it and the run is redone.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { run } from './lib/run.mjs';
+import { planScreens } from '../../../packages/design-system/figma/lib/screens/plan.mjs';
+import { componentsInSources, REACHED } from './lib/reached.mjs';
+import { app, flows, start } from './scenarios.mjs';
 
-const FEATURES = resolve(import.meta.dirname, '..', 'src', 'features');
-/** PascalCase function or class exports: by name, by default, or listed in `export { }`. */
-const DECLARED =
-  /^export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const)\s+([A-Z]\w*[a-z]\w*)/gm;
-const LISTED = /^export\s+(?:default\s+|\{\s*)([A-Z]\w*[a-z]\w*(?:\s*,\s*[A-Z]\w*)*)\s*\}?;/gm;
+const steps = flows.flatMap((f) => f.steps);
+const ids = steps.map((s) => s.id);
 
-function componentsInSources() {
-  const found = new Map();
-  for (const file of readdirSync(FEATURES, { recursive: true })) {
-    if (!file.endsWith('.tsx') || /\.(test|stories)\.tsx$/.test(file)) continue;
-    const source = readFileSync(join(FEATURES, file), 'utf8');
-    for (const m of source.matchAll(DECLARED)) found.set(m[1], file);
-    for (const m of source.matchAll(LISTED))
-      for (const name of m[1].split(',')) found.set(name.trim(), file);
-  }
-  return found;
-}
-
-test('every feature component is reached by a scenario', { timeout: 3_600_000 }, async () => {
-  const manifest = process.env.KILO_FIGMA_MANIFEST;
-  const records = manifest
-    ? JSON.parse(readFileSync(manifest, 'utf8'))
-    : await run({ name: 'coverage' });
-  assert.deepEqual(
-    records.filter((r) => r.failed || r.errors.length).map((r) => r.key),
-    [],
-    'scenarios that did not run cleanly',
-  );
-  const reached = new Set(records.flatMap((r) => r.components));
+test('every feature component is reached by a scenario', () => {
+  const reached = JSON.parse(readFileSync(REACHED, 'utf8'));
   const declared = componentsInSources();
   assert.ok(declared.size > 50, 'the source scan found too few components');
   const missing = [...declared]
-    .filter(([name]) => !reached.has(name))
+    .filter(([name]) => !ids.includes(reached[name]))
     .map(([name, file]) => `${name} (src/features/${file})`);
-  assert.deepEqual(missing, [], 'add a scenario that shows these components');
+  assert.deepEqual(
+    missing,
+    [],
+    'add a scenario that shows these components, then run figma/run.mjs',
+  );
+});
+
+test('ids are unique, next links and variants point to a step', () => {
+  assert.equal(new Set(ids).size, ids.length);
+  steps.forEach((s, i) => {
+    if (s.next) assert.ok(ids.includes(s.next.stepId), `${s.id}: ${s.next.stepId}`);
+    if (s.variantOf) assert.ok(ids.slice(0, i).includes(s.variantOf), `${s.id}: ${s.variantOf}`);
+  });
+});
+
+test('the generator reads the scenarios: one column per main step, pages 10 to 29', () => {
+  const { pages } = planScreens([{ dir: 'desktop', app, start, flows }]);
+  assert.equal(pages.length, flows.length);
+  assert.match(pages.at(-1).title, /^29 /);
+  const columns = new Set(
+    pages.flatMap((p) =>
+      p.sections.flatMap((s) => s.frames.map((f) => `${p.key} ${s.title} ${f.col}`)),
+    ),
+  );
+  assert.equal(columns.size, steps.filter((s) => !s.variantOf).length);
 });

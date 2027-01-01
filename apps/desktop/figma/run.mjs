@@ -1,7 +1,9 @@
 /* global console, process */
 // `node figma/run.mjs [--only <regex>]` runs the scenarios once; `--twice` runs them twice (fresh
-// contexts, then reused pages) and fails if any screenshot differs.
+// contexts, then reused pages) and fails if any screenshot differs. A clean run of everything
+// rewrites reached.json.
 import { run } from './lib/run.mjs';
+import { writeReached } from './lib/reached.mjs';
 import { flows } from './scenarios.mjs';
 
 const args = process.argv.slice(2);
@@ -14,6 +16,8 @@ const variants = flows.reduce((a, f) => a + f.steps.filter((s) => s.variantOf).l
 console.log(
   `flows ${flows.length}, steps ${steps - variants}, state variations ${variants}, states ${steps}, frames ${first.length}, failed ${bad.length}`,
 );
+// The record the coverage test reads: only a complete, clean run may write it.
+if (!only && !bad.length) writeReached(first);
 if (args.includes('--twice')) {
   const second = await run({ name: 'run2', only, reuse: true });
   const diff = first.filter((r, i) => r.hash !== second[i].hash);

@@ -2,7 +2,7 @@
 
 Fichier généré par `node apps/desktop/figma/inventory.mjs` à partir de `apps/desktop/figma/scenarios.mjs` : ne pas le modifier à la main. Les chemins des sources sont relatifs à `apps/desktop/src/`.
 
-Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours, 204 étapes, 210 variantes d’état, soit 414 états et 453 cadres.
+Les parcours suivent l’ordre d’une journée au magasin. Total : 20 parcours, 204 étapes, 210 variantes d’état, soit 414 états et 453 cadres.
 
 - Gabarits : Caisse 1280 × 800, Tablette 1024 × 768 (écrans utilisés sur tablette), Mobile 390 × 844.
 - Tous les écrans sont en thème clair ; un état représentatif par écran existe aussi en thème sombre.
@@ -26,13 +26,12 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 | 12 | Commandes | 12 | 8 | 24 |
 | 13 | Gestion | 8 | 10 | 19 |
 | 14 | Clôture Z | 4 | 3 | 8 |
-| 15 | Registre | 4 | 3 | 8 |
-| 16 | Conformité | 10 | 11 | 22 |
-| 17 | Restauration | 6 | 3 | 10 |
-| 18 | Synchronisation | 4 | 2 | 7 |
-| 19 | Réglages | 10 | 13 | 24 |
-| 20 | Boutique en ligne | 13 | 18 | 32 |
-| 21 | Mobile | 10 | 10 | 22 |
+| 15 | Registre et conformité | 14 | 14 | 30 |
+| 16 | Restauration | 6 | 3 | 10 |
+| 17 | Synchronisation | 4 | 2 | 7 |
+| 18 | Réglages | 10 | 13 | 24 |
+| 19 | Boutique en ligne | 13 | 18 | 32 |
+| 20 | Mobile | 10 | 10 | 22 |
 
 ## 01. Installation
 
@@ -990,7 +989,7 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 
 - Caisse 1280 × 800 · `features/pos/ClosingScreen.tsx`
 
-## 15. Registre
+## 15. Registre et conformité
 
 ### Registre
 
@@ -1016,19 +1015,17 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 - Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 - État « aucune vente ce jour » — Recherche montante (`registre.montante-vide`) · Caisse 1280 × 800 · `features/register/RegisterScreen.tsx`
 
-## 16. Conformité
-
 ### Clé et audit
 
-**16.01 Conformité — clé enregistrée** (`conformite.ecran`)
+**15.05 Conformité — clé enregistrée** (`conformite.ecran`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/compliance/ComplianceScreen.tsx`
-- Suite : `role=button[name="Lancer l’audit"]` vers 16.02
+- Suite : `role=button[name="Lancer l’audit"]` vers 15.06
 - État « clé de signature manquante » — Conformité (`conformite.sans-cle`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`
 - État « création d’une clé (dialogue, décision provisoire) » — Conformité (`conformite.creer-cle`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`, `features/Provisional.tsx`
 - État « création de clé en échec » — Conformité (`conformite.cle-echec`) · Caisse 1280 × 800 · `features/compliance/ComplianceScreen.tsx`
 
-**16.02 Conformité — audit de la chaîne conforme** (`conformite.audit`)
+**15.06 Conformité — audit de la chaîne conforme** (`conformite.audit`)
 
 - Caisse 1280 × 800 · `features/compliance/AuditPanel.tsx`
 - État « point à vérifier (horloge reculée) » — Conformité (`conformite.audit-alerte`) · Caisse 1280 × 800 · `features/compliance/AuditPanel.tsx`
@@ -1036,149 +1033,149 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 
 ### Clôtures de période
 
-**16.03 Conformité — périodes à clôturer (décision provisoire)** (`conformite.clotures`)
+**15.07 Conformité — périodes à clôturer (décision provisoire)** (`conformite.clotures`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
-- Suite : `role=button[name=/^Clôturer le mois/] >> nth=0` vers 16.04
+- Suite : `role=button[name=/^Clôturer le mois/] >> nth=0` vers 15.08
 - État « aucune période terminée à clôturer » — Conformité (`conformite.clotures-aucune`) · Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
 
-**16.04 Conformité — clôture du mois (dialogue)** (`conformite.cloturer`)
+**15.08 Conformité — clôture du mois (dialogue)** (`conformite.cloturer`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
-- Suite : `role=dialog >> role=button[name=/^Clôturer le mois/]` vers 16.05
+- Suite : `role=dialog >> role=button[name=/^Clôturer le mois/]` vers 15.09
 
-**16.05 Conformité — mois clôturé** (`conformite.cloture-faite`)
+**15.09 Conformité — mois clôturé** (`conformite.cloture-faite`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosuresPanel.tsx`
 
 ### Historique et journal
 
-**16.06 Conformité — historique des clôtures** (`conformite.historique`)
+**15.10 Conformité — historique des clôtures** (`conformite.historique`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
-- Suite : `[data-testid="closure-history"] >> role=button >> nth=0` vers 16.07
+- Suite : `[data-testid="closure-history"] >> role=button >> nth=0` vers 15.11
 - État « aucune clôture » — Conformité (`conformite.historique-vide`) · Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
 
-**16.07 Conformité — détail d’un Z (dialogue)** (`conformite.z-detail`)
+**15.11 Conformité — détail d’un Z (dialogue)** (`conformite.z-detail`)
 
 - Caisse 1280 × 800 · `features/compliance/ClosureHistory.tsx`
 
-**16.08 Conformité — journal technique** (`conformite.journal`)
+**15.12 Conformité — journal technique** (`conformite.journal`)
 
 - Caisse 1280 × 800 · `features/compliance/TechJournal.tsx`
 - État « aucune entrée sur la période » — Conformité (`conformite.journal-vide`) · Caisse 1280 × 800 · `features/compliance/TechJournal.tsx`
 
 ### Archives
 
-**16.09 Conformité — archives mensuelles (décision provisoire)** (`conformite.archives`)
+**15.13 Conformité — archives mensuelles (décision provisoire)** (`conformite.archives`)
 
 - Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
-- Suite : `role=button[name=/^Télécharger/] >> nth=0` vers 16.10
+- Suite : `role=button[name=/^Télécharger/] >> nth=0` vers 15.14
 - État « aucune archive » — Conformité (`conformite.archives-vide`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 - État « archives hors ligne » — Conformité (`conformite.archives-hors-ligne`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 - État « accès aux archives refusé » — Conformité (`conformite.archives-refus`) · Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 
-**16.10 Conformité — archive téléchargée** (`conformite.archive-telechargee`)
+**15.14 Conformité — archive téléchargée** (`conformite.archive-telechargee`)
 
 - Caisse 1280 × 800 · `features/compliance/ArchivesPanel.tsx`, `features/compliance/archives.ts`
 
-## 17. Restauration
+## 16. Restauration
 
 ### Restaurer un poste
 
-**17.01 Premier démarrage — restaurer depuis la sauvegarde** (`restauration.entree`)
+**16.01 Premier démarrage — restaurer depuis la sauvegarde** (`restauration.entree`)
 
 - Caisse 1280 × 800 · `features/restore/RestoreEntry.tsx`, `features/sync/FirstRunScreen.tsx`
-- Suite : `role=button[name="Restaurer ce poste depuis la sauvegarde"]` vers 17.02
+- Suite : `role=button[name="Restaurer ce poste depuis la sauvegarde"]` vers 16.02
 
-**17.02 Restauration — association au serveur (décision provisoire)** (`restauration.formulaire`)
+**16.02 Restauration — association au serveur (décision provisoire)** (`restauration.formulaire`)
 
 - Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`, `features/sync/PairingForm.tsx`
-- Suite : `role=button[name="Associer cet appareil"]` vers 17.04
+- Suite : `role=button[name="Associer cet appareil"]` vers 16.04
 
-**17.03 Restauration — récupération en cours** (`restauration.lecture`)
+**16.03 Restauration — récupération en cours** (`restauration.lecture`)
 
 - Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 - État « récupération en échec, réessayer » — Restauration (`restauration.lecture-echec`) · Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 - État « conflit avec le serveur » — Restauration (`restauration.conflit`) · Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 
-**17.04 Restauration — contenu récupéré et audit conforme** (`restauration.resume`)
+**16.04 Restauration — contenu récupéré et audit conforme** (`restauration.resume`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/restore/RestoreScreen.tsx`
-- Suite : `role=combobox >> nth=0` vers 17.05
+- Suite : `role=combobox >> nth=0` vers 16.05
 - État « sauvegarde altérée : audit non conforme » — Restauration (`restauration.bloque`) · Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 
-**17.05 Restauration — poste remplacé noté au journal** (`restauration.remplace`)
+**16.05 Restauration — poste remplacé noté au journal** (`restauration.remplace`)
 
 - Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 
-**17.06 Restauration — poste restauré, continuer** (`restauration.fin`)
+**16.06 Restauration — poste restauré, continuer** (`restauration.fin`)
 
 - Caisse 1280 × 800 · `features/restore/RestoreScreen.tsx`
 
-## 18. Synchronisation
+## 17. Synchronisation
 
 ### État de synchronisation
 
-**18.01 Réglages — synchronisation à jour** (`synchronisation.a-jour`)
+**17.01 Réglages — synchronisation à jour** (`synchronisation.a-jour`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/sync/SyncPanel.tsx`
 
-**18.02 Vente — hors ligne, événements en attente (la vente continue)** (`synchronisation.vente-hors-ligne`)
+**17.02 Vente — hors ligne, événements en attente (la vente continue)** (`synchronisation.vente-hors-ligne`)
 
 - Caisse 1280 × 800 · `App.tsx`, `app/sync.tsx`
-- Suite : `role=navigation >> role=button[name="Réglages"]` vers 18.03
+- Suite : `role=navigation >> role=button[name="Réglages"]` vers 17.03
 - État « vente sur un appareil dissocié » — Vente (`synchronisation.non-configure`) · Caisse 1280 × 800 · `App.tsx`
 
-**18.03 Réglages — hors ligne** (`synchronisation.hors-ligne`)
+**17.03 Réglages — hors ligne** (`synchronisation.hors-ligne`)
 
 - Caisse 1280 × 800 · `features/sync/SyncPanel.tsx`
 - État « envoi en échec » — Réglages (`synchronisation.echec`) · Caisse 1280 × 800 · `features/sync/SyncPanel.tsx`
 
-**18.04 Réglages — appareil dissocié, formulaire d’association** (`synchronisation.dissocie`)
+**17.04 Réglages — appareil dissocié, formulaire d’association** (`synchronisation.dissocie`)
 
 - Caisse 1280 × 800 · `features/sync/SyncPanel.tsx`, `features/sync/PairingForm.tsx`
 
-## 19. Réglages
+## 18. Réglages
 
 ### Utilisateurs
 
-**19.01 Réglages — thème et utilisateurs** (`reglages.ecran`)
+**18.01 Réglages — thème et utilisateurs** (`reglages.ecran`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/settings/SettingsScreen.tsx`
-- Suite : `role=button[name="Nouvel utilisateur"]` vers 19.02
+- Suite : `role=button[name="Nouvel utilisateur"]` vers 18.02
 - État « plusieurs utilisateurs » — Réglages (`reglages.equipe`) · Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
 
-**19.02 Réglages — nouvel utilisateur** (`reglages.nouveau`)
+**18.02 Réglages — nouvel utilisateur** (`reglages.nouveau`)
 
 - Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
-- Suite : `role=textbox[name="Nom"]` vers 19.03
+- Suite : `role=textbox[name="Nom"]` vers 18.03
 - État « changer le code PIN » — Réglages (`reglages.code`) · Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
 
-**19.03 Réglages — utilisateur renseigné** (`reglages.saisi`)
+**18.03 Réglages — utilisateur renseigné** (`reglages.saisi`)
 
 - Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
-- Suite : `[data-testid="user-form"] >> role=button[name=/^Créer/]` vers 19.04
+- Suite : `[data-testid="user-form"] >> role=button[name=/^Créer/]` vers 18.04
 - État « nom manquant » — Réglages (`reglages.erreur-nom`) · Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
 - État « code PIN trop court » — Réglages (`reglages.erreur-code`) · Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
 
-**19.04 Réglages — utilisateur créé** (`reglages.cree`)
+**18.04 Réglages — utilisateur créé** (`reglages.cree`)
 
 - Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`
 
-**19.05 Réglages — thème sombre activé** (`reglages.sombre`)
+**18.05 Réglages — thème sombre activé** (`reglages.sombre`)
 
 - Caisse 1280 × 800 · `features/settings/SettingsScreen.tsx`, `app/theme.ts`
 
 ### Associer un mobile
 
-**19.06 Réglages — associer un mobile (décision provisoire)** (`reglages.mobile`)
+**18.06 Réglages — associer un mobile (décision provisoire)** (`reglages.mobile`)
 
 - Caisse 1280 × 800 · `features/settings/MobileSetupPanel.tsx`
-- Suite : `[data-testid="mobile-setup"] >> role=button[name=/QR/]` vers 19.07
+- Suite : `[data-testid="mobile-setup"] >> role=button[name=/QR/]` vers 18.07
 - État « code demandé au serveur » — Réglages (`reglages.mobile-attente`) · Caisse 1280 × 800 · `features/settings/MobileSetupPanel.tsx`
 
-**19.07 Réglages — QR de configuration et compte à rebours** (`reglages.mobile-qr`)
+**18.07 Réglages — QR de configuration et compte à rebours** (`reglages.mobile-qr`)
 
 - Caisse 1280 × 800 · `features/settings/MobileSetupPanel.tsx`
 - État « texte de configuration copié » — Réglages (`reglages.mobile-copie`) · Caisse 1280 × 800 · `features/settings/MobileSetupPanel.tsx`
@@ -1191,31 +1188,31 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 
 ### À propos
 
-**19.08 Réglages — version et construction (décision provisoire)** (`reglages.a-propos`)
+**18.08 Réglages — version et construction (décision provisoire)** (`reglages.a-propos`)
 
 - Caisse 1280 × 800 · `features/settings/AboutPanel.tsx`, `app/version.ts`
 - État « informations copiées » — Réglages (`reglages.a-propos-copie`) · Caisse 1280 × 800 · `features/settings/AboutPanel.tsx`
 
 ### Jeu d’essai chargé
 
-**19.09 Réglages — jeu d’essai chargé, comptes d’accès, photos en cours d’envoi** (`reglages.essai-charge`)
+**18.09 Réglages — jeu d’essai chargé, comptes d’accès, photos en cours d’envoi** (`reglages.essai-charge`)
 
 - Caisse 1280 × 800 · `features/settings/TrialDatasetPanel.tsx`, `features/settings/TrialPhotosSender.tsx`, `features/settings/pilotFixtures.ts`
 
 ### Erreur d’affichage
 
-**19.10 Écran en erreur — une section qui ne s’affiche plus** (`reglages.panne`)
+**18.10 Écran en erreur — une section qui ne s’affiche plus** (`reglages.panne`)
 
 - Caisse 1280 × 800 · `features/compliance/ErrorBoundary.tsx`
 
-## 20. Boutique en ligne
+## 19. Boutique en ligne
 
 ### Produits
 
-**20.01 Boutique en ligne — produits, rien de publié** (`boutique.produits`)
+**19.01 Boutique en ligne — produits, rien de publié** (`boutique.produits`)
 
 - Caisse 1280 × 800 · clair et sombre · `features/storefront/ProductsTab.tsx`
-- Suite : `role=switch[name="Publier Lentilles vertes 500 g"]` vers 20.02
+- Suite : `role=switch[name="Publier Lentilles vertes 500 g"]` vers 19.02
 - État « aucun produit trouvé » — Boutique en ligne (`boutique.recherche-vide`) · Caisse 1280 × 800 · `features/storefront/ProductsTab.tsx`
 - État « aucun produit au catalogue » — Boutique en ligne (`boutique.produits-vide`) · Caisse 1280 × 800 · `features/storefront/ProductsTab.tsx`
 - État « magasin d’essai : photos à envoyer » — Boutique en ligne (`boutique.photos`) · Caisse 1280 × 800 · `features/settings/TrialPhotosSender.tsx`, `features/settings/trialPhotos.ts`
@@ -1223,12 +1220,12 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 - État « magasin d’essai : envoi arrêté par une erreur » — Boutique en ligne (`boutique.photos-echec`) · Caisse 1280 × 800 · `features/settings/TrialPhotosSender.tsx`, `features/settings/trialPhotos.ts`
 - État « caisse non associée : rien n’est publié » — Boutique en ligne (`boutique.non-associe`) · Caisse 1280 × 800 · `features/storefront/StorefrontScreen.tsx`
 
-**20.02 Boutique en ligne — produits publiés** (`boutique.publie`)
+**19.02 Boutique en ligne — produits publiés** (`boutique.publie`)
 
 - Caisse 1280 × 800 · `features/storefront/ProductsTab.tsx`
-- Suite : `role=button[name="Modifier Lentilles vertes 500 g"]` vers 20.03
+- Suite : `role=button[name="Modifier Lentilles vertes 500 g"]` vers 19.03
 
-**20.03 Boutique en ligne — fiche en ligne d’un produit** (`boutique.fiche`)
+**19.03 Boutique en ligne — fiche en ligne d’un produit** (`boutique.fiche`)
 
 - Caisse 1280 × 800 · `features/storefront/ProductsTab.tsx`, `features/storefront/ImagePicker.tsx`
 - État « photo envoyée » — Boutique en ligne (`boutique.fiche-photo`) · Caisse 1280 × 800 · `features/storefront/ImagePicker.tsx`
@@ -1236,85 +1233,85 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 
 ### Bannières
 
-**20.04 Boutique en ligne — aucune bannière** (`boutique.bannieres-vide`)
+**19.04 Boutique en ligne — aucune bannière** (`boutique.bannieres-vide`)
 
 - Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
-- Suite : `role=button[name="Nouvelle bannière"]` vers 20.05
+- Suite : `role=button[name="Nouvelle bannière"]` vers 19.05
 
-**20.05 Boutique en ligne — nouvelle bannière** (`boutique.banniere`)
+**19.05 Boutique en ligne — nouvelle bannière** (`boutique.banniere`)
 
 - Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`, `features/storefront/ImagePicker.tsx`
 - État « titre manquant » — Boutique en ligne (`boutique.banniere-erreur`) · Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
 
-**20.06 Boutique en ligne — bannière en ligne** (`boutique.bannieres`)
+**19.06 Boutique en ligne — bannière en ligne** (`boutique.bannieres`)
 
 - Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
 - État « bannières en ligne, programmée, terminée et inactive » — Boutique en ligne (`boutique.bannieres-etats`) · Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
 - État « bannière retirée, gardée dans l’historique » — Boutique en ligne (`boutique.banniere-retiree`) · Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
 
-**20.07 Boutique en ligne — retirer une bannière (dialogue)** (`boutique.banniere-retirer`)
+**19.07 Boutique en ligne — retirer une bannière (dialogue)** (`boutique.banniere-retirer`)
 
 - Caisse 1280 × 800 · `features/storefront/BannersTab.tsx`, `features/storefront/period.tsx`
 
 ### Offres
 
-**20.08 Boutique en ligne — aucune offre (décision provisoire)** (`boutique.offres-vide`)
+**19.08 Boutique en ligne — aucune offre (décision provisoire)** (`boutique.offres-vide`)
 
 - Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`, `features/Provisional.tsx`
-- Suite : `role=button[name="Nouvelle offre"]` vers 20.09
+- Suite : `role=button[name="Nouvelle offre"]` vers 19.09
 
-**20.09 Boutique en ligne — nouvelle offre panier** (`boutique.offre`)
+**19.09 Boutique en ligne — nouvelle offre panier** (`boutique.offre`)
 
 - Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 - État « nouvelle offre en pourcentage » — Boutique en ligne (`boutique.offre-remise`) · Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 - État « champs manquants » — Boutique en ligne (`boutique.offre-erreur`) · Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 - État « alerte de marge sous l’objectif » — Boutique en ligne (`boutique.offre-marge`) · Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 
-**20.10 Boutique en ligne — offre enregistrée** (`boutique.offres`)
+**19.10 Boutique en ligne — offre enregistrée** (`boutique.offres`)
 
 - Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 
-**20.11 Boutique en ligne — retirer une offre (dialogue)** (`boutique.offre-retirer`)
+**19.11 Boutique en ligne — retirer une offre (dialogue)** (`boutique.offre-retirer`)
 
 - Caisse 1280 × 800 · `features/storefront/OffersTab.tsx`
 
 ### Retrait et aperçu
 
-**20.12 Boutique en ligne — informations de retrait préremplies** (`boutique.retrait`)
+**19.12 Boutique en ligne — informations de retrait préremplies** (`boutique.retrait`)
 
 - Caisse 1280 × 800 · `features/storefront/PickupTab.tsx`
 - État « nom obligatoire » — Boutique en ligne (`boutique.retrait-erreur`) · Caisse 1280 × 800 · `features/storefront/PickupTab.tsx`
 - État « informations enregistrées » — Boutique en ligne (`boutique.retrait-enregistre`) · Caisse 1280 × 800 · `features/storefront/PickupTab.tsx`
 
-**20.13 Boutique en ligne — aperçu et adresse du site (décision provisoire)** (`boutique.apercu`)
+**19.13 Boutique en ligne — aperçu et adresse du site (décision provisoire)** (`boutique.apercu`)
 
 - Caisse 1280 × 800 · `features/storefront/PreviewPanel.tsx`, `features/storefront/serverLinks.ts`
 - État « aperçu sans adresse publique » — Boutique en ligne (`boutique.apercu-non-associe`) · Caisse 1280 × 800 · `features/storefront/PreviewPanel.tsx`
 - État « copie du lien impossible » — Boutique en ligne (`boutique.apercu-copie-echec`) · Caisse 1280 × 800 · `features/storefront/PreviewPanel.tsx`
 
-## 21. Mobile
+## 20. Mobile
 
 ### Associer le téléphone
 
-**21.01 Configuration du mobile — sans caméra : texte à coller** (`mobile.premier`)
+**20.01 Configuration du mobile — sans caméra : texte à coller** (`mobile.premier`)
 
 - Mobile 390 × 844 · clair et sombre · `features/installer/MobileScan.tsx`, `features/sync/FirstRunScreen.tsx`
 
-**21.02 Configuration du mobile — caméra disponible** (`mobile.camera`)
+**20.02 Configuration du mobile — caméra disponible** (`mobile.camera`)
 
 - Mobile 390 × 844 · `features/installer/MobileScan.tsx`
-- Suite : `role=button[name="Scanner le QR de configuration"]` vers 21.03
+- Suite : `role=button[name="Scanner le QR de configuration"]` vers 20.03
 
-**21.03 Configuration du mobile — caméra ouverte, visée du QR** (`mobile.visee`)
+**20.03 Configuration du mobile — caméra ouverte, visée du QR** (`mobile.visee`)
 
 - Mobile 390 × 844 · `features/installer/MobileScan.tsx`
-- Suite : `role=button[name="Arrêter la caméra"]` vers 21.04
+- Suite : `role=button[name="Arrêter la caméra"]` vers 20.04
 - État « accès à la caméra refusé » — Configuration du mobile (`mobile.camera-refusee`) · Mobile 390 × 844 · `features/installer/MobileScan.tsx`
 
-**21.04 Configuration du mobile — texte de configuration collé** (`mobile.saisi`)
+**20.04 Configuration du mobile — texte de configuration collé** (`mobile.saisi`)
 
 - Mobile 390 × 844 · `features/installer/MobileScan.tsx`
-- Suite : `role=button[name="Configurer cet appareil"]` vers 21.05
+- Suite : `role=button[name="Configurer cet appareil"]` vers 20.05
 - État « association en cours » — Configuration du mobile (`mobile.attente`) · Mobile 390 × 844 · `features/installer/MobileScan.tsx`
 - État « serveur en http sur le réseau du magasin, avertissement provisoire » — Configuration du mobile (`mobile.lan`) · Mobile 390 × 844 · `features/installer/MobileScan.tsx`, `app/LanHttpNotice.tsx`
 - État « code illisible » — Configuration du mobile (`mobile.qr-invalide`) · Mobile 390 × 844 · `features/installer/MobileScan.tsx`
@@ -1326,31 +1323,31 @@ Les parcours suivent l’ordre d’une journée au magasin. Total : 21 parcours,
 
 ### Réceptionner au téléphone
 
-**21.05 Réception — accueil du téléphone : seule la réception est ouverte** (`mobile.reception`)
+**20.05 Réception — accueil du téléphone : seule la réception est ouverte** (`mobile.reception`)
 
 - Mobile 390 × 844 · clair et sombre · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
-- Suite : `role=button[name="Ouvrir la réception"]` vers 21.06
+- Suite : `role=button[name="Ouvrir la réception"]` vers 20.06
 - État « autre section demandée depuis un téléphone » — Accès refusé (`mobile.refus`) · Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
 
-**21.06 Réception — livraison ouverte, en attente d’un scan** (`mobile.livraison`)
+**20.06 Réception — livraison ouverte, en attente d’un scan** (`mobile.livraison`)
 
 - Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
 
-**21.07 Réception — article scanné, ligne à compléter** (`mobile.ligne`)
+**20.07 Réception — article scanné, ligne à compléter** (`mobile.ligne`)
 
 - Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
 
-**21.08 Réception — lot, date et prix saisis** (`mobile.ligne-saisie`)
+**20.08 Réception — lot, date et prix saisis** (`mobile.ligne-saisie`)
 
 - Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
-- Suite : `role=button[name="Confirmer la ligne"]` vers 21.09
+- Suite : `role=button[name="Confirmer la ligne"]` vers 20.09
 
-**21.09 Réception — ligne ajoutée à la livraison** (`mobile.ligne-ajoutee`)
+**20.09 Réception — ligne ajoutée à la livraison** (`mobile.ligne-ajoutee`)
 
 - Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
-- Suite : `role=button[name="Valider la réception"]` vers 21.10
+- Suite : `role=button[name="Valider la réception"]` vers 20.10
 
-**21.10 Réception — livraison validée** (`mobile.validee`)
+**20.10 Réception — livraison validée** (`mobile.validee`)
 
 - Mobile 390 × 844 · `features/receiving/ReceivingScreen.tsx`, `App.tsx`, `app/access.ts`
 
@@ -1381,3 +1378,4 @@ Constatées à l’écran ; aucune n’est corrigée par cette tâche.
 4. À 390 px de large, la barre du haut est tronquée (nom du magasin, « Se déconnecter », état de synchronisation).
 5. Les champs de date natifs suivent la langue du navigateur : en Chromium sans interface en français ils affichent le format américain.
 6. Le chargement d’un jeu d’essai échoue (« proposition déjà traitée ») si l’horloge du poste n’avance pas.
+7. Deux épinglages de produits très rapprochés peuvent n’en garder qu’un : la liste écrite part de l’état affiché, pas encore relu (`features/pos/SaleScreen.tsx`).

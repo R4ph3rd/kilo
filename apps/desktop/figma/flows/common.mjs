@@ -2,8 +2,8 @@
 import { scrollTop, settle } from '../lib/env.mjs';
 
 export const VIEWPORTS = {
-  caisse: { name: 'Caisse', width: 1280, height: 800 },
-  tablette: { name: 'Tablette', width: 1024, height: 768 },
+  caisse: { name: 'Till', width: 1280, height: 800 },
+  tablette: { name: 'Tablet', width: 1024, height: 768 },
   mobile: { name: 'Mobile', width: 390, height: 844 },
 };
 export const CAISSE = [VIEWPORTS.caisse];

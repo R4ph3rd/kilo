@@ -1,7 +1,7 @@
 // Click & collect: queue, preparation, detail, cancellation, password reset and pickup.
 import { click, dialog, route, till, weigh } from '../lib/app.mjs';
 import { mockContacts, seedOrders } from '../lib/orders.mjs';
-import { flow, then } from './common.mjs';
+import { BOTH, flow, then } from './common.mjs';
 
 const orders =
   (opts = {}, contacts = {}) =>
@@ -61,10 +61,7 @@ export default flow('commandes', 'Commandes', S, (add) => {
   });
   add('file', 'Commandes', 'à accepter, en préparation et prêtes', queue, {
     dark: true,
-    viewports: [
-      { name: 'Caisse', width: 1280, height: 800 },
-      { name: 'Tablette', width: 1024, height: 768 },
-    ],
+    viewports: BOTH,
     next: { stepId: 'detail', click: '[data-testid="order-K-4822"] >> role=button[name="Détail"]' },
   });
   add(
@@ -139,10 +136,7 @@ export default flow('commandes', 'Commandes', S, (add) => {
   add('retrait', 'Vente', 'retrait : produits au poids à peser', pickup, {
     section: 'Retrait en caisse',
     source: P,
-    viewports: [
-      { name: 'Caisse', width: 1280, height: 800 },
-      { name: 'Tablette', width: 1024, height: 768 },
-    ],
+    viewports: BOTH,
     next: {
       stepId: 'retrait-pesee',
       click: '[data-testid="pickup-panel"] >> role=button[name=/^Peser/] >> nth=0',

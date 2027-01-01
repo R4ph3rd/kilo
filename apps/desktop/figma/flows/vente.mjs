@@ -72,9 +72,14 @@ const lineButton = (re) => (p) => ticket(p).getByRole('button', { name: re }).cl
 const hold = (p) => ticket(p).getByRole('button', { name: 'En attente', exact: true }).click();
 const heldList = (p) => p.getByRole('button', { name: /^En attente \(\d+\)$/ }).click();
 const twoHeld = then(full, tap('lentilles'), hold, tap('miel'), addWeighed('pommes', 900), hold);
+/** Pins one product and waits for it: a second tap before the write lands would replace it. */
+const pinned = (key) => async (page) => {
+  await tap(key)(page);
+  await page.getByTestId('pinned-zone').getByTestId(`tile-${page.__ids[key]}`).waitFor();
+};
 const pin = async (page) => {
   await page.getByTestId('pin-edit').click();
-  for (const key of ['pommes', 'lentilles', 'pates', 'riz']) await tap(key)(page);
+  for (const key of ['pommes', 'lentilles', 'pates', 'riz']) await pinned(key)(page);
   await page.getByTestId('pin-edit').click();
   await page.getByTestId('pinned-zone').getByTestId(`tile-${page.__ids.riz}`).waitFor();
 };
@@ -147,8 +152,8 @@ export default flow('vente', 'Vente', V, (add) => {
     'modification des produits épinglés',
     then(full, async (p) => {
       await p.getByTestId('pin-edit').click();
-      await tap('pommes')(p);
-      await tap('riz')(p);
+      await pinned('pommes')(p);
+      await pinned('riz')(p);
     }),
     { reveal: '[data-testid="pinned-zone"]' },
   );
