@@ -262,13 +262,21 @@ describe('plugin run against the fake Figma API', () => {
     const names = figma.root.children.map((p) => p.name);
     expect(names).toEqual([
       'Page 1',
-      '00 Couverture',
-      '01 Sommaire',
-      '02 Fondations',
-      ...data.pages.map((p) => `03 Composants — ${p.name}`),
-      '90 Écarts',
+      'Couverture',
+      'Sommaire',
+      'Journal des versions',
+      '———  FONDATIONS  ———',
+      'Couleurs',
+      'Typographie',
+      'Espacements, rayons, tailles',
+      'Icônes et illustrations',
+      '———  COMPOSANTS  ———',
+      ...data.pages.map((p) => p.name),
+      '———  ANNEXES  ———',
+      'Écarts',
+      'Rapport de fidélité',
     ]);
-    expect(figma.currentPage.name).toBe('00 Couverture');
+    expect(figma.currentPage.name).toBe('Couverture');
   });
 
   it('can run again without duplicating anything', async () => {

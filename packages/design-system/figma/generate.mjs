@@ -13,7 +13,7 @@ import { chromium } from '@playwright/test';
 import prettier from 'prettier';
 import { bundle } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
-import { parseIndex } from './lib/docs.mjs';
+import { parseIndex, parseJournal } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
 import { captureScreens, CHROMIUM_ARGS, CHROMIUM_ENV } from './lib/screens/capture.mjs';
@@ -342,6 +342,7 @@ async function main() {
     components.push({
       name: comp.name,
       description: docs.summaries[comp.name] || '',
+      notes: docs.notes[comp.name] || '',
       storyPath: `/storybook/?path=/story/${own[0].id}`,
       properties,
       match: classes[comp.name] ? { classes: classes[comp.name] } : null,
@@ -373,6 +374,8 @@ async function main() {
       sources: sourcesFingerprint(repo),
     },
     tokens: buildTokenModel(tokens),
+    // Read with the version: a release changes both package.json (a fingerprinted input) and it.
+    journal: parseJournal(readFileSync(join(repo, 'CHANGELOG.md'), 'utf8')),
     pages,
     components,
     nodes,
