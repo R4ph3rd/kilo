@@ -103,6 +103,11 @@ Le plugin compare ce que Figma a réellement disposé avec ce que Chromium a des
 
 Sans Figma, `node packages/design-system/figma/lib/fidelity.mjs [--components] [--data <kilo-ds.json>] [--json <sortie>]` fait le même rapport avec l'émulateur (`figma/lib/autolayout.mjs`), sur lequel le vrai code du plugin s'exécute. Les tests le lancent sur un extrait des composants (`figma/test/fixtures/fidelity.json`) et, une fois les données régénérées, sur tous les composants. `figma/lib/audit.mjs` contrôle les variantes : combinaisons uniques, noms et ordre des propriétés, aucune propriété sans effet.
 
+Écarts restants sur l'émulateur (K-DSY-058) :
+
+- **Composants** : 5 boîtes sur 23 638. Trois prix de `ProductCard` (chiffres tabulaires de Chromium, que l'API de Figma ne sait pas activer) et un débordement d'un pixel dans `RepackLabel`.
+- **Écrans** : 4103 boîtes sur 52 387 (7,8 %), au-dessus de l'objectif de 1 %. Surtout le contenu des instances `PageLayout` (textes d'un paragraphe qui gardent la largeur de la bibliothèque, comme dans `ProvisionalNotice`, puis tout ce qui se décale dessous ; petites différences de largeur) et le badge du panier de `StoreHeader`.
+
 ## Écarts
 
 Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaque occurrence dans les rendus (« occurrences ») et chaque valeur différente (« distincts »). La page de couverture les donne par sorte (typographie, épaisseur de trait, espacement, rayon, couleur, ombre), avec une explication, puis la liste. Le détail complet est dans `ecarts` et `totals` (`kilo-ds.json`). Pour la typographie, chaque ligne nomme le style le plus proche.

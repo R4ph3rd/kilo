@@ -18,7 +18,8 @@ export function hugs(node, axis) {
 /** 1: the child fills its auto layout parent across the width, 2: across the height, 3: both. */
 export function fillBits(parent, child, absolute, siblings, shared) {
   if (!parent.l || absolute) return 0;
-  if (!(child.t === 'F' || child.t === 'I' || (child.t === 'T' && child.ml))) return 0;
+  // An instance ('C') fills like the box it stands for.
+  if (!(['F', 'I', 'C'].includes(child.t) || (child.t === 'T' && (child.ml || child.fx)))) return 0;
   const pad = parent.l.pad || [0, 0, 0, 0];
   const border = !parent.bd ? [0, 0, 0, 0] : [].concat(parent.sw);
   const [bt, br = bt, bb = bt, bl = br] = border;
@@ -29,8 +30,9 @@ export function fillBits(parent, child, absolute, siblings, shared) {
   const main = parent.l.m === 'H' ? 'w' : 'h';
   // A photo follows its frame: the frame does not take its size from it.
   // Items that share a row fill it even when the row measures as wide as they are.
+  // So does what a photo box holds: a screen resizes the box.
   const fills = (axis) =>
-    (child.t === 'I' || (shared && axis === 'w') || !hugs(parent, axis)) &&
+    (child.t === 'I' || isPhoto(parent) || (shared && axis === 'w') || !hugs(parent, axis)) &&
     (axis !== main
       ? Math.abs(child[axis] - inner[axis]) <= 1
       : siblings === 1
@@ -157,8 +159,8 @@ export function createDiff(A, B, ctx) {
     const fb = bits(B, parent.b, b, refB);
     if (a.t === 'T') {
       // A wrapped text measures its longest line: in the same container, the box is the same.
-      if (!b.ml || near(a.w, b.w) || fa & fb & 1 || near(parent.a.w, parent.b.w) || b.w < a.w)
-        return {};
+      const same = a.ml && (near(parent.a.w, parent.b.w) || b.w < a.w);
+      if (!b.ml || near(a.w, b.w) || fa & fb & 1 || same) return {};
       return fb & 1 ? { x: ['FILL', null] } : no('largeur de texte multiligne');
     }
     const x = [null, null];
@@ -223,7 +225,10 @@ export function createDiff(A, B, ctx) {
         const skip = best[i - 1][j];
         if (skip) {
           // A slot the component keeps hidden needs nothing to stay so.
-          const off = layer(A, ak[i - 1][0]).hidden;
+          const gone = layer(A, ak[i - 1][0]);
+          // An empty spacer the screen has too stays: it pushes its siblings apart.
+          const off =
+            gone.hidden || (empty(gone) && (b.c || []).some((ref) => empty(layer(B, ref[0]))));
           best[i][j] = {
             cost: skip.cost + (off ? 0 : COST.hide),
             ops: off ? skip.ops : skip.ops.concat({ p: path.concat(i - 1), hide: 1 }),
@@ -275,8 +280,8 @@ export function createDiff(A, B, ctx) {
     if (!direct.fail || !a.as || !path.length) return direct;
     const match = ctx.photo(b, B);
     if (!match) return direct;
-    const op = { p: path, swap: { of: match.of, p: match.p } };
-    if (!near(a.w, b.w) || !near(a.h, b.h)) op.rs = [b.w, b.h];
+    // A swap takes the size of the new component: the photo's box is set again.
+    const op = { p: path, swap: { of: match.of, p: match.p }, rs: [b.w, b.h] };
     return ok([op].concat(match.ops.map((o) => ({ ...o, p: path.concat(o.p) }))));
   }
 

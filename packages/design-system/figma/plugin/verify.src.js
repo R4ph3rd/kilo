@@ -263,8 +263,6 @@ function summaryLine(title, t) {
   );
 }
 
-// Called by code.src.js, which is shipped in the same file.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function verify(load) {
   if (load) state.chunks = await loadChunks();
   const report = await measureFile();
@@ -278,3 +276,6 @@ async function verify(load) {
   });
   return report;
 }
+
+// Called by code.src.js, which is shipped in the same file.
+void verify;

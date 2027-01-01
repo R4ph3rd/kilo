@@ -324,22 +324,43 @@ export function textMeasure(tables) {
       }
     }
   }
+  // A text only a screen shows (an override) is in no table: what its instance captured stands in.
+  for (const table of tables) {
+    for (const n of table.nodes || []) {
+      for (const [, , w, h, text, fs] of n.cap || []) {
+        // Only single lines, and only where no table has the text on one line.
+        if (text === null || h >= fs * 2) continue;
+        if (!(known.get(`${text}|${fs}`) || []).some((e) => !e.ml)) add(`${text}|${fs}`, { w, h });
+      }
+    }
+  }
   return (node) => {
     const style = ((node.fontName && node.fontName.style) || 'Regular')
       .replace(/SemiCondensed | ?Italic/g, '')
       .trim();
     const size = node.fontSize || 14;
     const line = (node.lineHeight && node.lineHeight.value) || Math.round(size * 1.25);
+    const styled = known.get(
+      `${node.characters}|${size}|${style || 'Regular'}|${node.fontName && node.fontName.family}`,
+    );
+    // A text the width of its glyphs needs a single-line box, whatever its style.
+    const wraps = node.textAutoResize !== 'WIDTH_AND_HEIGHT';
     const hits =
-      known.get(
-        `${node.characters}|${size}|${style || 'Regular'}|${node.fontName && node.fontName.family}`,
-      ) || known.get(`${node.characters}|${size}`);
+      styled && (wraps || styled.some((e) => !e.ml))
+        ? styled
+        : known.get(`${node.characters}|${size}`);
     if (!hits) return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
     const wanted = node.textAutoResize === 'HEIGHT' ? node.width : Infinity;
-    // Same line height first; then the box captured at that width, or the one on the fewest lines.
+    // Same line height first; then the box captured at that width. A text that takes the width of
+    // its glyphs leaves out the boxes far wider than the narrowest one: their parent stretched them.
+    // (Close widths are the same glyphs with or without tabular figures: the first one stands.)
+    const narrowest = Math.min(...hits.filter((e) => !e.ml).map((e) => e.w));
+    const stretched = (e) => (e.w > narrowest * 1.15 ? e.w : 0);
     const rank = (e) =>
       (e.lh && Math.abs(e.lh - line) > 0.5 ? 1e6 : 0) +
-      (wanted === Infinity ? (e.ml ? 1e5 : 0) : Math.abs(e.w + (e.ml ? 0.5 : 0) - wanted));
+      (wanted === Infinity
+        ? (e.ml ? 1e5 : 0) + stretched(e)
+        : Math.abs(e.w + (e.ml ? 0.5 : 0) - wanted));
     const best = hits.reduce((a, e) => (rank(e) < rank(a) ? e : a));
     return { w: best.w, h: best.h };
   };

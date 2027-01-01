@@ -554,7 +554,9 @@ async function applyOp(node, op) {
 const REFUSALS = ['swap', 'hide', 't', 'x', 'rs'];
 
 async function applyOps(instance, ops) {
-  for (const op of ops || []) {
+  // Fill and hug last: changing a text's resizing mode would undo them.
+  const list = ops || [];
+  for (const op of list.filter((o) => !o.x).concat(list.filter((o) => o.x))) {
     let node = instance;
     for (const i of op.p) node = node && node.children && node.children[i];
     const what = REFUSALS.find((key) => op[key] !== undefined) || 'apparence';
@@ -613,10 +615,7 @@ function localSection(components) {
 
 /** One occurrence of a component on a screen: its size and what differs from the variant. */
 async function override(instance, data, table) {
-  // Only an auto layout can hug: the others keep their measured size.
-  const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
-  const hug = (auto && data.hg) || [0, 0];
-  if (!hug[0] || !hug[1]) resizeInstance(instance, data.of, data.w, data.h);
+  resizeInstance(instance, data.of, data.w, data.h);
   await applyOps(instance, data.o);
   if (data.slot !== undefined) {
     const content = await localContent(data.slot, table);
@@ -626,8 +625,26 @@ async function override(instance, data, table) {
       state.refused.contenu = (state.refused.contenu || 0) + 1;
     }
   }
-  if (hug[0]) attempt('ajustement au contenu', () => (instance.layoutSizingHorizontal = 'HUG'));
-  if (hug[1]) attempt('ajustement au contenu', () => (instance.layoutSizingVertical = 'HUG'));
+  // Only an auto layout can hug: the others keep their measured size.
+  const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
+  if (auto && data.hg) {
+    hugIfSame(instance, data, 'layoutSizingHorizontal', data.hg[0]);
+    hugIfSame(instance, data, 'layoutSizingVertical', data.hg[1]);
+  }
+}
+
+// Hugging is kept only when it gives the captured size: a stretched grid cell would otherwise
+// fall back to the natural size of the component.
+function hugIfSame(instance, data, sizing, wanted) {
+  if (!wanted) return;
+  attempt('ajustement au contenu', () => {
+    instance[sizing] = 'HUG';
+    const width = sizing === 'layoutSizingHorizontal';
+    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 1)
+      return;
+    instance[sizing] = 'FIXED';
+    instance.resize(size(width ? data.w : instance.width), size(width ? instance.height : data.h));
+  });
 }
 
 // ---- Pages --------------------------------------------------------------------------------
@@ -1868,8 +1885,6 @@ function summaryLine(title, t) {
   );
 }
 
-// Called by code.src.js, which is shipped in the same file.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function verify(load) {
   if (load) state.chunks = await loadChunks();
   const report = await measureFile();
@@ -1883,3 +1898,6 @@ async function verify(load) {
   });
   return report;
 }
+
+// Called by code.src.js, which is shipped in the same file.
+void verify;

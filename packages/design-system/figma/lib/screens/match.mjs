@@ -131,9 +131,23 @@ function stretch(parent, kids) {
   if (!l || l.m !== 'V' || !l.hug || !l.hug[1] || !kids.length) return;
   const pad = l.pad || [0, 0, 0, 0];
   const inner = parent.w - pad[1] - pad[3] - (parent.bd ? 2 : 0);
-  const boxes = kids.filter((k) => k.t === 'F');
+  const boxes = kids.filter((k) => k.t === 'F' || k.t === 'C');
   if (!boxes.length || boxes.some((k) => Math.abs(k.w - inner) > 2)) return;
-  if (boxes.some((k) => k.l)) l.hug = [l.hug[0], 0];
+  if (boxes.some((k) => k.l || k.t === 'C')) l.hug = [l.hug[0], 0];
+}
+
+/**
+ * The text of a form control fills its field, so that it follows it when an instance is resized.
+ * The field's right padding, which a text box does not show, is set to what the capture leaves.
+ */
+function padControlText(parent, kids) {
+  const [text] = kids;
+  if (!parent.l || kids.length !== 1 || !text.fx) return;
+  const pad = parent.l.pad || [0, 0, 0, 0];
+  const right = Math.round((parent.w - pad[3] - text.w) * 10) / 10;
+  if (right < 0 || right > 8 || parent.bd) return;
+  parent.l.pad = [pad[0], right, pad[2], pad[3]];
+  if (parent.l.b && parent.l.b.pad) parent.l.b.pad[1] = null;
 }
 
 /** Marks the fill of every auto layout child, as the plugin sets it. */
@@ -142,6 +156,7 @@ export function markFill(nodes) {
     const kids = (parent.c || []).filter((ref) => !ref[3]).map((ref) => nodes[ref[0]]);
     const shared = sharesRow(parent, kids);
     stretch(parent, kids);
+    padControlText(parent, kids);
     for (const ref of parent.c || []) {
       const bits = fillBits(parent, nodes[ref[0]], ref[3], kids.length, shared);
       if (bits) ref[4] = bits;

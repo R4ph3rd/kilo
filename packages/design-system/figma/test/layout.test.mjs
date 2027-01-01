@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { fillBits } from '../lib/screens/diff.mjs';
+import { markFill } from '../lib/screens/match.mjs';
 import { describe, expect, it } from 'vitest';
 import { capturedRows, fitWrap, inferLayout } from '../lib/layout.mjs';
 
@@ -41,5 +43,20 @@ describe('auto layout inference', () => {
     expect(
       inferLayout(parent, style, [box(0, 0, 20, 20), box(20, 0, 20, 20), box(41.4, 0, 20, 20)]),
     ).toBeNull();
+  });
+});
+
+describe('fill of screen layers', () => {
+  it('lets a control text follow its field, with the padding the capture leaves', () => {
+    const field = { t: 'F', w: 186, h: 44, l: { m: 'V', pad: [10, 0, 0, 2] }, c: [[1, 2, 10]] };
+    const nodes = [field, { t: 'T', s: 'Lot', fx: 1, w: 182, h: 24 }];
+    markFill(nodes);
+    expect(field.l.pad).toEqual([10, 2, 0, 2]);
+    expect(field.c[0][4]).toBe(1);
+  });
+
+  it('lets what a photo box holds follow the box on both axes', () => {
+    const box = { t: 'F', n: 'kl-pimg', w: 320, h: 320, l: { m: 'V', hug: [1, 1] } };
+    expect(fillBits(box, { t: 'F', w: 320, h: 320 }, 0, 1)).toBe(3);
   });
 });
