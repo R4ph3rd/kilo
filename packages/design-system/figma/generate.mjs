@@ -5,15 +5,7 @@
 //     [--apps <dir>] [--no-screens] [--allow-screen-failures]
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,8 +17,9 @@ import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
 import { captureScreens, CHROMIUM_ARGS } from './lib/screens/capture.mjs';
-import { externalize, manifestUi } from './lib/screens/files.mjs';
-import { deriveClasses, rootOfStory } from './lib/screens/match.mjs';
+import { externalize } from './lib/screens/files.mjs';
+import { writeChunks } from './lib/screens/write.mjs';
+import { deriveClasses, nestComponents, rootOfStory } from './lib/screens/match.mjs';
 import { loadApps, planScreens } from './lib/screens/plan.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
@@ -215,19 +208,6 @@ async function screensOf(library, matcher) {
   }
 }
 
-/** The screen chunk files and the manifest that lists them. */
-function writeChunks(files) {
-  const dir = join(here, 'plugin');
-  for (const name of readdirSync(dir))
-    if (/^screens-\d+\.html$/.test(name)) rmSync(join(dir, name));
-  for (const f of files) writeFileSync(join(dir, `${f.name}.html`), f.content);
-  const path = join(dir, 'manifest.json');
-  const manifest = JSON.parse(readFileSync(path, 'utf8'));
-  const ui = manifestUi(files.map((f) => f.name));
-  if (JSON.stringify(manifest.ui) === JSON.stringify(ui)) return;
-  writeFileSync(path, `${JSON.stringify({ ...manifest, ui }, null, 2)}\n`);
-}
-
 async function main() {
   const untracked = untrackedInputs(repo);
   if (untracked.length)
@@ -375,6 +355,7 @@ async function main() {
     .filter((p) => p.components.length);
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
   const ecarts = builder.ecarts();
+  nestComponents({ components, nodes, svgs });
   const matcher = createMatcher(tokens);
   const captured = only ? emptyScreens() : await screensOf({ components, nodes, svgs }, matcher);
   const { screens, files } = externalize(captured);
@@ -406,7 +387,7 @@ async function main() {
     join(here, 'plugin/code.js'),
     bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
   );
-  writeChunks(files);
+  await writeChunks(join(here, 'plugin'), files);
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +

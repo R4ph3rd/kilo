@@ -1,6 +1,6 @@
 // Screens data: converted frames with instances, prototype links, and the split into chunks.
 import { createBuilder, prune } from '../model.mjs';
-import { createMatcher } from './match.mjs';
+import { createMatcher, markFill } from './match.mjs';
 
 /** Above this size the screens go to separate chunk files. */
 export const SPLIT_AT = 15_000_000;
@@ -8,7 +8,6 @@ export const CHUNK_SIZE = 8_000_000;
 
 export const emptyScreens = () => ({
   index: [],
-  variants: { sets: {}, nodes: [], svgs: [] },
   chunks: [],
   ecarts: [],
 });
@@ -122,10 +121,7 @@ export function buildScreens(plan, shots, library, matcher, split) {
     }))
     .filter((p) => p.sections.length);
 
-  const names = Object.keys(instances.variants).sort();
-  const flat = names.map((name) => ({ name, variants: instances.variants[name].slice() }));
-  const table = JSON.parse(JSON.stringify(flat));
-  const added = prune(table, builder.nodes, builder.svgs);
+  markFill(builder.nodes);
   const unique = new Map();
   for (const e of [...instances.unmatched(), ...linkEcarts, ...builder.ecarts()]) {
     const key = `${e.kind}|${e.value}`;
@@ -144,11 +140,6 @@ export function buildScreens(plan, shots, library, matcher, split) {
       flow: p.flow,
       frames: p.sections.reduce((a, s) => a + s.frames.length, 0),
     })),
-    variants: {
-      sets: Object.fromEntries(table.map((t) => [t.name, t.variants])),
-      nodes: added.nodes,
-      svgs: added.svgs,
-    },
     chunks: splitPages(pages, builder.nodes, builder.svgs, split),
     ecarts: [...unique.values()],
   };

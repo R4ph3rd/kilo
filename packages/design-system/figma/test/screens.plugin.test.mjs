@@ -1,3 +1,4 @@
+/* global structuredClone */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -51,7 +52,11 @@ describe('screens in the plugin', () => {
   it('builds sections and frames that read in order in the layer panel', () => {
     const [section] = page(figma, '10 Caisse — Vente').children;
     expect(section.type).toBe('SECTION');
-    expect(panel(section).map((f) => f.name)).toEqual([
+    expect(
+      panel(section)
+        .filter((f) => f.type === 'FRAME')
+        .map((f) => f.name),
+    ).toEqual([
       '10.01 Vente — ticket vide',
       '10.03 Paiement — espèces',
       '10.02 Vente — ticket ouvert',
@@ -74,7 +79,10 @@ describe('screens in the plugin', () => {
     const instances = frame(figma, 'till/vente/vide/Till/light').findAll(
       (n) => n.type === 'INSTANCE',
     );
-    expect(instances.map((i) => i.name)).toEqual(['Badge']);
+    expect(instances.map((i) => i.name)).toEqual(['Badge', 'Icon']);
+    // The badge's optional icon is a nested instance, hidden here.
+    expect(instances[1].parent).toBe(instances[0]);
+    expect(instances[1].visible).toBe(false);
     expect(instances[0].mainComponent.parent.name).toBe('Badge');
     const texts = instances[0].findAll((n) => n.type === 'TEXT');
     expect(texts.map((t) => t.characters)).toEqual(['ticket vide']);
@@ -85,9 +93,22 @@ describe('screens in the plugin', () => {
     const to = frame(figma, 'till/vente/paiement/Till/light');
     const [reaction] = from.children[1].reactions;
     expect(reaction.actions[0]).toMatchObject({ navigation: 'NAVIGATE', destinationId: to.id });
-    // The return flow is on another page: Figma cannot link there.
-    expect(logs(figma).join('\n')).toContain('1 liens vers un autre flux');
+    expect(logs(figma).join('\n')).toContain('1 renvois « → Suite »');
     expect(page(figma, '10 Caisse — Vente').flowStartingPoints[0].nodeId).toBe(from.id);
+  });
+
+  it('labels a step that goes on another page, with a link to the frame', async () => {
+    const suites = () => figma.root.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite'));
+    const pay = frame(figma, 'till/vente/paiement/Till/light');
+    const to = frame(figma, 'till/retour/a/Till/light');
+    const [label] = suites();
+    expect(suites()).toHaveLength(1);
+    expect(label.characters).toBe('→ Suite : 11 Caisse — Retour / 11.01 Retour — choix du ticket');
+    expect(label.hyperlink).toEqual({ type: 'NODE', value: to.id });
+    expect(label.parent).toBe(pay.parent);
+    expect(label.x).toBe(pay.x);
+    expect(label.y).toBeGreaterThanOrEqual(pay.y + pay.height);
+    expect(pay.children[1].reactions).toHaveLength(0);
   });
 
   it('lists every page with a link in the contents', () => {
@@ -126,12 +147,86 @@ describe('three pages (Starter)', () => {
     // Both flows are on one page: the cross-flow link exists.
     const pay = frame(figma, 'till/vente/paiement/Till/light');
     expect(pay.children[1].reactions).toHaveLength(1);
+    expect(figma.root.findAll((n) => !!n.getPluginData('suite'))).toEqual([]);
     const dark = frame(figma, 'till/vente/vide/Till/dark');
     const bound = figma.variableList.find((v) => v.id === dark.fills[0]?.boundVariables.color.id);
     if (bound) {
       const collection = figma.collections.find((c) => c.id === bound.variableCollectionId);
       expect(collection.name).toBe('Couleurs (Sombre)');
     }
+  }, 120000);
+});
+
+describe('instance overrides', () => {
+  // A hand-made occurrence of committed variants: what the matcher emits, applied by the plugin.
+  const button = data.components.find((c) => c.name === 'Button');
+  const variant = button.variants.find(
+    (v) => data.nodes[v.node].c.length === 2 && data.nodes[data.nodes[v.node].c[0][0]].as,
+  );
+  const icon = data.components.find((c) => c.name === 'Icon').variants.at(-1);
+  const out = structuredClone(screens);
+  const [chunk] = out.chunks;
+  const spec = chunk.pages[0].sections[0].frames[0];
+  const add = (node) => chunk.nodes.push(node) - 1;
+  const instance = add({
+    t: 'C',
+    of: 'Button',
+    p: variant.props,
+    w: 300,
+    h: 48,
+    o: [
+      {
+        p: [0],
+        swap: { of: 'Icon', p: icon.props },
+        rs: [24, 24],
+        c: [['#0b051d', { v: 'leaf' }]],
+      },
+      { p: [1], t: 'Encaisser' },
+      { p: [], f: { v: 'leaf' }, l: { gap: 12 } },
+    ],
+  });
+  const hidden = add({
+    t: 'C',
+    of: 'Button',
+    p: variant.props,
+    w: 120,
+    h: 48,
+    o: [{ p: [0], hide: 1 }],
+  });
+  spec.node = add({
+    t: 'F',
+    n: 'screen',
+    w: 400,
+    h: 200,
+    l: { m: 'V' },
+    c: [
+      [instance, 0, 0, 0, 1],
+      [hidden, 0, 60],
+    ],
+  });
+
+  it('swaps, hides, rewrites, repaints and fills without a refusal', async () => {
+    const figma = await run(createFakeFigma(), { screens: out });
+    expect(logs(figma).filter((l) => /Erreur|refusés/.test(l))).toEqual([]);
+    const [first, second] = frame(figma, spec.key).children;
+    expect(first.layoutSizingHorizontal).toBe('FILL');
+    expect(first.itemSpacing).toBe(12);
+    const [glyph, label] = first.children;
+    expect(glyph.type).toBe('INSTANCE');
+    expect(glyph.mainComponent.name).toContain(`name=${icon.props.name}`);
+    expect(glyph.width).toBe(24);
+    expect(label.characters).toBe('Encaisser');
+    expect(second.children[0].visible).toBe(false);
+    // The component keeps its own icon: the override stays on the instance.
+    expect(first.mainComponent.children[0].mainComponent).not.toBe(glyph.mainComponent);
+  }, 120000);
+
+  it('reports an override Figma refuses, and goes on', async () => {
+    const broken = structuredClone(out);
+    broken.chunks[0].nodes[instance].o.push({ p: [9], t: 'x' });
+    const figma = await run(createFakeFigma(), { screens: broken });
+    expect(logs(figma).join('\n')).toContain('refusés par Figma : t 1');
+    expect(logs(figma).at(-1)).toContain('Terminé');
   }, 120000);
 });
 

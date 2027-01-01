@@ -14,11 +14,19 @@ export const INPUTS = [
   'packages/design-system/figma/plugin/code.src.js',
 ];
 
-/** What the screens are drawn from: the scenarios and the source of each app that has screens. */
-export const APP_INPUTS = ['desktop', 'store', 'server-launcher'].flatMap((app) => [
-  `apps/${app}/figma`,
-  `apps/${app}/src`,
-]);
+/**
+ * What the screens are drawn from: the scenarios and sources of the apps, and the server and
+ * packages behind the seeded data they show.
+ */
+export const APP_INPUTS = [
+  ...['desktop', 'store', 'server-launcher'].flatMap((app) => [
+    `apps/${app}/figma`,
+    `apps/${app}/src`,
+  ]),
+  'apps/server/src',
+  'packages/core/src',
+  'packages/db/src',
+];
 
 /** The inputs of a checkout: an app directory may not exist yet. */
 export const inputsOf = (root) =>

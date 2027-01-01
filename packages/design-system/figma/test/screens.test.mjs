@@ -1,17 +1,32 @@
 /* global document */
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import prettier from 'prettier';
 import { afterAll, describe, expect, it } from 'vitest';
 import { inputsOf } from '../lib/date.mjs';
-import { createBuilder } from '../lib/model.mjs';
 import { layerAt, splitPages } from '../lib/screens/build.mjs';
 import { chunkHtml, externalize, manifestUi } from '../lib/screens/files.mjs';
-import { compatible, createMatcher, deriveClasses, rootOfStory } from '../lib/screens/match.mjs';
+import { createDiff, fillBits } from '../lib/screens/diff.mjs';
+import {
+  createMatcher,
+  deriveClasses,
+  nestComponents,
+  rootOfStory,
+} from '../lib/screens/match.mjs';
+import { writeChunks } from '../lib/screens/write.mjs';
 import { loadApps, planScreens } from '../lib/screens/plan.mjs';
 import { serialize } from '../lib/serialize.mjs';
 import { sourcesFingerprint } from '../lib/sources.mjs';
-import { apps, data, fixtureScreens, tokens } from './screensFixture.mjs';
+import { apps, data, fixtureScreens } from './screensFixture.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'kilo-screens-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -151,45 +166,99 @@ describe('component matching', () => {
   });
 
   const leaf = (s, more) => ({ t: 'T', s, ff: 'Figtree', fs: 15, fw: 600, w: 10, h: 24, ...more });
-  const frame = (w, kids, more) => ({
+  const row = (w, n, more) => ({
     t: 'F',
     w,
     h: 48,
     l: { m: 'H', hug: [1, 0] },
-    c: kids.map((_, i) => [i, 0, 0]),
+    c: Array.from({ length: n }, (_, i) => [i, 0, 0]),
     ...more,
   });
+  const check = (a, x, b, y) =>
+    createDiff({ nodes: x, svgs: [] }, { nodes: y, svgs: [] }, {})(a, b);
 
-  it('accepts other texts, and refuses other paints, layers or sizes', () => {
-    const a = { nodes: [leaf('A')], svgs: [] };
-    const b = { nodes: [leaf('B')], svgs: [] };
-    const check = (x, y) => compatible(x, a, y, b);
-    expect(check(frame(50, [1]), frame(90, [1]))).toEqual([[[0], 'B']]);
-    expect(check(frame(50, [1]), frame(50, [1], { f: { v: 'leaf' } }))).toBeNull();
-    expect(check(frame(50, [1]), frame(50, []))).toBeNull();
-    expect(check(leaf('A', { fs: 12 }), leaf('A'))).toBeNull();
+  it('expresses texts, paints and absent layers as overrides, and refuses the rest', () => {
+    const one = [leaf('A')];
+    const two = [leaf('B'), leaf('C')];
+    expect(check(row(50, 1), one, row(90, 1), [leaf('B')]).ops).toEqual([{ p: [0], t: 'B' }]);
+    expect(check(row(50, 1), one, row(50, 1, { f: { v: 'leaf' } }), one).ops).toEqual([
+      { p: [], f: { v: 'leaf' } },
+    ]);
+    expect(check(row(50, 2), two, row(50, 1), [leaf('C')]).ops).toEqual([{ p: [0], hide: 1 }]);
+    expect(check(row(50, 1), one, row(50, 2), two).fail).toBe('calques absents des stories');
+    // A layer of an instance cannot be resized.
+    const inner = (w) => [{ t: 'F', w, h: 20, f: { v: 'ink' } }];
+    expect(check(row(50, 1), inner(10), row(50, 1), inner(30)).fail).toBe('dimension interne fixe');
   });
 
-  it('turns a known element into an instance, with a screen variant when no story draws it', () => {
-    const screen = createBuilder(tokens);
+  it('marks the children that fill an auto layout', () => {
+    const parent = { w: 100, h: 60, l: { m: 'V', pad: [0, 10, 0, 10], hug: [1, 0] } };
+    expect(fillBits(parent, { t: 'F', w: 80, h: 20 }, 0, 2)).toBe(1);
+    expect(fillBits(parent, { t: 'F', w: 80, h: 60 }, 0, 1)).toBe(1);
+    expect(fillBits(parent, { t: 'F', w: 80, h: 20 }, 1, 2)).toBe(0);
+    expect(fillBits(parent, { t: 'T', w: 80, h: 20 }, 0, 2)).toBe(0);
+  });
+
+  it('nests the icons of the committed components, with a hidden slot where a prop needs one', () => {
+    const nested = data.nodes.filter((n) => n.as);
+    expect(new Set(nested.map((n) => n.as.of))).toEqual(
+      new Set(['Icon', 'CategoryIllustration', 'ProductImage']),
+    );
+    const badge = data.components.find((c) => c.name === 'Badge');
+    const bare = badge.variants.find((v) => v.props.icon === 'none');
+    expect(data.nodes[data.nodes[bare.node].c[0][0]]).toMatchObject({
+      hidden: 1,
+      as: { of: 'Icon' },
+    });
+    expect(data.screens.variants).toBeUndefined();
+  });
+
+  it('turns a known element into an instance of a story variant, or reports why not', () => {
+    const svg = (d, size) =>
+      `<svg width="${size}" height="${size}"><path d="${d}" fill="#0b051d"/></svg>`;
+    const ink = [['#0b051d', { v: 'ink' }]];
+    const icon = (i) => ({ t: 'S', i, w: 16, h: 16, k: ink });
     const library = {
       components: [
         {
+          name: 'Icon',
+          variants: [
+            { props: { name: 'add' }, node: 0 },
+            { props: { name: 'bin' }, node: 1 },
+          ],
+        },
+        {
           name: 'Chip',
           match: { classes: ['kl-chip'] },
-          variants: [{ props: { story: 'Default' }, node: 0, cls: ['kl-chip'] }],
+          variants: [{ props: { story: 'Default' }, node: 4 }],
         },
-        { name: 'Panel', match: { classes: ['kl-panel'] }, variants: [{ props: {}, node: 0 }] },
+        { name: 'Panel', match: { classes: ['kl-panel'] }, variants: [{ props: {}, node: 4 }] },
       ],
-      nodes: [{ t: 'F', w: 1, h: 1, f: { v: 'leaf' } }],
-      svgs: [],
+      nodes: [icon(0), icon(1), icon(0), leaf('Ajouter'), row(80, 2)],
+      svgs: [svg('M0', 16), svg('M1', 16)],
     };
+    library.nodes[4].c = [
+      [2, 0, 0],
+      [3, 20, 0],
+    ];
+    nestComponents(library);
+    expect(library.nodes[2].as).toEqual({ of: 'Icon', p: { name: 'add' } });
+
+    const screen = { nodes: [icon(0), leaf('Retirer')], svgs: [svg('M1', 16)] };
     const matcher = createMatcher(library, screen);
-    const plain = { t: 'F', n: 'Puce', w: 80, h: 48 };
-    const first = matcher.match({ cls: ['kl-chip'] }, plain, 'Écran');
-    expect(first).toEqual({ t: 'C', of: 'Chip', p: { story: 'Écran 1' }, w: 80, h: 48 });
-    expect(matcher.match({ cls: ['kl-chip'] }, plain, 'Écran').p).toEqual({ story: 'Écran 1' });
-    expect(matcher.variants.Chip).toHaveLength(1);
+    const plain = { ...row(80, 2), n: 'Puce' };
+    expect(matcher.match({ cls: ['kl-chip'] }, plain, 'Écran')).toEqual({
+      t: 'C',
+      of: 'Chip',
+      p: { story: 'Default' },
+      w: 80,
+      h: 48,
+      hg: [1, 0],
+      o: [
+        { p: [0], swap: { of: 'Icon', p: { name: 'bin' } }, rs: [16, 16] },
+        { p: [1], t: 'Retirer' },
+      ],
+    });
     // A content slot stays a frame and is reported.
     expect(matcher.match({ cls: ['kl-panel'] }, plain, '10.01 Vente')).toBeNull();
     expect(matcher.unmatched()).toEqual([
@@ -239,6 +308,25 @@ describe('screens data', () => {
     expect(manifestUi(out.files)).toMatchObject({ main: 'ui.html', 'screens-1': 'screens-1.html' });
     expect(manifestUi([])).toBe('ui.html');
   });
+
+  it('writes a manifest that prettier accepts when the screens are chunked', async () => {
+    const dir = join(tmp, 'plugin');
+    mkdirSync(dir);
+    const manifest = join(import.meta.dirname, '../plugin/manifest.json');
+    copyFileSync(manifest, join(dir, 'manifest.json'));
+    const options = { ...(await prettier.resolveConfig(manifest)), parser: 'json' };
+    const check = async () =>
+      prettier.check(readFileSync(join(dir, 'manifest.json'), 'utf8'), options);
+
+    const forced = externalize(fixtureScreens({ splitAt: 100, chunkSize: 100 }));
+    await writeChunks(dir, forced.files);
+    expect(await check()).toBe(true);
+    expect(readdirSync(dir).filter((f) => f.startsWith('screens-'))).toHaveLength(3);
+    // Back to embedded screens: the chunk files and their entries go.
+    await writeChunks(dir, []);
+    expect(await check()).toBe(true);
+    expect(readdirSync(dir)).toEqual(['manifest.json']);
+  });
 });
 
 describe('screen serialization', () => {
@@ -285,6 +373,11 @@ describe('sources fingerprint', () => {
     expect(inputsOf(root)).toContain('apps/desktop/src');
     expect(inputsOf(root)).toContain('apps/store/figma');
     expect(inputsOf(root)).not.toContain('apps/server-launcher/src');
+    // The store screens show data seeded through the server and the shared packages.
+    for (const path of ['apps/server/src', 'packages/core/src', 'packages/db/src']) {
+      put(`${path}/seed.ts`, 'seed');
+      expect(inputsOf(root)).toContain(path);
+    }
     const inputs = ['apps/desktop/src', 'apps/store/figma'];
     const before = sourcesFingerprint(root, inputs);
     put('apps/desktop/src/App.test.tsx', 'test');

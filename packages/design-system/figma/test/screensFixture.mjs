@@ -16,6 +16,14 @@ const ink = {
   fontSize: '16px',
   lineHeight: '24px',
 };
+const overline = {
+  ...ink,
+  fontSize: '12px',
+  fontWeight: '700',
+  lineHeight: '16px',
+  letterSpacing: '0.5px',
+  textTransform: 'uppercase',
+};
 const box = (name, rect, children = [], more = {}) => ({
   type: 'box',
   name,
@@ -29,10 +37,31 @@ const text = (value, rect) => ({ type: 'text', text: value, rect, lines: 1, styl
 /** A screen holding a panel element that the component data knows, and a "button" layer. */
 export const rawScreen = (w, h, title) =>
   box('screen', { x: 0, y: 0, w, h }, [
-    box('div', { x: 16, y: 16, w: 200, h: 24 }, [text(title, { x: 16, y: 16, w: 120, h: 24 })], {
-      cls: ['kl-badge'],
-      sem: 'Titre',
-    }),
+    // A neutral badge as the browser computes it.
+    box(
+      'div',
+      { x: 16, y: 16, w: 136, h: 22 },
+      [{ ...text(title, { x: 24, y: 19, w: 120, h: 16 }), style: overline }],
+      {
+        cls: ['kl-badge'],
+        sem: 'Titre',
+        style: {
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: '4px',
+          paddingTop: '3px',
+          paddingRight: '8px',
+          paddingBottom: '3px',
+          paddingLeft: '8px',
+          backgroundColor: 'rgb(241, 237, 228)',
+          borderTopLeftRadius: '4px',
+          borderTopRightRadius: '4px',
+          borderBottomRightRadius: '4px',
+          borderBottomLeftRadius: '4px',
+        },
+      },
+    ),
     box('div', { x: 16, y: 64, w: 100, h: 48 }, [text('OK', { x: 16, y: 76, w: 20, h: 24 })], {
       sem: 'Bouton « OK »',
     }),
