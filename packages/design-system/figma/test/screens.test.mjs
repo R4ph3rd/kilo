@@ -13,9 +13,10 @@ import { join } from 'node:path';
 import prettier from 'prettier';
 import { afterAll, describe, expect, it } from 'vitest';
 import { inputsOf } from '../lib/date.mjs';
+import { createBuilder } from '../lib/model.mjs';
 import { layerAt, splitPages } from '../lib/screens/build.mjs';
 import { chunkHtml, externalize, manifestUi } from '../lib/screens/files.mjs';
-import { createDiff, fillBits } from '../lib/screens/diff.mjs';
+import { createDiff, fillBits, sharesRow } from '../lib/screens/diff.mjs';
 import {
   createMatcher,
   deriveClasses,
@@ -26,7 +27,7 @@ import { writeChunks } from '../lib/screens/write.mjs';
 import { loadApps, planScreens } from '../lib/screens/plan.mjs';
 import { serialize } from '../lib/serialize.mjs';
 import { sourcesFingerprint } from '../lib/sources.mjs';
-import { apps, data, fixtureScreens } from './screensFixture.mjs';
+import { apps, data, fixtureScreens, tokens } from './screensFixture.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'kilo-screens-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -199,6 +200,16 @@ describe('component matching', () => {
     expect(fillBits(parent, { t: 'T', w: 80, h: 20 }, 0, 2)).toBe(0);
   });
 
+  it('stretches the items that share a row, or take what is left of it', () => {
+    const row = { w: 200, h: 48, l: { m: 'H', gap: 8, hug: [1, 0] } };
+    const half = { t: 'F', w: 96, h: 48 };
+    expect(sharesRow(row, [half, half])).toBe(true);
+    expect(sharesRow(row, [half, { t: 'F', w: 40, h: 48 }])).toBe(false);
+    expect(fillBits(row, half, 0, 2, true) & 1).toBe(1);
+    expect(fillBits(row, { ...half, w: 40, grow: 1 }, 0, 2) & 1).toBe(1);
+    expect(fillBits(row, half, 0, 2) & 1).toBe(0);
+  });
+
   it('nests the icons of the committed components, with a hidden slot where a prop needs one', () => {
     const nested = data.nodes.filter((n) => n.as);
     expect(new Set(nested.map((n) => n.as.of))).toEqual(
@@ -259,16 +270,15 @@ describe('component matching', () => {
         { p: [1], t: 'Retirer' },
       ],
     });
-    // A content slot stays a frame and is reported.
-    expect(matcher.match({ cls: ['kl-panel'] }, plain, '10.01 Vente')).toBeNull();
-    expect(matcher.unmatched()).toEqual([
-      {
-        kind: 'screen-unmatched',
-        value: 'Panel : contenu libre',
-        count: 1,
-        components: ['10.01 Vente'],
-      },
-    ]);
+    // A content container takes its slot variant: its content goes into a component of its own.
+    const panel = matcher.match({ cls: ['kl-panel'] }, { ...plain, f: { v: 'surface' } }, '10.01');
+    expect(panel).toMatchObject({ t: 'C', of: 'Panel', p: { story: 'Slot' }, slot: true });
+    expect(panel.o).toEqual([{ p: [], f: { v: 'surface' } }]);
+    expect(matcher.unmatched()).toEqual([]);
+    // Nothing inside: nothing to hold.
+    const empty = { ...plain, c: undefined, f: { v: 'surface' } };
+    expect(matcher.match({ cls: ['kl-panel'] }, empty, '10.01')).toBeNull();
+    expect(matcher.unmatched()).toMatchObject([{ value: 'Panel : contenu libre', count: 1 }]);
   });
 });
 
@@ -326,6 +336,41 @@ describe('screens data', () => {
     await writeChunks(dir, []);
     expect(await check()).toBe(true);
     expect(readdirSync(dir)).toEqual(['manifest.json']);
+  });
+});
+
+describe('rows off one line', () => {
+  it('lays out texts on a baseline as a row, padded down into place', () => {
+    const builder = createBuilder(tokens);
+    const style = { color: 'rgb(11, 5, 29)', fontFamily: 'Figtree', fontSize: '16px' };
+    const text = (x, y, w, h) => ({
+      type: 'text',
+      text: 'a',
+      lines: 1,
+      rect: { x, y, w, h },
+      style,
+    });
+    const raw = {
+      type: 'box',
+      name: 'screen',
+      rect: { x: 0, y: 0, w: 100, h: 34 },
+      style: {},
+      children: [
+        {
+          type: 'box',
+          name: 'price',
+          rect: { x: 0, y: 0, w: 100, h: 34 },
+          style: {},
+          children: [text(0, 0, 40, 34), text(48, 14, 30, 18)],
+        },
+      ],
+    };
+    const screen = builder.addScreen(raw, raw, 'Écran');
+    const price = builder.nodes[builder.nodes[screen].c[0][0]];
+    expect(price.l).toMatchObject({ m: 'H', gap: 8 });
+    const lowered = builder.nodes[price.c[1][0]];
+    expect(lowered).toMatchObject({ n: 'baseline', l: { pad: [14, 0, 0, 0] } });
+    expect(price.c[1][2]).toBe(0);
   });
 });
 

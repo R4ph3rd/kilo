@@ -23,7 +23,9 @@ export function layerAt(nodes, root, box) {
       const score = (w * h) / (node.w * node.h + box.w * box.h - w * h);
       if (score > best.score + 0.001) best = { score, path };
     }
-    (node.c || []).forEach(([ref, cx, cy], i) => visit(ref, x + cx, y + cy, path.concat(i)));
+    // The slot of a container holds the content, one level down.
+    const kids = node.slot === undefined ? node.c || [] : [[node.slot, 0, 0]];
+    kids.forEach(([ref, cx, cy], i) => visit(ref, x + cx, y + cy, path.concat(i)));
   };
   visit(root, 0, 0, []);
   return best.path;

@@ -166,9 +166,9 @@ export function createBuilder(matcher) {
       .map((k) => (k === option ? { c: take(k.c, pill.c), d: take(k.d, pill.d) } : k));
   }
 
-  function convert(L, D, component) {
+  function convert(L, D, component, own) {
     // Screens only: a subtree drawn by a design-system component may become an instance of it.
-    if (hook && (L.cls || L.kl)) {
+    if (!own && hook && (L.cls || L.kl)) {
       const match = hook;
       hook = null;
       quiet += 1;
@@ -176,6 +176,13 @@ export function createBuilder(matcher) {
       quiet -= 1;
       hook = match;
       const instance = match(L, plain, component);
+      // A free-content container: its content, with its own instances, goes into the slot.
+      if (instance && instance.slot) {
+        const content = convert(L, D, component, true);
+        for (const key of ['f', 's', 'sw', 'dash', 'bd', 'r', 'sh', 'shx', 'o', 'wv', 'hv'])
+          delete content[key];
+        return { ...instance, slot: intern(content) };
+      }
       if (instance) return instance;
     }
     const w = r1(Math.max(0.01, L.rect.w));
@@ -329,14 +336,60 @@ export function createBuilder(matcher) {
       else delete out.l.hug;
     }
 
+    // A box around one thing takes its size from it, so that an override inside resizes it: the
+    // width of a single line of text, else the height.
+    if (!out.l && !host && kids.length === 1) {
+      const only = kids[0].c;
+      const t = only.rect;
+      if (Math.abs(t.w - L.rect.w) <= 2 && Math.abs(t.x - L.rect.x) <= 2) {
+        const top = Math.max(0, r1(t.y - L.rect.y));
+        const bottom = Math.max(0, r1(L.rect.h - t.h - top));
+        const line = only.type === 'text' && only.lines === 1;
+        out.l = { m: line ? 'H' : 'V', hug: [1, 0] };
+        if (top || bottom) out.l.pad = [top, 0, bottom, 0];
+      }
+    }
+
+    const row = !out.l && !host && baselineRow(L.rect, kids);
+    if (row) out.l = row.l;
+
     out.c = kids.map((k) => {
-      const node = convert(k.c, k.d, component);
-      const ref = [intern(node), r1(k.c.rect.x - L.rect.x), r1(k.c.rect.y - L.rect.y)];
+      let node = convert(k.c, k.d, component);
+      let y = r1(k.c.rect.y - L.rect.y);
+      // Auto layout has one alignment per row: an item set lower is padded down into place.
+      if (row && y > 0) {
+        const box = { t: 'F', n: 'baseline', w: node.w, h: r1(node.h + y) };
+        box.l = { m: 'V', pad: [y, 0, 0, 0], hug: [1, 1] };
+        box.c = [[intern(node), 0, y]];
+        node = box;
+        y = 0;
+      }
+      // The flexible item of a row takes what the others leave.
+      if (node.t === 'F' && out.l && out.l.m === 'H' && num(k.c.style && k.c.style.flexGrow) > 0)
+        node.grow = 1;
+      const ref = [intern(node), r1(k.c.rect.x - L.rect.x), y];
       if (layout && isAbsolute(k)) ref.push(1);
       return ref;
     });
     if (!out.c.length) delete out.c;
     return out;
+  }
+
+  /**
+   * Items side by side with one gap but different offsets (texts on a baseline): an auto layout row,
+   * so that a longer text on an instance pushes what follows.
+   */
+  function baselineRow(rect, kids) {
+    if (kids.length < 2 || kids.some((k) => k.c.style && /absolute|fixed/.test(k.c.style.position)))
+      return null;
+    const boxes = kids.map((k) => k.c.rect);
+    const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i].x + boxes[i].w));
+    if (gaps.some((g) => g < 0 || Math.abs(g - gaps[0]) > 1.5)) return null;
+    if (Math.abs(boxes[0].x - rect.x) > 1) return null;
+    const bottom = Math.max(...boxes.map((b) => b.y + b.h - rect.y));
+    if (boxes.some((b) => b.y < rect.y - 1) || Math.abs(bottom - rect.h) > 1.5) return null;
+    const l = { m: 'H', gap: r1(Math.max(0, gaps[0])) };
+    return { l };
   }
 
   /**
@@ -402,6 +455,7 @@ export function prune(components, nodes, svgs) {
     if (nodeMap.has(i)) return nodeMap.get(i);
     const n = { ...nodes[i] };
     if (n.c) n.c = n.c.map(([k, ...rest]) => [visit(k), ...rest]);
+    if (n.slot !== undefined) n.slot = visit(n.slot);
     if (n.t === 'S') {
       if (!svgMap.has(n.i)) svgMap.set(n.i, newSvgs.push(svgs[n.i]) - 1);
       n.i = svgMap.get(n.i);

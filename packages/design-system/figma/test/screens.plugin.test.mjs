@@ -230,6 +230,56 @@ describe('instance overrides', () => {
   }, 120000);
 });
 
+describe('containers', () => {
+  // A panel of the committed data holding one line of text, as the matcher emits it.
+  const slot = data.components
+    .find((c) => c.name === 'Panel')
+    .variants.find((v) => v.props.story === 'Slot');
+  const out = structuredClone(screens);
+  const [chunk] = out.chunks;
+  const [first, second] = chunk.pages[0].sections[0].frames;
+  const add = (node) => chunk.nodes.push(node) - 1;
+  const label = add({
+    t: 'T',
+    s: 'Dans le panneau',
+    w: 120,
+    h: 24,
+    ff: 'Figtree',
+    fs: 16,
+    fw: 400,
+  });
+  const content = add({ t: 'F', n: 'Contenu', w: 300, h: 80, c: [[label, 0, 0]] });
+  const panel = add({
+    t: 'C',
+    of: 'Panel',
+    p: slot.props,
+    w: 300,
+    h: 80,
+    hg: [1, 1],
+    slot: content,
+  });
+  for (const spec of [first, second])
+    spec.node = add({ t: 'F', n: 'screen', w: 400, h: 200, c: [[panel, 0, 0]] });
+
+  it('keeps the container an instance, its content a local component on a hidden section', async () => {
+    const figma = await run(createFakeFigma(), { screens: out });
+    expect(logs(figma).filter((l) => /Erreur|refusés/.test(l))).toEqual([]);
+    const [section] = figma.root.findAll(
+      (n) => n.type === 'SECTION' && n.name === 'Contenus locaux',
+    );
+    expect(section.visible).toBe(false);
+    // One component for one content, shared by the frames that show it.
+    expect(section.children.map((c) => c.name)).toEqual([`${first.name} / contenu`]);
+    for (const spec of [first, second]) {
+      const [instance] = frame(figma, spec.key).children;
+      expect(instance.mainComponent.parent.name).toBe('Panel');
+      expect(instance.children[0].mainComponent).toBe(section.children[0]);
+    }
+    const [text] = section.children[0].findAll((n) => n.type === 'TEXT');
+    expect(text.characters).toBe('Dans le panneau');
+  }, 120000);
+});
+
 describe('chunks and resume', () => {
   const split = externalize(fixtureScreens({ splitAt: 100, chunkSize: 100 }));
   const uiFiles = Object.fromEntries([

@@ -23,6 +23,7 @@ export function serialize(root, env) {
     'position',
     'flexDirection',
     'flexWrap',
+    'flexGrow',
     'justifyContent',
     'alignItems',
     'rowGap',

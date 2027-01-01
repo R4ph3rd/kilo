@@ -6,6 +6,7 @@ import carotte from '../../storefront/photos/carotte.webp';
 import citron from '../../storefront/photos/citron.webp';
 import { Grid } from '../Grid/Grid';
 import { ProductCard, type ProductCardProps } from './ProductCard';
+import { desk, phone } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Storefront/ProductCard',
@@ -149,4 +150,113 @@ export const MixedGrid: Story = {
       <ProductCard name="Lait fermier" category="cremerie" price={1_950_000} unit="pièce" />
     </Grid>
   ),
+};
+
+/** The catalogue cards of the store: a phone row, and a column of the desktop grid. */
+const fourWeights = [...weights, { value: 2000, label: '2 kg' }];
+const weighed = {
+  name: 'Poires Conférence',
+  description: 'Fondantes, cueillies près de chez nous.',
+  imageSrc: poire,
+  price: 3_900_000,
+  promoPrice: 3_300_000,
+  stock: 'low' as const,
+  href: '#/produit',
+  weightOptions: fourWeights,
+  weight: 500,
+  estimatedTotal: 1_650_000,
+};
+const piece = {
+  name: 'Miel de fleurs',
+  description: 'Pot de 500 g, récolte locale.',
+  imageSrc: undefined,
+  category: 'epicerie' as const,
+  categoryLabel: 'Épicerie',
+  price: 7_500_000,
+  unit: 'pièce' as const,
+  href: '#/produit',
+  onAdd: () => {},
+  onQuantityChange: () => {},
+};
+export const StoreWeighedPhone: Story = { parameters: phone(), args: weighed };
+export const StoreWeighedDesktop: Story = { parameters: desk(220), args: weighed };
+export const StorePiecePhone: Story = { parameters: phone(), args: piece };
+export const StorePieceDesktop: Story = { parameters: desk(220), args: piece };
+export const StorePiecePhotoPhone: Story = {
+  parameters: phone(),
+  args: { ...piece, imageSrc: pomme },
+};
+export const StorePiecePhotoDesktop: Story = {
+  parameters: desk(220),
+  args: { ...piece, imageSrc: pomme },
+};
+export const StorePieceInCartPhone: Story = {
+  parameters: phone(),
+  args: { ...piece, quantity: 2 },
+};
+export const StorePieceInCartDesktop: Story = {
+  parameters: desk(220),
+  args: { ...piece, quantity: 2 },
+};
+export const StorePieceOutOfStockPhone: Story = {
+  parameters: phone(),
+  args: { ...piece, stock: 'out' },
+};
+export const StorePieceOutOfStockDesktop: Story = {
+  parameters: desk(220),
+  args: { ...piece, stock: 'out' },
+};
+export const StoreWeighedNoPhotoPhone: Story = {
+  parameters: phone(),
+  args: { ...weighed, imageSrc: undefined },
+};
+export const StoreWeighedNoPhotoDesktop: Story = {
+  parameters: desk(220),
+  args: { ...weighed, imageSrc: undefined },
+};
+export const StoreWeighedInStockNoPhotoPhone: Story = {
+  parameters: phone(),
+  args: { ...weighed, imageSrc: undefined, stock: 'ok', promoPrice: undefined },
+};
+export const StoreWeighedInStockNoPhotoDesktop: Story = {
+  parameters: desk(227),
+  args: { ...weighed, imageSrc: undefined, stock: 'ok', promoPrice: undefined },
+};
+export const StorePieceLowStockPhone: Story = {
+  parameters: phone(),
+  args: { ...piece, stock: 'low' },
+};
+export const StorePieceLowStockDesktop: Story = {
+  parameters: desk(227),
+  args: { ...piece, stock: 'low' },
+};
+
+/** The same cards in the wider column of the home page grid. */
+export const HomeWeighedDesktop: Story = { parameters: desk(227), args: weighed };
+export const HomeWeighedNoPhotoDesktop: Story = {
+  parameters: desk(227),
+  args: { ...weighed, imageSrc: undefined, stock: 'ok', promoPrice: undefined },
+};
+export const HomePieceDesktop: Story = { parameters: desk(227), args: piece };
+export const HomePiecePhotoDesktop: Story = {
+  parameters: desk(227),
+  args: { ...piece, imageSrc: pomme },
+};
+
+/** A loose product without a picture, whose name takes two lines. */
+const looseNoPhoto = {
+  ...weighed,
+  name: 'Lentilles vertes du Puy',
+  imageSrc: undefined,
+  category: 'vrac-sale' as const,
+  categoryLabel: 'Vrac',
+  stock: 'ok' as const,
+  price: 5_600_000,
+  promoPrice: undefined,
+};
+export const LooseNoPhotoPhone: Story = { parameters: phone(), args: looseNoPhoto };
+export const LooseNoPhotoDesktop: Story = { parameters: desk(227), args: looseNoPhoto };
+export const LooseNoPhotoShortDesktop: Story = {
+  parameters: desk(220),
+  args: looseNoPhoto,
 };

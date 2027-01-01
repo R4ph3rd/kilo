@@ -166,6 +166,10 @@ Click and collect. Customer side (`apps/store`) and till side (`apps/desktop`). 
 | `OrderQueue` | `incoming`, `preparing`, `ready` (arrays of keyed `OrderCard`), `layout?: auto\|columns\|tabs`, `active?`, `onActiveChange?`, `labels?: {tabs, columns, empty}` | three columns (from 1024px), tabs with counts (below), per column empty state | « À accepter », « En préparation », « Prêtes ». Never reorders the cards (R-O2): pass them sorted and do not resort under the cashier's finger. |
 | `OrderDetail` | `status`, `slot`, `lines: {id, name, quantity, estimated?, total, unavailable?, toggleDisabled?, toggleHint?}[]`, `total`, `contact?: {name?, phone?, phoneHref?}`, `contactNotice?`, `onToggleUnavailable?(id, unavailable)`, `labels?` | editable (switch « Indisponible » per line), read only, unavailable line (struck, « Non servi »), locked switch (`toggleDisabled`, muted) with caption (`toggleHint`), with or without contact, contact notice | Content of an info `Dialog` titled with the order number. `phoneHref` (`tel:`) gives the « Appeler » link. The app recomputes `total` without unavailable lines. `toggleHint` is an already translated caption under the line's switch (say why it is locked); it shows only when the switch does. |
 
+## Screen state stories (K-DSY-054)
+
+Stories named `…Phone` and `…Desktop` (parameters from `src/storefront/screenStates.ts`) draw a component at the widths and in the states the screens show, so that the Figma file places instances of them. No prop changed. Add one when a screen state is reported as `screen-unmatched` (see FIGMA.md).
+
 ## App layout primitives
 
 Token-only layout containers so that app code never writes raw CSS values. All accept `className`, `id`, `data-testid`. Gaps and paddings take a step of the spacing scale (`1 2 3 4 5 6 8 10 12 16`, meaning `var(--space-N)`).

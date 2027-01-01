@@ -121,6 +121,8 @@ async function openStory(page, base, id) {
               p.viewport.viewports[p.viewport.defaultViewport].styles) ||
             null,
           layout: p.layout || '',
+          // The width of the screen area a story stands for, when it is not the viewport.
+          width: p.kiloWidth || 0,
         };
       },
       null,
@@ -279,9 +281,10 @@ async function main() {
         );
         await settle(page);
       }
-      if (info.layout !== 'fullscreen') {
+      if (info.width || info.layout !== 'fullscreen') {
         const fills = v.props.block === 'true' || v.props.fullWidth === 'true';
-        await sizeHost(page, STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined));
+        const width = info.width || STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined);
+        await sizeHost(page, width);
         await settle(page);
       }
       const snap = await snapshot(page);

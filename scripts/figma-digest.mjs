@@ -7,7 +7,7 @@
 // texts, icons and painted layers with their token bindings, in document order.
 //
 // Of the screens (data.screens): the pages, sections and frames in order, with their titles, keys,
-// names and link targets. Not what is drawn in a frame, the screen variants nor the screen écarts:
+// names and link targets. Not what is drawn in a frame nor the screen écarts:
 // they follow the measured sizes. The fingerprint of the sources covers them.
 
 const TEXT = ['t', 's', 'ff', 'fs', 'fw', 'lh', 'ls', 'ts', 'tb', 'it', 'f', 'al', 'up', 'deco'];
