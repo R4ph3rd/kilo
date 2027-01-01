@@ -139,7 +139,6 @@ jobs:
           psql --version
       # Installed once: both suites use the same @playwright/test version and browser cache.
       - name: Install Playwright browser
-        id: browser
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
       # Desktop e2e then store e2e (`pnpm e2e`). Each Playwright webServer builds its own app
@@ -161,19 +160,33 @@ jobs:
             apps/store/playwright-report
             apps/store/test-results
           if-no-files-found: ignore
-      # K-PLT-154: regenerates kilo-ds.json and figma/plugin/code.js and fails when the committed
-      # files are stale. Measured geometry is not compared, it differs between machines
-      # (K-PLT-156). It also captures the app screens (K-PLT-167): about 6 minutes more. The scenarios
-      # build the apps themselves; the store server takes port 47610 (KILO_FIGMA_STORE_PORT), which
-      # no earlier step keeps. In this job because the generator needs the Chromium installed above; last and
-      # run even after a failed e2e, so that neither result hides the other.
+
+  # K-PLT-154: regenerates kilo-ds.json, the plugin code and the app screens (K-PLT-167) and fails
+  # when the committed files are stale. Measured geometry is not compared, it differs between
+  # machines (K-PLT-156). A job of its own beside e2e (K-PLT-168): the run takes over 20 minutes.
+  # The scenarios build the apps and start the store server themselves, without PostgreSQL: install
+  # and Chromium are all they need.
+  figma:
+    runs-on: ubuntu-latest
+    needs: checks
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browser
+        working-directory: apps/desktop
+        run: pnpm exec playwright install --with-deps chromium
       - name: Figma files are up to date
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: node scripts/package-figma-plugin.mjs --check
 
   build-web:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
-    needs: [checks, e2e]
+    needs: [checks, e2e, figma]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -201,7 +214,7 @@ jobs:
 
   build-windows:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
-    needs: [checks, e2e]
+    needs: [checks, e2e, figma]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -228,7 +241,7 @@ jobs:
   # shipped launchers itself (so not with force_builds).
   build-launcher-windows:
     if: "!inputs.force_builds && ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch')"
-    needs: [checks, e2e]
+    needs: [checks, e2e, figma]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -270,7 +283,7 @@ jobs:
 
   build-android:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
-    needs: [checks, e2e]
+    needs: [checks, e2e, figma]
     runs-on: ubuntu-latest
     env:
       # One-line change if the runner's SDK lacks these (see android-sdk-probe.yml).
@@ -326,7 +339,7 @@ jobs:
 
   build-ios:
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch' || inputs.force_builds
-    needs: [checks, e2e]
+    needs: [checks, e2e, figma]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
