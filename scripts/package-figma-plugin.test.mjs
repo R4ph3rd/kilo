@@ -305,6 +305,76 @@ test('the digest covers the screen structure, not their geometry, variants or é
   assert.deepEqual(differs(withScreens([order, page('retour')])), ['screen page 10 vente']);
 });
 
+/** One page whose first frame has three transitions, and the flow index. */
+function linked(change = () => {}) {
+  const made = page('vente');
+  made.journey = 'Caisse — Vente et retours';
+  const [frame] = made.sections[0].frames;
+  Object.assign(frame, { col: 0, row: 0, viewport: 'Till', theme: 'light' });
+  frame.more = [
+    { to: 'vente/dialog', path: [1], overlay: true },
+    { to: 'vente/a', path: [], back: true },
+  ];
+  const flow = { key: 'vente', journey: made.journey, steps: 2, states: 3, links: 3, frames: 2 };
+  const index = [flow, { ...flow, key: 'retour' }];
+  change({ page: made, frame, index });
+  const d = data();
+  d.screens = { index, chunks: [{ pages: [made], nodes: [], svgs: [] }] };
+  return figmaDigest(d);
+}
+
+test('the digest covers every transition, not the layer it sits on', () => {
+  const differs = (change) => digestDifferences(linked(), linked(change));
+  assert.deepEqual(
+    differs(({ frame }) => {
+      frame.link.path = [9];
+      frame.more[0].path = [4, 2];
+    }),
+    [],
+  );
+  for (const change of [
+    ({ frame }) => (frame.link.to = 'x'),
+    ({ frame }) => (frame.link.overlay = true),
+    ({ frame }) => (frame.more[0].to = 'x'),
+    ({ frame }) => delete frame.more[0].overlay,
+    ({ frame }) => delete frame.more[1].back,
+    ({ frame }) => frame.more.pop(),
+    ({ frame }) => frame.more.reverse(),
+    ({ frame }) => delete frame.more,
+  ]) {
+    assert.deepEqual(differs(change), ['screen page 10 vente'], String(change));
+  }
+});
+
+test('the digest covers the journey grouping and the flow starting points', () => {
+  const differs = (change) => digestDifferences(linked(), linked(change));
+  assert.deepEqual(
+    differs(({ page }) => (page.journey = 'Caisse — Stocks')),
+    ['screen page 10 vente'],
+  );
+  // The starting point of a flow is its light frame in the first column and row, per viewport.
+  for (const [key, value] of [
+    ['col', 1],
+    ['row', 1],
+    ['viewport', 'Mobile'],
+    ['theme', 'dark'],
+  ]) {
+    assert.deepEqual(
+      differs(({ frame }) => (frame[key] = value)),
+      ['screen page 10 vente'],
+      key,
+    );
+  }
+  for (const change of [
+    ({ index }) => index.reverse(),
+    ({ index }) => (index[1].journey = 'Caisse — Stocks'),
+    ({ index }) => (index[0].links = 2),
+    ({ index }) => index.pop(),
+  ]) {
+    assert.deepEqual(differs(change), ['screen flow index'], String(change));
+  }
+});
+
 /** The files the script needs to run from a copy of the repository. */
 const SCRIPT_FILES = [
   'scripts/package-figma-plugin.mjs',
