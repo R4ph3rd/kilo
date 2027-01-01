@@ -55,3 +55,12 @@ export const WithMarker: Story = {
     lines: lines.map((l, i) => (i === 1 ? { ...l, marker: 'Contrôle de stock' } : l)),
   },
 };
+
+/** A line sold in several pieces: the returned quantity is chosen with a stepper, on one row. */
+export const ReturnedQuantity: Story = {
+  args: {
+    ticket: '0151',
+    lines: [{ id: 'q', name: 'Savon d’Alep', detail: '14,70 €', unitAmount: 4_900_000, sold: 3 }],
+    defaultValue: { q: 1 },
+  },
+};

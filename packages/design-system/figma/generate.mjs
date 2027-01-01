@@ -16,7 +16,7 @@ import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
 import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
-import { captureScreens, CHROMIUM_ARGS } from './lib/screens/capture.mjs';
+import { captureScreens, CHROMIUM_ARGS, CHROMIUM_ENV } from './lib/screens/capture.mjs';
 import { externalize } from './lib/screens/files.mjs';
 import { writeChunks } from './lib/screens/write.mjs';
 import { deriveClasses, nestComponents, rootOfStory } from './lib/screens/match.mjs';
@@ -193,7 +193,8 @@ async function screensOf(library, matcher) {
   if (!apps.length) return emptyScreens();
   const plan = planScreens(apps);
   const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
-  const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath });
+  const env = { ...process.env, ...CHROMIUM_ENV };
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath, env });
   try {
     const started = Date.now();
     const { shots, failures } = await captureScreens(browser, plan.runs, {
@@ -229,9 +230,10 @@ async function main() {
 
   const builder = createBuilder(createMatcher(tokens));
   const server = await serve(dir);
-  const browser = await chromium.launch(
-    process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
-  );
+  const browser = await chromium.launch({
+    executablePath: process.env.PW_CHROMIUM_PATH || undefined,
+    env: { ...process.env, ...CHROMIUM_ENV },
+  });
   const skipped = [];
   const all = extractComponents(join(pkg, 'src/index.ts')).filter(
     (c) => !only || only.includes(c.name),

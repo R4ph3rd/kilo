@@ -117,6 +117,47 @@ describe('planScreens', () => {
     ]);
   });
 
+  it('gives neighbouring screens with one title their own column with `column`', () => {
+    const go = async () => {};
+    const step = (id, more) => ({
+      id,
+      title: 'Vente',
+      state: id,
+      viewports: ['Till'],
+      go,
+      ...more,
+    });
+    const plan = planScreens([
+      {
+        dir: 'desktop',
+        app: { id: 'c', title: 'Caisse' },
+        start: go,
+        flows: [
+          {
+            id: 'v',
+            title: 'Vente',
+            steps: [
+              step('grille', { column: 'grille' }),
+              step('vide', { variantOf: 'grille' }),
+              step('pesee', { column: 'pesee' }),
+              step('erreur', { column: 'pesee' }),
+              step('autre'),
+              step('encore'),
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(plan.pages[0].sections[0].frames.map((f) => [f.col, f.row])).toEqual([
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [2, 0],
+      [2, 1],
+    ]);
+  });
+
   it('refuses a broken scenario with the place', () => {
     const broken = apps();
     broken[1].flows[0].steps[0].viewports = ['Montre'];
