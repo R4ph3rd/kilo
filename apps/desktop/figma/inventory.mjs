@@ -9,8 +9,6 @@ const OUT = resolve(import.meta.dirname, '../../../docs/design-system/screens/de
 const two = (n) => String(n).padStart(2, '0');
 const LABEL = { Till: 'Caisse', Tablet: 'Tablette', Mobile: 'Mobile' };
 const size = (v) => `${LABEL[v.name]} ${v.width} × ${v.height}`;
-/** Without the invisible characters that keep columns apart in Figma. */
-const plain = (title) => title.replaceAll('\u200b', '');
 
 /** Main steps in order, each with the state variations that hang from it. */
 function grouped(steps) {
@@ -71,18 +69,14 @@ flows.forEach((flow, f) => {
       section = main.section;
       lines.push('', `### ${section}`);
     }
-    lines.push(
-      '',
-      `**${number.get(main.id)} ${plain(main.title)} — ${main.state}** (\`${main.id}\`)`,
-      '',
-    );
+    lines.push('', `**${number.get(main.id)} ${main.title} — ${main.state}** (\`${main.id}\`)`, '');
     lines.push(`- ${meta(main)}`);
     if (main.next)
       lines.push(
         `- Suite : \`${main.next.click}\` vers ${number.get(main.next.stepId) ?? `\`${main.next.stepId}\``}`,
       );
     for (const v of variants)
-      lines.push(`- État « ${v.state} » — ${plain(v.title)} (\`${v.id}\`) · ${meta(v)}`);
+      lines.push(`- État « ${v.state} » — ${v.title} (\`${v.id}\`) · ${meta(v)}`);
   }
 });
 
