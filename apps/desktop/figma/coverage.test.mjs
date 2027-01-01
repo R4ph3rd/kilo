@@ -51,4 +51,8 @@ test('the generator reads the scenarios: one column per main step, pages 10 to 2
     ),
   );
   assert.equal(columns.size, steps.filter((s) => !s.variantOf).length);
+  assert.ok(
+    pages.every((p) => !JSON.stringify(p).includes('\u200b')),
+    'no invisible character',
+  );
 });

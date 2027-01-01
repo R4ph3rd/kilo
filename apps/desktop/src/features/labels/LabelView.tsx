@@ -1,4 +1,9 @@
-import type { LabelDocument, LabelField, LabelTemplateConfig } from '@kilo/core';
+import {
+  stripBinQrPrefix,
+  type LabelDocument,
+  type LabelField,
+  type LabelTemplateConfig,
+} from '@kilo/core';
 import { Banner, RepackLabel, ShelfLabel, WeighingLabel, formatGrams } from '@kilo/design-system';
 import { t } from '../../i18n';
 import { frDate } from '../../lib/format';
@@ -43,6 +48,7 @@ export function LabelView({
         }}
         allergens={document.allergens.join(', ')}
         binCode={document.binQr ?? undefined}
+        binText={document.binQr ? (stripBinQrPrefix(document.binQr) ?? document.binQr) : undefined}
         fields={{ origin: has('origin'), allergens: has('allergens'), qr: has('binQr') }}
       />
     );
