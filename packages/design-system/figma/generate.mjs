@@ -2,16 +2,17 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
-//     [--apps <dir>] [--no-screens] [--allow-screen-failures]
+//     [--apps <dir>] [--no-screens] [--allow-screen-failures] [--out <dir>]
+//   --out writes kilo-ds.json, code.js and the chunks there instead of over the committed files.
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
-import { bundle } from './lib/bundle.mjs';
+import { bundle, pluginSource } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
 import { parseIndex } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
@@ -387,12 +388,17 @@ async function main() {
     return;
   }
   const json = await prettier.format(JSON.stringify(data), { parser: 'json', printWidth: 100 });
-  writeFileSync(join(here, 'kilo-ds.json'), json);
+  const out = option('--out') && resolve(option('--out'));
+  if (out) {
+    mkdirSync(join(out, 'plugin'), { recursive: true });
+    copyFileSync(join(here, 'plugin/manifest.json'), join(out, 'plugin/manifest.json'));
+  }
+  writeFileSync(join(out || here, 'kilo-ds.json'), json);
   writeFileSync(
-    join(here, 'plugin/code.js'),
-    bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
+    join(out || here, 'plugin/code.js'),
+    bundle(data, pluginSource(join(here, 'plugin'))),
   );
-  await writeChunks(join(here, 'plugin'), files);
+  await writeChunks(join(out || here, 'plugin'), files);
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +

@@ -1,4 +1,4 @@
-/* global figma, __html__, __uiFiles__, DATA, setTimeout */
+/* global figma, __html__, __uiFiles__, DATA, setTimeout, verify */
 // Kilo design system builder. `DATA` is prepended by figma/generate.mjs.
 // ES2019 at most (optional catch binding): the plugin sandbox is not guaranteed to parse optional
 // chaining, nullish coalescing or object spread.
@@ -1477,6 +1477,12 @@ async function run(confirm, storybook) {
   }
   build.complete = true;
   save(build);
+  progress(total, 'Vérification');
+  try {
+    await verify(false);
+  } catch (error) {
+    log('Vérification impossible : ' + (error && error.message ? error.message : error));
+  }
   progress(total, 'Terminé');
 
   const fallbacks = Object.keys(state.fallbacks);
@@ -1492,6 +1498,16 @@ async function run(confirm, storybook) {
   return { sets: sets, fallbacks: fallbacks };
 }
 
+/** « Vérifier » on a file built earlier. */
+async function verifyOnDemand() {
+  try {
+    await verify(true);
+  } catch (error) {
+    log('Erreur : ' + (error && error.message ? error.message : error));
+  }
+  figma.ui.postMessage({ type: 'done' });
+}
+
 let answer = null;
 const askReplace = () =>
   new Promise((resolve) => {
@@ -1505,6 +1521,7 @@ figma.ui.postMessage({ type: 'init', domain: figma.root.getPluginData('domain') 
 figma.ui.onmessage = async (message) => {
   if (message.type === 'confirm' && answer) answer(message.ok);
   if (message.type === 'chunk' && chunkArrived) chunkArrived(message.data);
+  if (message.type === 'verify') await verifyOnDemand();
   if (message.type !== 'build') return;
   const storybook = originOf(message.domain);
   if (storybook === null) {

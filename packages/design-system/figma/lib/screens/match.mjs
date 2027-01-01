@@ -243,6 +243,22 @@ function classMismatch(variant, raw) {
   return [...own].filter((c) => !cls.has(c)).length + [...cls].filter((c) => !own.has(c)).length;
 }
 
+/**
+ * What an element showed in the browser, from its own corner: [x, y, w, h, text or null, font size].
+ * The instance that stands for it is checked against these boxes (plugin « Vérifier »).
+ */
+export function captured(node, table, x = 0, y = 0, out = []) {
+  const round = (v) => Math.round(v * 10) / 10;
+  if (node.t === 'T') out.push([round(x), round(y), node.w, node.h, node.s, node.fs]);
+  else if (node.t === 'S') {
+    if (!node.hidden) out.push([round(x), round(y), node.w, node.h, null]);
+  } else {
+    for (const [ref, cx, cy] of node.c || [])
+      captured(table.nodes[ref], table, x + cx, y + cy, out);
+  }
+  return out;
+}
+
 const countLayers = (node, table) =>
   1 + (node.c || []).reduce((a, [ref]) => a + countLayers(table.nodes[ref], table), 0);
 
@@ -331,6 +347,7 @@ export function createMatcher(data, screen) {
       const out = { t: 'C', of: component.name, p: container.props, w: plain.w, h: plain.h };
       out.hg = [1, 1];
       out.slot = true;
+      out.cap = captured(plain, screen);
       if (ops.length) out.o = ops;
       return out;
     }
@@ -341,6 +358,7 @@ export function createMatcher(data, screen) {
     const out = { t: 'C', of: component.name, p: best.v.props, w: plain.w, h: plain.h };
     const hug = [hugs(plain, 'w') ? 1 : 0, hugs(plain, 'h') ? 1 : 0];
     if (hug[0] || hug[1]) out.hg = hug;
+    out.cap = captured(plain, screen);
     const ops = best.ops.map((o) => ({ ...o, p: best.from.path.concat(o.p) }));
     // A root cannot hug children that fill it.
     if (out.hg && best.ops.some((o) => o.p.length === 1 && o.x && o.x[0] === 'FILL')) out.hg[0] = 0;

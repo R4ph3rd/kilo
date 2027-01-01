@@ -306,6 +306,8 @@ describe('component matching', () => {
       w: 80,
       h: 48,
       hg: [1, 0],
+      // What the element showed in the browser, for the fidelity check.
+      cap: [[0, 0, 16, 16, null], expect.any(Array)],
       o: [
         { p: [0], swap: { of: 'Icon', p: { name: 'bin' } }, rs: [16, 16] },
         { p: [1], t: 'Retirer' },

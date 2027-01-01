@@ -1,4 +1,15 @@
 // Figma plugins cannot read local files: the data is embedded ahead of the plugin source.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** The plugin is written in several files, shipped as one: code first, then « Vérifier ». */
+export const SOURCES = ['code.src.js', 'verify.src.js'];
+
+export const pluginSource = (dir) =>
+  SOURCES.map((name, i) => {
+    const text = readFileSync(join(dir, name), 'utf8');
+    return i ? text.replace(/^\/\* global [^\n]*\*\/\n/, '') : text;
+  }).join('\n');
 
 export function bundle(data, source) {
   return [
