@@ -81,3 +81,19 @@ describe('variant plan', () => {
     ]);
   });
 });
+
+it('keeps room for the prop values when a component has many screen stories', () => {
+  const stories = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, name: `S${i}`, args: {} }));
+  const axes = [
+    { prop: 'size', kind: 'union', values: ['md', 'lg'], fallback: 'md' },
+    {
+      prop: 'on',
+      kind: 'boolean',
+      values: ['false', 'true'],
+      fallback: 'false',
+    },
+  ];
+  const plan = planVariants(stories, axes);
+  expect(plan.filter((v) => !v.axis)).toHaveLength(30);
+  expect(plan.filter((v) => v.axis).map((v) => v.axis)).toEqual(['size', 'on']);
+});

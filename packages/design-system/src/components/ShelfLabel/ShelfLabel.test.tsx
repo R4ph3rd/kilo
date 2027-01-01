@@ -21,6 +21,24 @@ describe('ShelfLabel', () => {
     rerender(<ShelfLabel {...props} binCode="BAC-007" />);
     expect(screen.getByRole('img', { name: 'QR BAC-007' })).toBeInTheDocument();
   });
+  it('prints the readable bin code under the QR, from binText or else binCode', () => {
+    const { container, rerender } = render(<ShelfLabel {...props} binCode="BAC-007" />);
+    const bin = () => container.querySelector('.kl-label__bin');
+    expect(bin()).toHaveTextContent('BAC-007');
+    rerender(<ShelfLabel {...props} binCode="kilo:bin:BAC-007" binText="BAC-007" />);
+    expect(bin()?.querySelector('span')?.textContent).toBe('BAC-007');
+    expect(screen.getByRole('img', { name: 'QR BAC-007' })).toBeInTheDocument();
+    expect(bin()?.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    rerender(<ShelfLabel {...props} binCode="BAC-007" fields={{ qr: false }} />);
+    expect(bin()).toBeNull();
+  });
+  it('keeps the QR module printable at 203 dpi, even for the longest bin code', () => {
+    render(<ShelfLabel {...props} binCode={`kilo:bin:${'B'.repeat(32)}${'a'.repeat(32)}`} />);
+    const svg = screen.getByRole('img', { name: /^QR / });
+    const modules = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+    const moduleMm = ((Number(svg.getAttribute('width')) / modules) * 25.4) / 96;
+    expect(moduleMm).toBeGreaterThanOrEqual(0.33);
+  });
   it('price unit', () => {
     const { container } = render(<ShelfLabel {...props} unit="pièce" />);
     expect(container.querySelector('output')).toHaveTextContent('6,30 € TTC / pièce');

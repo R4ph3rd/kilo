@@ -32,6 +32,8 @@ const state = {
   chunks: [],
   sets: {}, // component name -> variant name -> component
   refused: {}, // override -> how many times Figma refused it
+  slot: null, // the empty component a container's slot holds in the library
+  locals: null, // the contents built for the flow in progress: {byNode, list, frame}
 };
 
 const log = (text) => {
@@ -300,8 +302,8 @@ async function applyFrame(node, data, table) {
     const child = await build(item, table);
     node.appendChild(child);
     // An instance is sized and overridden once it is in place.
-    if (item.t === 'C') await override(child, item);
-    else if (child.type === 'INSTANCE') await nest(child, item);
+    if (item.t === 'C') await override(child, item, table);
+    else if (item.as && child.type === 'INSTANCE') await nest(child, item);
     const absolute = !!ref[3];
     if (layout && absolute) child.layoutPositioning = 'ABSOLUTE';
     if (!layout || absolute) {
@@ -417,6 +419,7 @@ async function build(data, table) {
   if (data.t === 'S') return buildSvg(data, table);
   if (data.t === 'I') return buildImage(data);
   if (data.t === 'C') return instanceOf(data.of, data.p);
+  if (data.slot) return slotPlaceholder().createInstance();
   const node = figma.createFrame();
   node.name = data.n;
   await applyFrame(node, data, table);
@@ -551,13 +554,65 @@ async function applyOps(instance, ops) {
   }
 }
 
+/** What a container's slot holds in the library, before a screen swaps it. */
+function slotPlaceholder() {
+  if (state.slot) return state.slot;
+  const component = figma.createComponent();
+  component.name = 'Slot / contenu';
+  component.resize(320, 120);
+  component.fills = [solid({ v: 'surface-sunken' })];
+  component.setPluginData('slot', '1');
+  state.slot = component;
+  return component;
+}
+
+/** The local component holding what a screen puts inside a container, one per distinct content. */
+async function localContent(index, table) {
+  const known = state.locals.byNode[index];
+  if (known) return known;
+  const component = figma.createComponent();
+  state.locals.byNode[index] = component;
+  state.locals.list.push(component);
+  const count = (state.locals.names[state.locals.frame] || 0) + 1;
+  state.locals.names[state.locals.frame] = count;
+  component.name = state.locals.frame + ' / contenu' + (count > 1 ? ' ' + count : '');
+  await applyFrame(component, table.nodes[index], table);
+  return component;
+}
+
+/** The hidden section of a page that holds the local contents of its screens. */
+function localSection(components) {
+  const section = figma.createSection();
+  section.name = 'Contenus locaux';
+  let y = GAP.padding;
+  let width = 0;
+  for (const component of components) {
+    section.appendChild(component);
+    component.x = GAP.padding;
+    component.y = y;
+    y += component.height + GAP.slot;
+    width = Math.max(width, component.width);
+  }
+  section.resizeWithoutConstraints(size(width + 2 * GAP.padding), size(y + GAP.padding));
+  section.visible = false;
+  return section;
+}
+
 /** One occurrence of a component on a screen: its size and what differs from the variant. */
-async function override(instance, data) {
+async function override(instance, data, table) {
   // Only an auto layout can hug: the others keep their measured size.
   const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
   const hug = (auto && data.hg) || [0, 0];
   if (!hug[0] || !hug[1]) resizeInstance(instance, data.of, data.w, data.h);
   await applyOps(instance, data.o);
+  if (data.slot !== undefined) {
+    const content = await localContent(data.slot, table);
+    try {
+      instance.children[0].swapComponent(content);
+    } catch {
+      state.refused.contenu = (state.refused.contenu || 0) + 1;
+    }
+  }
   if (hug[0]) attempt('ajustement au contenu', () => (instance.layoutSizingHorizontal = 'HUG'));
   if (hug[1]) attempt('ajustement au contenu', () => (instance.layoutSizingVertical = 'HUG'));
 }
@@ -907,7 +962,7 @@ async function componentSet(target, component) {
       node.fills = [];
       const child = await build(data, DATA);
       node.appendChild(child);
-      if (child.type === 'INSTANCE') await nest(child, data);
+      if (data.as && child.type === 'INSTANCE') await nest(child, data);
     }
     target.page.appendChild(node);
     nodes.push(node);
@@ -986,6 +1041,7 @@ async function buildFrame(spec, chunk) {
   const data = chunk.nodes[spec.node];
   const frame = figma.createFrame();
   frame.name = spec.name;
+  state.locals.frame = spec.name;
   await applyFrame(frame, data, chunk);
   frame.clipsContent = true;
   if (spec.theme === 'dark') darken(frame);
@@ -1042,12 +1098,15 @@ function flowData(key) {
 
 async function flowUnit(target, starter) {
   const found = flowData(target.unit.flow.key);
+  state.locals = { byNode: {}, list: [], names: {}, frame: '' };
   const sections = [];
   for (const sub of found.page.sections) {
     sections.push(await buildSection(sub.title, sub.frames, found.chunk));
   }
+  const locals = state.locals.list.length ? localSection(state.locals.list) : null;
   if (!starter) {
     for (const section of sections) place(target, section, GAP.section);
+    if (locals) place(target, locals, GAP.section);
     return;
   }
   // One section per flow, holding its sub-flows when there are several.
@@ -1067,6 +1126,7 @@ async function flowUnit(target, starter) {
   }
   outer.name = target.unit.title;
   place(target, outer, GAP.section);
+  if (locals) place(target, locals, GAP.section);
 }
 
 /** Every screen frame of the file by its key. */
@@ -1292,6 +1352,8 @@ const save = (build) => figma.root.setPluginData('build', JSON.stringify(build))
 /** The variants of the component sets kept from an interrupted run. */
 function collectSets(pages) {
   for (const page of pages) {
+    const [slot] = page.findAll((n) => n.type === 'COMPONENT' && !!n.getPluginData('slot'));
+    if (slot) state.slot = slot;
     for (const set of page.findAll((n) => n.type === 'COMPONENT_SET')) {
       const byKey = {};
       for (const variant of set.children) {
@@ -1326,6 +1388,7 @@ async function run(confirm, storybook) {
     done = done.filter((id) => id === 'foundations');
   state.chunks = await loadChunks();
   state.sets = {};
+  state.slot = null;
   state.refused = {};
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);

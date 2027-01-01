@@ -124,7 +124,7 @@ const BIG_UNION = 8;
  * Small axes come first so the cap never starves a boolean.
  * @param stories {{id, name, args}[]}
  */
-export function planVariants(stories, axes, { maxStories = 12, max = 40 } = {}) {
+export function planVariants(stories, axes, { maxStories = 40, max = 40 } = {}) {
   const picked = stories.slice(0, maxStories);
   const plan = picked.map((st) => {
     const props = { story: clean(st.name) };
@@ -137,7 +137,8 @@ export function planVariants(stories, axes, { maxStories = 12, max = 40 } = {}) 
   const expanded = axes
     .filter((a) => single || a.values.length <= BIG_UNION)
     .sort((a, b) => a.values.length - b.values.length);
-  const limit = single ? picked.length + axes[0].values.length : max;
+  // Screen states add stories: they never crowd out the prop values.
+  const limit = single ? picked.length + axes[0].values.length : Math.max(max, picked.length + 28);
   for (const axis of expanded) {
     for (const value of axis.values) {
       if (plan.length >= limit) return plan;

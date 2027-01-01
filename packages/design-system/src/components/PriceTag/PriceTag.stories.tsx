@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Stack } from '../Stack/Stack';
 import { PriceTag } from './PriceTag';
+import { desk, phone } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Storefront/PriceTag',
@@ -24,3 +25,11 @@ export const All: Story = {
     </Stack>
   ),
 };
+
+/** A promotion as it reads in an offer, a narrow card and a page. */
+const promo = { price: 7_400_000, promoPrice: 6_500_000, size: 'lg' as const };
+const perKilo = { price: 3_900_000, promoPrice: 3_300_000, unit: 'kg' as const };
+export const OfferPhone: Story = { parameters: phone(324), args: promo };
+export const OfferDesktop: Story = { parameters: desk(1166), args: promo };
+export const CardPhone: Story = { parameters: phone(188), args: perKilo };
+export const CardDesktop: Story = { parameters: desk(186), args: perKilo };

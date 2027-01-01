@@ -24,8 +24,10 @@ export interface ShelfLabelProps extends CommonProps, LabelTemplateProps {
   price: number;
   unit?: 'kg' | 'pièce';
   allergens: string;
-  /** When set, a QR code of the bin code is printed. */
+  /** When set, a QR code of this text is printed (what the scanner reads). */
   binCode?: string;
+  /** Readable bin code printed under the QR. Default: `binCode`. */
+  binText?: string;
   /** Visible fields. Everything shows by default. Price and name always print (legal). */
   fields?: ShelfLabelFields;
   /** Visible text overrides (French defaults). */
@@ -39,6 +41,7 @@ export function ShelfLabel({
   unit = 'kg',
   allergens,
   binCode,
+  binText,
   fields,
   labels,
   widthMm,
@@ -72,7 +75,12 @@ export function ShelfLabel({
           </span>
         )}
       </div>
-      {binCode && show.qr && <QrCode value={binCode} />}
+      {binCode && show.qr && (
+        <div className="kl-label__bin">
+          <QrCode value={binCode} label={`QR ${binText ?? binCode}`} />
+          <span>{binText ?? binCode}</span>
+        </div>
+      )}
       <output>
         {eur(price)}
         <small> {labels?.vatSuffix ?? `TTC / ${unit}`}</small>

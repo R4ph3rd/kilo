@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { HeroBanner, type HeroSlide } from './HeroBanner';
 import carotte from '../../storefront/photos/carotte.webp';
 import poire from '../../storefront/photos/poire.webp';
+import { desk, phone } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Storefront/HeroBanner',
@@ -59,3 +60,14 @@ export const CutOutsMobile: Story = {
   args: { slides: cutOuts, fit: 'contain' },
   parameters: { viewport: { defaultViewport: 'kiloMobile' } },
 };
+
+/** The banners of the demo store: four, the first with its picture. */
+const banners: HeroSlide[] = [
+  { ...(slides[0] as HeroSlide), ctaLabel: 'Voir le rayon', imageSrc: poire, imageAlt: 'Poires' },
+  slides[1] as HeroSlide,
+  slides[2] as HeroSlide,
+  { ...(slides[2] as HeroSlide), id: 'quatre' },
+];
+const home = { slides: banners, fit: 'contain' as const, autoplayMs: 7000 };
+export const HomePhone: Story = { parameters: phone(), args: home };
+export const HomeDesktop: Story = { parameters: desk(), args: home };

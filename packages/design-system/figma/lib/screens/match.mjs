@@ -12,6 +12,7 @@ import {
   painted,
   recolouring,
   shapeOf,
+  sharesRow,
 } from './diff.mjs';
 
 /** Layout primitives: pure containers, kept as frames and not reported. */
@@ -120,12 +121,28 @@ function library({ components, nodes, svgs }) {
   return { table, byName, shapes, glyph, photo };
 }
 
+/**
+ * A column whose boxes all take its width stretches them in CSS: it stops hugging that width, so
+ * that they fill it and a width override on an instance reaches them.
+ */
+function stretch(parent, kids) {
+  const l = parent.l;
+  if (!l || l.m !== 'V' || !l.hug || !l.hug[1] || !kids.length) return;
+  const pad = l.pad || [0, 0, 0, 0];
+  const inner = parent.w - pad[1] - pad[3] - (parent.bd ? 2 : 0);
+  const boxes = kids.filter((k) => k.t === 'F');
+  if (!boxes.length || boxes.some((k) => Math.abs(k.w - inner) > 2)) return;
+  if (boxes.some((k) => k.l)) l.hug = [l.hug[0], 0];
+}
+
 /** Marks the fill of every auto layout child, as the plugin sets it. */
 export function markFill(nodes) {
   for (const parent of nodes) {
-    const siblings = (parent.c || []).filter((ref) => !ref[3]).length;
+    const kids = (parent.c || []).filter((ref) => !ref[3]).map((ref) => nodes[ref[0]]);
+    const shared = sharesRow(parent, kids);
+    stretch(parent, kids);
     for (const ref of parent.c || []) {
-      const bits = fillBits(parent, nodes[ref[0]], ref[3], siblings);
+      const bits = fillBits(parent, nodes[ref[0]], ref[3], kids.length, shared);
       if (bits) ref[4] = bits;
       if (bits) ref[3] = ref[3] || 0;
     }
@@ -167,6 +184,28 @@ function addIconSlots({ nodes, svgs }, lib) {
   }
 }
 
+export const SLOT_STORY = 'Slot';
+const CHROME = ['f', 's', 'sw', 'dash', 'bd', 'r', 'sh', 'shx', 'o'];
+
+/**
+ * A variant for each content container whose content is one nested instance, which a screen swaps
+ * for a component holding what it puts inside.
+ */
+function addSlotVariants(components, nodes) {
+  for (const component of components) {
+    if (!SLOTS.has(component.name) || !component.variants.length) continue;
+    const [first] = component.variants;
+    const { node } = effective(nodes[first.node], { nodes });
+    const slot = nodes.push({ t: 'F', n: 'contenu', w: 320, h: 120, slot: 1 }) - 1;
+    const root = { t: 'F', n: node.n, w: 320, h: 120, l: { m: 'V', hug: [1, 1] } };
+    for (const key of CHROME) if (node[key] !== undefined) root[key] = node[key];
+    root.c = [[slot, 0, 0]];
+    const props = { ...first.props, story: SLOT_STORY };
+    if (component.properties) component.properties.story.push(SLOT_STORY);
+    component.variants.push({ props, node: nodes.push(root) - 1, cls: first.cls });
+  }
+}
+
 /**
  * Prepares the component data: fill sizing, and the icons and photos drawn inside a component
  * noted as nested instances (`as`), so that a screen can swap them.
@@ -177,6 +216,7 @@ export function nestComponents(data) {
   const lib = library(data);
   const diff = createDiff(lib.table, lib.table, lib);
   addIconSlots(data, lib);
+  addSlotVariants(data.components, nodes);
   for (const node of nodes) {
     if (node.hidden) continue;
     if (node.t === 'S') {
@@ -243,6 +283,7 @@ export function createMatcher(data, screen) {
     const slot = SLOTS.has(component.name);
     const layers = countLayers(plain, screen);
     const ranked = component.variants
+      .filter((v) => v.props.story !== SLOT_STORY)
       .map((v) => ({ v, classes: classMismatch(v, raw) }))
       .sort((a, b) => a.classes - b.classes);
     let best = null;
@@ -276,6 +317,23 @@ export function createMatcher(data, screen) {
       if (!best || cost < best.cost) best = { v, from, ops: result.ops, cost, classes };
       if (!cost) break;
     }
+    const container = !best && slot && component.variants.find((v) => v.props.story === SLOT_STORY);
+    if (container && plain.t === 'F' && plain.c) {
+      // The container's own look goes on the instance, its content into the slot.
+      const bare = (node) => {
+        const look = { ...node, t: 'F', w: 0, h: 0 };
+        delete look.c;
+        delete look.l;
+        delete look.n;
+        return look;
+      };
+      const ops = diff(bare(nodes[container.node]), bare(plain)).ops || [];
+      const out = { t: 'C', of: component.name, p: container.props, w: plain.w, h: plain.h };
+      out.hg = [1, 1];
+      out.slot = true;
+      if (ops.length) out.o = ops;
+      return out;
+    }
     if (!best) {
       if (!LAYOUT.has(component.name)) report(component, slot ? 'contenu libre' : reason, label);
       return null;
@@ -284,6 +342,8 @@ export function createMatcher(data, screen) {
     const hug = [hugs(plain, 'w') ? 1 : 0, hugs(plain, 'h') ? 1 : 0];
     if (hug[0] || hug[1]) out.hg = hug;
     const ops = best.ops.map((o) => ({ ...o, p: best.from.path.concat(o.p) }));
+    // A root cannot hug children that fill it.
+    if (out.hg && best.ops.some((o) => o.p.length === 1 && o.x && o.x[0] === 'FILL')) out.hg[0] = 0;
     if (ops.length) out.o = ops;
     return out;
   }

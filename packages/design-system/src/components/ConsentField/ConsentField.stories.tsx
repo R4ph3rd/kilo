@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { desktop, mobile } from '../../storefront/orderFixtures';
 import { ProvisionalNotice } from '../ProvisionalNotice/ProvisionalNotice';
 import { ConsentField } from './ConsentField';
+import { desk, phone } from '../../storefront/screenStates';
 
 interface DemoProps {
   checked?: boolean;
@@ -41,3 +42,8 @@ export const Desktop: Story = { parameters: desktop };
 export const Mobile: Story = { parameters: mobile };
 export const Missing: Story = { args: { error: 'Cochez la case pour envoyer la commande.' } };
 export const Disabled: Story = { args: { disabled: true } };
+
+export const CheckoutPhone: Story = { parameters: phone(), args: { checked: false } };
+export const CheckoutCheckedPhone: Story = { parameters: phone(), args: { checked: true } };
+export const CheckoutDesktop: Story = { parameters: desk(), args: { checked: false } };
+export const CheckoutCheckedDesktop: Story = { parameters: desk(), args: { checked: true } };

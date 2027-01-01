@@ -31,3 +31,15 @@ export const WithLogoAndFewFields: Story = {
     fields: { allergens: false, qr: false },
   },
 };
+/** The QR holds what the scanner reads, the text under it what a person reads. */
+export const BinQrWithReadableCode: Story = {
+  args: { ...WithQr.args, binCode: 'kilo:bin:BAC-007', binText: 'BAC-007' },
+};
+/** The longest code a bin can have (64 characters). */
+export const LongestBinCode: Story = {
+  args: {
+    ...WithQr.args,
+    binCode: `kilo:bin:${'BAC-0007'.repeat(8)}`,
+    binText: 'BAC-0007'.repeat(8),
+  },
+};

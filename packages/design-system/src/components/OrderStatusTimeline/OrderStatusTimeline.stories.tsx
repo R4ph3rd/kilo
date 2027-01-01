@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { desktop, mobile } from '../../storefront/orderFixtures';
 import { OrderStatusTimeline } from './OrderStatusTimeline';
+import { desk, phone } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Orders/OrderStatusTimeline',
@@ -34,3 +35,19 @@ export const Cancelled: Story = {
     detail: 'Annulée par la boutique : produit épuisé.',
   },
 };
+
+/** The tracking page of the store, from acceptance to pick-up or cancellation. */
+const order = {
+  detail: 'Créneau : lundi 15/06 à 11:00',
+  status: 'collected' as const,
+  times: { placed: '09:30', accepted: '09:42', ready: '10:15', collected: '11:05' },
+};
+const cancelled = {
+  detail: 'Vous avez annulé cette commande.',
+  status: 'cancelled' as const,
+  times: { placed: '09:30', cancelled: '09:50' },
+};
+export const TrackingPhone: Story = { parameters: phone(), args: order };
+export const TrackingDesktop: Story = { parameters: desk(), args: order };
+export const TrackingCancelledPhone: Story = { parameters: phone(), args: cancelled };
+export const TrackingCancelledDesktop: Story = { parameters: desk(), args: cancelled };

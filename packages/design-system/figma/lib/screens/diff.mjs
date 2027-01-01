@@ -16,7 +16,7 @@ export function hugs(node, axis) {
 }
 
 /** 1: the child fills its auto layout parent across the width, 2: across the height, 3: both. */
-export function fillBits(parent, child, absolute, siblings) {
+export function fillBits(parent, child, absolute, siblings, shared) {
   if (!parent.l || absolute) return 0;
   if (!(child.t === 'F' || child.t === 'I' || (child.t === 'T' && child.ml))) return 0;
   const pad = parent.l.pad || [0, 0, 0, 0];
@@ -28,16 +28,31 @@ export function fillBits(parent, child, absolute, siblings) {
   };
   const main = parent.l.m === 'H' ? 'w' : 'h';
   // A photo follows its frame: the frame does not take its size from it.
+  // Items that share a row fill it even when the row measures as wide as they are.
   const fills = (axis) =>
-    (child.t === 'I' || !hugs(parent, axis)) &&
-    (axis !== main || siblings === 1) &&
-    Math.abs(child[axis] - inner[axis]) <= 1;
-  return (fills('w') ? 1 : 0) + (child.t !== 'T' && fills('h') ? 2 : 0);
+    (child.t === 'I' || (shared && axis === 'w') || !hugs(parent, axis)) &&
+    (axis !== main
+      ? Math.abs(child[axis] - inner[axis]) <= 1
+      : siblings === 1
+        ? Math.abs(child[axis] - inner[axis]) <= 1
+        : !!shared && axis === 'w');
+  const grows = child.grow && main === 'w';
+  return (grows || fills('w') ? 1 : 0) + (child.t !== 'T' && fills('h') ? 2 : 0);
 }
 
 /** A layer of a table, or one made up for a wrapper the converter collapsed. */
 const layer = (table, ref) => (typeof ref === 'number' ? table.nodes[ref] : ref);
 const inFlow = (node) => (node.c || []).filter((ref) => !ref[3]).length;
+
+/** Whether the children of a row share its width equally, as flex items that grow alike. */
+export function sharesRow(parent, kids) {
+  const l = parent.l;
+  if (!l || l.m !== 'H' || l.wrap || kids.length < 2) return false;
+  if (kids.some((k) => k.t !== 'F' || Math.abs(k.w - kids[0].w) > 1)) return false;
+  const pad = l.pad || [0, 0, 0, 0];
+  const used = kids.length * kids[0].w + (kids.length - 1) * (l.gap || 0) + pad[1] + pad[3];
+  return Math.abs(used - parent.w) <= 2;
+}
 
 const PAINTS = ['f', 's', 'sw', 'dash', 'r', 'sh', 'shx', 'o', 'clip'];
 export const painted = (n) =>
@@ -124,9 +139,21 @@ export function createDiff(A, B, ctx) {
   }
 
   /** Size and sizing of an inner layer: only hug, fill, or a size that shows nothing. */
+  const bits = (table, parent, child, ref) =>
+    fillBits(
+      parent,
+      child,
+      ref[3],
+      inFlow(parent),
+      sharesRow(
+        parent,
+        (parent.c || []).filter((r) => !r[3]).map((r) => layer(table, r[0])),
+      ),
+    );
+
   function sizing(parent, a, b, refA, refB, last) {
-    const fa = fillBits(parent.a, a, refA[3], inFlow(parent.a));
-    const fb = fillBits(parent.b, b, refB[3], inFlow(parent.b));
+    const fa = bits(A, parent.a, a, refA);
+    const fb = bits(B, parent.b, b, refB);
     if (a.t === 'T') {
       // A wrapped text measures its longest line: in the same container, the box is the same.
       if (!b.ml || near(a.w, b.w) || fa & fb & 1 || near(parent.a.w, parent.b.w) || b.w < a.w)

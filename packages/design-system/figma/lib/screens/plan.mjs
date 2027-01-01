@@ -77,7 +77,8 @@ function check(entry) {
 }
 
 /**
- * Columns of a flow: consecutive steps with the same title are states of one screen (state rows);
+ * Columns of a flow: consecutive steps with the same title are states of one screen (state rows).
+ * `column` replaces the title in that comparison, for neighbouring screens that share a title;
  * `variantOf` moves a step under the one it names. Sub-flows are the explicit `section` names.
  */
 function arrange(flow) {
@@ -87,7 +88,8 @@ function arrange(flow) {
     const named = byId.get(step.variantOf);
     const previous = columns.at(-1);
     let column = named;
-    if (!column && previous && flow.steps[previous.members.at(-1)].title === step.title)
+    const key = (s) => s.column || s.title;
+    if (!column && previous && key(flow.steps[previous.members.at(-1)]) === key(step))
       column = previous;
     if (!column) {
       column = { section: step.section || flow.title, members: [] };

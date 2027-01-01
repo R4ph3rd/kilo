@@ -6,6 +6,12 @@ import { serialize } from '../serialize.mjs';
 /** Without them a glyph or an icon can rasterize differently from one run to the next. */
 export const CHROMIUM_ARGS = ['--disable-partial-raster', '--disable-skia-runtime-opts'];
 
+/**
+ * Native date and time fields follow the language of the browser process, not the locale of the
+ * context. Linux reads it from these variables; Windows and macOS keep the system language.
+ */
+export const CHROMIUM_ENV = { LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr_FR', LC_ALL: 'fr_FR.UTF-8' };
+
 /** 2026-06-15T09:30:00 Europe/Paris. */
 export const FIXED_TIME = new Date('2026-06-15T07:30:00.000Z');
 
