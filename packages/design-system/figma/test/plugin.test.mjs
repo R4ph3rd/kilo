@@ -16,6 +16,8 @@ const exported = Object.entries(ds)
   .filter(([k, v]) => typeof v === 'function' && /^[A-Z][a-z]/.test(k))
   .map(([k]) => k);
 
+// The committed data also holds the app screens.
+const screenCount = data.screens.index.reduce((a, p) => a + p.frames, 0);
 const sets = (figma) =>
   figma.root.children.flatMap((p) => p.findAll((n) => n.type === 'COMPONENT_SET'));
 const logs = (figma) => figma.messages.filter((m) => m.type === 'log').map((m) => m.text);
@@ -109,7 +111,8 @@ describe('plugin run against the fake Figma API', () => {
     expect(logs(figma).filter((l) => l.startsWith('Erreur'))).toEqual([]);
     const { distinct, occurrences } = data.totals;
     expect(logs(figma).at(-1)).toBe(
-      `Terminé : ${exported.length} composants, ${distinct} écarts distincts (${occurrences} occurrences).`,
+      `Terminé : ${exported.length} composants, ${screenCount ? `${screenCount} écrans, ` : ''}` +
+        `${distinct} écarts distincts (${occurrences} occurrences).`,
     );
   });
 
@@ -235,7 +238,8 @@ describe('plugin run against the fake Figma API', () => {
     expect(built.map((s) => s.name).sort()).toEqual([...exported].sort());
     for (const set of built) {
       const spec = data.components.find((c) => c.name === set.name);
-      expect(set.children).toHaveLength(spec.variants.length);
+      const fromScreens = data.screens.variants.sets[set.name] || [];
+      expect(set.children).toHaveLength(spec.variants.length + fromScreens.length);
       expect(set.description).toContain('/storybook/?path=/story/');
       for (const variant of set.children) {
         expect(variant.name.split(', ').map((p) => p.split('=')[0])).toEqual(
@@ -250,8 +254,16 @@ describe('plugin run against the fake Figma API', () => {
 
   it('lays out the cover, tokens and section pages and leaves the other pages alone', () => {
     const names = figma.root.children.map((p) => p.name);
-    expect(names).toEqual(['Page 1', 'Couverture', 'Tokens', ...data.pages.map((p) => p.name)]);
-    expect(figma.currentPage.name).toBe('Couverture');
+    expect(names).toEqual([
+      'Page 1',
+      '00 Couverture',
+      '01 Sommaire',
+      '02 Fondations',
+      ...data.pages.map((p) => `03 Composants — ${p.name}`),
+      ...data.screens.index.map((p) => p.title),
+      '90 Écarts',
+    ]);
+    expect(figma.currentPage.name).toBe('00 Couverture');
   });
 
   it('can run again without duplicating anything', async () => {
@@ -287,7 +299,11 @@ describe('Figma Starter limits and missing fonts', () => {
     expect(errors(figma)).toEqual([]);
     expect(logs(figma).filter((l) => l.startsWith('Terminé'))).toHaveLength(2);
     expect(figma.root.children).toEqual(pages);
-    expect(pages.map((p) => p.name)).toEqual(['Page 1', 'Couverture', 'Tokens']);
+    expect(pages.map((p) => p.name).sort()).toEqual([
+      'Composants',
+      'Couverture & fondations',
+      'Écrans',
+    ]);
     expect(sets(figma)).toHaveLength(exported.length);
     expect(figma.variableList).toHaveLength(variables);
     // The only new attempts are the probes the limit refuses.
@@ -317,4 +333,17 @@ describe('Figma Starter limits and missing fonts', () => {
     expect(sets(figma)).toHaveLength(exported.length);
     expect(logs(figma).join('\n')).toContain('Polices de remplacement');
   }, 120000);
+});
+
+describe('committed screens in the plugin', () => {
+  it('builds every screen, on a page per flow and on three pages', async () => {
+    for (const figma of [createFakeFigma(), createFakeFigma({ maxPages: 3, maxModes: 1 })]) {
+      await runPlugin(figma);
+      expect(logs(figma).filter((l) => l.startsWith('Erreur'))).toEqual([]);
+      const frames = figma.root.children.flatMap((p) =>
+        p.findAll((n) => !!n.getPluginData('frame')),
+      );
+      expect(frames).toHaveLength(screenCount);
+    }
+  }, 240000);
 });

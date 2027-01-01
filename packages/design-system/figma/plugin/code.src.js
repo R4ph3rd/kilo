@@ -1,4 +1,4 @@
-/* global figma, __html__, DATA, setTimeout */
+/* global figma, __html__, __uiFiles__, DATA, setTimeout */
 // Kilo design system builder. `DATA` is prepended by figma/generate.mjs.
 // ES2019 at most (optional catch binding): the plugin sandbox is not guaranteed to parse optional
 // chaining, nullish coalescing or object spread.
@@ -17,6 +17,8 @@ const WEIGHTS = {
 };
 const FALLBACK_FONT = { family: 'Inter', style: 'Regular' };
 
+const SC = DATA.screens;
+
 const state = {
   variables: {}, // "Collection/token" -> variable
   collections: {}, // name -> collection
@@ -26,9 +28,15 @@ const state = {
   loaded: {},
   fallbacks: {},
   storybook: '', // "https://domain" once given in the plugin window, else links stay relative
+  logs: [], // replayed when the window is shown again after a screen chunk
+  chunks: [],
+  sets: {}, // component name -> variant name -> component
 };
 
-const log = (text) => figma.ui.postMessage({ type: 'log', text: text });
+const log = (text) => {
+  state.logs.push(text);
+  figma.ui.postMessage({ type: 'log', text: text });
+};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const norm = (s) => String(s).replace(/[\s-]/g, '').toLowerCase();
 
@@ -260,7 +268,7 @@ async function decorate(node, data) {
   if (data.o !== undefined) node.opacity = data.o;
 }
 
-async function applyFrame(node, data) {
+async function applyFrame(node, data, table) {
   const layout = data.l;
   if (layout) node.layoutMode = layout.m === 'H' ? 'HORIZONTAL' : 'VERTICAL';
   node.resize(size(data.w), size(data.h));
@@ -287,8 +295,11 @@ async function applyFrame(node, data) {
     });
   }
   for (const ref of data.c || []) {
-    const child = await build(DATA.nodes[ref[0]]);
+    const item = table.nodes[ref[0]];
+    const child = await build(item, table);
     node.appendChild(child);
+    // An instance is sized and rewritten once it is in place.
+    if (item.t === 'C') await override(child, item);
     const absolute = !!ref[3];
     if (layout && absolute) child.layoutPositioning = 'ABSOLUTE';
     if (!layout || absolute) {
@@ -359,8 +370,8 @@ function recolor(node, map) {
   for (const child of node.children || []) recolor(child, map);
 }
 
-function buildSvg(data) {
-  const node = figma.createNodeFromSvg(DATA.svgs[data.i]);
+function buildSvg(data, table) {
+  const node = figma.createNodeFromSvg(table.svgs[data.i]);
   node.name = 'icon';
   node.fills = [];
   const map = {};
@@ -378,14 +389,40 @@ async function buildImage(data) {
   return node;
 }
 
-async function build(data) {
+const variantKey = (props) =>
+  Object.keys(props)
+    .sort()
+    .map((key) => key + '=' + props[key])
+    .join(', ');
+
+async function build(data, table) {
   if (data.t === 'T') return buildText(data);
-  if (data.t === 'S') return buildSvg(data);
+  if (data.t === 'S') return buildSvg(data, table);
   if (data.t === 'I') return buildImage(data);
+  if (data.t === 'C') {
+    const variant = (state.sets[data.of] || {})[variantKey(data.p)];
+    if (!variant) throw new Error('variante introuvable : ' + data.of + ' ' + variantKey(data.p));
+    const instance = variant.createInstance();
+    instance.name = data.of;
+    return instance;
+  }
   const node = figma.createFrame();
   node.name = data.n;
-  await applyFrame(node, data);
+  await applyFrame(node, data, table);
   return node;
+}
+
+/** The size and the texts of one occurrence of a component. */
+async function override(instance, data) {
+  if (Math.abs(instance.width - data.w) > 0.5 || Math.abs(instance.height - data.h) > 0.5)
+    instance.resize(size(data.w), size(data.h));
+  for (const change of data.o || []) {
+    let node = instance;
+    for (const i of change[0]) node = node && node.children && node.children[i];
+    if (!node || node.type !== 'TEXT') continue;
+    await figma.loadFontAsync(node.fontName);
+    node.characters = change[1];
+  }
 }
 
 // ---- Pages --------------------------------------------------------------------------------
@@ -399,40 +436,129 @@ const NO_PAGE =
 
 // One target per wanted page, found before anything else is written. The pages this plugin made
 // earlier are reused first; missing ones are created. Figma does not tell the page limit, so the
-// budget is what createPage accepts: beyond it, the remaining sections share the last page.
-function preparePages(names) {
+// budget is what createPage accepts.
+function claimPages(count) {
   const own = ownPages();
-  const targets = [];
-  for (let i = 0; i < names.length; i++) {
+  const pages = [];
+  const created = [];
+  for (let i = 0; i < count; i++) {
     let page = own[i];
     if (!page) {
       try {
         page = figma.createPage();
       } catch {
-        if (!targets.length) throw new Error(NO_PAGE);
         break;
       }
-      page.name = names[i];
       page.setPluginData(MARK, 'page');
+      created.push(page);
     }
-    targets.push({ page: page, name: names[i], y: 0 });
+    pages.push(page);
   }
-  const last = targets[targets.length - 1];
-  for (const name of names.slice(targets.length)) {
-    log('Limite de pages atteinte : « ' + name + ' » est ajoutée à la page précédente.');
-  }
-  return {
-    all: names.map((name, i) => targets[i] || last),
-    unused: own.slice(targets.length),
-  };
+  return { pages: pages, created: created, unused: own.slice(pages.length) };
 }
 
-async function emptyPages(targets) {
-  for (const target of targets) {
+const STARTER_PAGES = ['Couverture & fondations', 'Composants', 'Écrans'];
+
+const flowPages = () => SC.index;
+
+/** Every unit of the file, in order: one per page on a paid plan, grouped on three pages else. */
+function units() {
+  const list = [
+    { id: 'cover', title: '00 Couverture', starter: 0 },
+    { id: 'sommaire', title: '01 Sommaire', starter: 0 },
+    { id: 'foundations', title: '02 Fondations', starter: 0 },
+  ];
+  for (const group of DATA.pages) {
+    list.push({
+      id: 'comp:' + group.name,
+      title: '03 Composants — ' + group.name,
+      starter: 1,
+      group: group,
+    });
+  }
+  for (const flow of flowPages()) {
+    list.push({ id: 'flow:' + flow.key, title: flow.title, starter: 2, flow: flow });
+  }
+  list.push({ id: 'ecarts', title: '90 Écarts', starter: 0 });
+  return list;
+}
+
+/** @returns {{starter, targets: {unit, page}[], unused}} */
+async function preparePages() {
+  const list = units();
+  const claimed = claimPages(list.length);
+  let pages = claimed.pages;
+  if (!pages.length) throw new Error(NO_PAGE);
+  const starter = pages.length < list.length;
+  const unused = claimed.unused;
+  if (starter) {
+    for (const page of pages.slice(STARTER_PAGES.length)) unused.push(page);
+    pages = pages.slice(0, STARTER_PAGES.length);
+    // A new file comes with an empty « Page 1 » that counts in the limit: it makes the third page.
+    const blank = figma.root.children.find((p) => p.name === 'Page 1' && !p.getPluginData(MARK));
+    if (pages.length < STARTER_PAGES.length && blank) {
+      await blank.loadAsync();
+      if (!blank.children.length) {
+        blank.setPluginData(MARK, 'page');
+        pages.push(blank);
+      }
+    }
+    for (let i = pages.length; i < STARTER_PAGES.length; i++) {
+      log('Limite de pages atteinte : « ' + STARTER_PAGES[i] + ' » partage la page précédente.');
+    }
+  }
+  const at = (i) => pages[Math.min(i, pages.length - 1)];
+  const targets = list.map((unit, i) => ({
+    unit: unit,
+    page: starter ? at(unit.starter) : pages[i],
+  }));
+  pages.forEach((page, i) => {
+    page.name = starter ? STARTER_PAGES[i] : list[i].title;
+  });
+  return { starter: starter, targets: targets, pages: pages, unused: unused };
+}
+
+/** Removes what is not kept from a previous run. */
+async function emptyPages(pages, keep) {
+  for (const page of pages) {
     // Pages of a dynamic-page plugin must be loaded before their content is read.
-    await target.page.loadAsync();
-    for (const child of target.page.children.slice()) child.remove();
-    target.page.name = target.name;
+    await page.loadAsync();
+    for (const child of page.children.slice()) {
+      if (keep.indexOf(child.getPluginData('unit')) < 0) child.remove();
+    }
+  }
+}
+
+/** The next free line of a page. */
+const bottom = (page) =>
+  page.children.reduce((y, child) => Math.max(y, child.y + child.height + 80), 0);
+
+/** Pages holding several units (three-page layout, resumed run): stack them in reading order. */
+function restack(page, targets) {
+  const order = targets.filter((t) => t.page === page).map((t) => t.unit.id);
+  if (order.length < 2) return;
+  let cursor = 0;
+  for (const id of order) {
+    const own = page.children.filter((c) => c.getPluginData('unit') === id);
+    if (!own.length) continue;
+    const shift =
+      cursor -
+      Math.min.apply(
+        null,
+        own.map((c) => c.y),
+      );
+    for (const node of own) node.y += shift;
+    cursor = bottom({ children: own }) + 80;
+  }
+}
+
+// The layer panel lists the last child first: appending in reverse reading order (top to bottom,
+// left to right) makes the panel read like the canvas.
+function orderForPanel(parent) {
+  const read = parent.children.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+  for (let i = read.length - 1; i >= 0; i--) {
+    parent.appendChild(read[i]);
+    if (read[i].type === 'SECTION') orderForPanel(read[i]);
   }
 }
 
@@ -447,6 +573,7 @@ async function label(text, weight, fontSize, family) {
 }
 
 function place(target, node, gap) {
+  node.setPluginData('unit', target.unit.id);
   target.page.appendChild(node);
   node.x = 0;
   node.y = target.y;
@@ -491,6 +618,15 @@ async function coverPage(target) {
   const link = await label('Storybook : ' + url, 500, 18);
   if (state.storybook) link.hyperlink = { type: 'URL', value: url };
   place(target, link, 48);
+  const reading = [
+    'Comment lire ce fichier :',
+    'Sommaire : toutes les pages, avec un lien et le nombre d’écrans.',
+    'Fondations puis Composants : variables, styles et ensembles de variantes.',
+    'Caisse, Boutique, Lanceur serveur : une page par flux, les étapes de gauche à droite,',
+    'les variantes d’état en dessous. Nom d’un écran : flux.étape Écran — état.',
+    'Le mode présentation suit les clics du parcours.',
+  ];
+  place(target, await label(reading.join('\n'), 500, 16), 48);
   place(target, await label('Écarts (valeurs sans jeton) : ' + totalsLine(), 700, 22));
   const kinds = Object.keys(DATA.totals.byKind).map((kind) => {
     const t = DATA.totals.byKind[kind];
@@ -604,22 +740,41 @@ function variantName(component, variant) {
 }
 
 async function componentSet(target, component) {
-  target.page.appendChild(await label(component.name, 700, 30, 'Bricolage Grotesque'));
-  const title = target.page.children[target.page.children.length - 1];
+  const title = await label(component.name, 700, 30, 'Bricolage Grotesque');
+  title.setPluginData('unit', target.unit.id);
+  target.page.appendChild(title);
   title.x = 0;
   title.y = target.y;
   target.y += title.height + 16;
 
   const nodes = [];
-  for (const variant of component.variants) {
+  const own = component.variants.map((v) => ({ props: v.props, table: DATA }));
+  component.variants.forEach((v, i) => (own[i].data = DATA.nodes[v.node]));
+  // The renderings found in the screens that no story draws.
+  for (const v of SC.variants.sets[component.name] || []) {
+    own.push({ props: v.props, table: SC.variants, data: SC.variants.nodes[v.node] });
+  }
+  const byKey = {};
+  for (const variant of own) {
     const node = figma.createComponent();
     node.name = variantName(component, variant);
-    await applyFrame(node, DATA.nodes[variant.node]);
+    const data = variant.data;
+    if (data.t === 'F') await applyFrame(node, data, variant.table);
+    else {
+      // A lone icon or text: the component is its box.
+      node.resize(size(data.w), size(data.h));
+      node.fills = [];
+      node.appendChild(await build(data, variant.table));
+    }
     target.page.appendChild(node);
     nodes.push(node);
+    byKey[variantKey(variant.props)] = node;
   }
+  state.sets[component.name] = byKey;
   const set = figma.combineAsVariants(nodes, target.page);
   set.name = component.name;
+  set.setPluginData('unit', target.unit.id);
+  set.setPluginData('component', component.name);
   set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
   if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
   // combineAsVariants leaves the variants on top of each other: lay them out in rows.
@@ -644,6 +799,274 @@ async function componentSet(target, component) {
   set.x = 0;
   set.y = target.y;
   target.y += set.height + 80;
+}
+
+// ---- Screens ------------------------------------------------------------------------------
+
+const GAP = { slot: 40, column: 120, row: 80, padding: 80, section: 200 };
+
+/** Starter has one mode per collection: a dark screen is rebound to the dark collection. */
+function rebindDark(node, dark) {
+  for (const key of ['fills', 'strokes']) {
+    const paints = node[key];
+    if (!Array.isArray(paints) || !paints.length) continue;
+    node[key] = paints.map((p) => {
+      const bound = p.boundVariables && p.boundVariables.color;
+      const name = bound && state.variableNames[bound.id];
+      return name && dark[name]
+        ? figma.variables.setBoundVariableForPaint(p, 'color', dark[name])
+        : p;
+    });
+  }
+  for (const child of node.children || []) rebindDark(child, dark);
+}
+
+function darken(frame) {
+  const colours = state.collections.Couleurs;
+  const mode = colours.modes.find((m) => m.name === 'Sombre');
+  if (mode) frame.setExplicitVariableModeForCollection(colours, mode.modeId);
+  else {
+    const dark = {};
+    const names = Object.keys(state.variables);
+    for (const key of names) {
+      if (key.indexOf('Couleurs (Sombre)/') === 0)
+        dark[key.slice('Couleurs (Sombre)/'.length)] = state.variables[key];
+    }
+    state.variableNames = {};
+    for (const key of names) {
+      if (key.indexOf('Couleurs/') === 0)
+        state.variableNames[state.variables[key].id] = key.slice('Couleurs/'.length);
+    }
+    rebindDark(frame, dark);
+  }
+}
+
+async function buildFrame(spec, chunk) {
+  const data = chunk.nodes[spec.node];
+  const frame = figma.createFrame();
+  frame.name = spec.name;
+  await applyFrame(frame, data, chunk);
+  frame.clipsContent = true;
+  if (spec.theme === 'dark') darken(frame);
+  frame.setPluginData('frame', spec.key);
+  return frame;
+}
+
+/** Steps left to right, viewports side by side, state rows below their step. */
+async function buildSection(title, frames, chunk) {
+  const section = figma.createSection();
+  section.name = title;
+  const built = [];
+  const widths = [];
+  const heights = [];
+  const cells = {};
+  for (const spec of frames) {
+    const node = await buildFrame(spec, chunk);
+    section.appendChild(node);
+    const cell = spec.col + ':' + spec.row;
+    const offset = cells[cell] || 0;
+    built.push({ spec: spec, node: node, offset: offset });
+    cells[cell] = offset + node.width + GAP.slot;
+    widths[spec.col] = Math.max(widths[spec.col] || 0, offset + node.width);
+    heights[spec.row] = Math.max(heights[spec.row] || 0, node.height);
+    await tick();
+  }
+  const starts = (sizes, gap) => {
+    const out = [];
+    let at = GAP.padding;
+    for (let i = 0; i < sizes.length; i++) {
+      out.push(at);
+      at += (sizes[i] || 0) + gap;
+    }
+    out.push(at - gap + GAP.padding);
+    return out;
+  };
+  const xs = starts(widths, GAP.column);
+  const ys = starts(heights, GAP.row);
+  for (const item of built) {
+    item.node.x = xs[item.spec.col] + item.offset;
+    item.node.y = ys[item.spec.row];
+  }
+  section.resizeWithoutConstraints(size(xs[xs.length - 1]), size(ys[ys.length - 1]));
+  return section;
+}
+
+function flowData(key) {
+  for (const chunk of state.chunks) {
+    const page = chunk.pages.find((p) => p.key === key);
+    if (page) return { page: page, chunk: chunk };
+  }
+  throw new Error('écrans manquants : ' + key);
+}
+
+async function flowUnit(target, starter) {
+  const found = flowData(target.unit.flow.key);
+  const sections = [];
+  for (const sub of found.page.sections) {
+    sections.push(await buildSection(sub.title, sub.frames, found.chunk));
+  }
+  if (!starter) {
+    for (const section of sections) place(target, section, GAP.section);
+    return;
+  }
+  // One section per flow, holding its sub-flows when there are several.
+  let outer = sections[0];
+  if (sections.length > 1) {
+    outer = figma.createSection();
+    let y = GAP.padding;
+    let width = 0;
+    for (const section of sections) {
+      outer.appendChild(section);
+      section.x = GAP.padding;
+      section.y = y;
+      y += section.height + GAP.row;
+      width = Math.max(width, section.width);
+    }
+    outer.resizeWithoutConstraints(size(width + 2 * GAP.padding), size(y - GAP.row + GAP.padding));
+  }
+  outer.name = target.unit.title;
+  place(target, outer, GAP.section);
+}
+
+/** Every screen frame of the file by its key. */
+function screenFrames(pages) {
+  const out = {};
+  for (const page of pages) {
+    for (const node of page.findAll((n) => n.type === 'FRAME' && !!n.getPluginData('frame'))) {
+      out[node.getPluginData('frame')] = { node: node, page: page };
+    }
+  }
+  return out;
+}
+
+/** « On click, navigate to » on the layer the scenario clicks. Figma links within one page only. */
+async function prototype(pages) {
+  const frames = screenFrames(pages);
+  const starts = new Map(pages.map((p) => [p, []]));
+  const reached = {};
+  const specs = [];
+  for (const chunk of state.chunks) {
+    for (const page of chunk.pages) {
+      for (const section of page.sections) {
+        for (const spec of section.frames) if (spec.link) specs.push(spec);
+      }
+    }
+  }
+  let links = 0;
+  let apart = 0;
+  for (const spec of specs) {
+    const from = frames[spec.key];
+    const to = frames[spec.link.to];
+    if (!from || !to) continue;
+    if (from.page !== to.page) {
+      apart += 1;
+      continue;
+    }
+    let node = from.node;
+    for (const i of spec.link.path) node = (node.children && node.children[i]) || node;
+    await node.setReactionsAsync([
+      {
+        trigger: { type: 'ON_CLICK' },
+        actions: [
+          {
+            type: 'NODE',
+            destinationId: to.node.id,
+            navigation: 'NAVIGATE',
+            transition: null,
+            preserveScrollPosition: false,
+          },
+        ],
+      },
+    ]);
+    reached[spec.link.to] = true;
+    links += 1;
+  }
+  for (const spec of specs) {
+    const from = frames[spec.key];
+    if (from && !reached[spec.key] && spec.link.path)
+      starts.get(from.page).push({ nodeId: from.node.id, name: from.node.name });
+  }
+  for (const page of pages) {
+    if (starts.get(page).length) page.flowStartingPoints = starts.get(page);
+  }
+  if (links) log('Prototype : ' + links + ' liens.');
+  if (apart) log(apart + ' liens vers un autre flux (autre page) ne sont pas créés.');
+}
+
+// ---- Contents and écarts ------------------------------------------------------------------
+
+async function row(cells, weight) {
+  const line = stack(cells[0], true, 24);
+  const widths = [520, 360, 120];
+  for (let i = 0; i < cells.length; i++) {
+    const text = await label(cells[i], weight, 14);
+    text.textAutoResize = 'HEIGHT';
+    text.resize(widths[i], 20);
+    line.appendChild(text);
+  }
+  return line;
+}
+
+async function summaryPage(target, targets) {
+  place(target, await label('Sommaire', 800, 48, 'Bricolage Grotesque'), 32);
+  const table = stack('Tableau des pages', false, 12);
+  table.appendChild(await row(['Page', 'Contenu', 'Écrans'], 700));
+  let total = 0;
+  for (const t of targets) {
+    const unit = t.unit;
+    if (unit.id === 'sommaire') continue;
+    const count = unit.flow ? unit.flow.frames : 0;
+    total += count;
+    const content = unit.flow
+      ? unit.flow.app + ' : ' + unit.flow.flow
+      : unit.group
+        ? unit.group.components.length + ' composants'
+        : '';
+    const line = await row([unit.title, content, unit.flow ? String(count) : ''], 500);
+    const first = t.page.children.find((n) => n.getPluginData('unit') === unit.id);
+    if (first) line.children[0].hyperlink = { type: 'NODE', value: first.id };
+    table.appendChild(line);
+  }
+  table.appendChild(await row(['Total', flowPages().length + ' flux', String(total)], 700));
+  place(target, table);
+}
+
+const screenEcarts = () =>
+  SC.ecarts.map((e) => {
+    const where = e.components.slice(0, 3).join(', ') + (e.components.length > 3 ? ', …' : '');
+    return e.kind + ' ' + e.value + ' : ' + e.count + ' (' + where + ')';
+  });
+
+async function ecartsPage(target) {
+  place(target, await label('Écarts', 800, 48, 'Bricolage Grotesque'), 32);
+  place(target, await label('Composants : ' + totalsLine(), 700, 22));
+  const own = DATA.ecarts.map((e) => e.kind + ' ' + e.value + ' : ' + e.count);
+  place(target, await label(own.join('\n') || 'Aucun', 500, 14), 48);
+  place(target, await label('Écrans : ' + SC.ecarts.length + ' écarts distincts', 700, 22));
+  const lines = screenEcarts();
+  place(target, await label(lines.join('\n') || 'Aucun', 500, 14));
+}
+
+// ---- Screen chunks ------------------------------------------------------------------------
+
+let chunkArrived = null;
+const uiDocument = () =>
+  typeof __uiFiles__ !== 'undefined' && __uiFiles__.main ? __uiFiles__.main : __html__;
+const showWindow = () => figma.showUI(uiDocument(), { width: 420, height: 480 });
+
+/** The embedded chunks, or those the chunk documents post, one after the other. */
+async function loadChunks() {
+  if (!SC.files) return SC.chunks;
+  const chunks = [];
+  for (let i = 0; i < SC.files.length; i++) {
+    const arrived = new Promise((resolve) => (chunkArrived = resolve));
+    figma.showUI(__uiFiles__[SC.files[i]], { visible: false });
+    chunks.push(await arrived);
+  }
+  showWindow();
+  for (const text of state.logs) figma.ui.postMessage({ type: 'log', text: text });
+  log('Écrans chargés : ' + chunks.length + ' fichiers.');
+  return chunks;
 }
 
 // ---- Run ----------------------------------------------------------------------------------
@@ -696,14 +1119,50 @@ const BAD_ADDRESS =
   'Adresse non valide : saisissez une adresse comme https://kilo.example.fr, sans espace, ou ' +
   'laissez le champ vide. Rien n’a été modifié.';
 
+const saved = () => {
+  try {
+    return JSON.parse(figma.root.getPluginData('build')) || {};
+  } catch {
+    return {};
+  }
+};
+
+const save = (build) => figma.root.setPluginData('build', JSON.stringify(build));
+
+/** The variants of the component sets kept from an interrupted run. */
+function collectSets(pages) {
+  for (const page of pages) {
+    for (const set of page.findAll((n) => n.type === 'COMPONENT_SET')) {
+      const byKey = {};
+      for (const variant of set.children) {
+        const props = {};
+        for (const part of variant.name.split(', ')) {
+          const at = part.indexOf('=');
+          props[part.slice(0, at)] = part.slice(at + 1);
+        }
+        byKey[variantKey(props)] = variant;
+      }
+      state.sets[set.getPluginData('component')] = byKey;
+    }
+  }
+}
+
+/** Rebuilt on every run: they sum up the rest. */
+const SUMMARIES = ['cover', 'sommaire', 'ecarts'];
+
 async function run(confirm, storybook) {
-  if (ownPages().length && !(await confirm())) {
+  const before = saved();
+  const resumable = before.key === DATA.meta.sources && !before.complete && before.done;
+  if (ownPages().length && !resumable && !(await confirm())) {
     log('Annulé : rien n’a été modifié.');
     return null;
   }
-  const names = ['Couverture', 'Tokens'].concat(DATA.pages.map((p) => p.name));
   // Fails here, before any variable or style is touched, when there is no page to write to.
-  const pages = preparePages(names);
+  const plan = await preparePages();
+  const resume = resumable && before.starter === plan.starter && !plan.unused.length;
+  const done = resume ? before.done : [];
+  state.chunks = await loadChunks();
+  state.sets = {};
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);
   state.loaded[FALLBACK_FONT.family + '/' + FALLBACK_FONT.style] = true;
@@ -712,28 +1171,72 @@ async function run(confirm, storybook) {
   await buildVariables();
   await buildStyles();
 
-  await emptyPages(pages.all.filter((t, i) => pages.all.indexOf(t) === i));
-  const cover = pages.all[0];
-  await figma.setCurrentPageAsync(cover.page);
-  await coverPage(cover);
-  await tokensPage(pages.all[1]);
-  let sets = 0;
-  for (let i = 0; i < DATA.pages.length; i++) {
-    const target = pages.all[i + 2];
-    for (const name of DATA.pages[i].components) {
-      const component = DATA.components.find((c) => c.name === name);
-      await componentSet(target, component);
-      sets += 1;
-      log(sets + '/' + DATA.components.length + ' ' + name);
-      await tick();
-    }
+  const build = { key: DATA.meta.sources, starter: plan.starter, done: done, complete: false };
+  save(build);
+  await emptyPages(plan.pages, done);
+  // Own pages in order, after the pages that are not the plugin's.
+  for (const page of plan.pages) figma.root.appendChild(page);
+  await figma.setCurrentPageAsync(plan.pages[0]);
+  for (const page of plan.unused) page.remove();
+  if (done.length) {
+    collectSets(plan.pages);
+    log('Reprise : ' + done.length + ' parties déjà construites sont conservées.');
   }
-  // Own pages with no section left (a section was removed from the design system).
-  for (const page of pages.unused) page.remove();
+
+  // Components and screens first: the cover, contents and écarts pages come last.
+  const work = plan.targets.filter((t) => SUMMARIES.indexOf(t.unit.id) < 0);
+  const byId = (id) => plan.targets.find((t) => t.unit.id === id);
+  const total = work.length + SUMMARIES.length;
+  const progress = (n, text) =>
+    figma.ui.postMessage({ type: 'progress', done: n, total: total, label: text });
+  await coverPage(byId('cover'));
+  let sets = 0;
+  let step = 0;
+  for (const target of work) {
+    const unit = target.unit;
+    progress(step++, unit.title);
+    if (done.indexOf(unit.id) >= 0) {
+      if (unit.group) sets += unit.group.components.length;
+      continue;
+    }
+    target.y = bottom(target.page);
+    if (unit.id === 'foundations') await tokensPage(target);
+    else if (unit.group) {
+      for (const name of unit.group.components) {
+        const component = DATA.components.find((c) => c.name === name);
+        await componentSet(target, component);
+        sets += 1;
+        log(sets + '/' + DATA.components.length + ' ' + name);
+        await tick();
+      }
+    } else {
+      await flowUnit(target, plan.starter);
+      log('Écrans : ' + unit.title + ' (' + unit.flow.frames + ')');
+    }
+    done.push(unit.id);
+    save(build);
+    await tick();
+  }
+  await prototype(plan.pages);
+  const ecarts = byId('ecarts');
+  ecarts.y = bottom(ecarts.page);
+  await ecartsPage(ecarts);
+  const summary = byId('sommaire');
+  summary.y = bottom(summary.page);
+  await summaryPage(summary, plan.targets);
+  for (const page of plan.pages) {
+    restack(page, plan.targets);
+    orderForPanel(page);
+  }
+  build.complete = true;
+  save(build);
+  progress(total, 'Terminé');
 
   const fallbacks = Object.keys(state.fallbacks);
   if (fallbacks.length) log('Polices de remplacement pour : ' + fallbacks.join(', '));
-  log('Terminé : ' + sets + ' composants, ' + totalsLine() + '.');
+  const screens = SC.index.reduce((a, p) => a + p.frames, 0);
+  const counted = screens ? ' composants, ' + screens + ' écrans, ' : ' composants, ';
+  log('Terminé : ' + sets + counted + totalsLine() + '.');
   return { sets: sets, fallbacks: fallbacks };
 }
 
@@ -744,11 +1247,12 @@ const askReplace = () =>
     figma.ui.postMessage({ type: 'confirm' });
   });
 
-figma.showUI(__html__, { width: 420, height: 440 });
+showWindow();
 // The address given last time, in this file.
 figma.ui.postMessage({ type: 'init', domain: figma.root.getPluginData('domain') });
 figma.ui.onmessage = async (message) => {
   if (message.type === 'confirm' && answer) answer(message.ok);
+  if (message.type === 'chunk' && chunkArrived) chunkArrived(message.data);
   if (message.type !== 'build') return;
   const storybook = originOf(message.domain);
   if (storybook === null) {

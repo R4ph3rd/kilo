@@ -13,7 +13,12 @@ export function createBuilder(matcher) {
   const svgIndex = new Map();
   const gaps = new Map();
 
+  // Trial conversions (instance matching) record nothing.
+  let quiet = 0;
+  let hook = null;
+
   function ecart(kind, value, component) {
+    if (quiet) return;
     const key = `${kind}|${value}`;
     const e = gaps.get(key) || { kind, value: String(value), count: 0, components: new Set() };
     e.count += 1;
@@ -132,6 +137,17 @@ export function createBuilder(matcher) {
   const painted = (n) => n.f || (n.s && !n.s.x) || n.sh || n.shx || n.r || n.o !== undefined;
 
   function convert(L, D, component) {
+    // Screens only: a subtree drawn by a design-system component may become an instance of it.
+    if (hook && (L.cls || L.kl)) {
+      const match = hook;
+      hook = null;
+      quiet += 1;
+      const plain = convert(L, D, component);
+      quiet -= 1;
+      hook = match;
+      const instance = match(L, plain, component);
+      if (instance) return instance;
+    }
     const w = r1(Math.max(0.01, L.rect.w));
     const h = r1(Math.max(0.01, L.rect.h));
     const dark = D && D.style ? D : L;
@@ -209,13 +225,14 @@ export function createBuilder(matcher) {
       return out;
     }
 
-    const out = { t: 'F', n: L.name, w, h };
+    const host = L.name === 'story' || L.name === 'screen';
+    const out = { t: 'F', n: L.sem || L.name, w, h };
     if (L.name !== 'story') decorate(out, L, dark, component);
     const darkKids = dark.children || [];
     let kids = L.children.map((c, i) => ({ c, d: darkKids[i] || c }));
 
     // Collapse wrappers that paint nothing and add nothing.
-    if (!painted(out) && kids.length === 1 && L.name !== 'story') {
+    if (!painted(out) && kids.length === 1 && !host) {
       const k = kids[0].c.rect;
       if (Math.abs(k.w - L.rect.w) < 1 && Math.abs(k.h - L.rect.h) < 1) {
         return convert(kids[0].c, kids[0].d, component);
@@ -226,7 +243,7 @@ export function createBuilder(matcher) {
     const flow = kids.filter((k) => !isAbsolute(k));
     const layout = inferLayout(
       L.rect,
-      L.name === 'story' ? {} : L.style,
+      host ? {} : L.style,
       flow.map((k) => k.c.rect),
     );
     if (layout) {
@@ -258,7 +275,7 @@ export function createBuilder(matcher) {
         });
         if (!bindings.pad.some(Boolean)) delete bindings.pad;
       }
-      const hug = hugging(layout, L.rect, flow);
+      const hug = L.name === 'screen' ? null : hugging(layout, L.rect, flow);
       if (hug) l.hug = hug;
       if (layout.primary !== 'MIN') l.pa = layout.primary;
       if (layout.cross !== 'MIN') l.ca = layout.cross;
@@ -268,7 +285,7 @@ export function createBuilder(matcher) {
 
     const wt = matcher.size(w, 'width');
     const ht = matcher.size(h, 'height');
-    if (L.name !== 'story' && painted(out)) {
+    if (!host && painted(out)) {
       if (wt) out.wv = wt;
       if (ht) out.hv = ht;
     }
@@ -308,6 +325,16 @@ export function createBuilder(matcher) {
     svgs,
     add: (light, dark, component) => intern(variantRoot(convert(light, dark || light, component))),
     ecart,
+    /** A screen tree; `match(raw, plain, label)` returns the instance node, or null to keep frames. */
+    addScreen(light, dark, label, match) {
+      hook = match || null;
+      try {
+        return intern(convert(light, dark || light, label));
+      } finally {
+        hook = null;
+      }
+    },
+    intern,
     ecarts: () =>
       [...gaps.values()]
         .map((e) => ({ ...e, components: [...e.components].sort() }))

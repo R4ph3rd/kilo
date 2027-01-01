@@ -77,6 +77,10 @@ export function serialize(root, env) {
   const fractional = [];
   const collect = (rules) => {
     for (const rule of Array.from(rules || [])) {
+      if (rule.styleSheet) {
+        collect(rule.styleSheet.cssRules);
+        continue;
+      }
       if (rule.media) {
         const view = root.ownerDocument.defaultView;
         if (!view.matchMedia || view.matchMedia(rule.media.mediaText).matches)
@@ -109,6 +113,69 @@ export function serialize(root, env) {
   const box = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
   const invisible = (cs) =>
     cs.display === 'none' || cs.visibility === 'hidden' || (cs.opacity !== '' && +cs.opacity === 0);
+
+  const screen = env && env.screen;
+  const klClasses = (el) =>
+    (el.getAttribute('class') || '').split(/\s+/).filter((c) => c.indexOf('kl-') === 0);
+  // Identification of the design-system component that rendered an element, read by the matcher.
+  const identify = (node, el) => {
+    const cls = klClasses(el);
+    if (cls.length) node.cls = cls;
+    const kl = el.getAttribute('data-kl');
+    if (kl) node.kl = kl;
+    if (el.getAttribute('disabled') !== null) node.disabled = true;
+    return node;
+  };
+  // Screen layers get names a designer can read: never a bare `div`.
+  const SEMANTIC = {
+    header: 'En-tête',
+    footer: 'Pied de page',
+    nav: 'Navigation',
+    main: 'Contenu',
+    aside: 'Colonne latérale',
+    section: 'Section',
+    article: 'Carte',
+    form: 'Formulaire',
+    fieldset: 'Groupe de champs',
+    legend: 'Légende',
+    ul: 'Liste',
+    ol: 'Liste',
+    li: 'Élément',
+    dl: 'Liste de valeurs',
+    dt: 'Libellé',
+    dd: 'Valeur',
+    table: 'Tableau',
+    thead: 'En-tête du tableau',
+    tbody: 'Lignes',
+    tr: 'Ligne',
+    th: 'Colonne',
+    td: 'Cellule',
+    button: 'Bouton',
+    a: 'Lien',
+    label: 'Libellé',
+    input: 'Champ',
+    textarea: 'Champ',
+    select: 'Liste déroulante',
+    p: 'Paragraphe',
+    h1: 'Titre',
+    h2: 'Titre',
+    h3: 'Titre',
+    h4: 'Titre',
+    h5: 'Titre',
+    h6: 'Titre',
+    span: 'Texte',
+    body: 'Page',
+  };
+  const semanticName = (el, tag) => {
+    const cls = klClasses(el)[0];
+    const base = cls
+      ? cls.slice(3).replace(/__/g, ' / ').replace(/--/g, ' ')
+      : SEMANTIC[tag] || 'Groupe';
+    const label = el.getAttribute('aria-label') || '';
+    const own = /^(button|a|h[1-6])$/.test(tag) ? (el.textContent || '').trim() : '';
+    const detail = (label || own).replace(/\s+/g, ' ').slice(0, 40);
+    return detail ? `${base} « ${detail} »` : base;
+  };
 
   const nameOf = (el) => {
     const cls = (el.getAttribute('class') || '').split(/\s+/).find((c) => c.indexOf('kl-') === 0);
@@ -185,18 +252,22 @@ export function serialize(root, env) {
     if (r.width <= 1 && r.height <= 1 && cs.overflow === 'hidden') return null;
     if (tag === 'svg') {
       if (r.width <= 0 || r.height <= 0) return null;
-      return { type: 'svg', name: 'icon', rect: box(r), svg: svgMarkup(el), style: pick(cs) };
+      const svg = { type: 'svg', name: 'icon', rect: box(r), svg: svgMarkup(el), style: pick(cs) };
+      return identify(svg, el);
     }
     if (tag === 'img' || tag === 'video' || tag === 'canvas') {
-      return {
+      const image = {
         type: 'image',
         name: el.getAttribute('alt') || tag,
         rect: box(r),
         style: pick(cs),
       };
+      return identify(image, el);
     }
     const style = declareBorders(el, pick(cs));
     const node = { type: 'box', name: nameOf(el), rect: box(r), style, children: [] };
+    identify(node, el);
+    if (screen) node.sem = semanticName(el, tag);
     const before = pseudo(el, '::before', node.rect);
     if (before) node.children.push(before);
 
@@ -257,6 +328,34 @@ export function serialize(root, env) {
     if (after) node.children.push(after);
     if (cs.display === 'contents') return { type: 'contents', children: node.children };
     return node;
+  }
+
+  if (screen) {
+    // A whole screen: the frame is the viewport (or the full page), painted like the document.
+    const painted = (style) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor);
+    const body = walk(root);
+    const html = root.ownerDocument.documentElement;
+    const own = pick(getStyle(root));
+    const style = painted(own) ? own : pick(getStyle(html));
+    const inside = (c) =>
+      c.rect.x < screen.w &&
+      c.rect.y < screen.h &&
+      c.rect.x + c.rect.w > 0 &&
+      c.rect.y + c.rect.h > 0;
+    const prune = (node) => {
+      if (!node.children) return node;
+      node.children = node.children.filter(inside);
+      node.children.forEach(prune);
+      return node;
+    };
+    const children = body ? (painted(own) ? body.children : [body]) : [];
+    return prune({
+      type: 'box',
+      name: 'screen',
+      rect: { x: 0, y: 0, w: screen.w, h: screen.h },
+      style: { backgroundColor: style.backgroundColor },
+      children,
+    });
   }
 
   // The preview decorator (`<div data-theme style="background: var(--bg)">`) is a host, not a part

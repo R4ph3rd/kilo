@@ -29,6 +29,9 @@
   #invalid {
     font-weight: 700;
   }
+  progress {
+    width: 100%;
+  }
   [hidden] {
     display: none;
   }
@@ -46,6 +49,10 @@
   </p>
   <button id="yes">Remplacer</button>
   <button id="no">Annuler</button>
+</div>
+<div id="progress" hidden>
+  <label for="bar" id="step"></label>
+  <progress id="bar" value="0" max="1"></progress>
 </div>
 <div id="log"></div>
 <script>
@@ -70,6 +77,12 @@
     if (m.type === 'invalid') {
       $('invalid').textContent = m.text;
       $('invalid').hidden = false;
+    }
+    if (m.type === 'progress') {
+      $('progress').hidden = false;
+      $('bar').max = m.total;
+      $('bar').value = m.done;
+      $('step').textContent = m.done + '/' + m.total + ' ' + m.label;
     }
     if (m.type === 'log') {
       $('log').textContent += m.text + '\n';

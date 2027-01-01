@@ -1,6 +1,6 @@
 # Le design system Kilo dans Figma
 
-Un plugin Figma, versionné dans le dépôt, construit un fichier Figma complet et modifiable à partir du design system : variables, styles, pages et composants avec variantes. Les données viennent de `tokens.json` et des stories Storybook, jamais de valeurs saisies à la main.
+Un plugin Figma, versionné dans le dépôt, construit un fichier Figma complet et modifiable : variables, styles, composants avec variantes et écrans des trois applications. Les données viennent de `tokens.json`, des stories Storybook et des scénarios d'écrans ([SCREENS.md](SCREENS.md)), jamais de valeurs saisies à la main.
 
 Fichiers : `packages/design-system/figma/`.
 
@@ -39,16 +39,16 @@ Les fichiers `.woff2` présents dans le dépôt sont ceux de l'application : Win
 3. Menu Figma, Plugins, Développement, **Importer un plugin depuis un manifeste**, puis choisissez le `manifest.json` récupéré ci-dessus. Cette étape ne se fait qu'une fois.
 4. Menu Plugins, Développement, **Kilo Design System**.
 5. Facultatif : saisissez l'adresse de votre Kilo (par exemple `kilo.example.fr` ou `http://localhost:3000`). Les liens vers Storybook deviennent alors cliquables (`https://kilo.example.fr/storybook/`). Sans adresse, ils restent relatifs (`/storybook/`). Seule une adresse http ou https sans espace est acceptée (sans « http:// » ou « https:// », le nom doit contenir un point ou être `localhost`). Sans ce préfixe, le plugin ajoute `http://` pour `localhost`, `127.x`, `[::1]` et les adresses IP du réseau local (`10.x`, `172.16` à `172.31`, `192.168.x`), et `https://` pour tout le reste. Un port au-dessus de 65535 et un nom avec un point en double ou un tiret au début ou à la fin d'une partie sont refusés : sinon le plugin affiche « Adresse non valide » et ne construit rien. L'adresse est retenue dans le fichier Figma.
-6. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. La construction peut durer quelques minutes. Laissez la fenêtre ouverte.
+6. Cliquez sur **Construire le fichier**. Le journal avance composant par composant. Une barre indique l'avancement. La construction prend plusieurs minutes, davantage avec les écrans. Laissez la fenêtre ouverte. Si elle est interrompue, relancez le plugin dans le même fichier : il reprend au premier groupe de composants ou au premier flux non terminé.
 7. Le journal se termine par « Terminé : … composants, … écarts distincts (… occurrences) ». Ce sont les mêmes nombres que sur la page « Couverture » : voir « Écarts ».
 
 Le plugin n'utilise pas le réseau.
 
 ## Mettre à jour après un changement du design system
 
-1. Dans le dépôt : `pnpm --filter @kilo/design-system figma`. La commande construit Storybook, ouvre les stories dans Chromium et réécrit `figma/kilo-ds.json` et `figma/plugin/code.js`. Chromium doit être disponible pour Playwright (`PW_CHROMIUM_PATH` pour en désigner un autre). Comptez quelques minutes.
+1. Dans le dépôt : `pnpm --filter @kilo/design-system figma`. La commande construit Storybook, ouvre les stories dans Chromium et réécrit `figma/kilo-ds.json` et `figma/plugin/code.js`. Chromium doit être disponible pour Playwright (`PW_CHROMIUM_PATH` pour en désigner un autre). Comptez quelques minutes pour les composants, et environ 2 minutes pour les 210 écrans de la boutique et du lanceur (6 min 30 à 7 min 30 au total sur la machine de référence ; la caisse s’y ajoutera). La génération construit la boutique et le serveur ; le port 47610 doit être libre (`KILO_FIGMA_STORE_PORT`).
 2. Committez les deux fichiers générés.
-3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation, puis vide et réutilise les pages qu'il avait créées : n'y rangez rien à vous. Il ne touche jamais à une page qu'il n'a pas créée. Les variables et les styles existants sont mis à jour par leur nom.
+3. Dans Figma, relancez le plugin dans le même fichier. Il demande confirmation, puis vide et réutilise les pages qu'il avait créées : n'y rangez rien à vous. Il ne touche pas aux pages qu'il n'a pas créées (seule exception, avec l'offre gratuite : une « Page 1 » vide devient sa troisième page). Les variables et les styles existants sont mis à jour par leur nom.
 
 La CI refuse des fichiers générés périmés : elle les régénère et compare ce qui vient des sources (version, jetons, styles, composants, variantes, textes, icônes, couleurs et liaisons aux jetons), avec `node scripts/package-figma-plugin.mjs --check`. Les dimensions mesurées ne sont pas comparées, car elles varient d'une machine à l'autre. La publication d'une version fait le même contrôle, puis crée l'archive du plugin à partir de fichiers fraîchement générés. Les fichiers contiennent le numéro de version : après un changement de version (`package.json` à la racine), relancez la génération et committez le résultat.
 
@@ -60,16 +60,27 @@ La date inscrite dans les fichiers générés vient des sources et non de l'horl
 
 Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI le détecte grâce à l'empreinte des sources) : relancez la commande après tout changement visuel.
 
-Options : `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
+Options : `--apps <dossier>` lit les scénarios ailleurs que dans `apps/`, `--no-screens` omet les écrans, `--allow-screen-failures` génère malgré des scénarios en échec (sinon la commande s'arrête avec leur liste), `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
 
 ## Ce qui est généré
 
 - **Variables** : collections « Couleurs » (modes Clair et Sombre), « Espacements », « Rayons », « Tailles », « Cibles tactiles », « Typographie », « Points de rupture ». Les descriptions reprennent l'usage de chaque jeton.
 - **Styles** : un style de texte par style typographique, un style de couleur par jeton (lié à la variable), les ombres en styles d'effet, une grille par point de rupture.
-- **Pages** : « Couverture » (version, date, lien Storybook, écarts par sorte), « Tokens », puis une page par section de `INDEX.md` (sans les identifiants de tâche du titre).
+- **Pages**, dans l'ordre : « 00 Couverture » (version, date, lien Storybook, mode de lecture, écarts par sorte), « 01 Sommaire » (pages, flux, nombre d'écrans, liens), « 02 Fondations », « 03 Composants — … » (une par section de `INDEX.md`), « 10 Caisse — … », « 30 Boutique — … », « 40 Lanceur serveur » (une par flux), « 90 Écarts ».
 - **Composants** : un ensemble de variantes par composant exporté. La propriété `story` reprend les stories. Les autres propriétés portent le nom et les valeurs des props (`variant`, `size`, `stock`, `disabled`…). Seule la première story est croisée avec chaque valeur, une prop à la fois : toutes les combinaisons n'existent pas. La description donne le résumé de l'index et le lien Storybook.
 
 Les couleurs, rayons, espacements et textes sont liés aux variables et aux styles quand la valeur rendue est celle d'un jeton (les deux thèmes doivent concorder pour une couleur). Quand un texte ne suit pas un style entier, sa taille, son interligne et sa graisse sont liés un par un aux variables « Typographie » qui ont la même valeur.
+
+## Lire les pages d'écrans
+
+- Une page par flux. Une **section** par sous-flux (une seule quand le scénario n'en nomme pas).
+- Les écrans vont de gauche à droite dans l'ordre du parcours. Leurs états (vide, erreur, hors ligne, boîte de dialogue…) (des étapes consécutives de même titre) sont en dessous, les rendus sombres en dernier. Les fenêtres d'une même étape sont côte à côte.
+- Nom d'un écran : `page.étape Écran — état`, suivi de ` · Mobile`, ` · Desktop`… quand l'étape a plusieurs fenêtres, et de ` · Sombre`.
+- Le panneau des calques liste les écrans dans l'ordre de lecture. Dans un écran, l'arbre suit le HTML, avec des noms parlants.
+- Les composants du design system sont des **instances** des ensembles de « Composants », avec leurs textes. Un rendu qu'aucune story ne dessine (autre icône, autre largeur) ajoute à l'ensemble une variante `story=Écran N`. Les composants bâtis sur un autre apparaissent comme celui-ci (`DlcBadge` et `ReasonTag` en `Badge`, `DateTimeField` et `TimeField` en `TextField`). Les grandes compositions et les conteneurs restent des cadres, dont le contenu est fait d'instances ; ils sont listés sur « 90 Écarts » (`screen-unmatched`).
+- **Prototype** : en mode présentation, un clic sur l'élément que le parcours actionne mène à l'étape suivante. Figma ne relie pas deux pages : un lien vers un autre flux n'existe qu'avec l'offre gratuite, où tous les écrans sont sur la même page.
+
+Le numéro d'étape suit l'ordre des étapes dans le scénario.
 
 ## Écarts
 
@@ -77,7 +88,7 @@ Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaqu
 
 ## Limites connues
 
-- **Offre gratuite (Starter)** : un seul mode par collection. Le plugin crée alors une seconde collection « Couleurs (Sombre) » et les composants restent en clair. Dans une équipe, le nombre de pages est limité à 3 : le plugin regroupe alors les sections sur la dernière page possible, et une reconstruction fonctionne. S'il n'y a aucune page disponible, il s'arrête avec un message avant d'écrire quoi que ce soit.
+- **Offre gratuite (Starter)** : un seul mode par collection. Le plugin crée alors une seconde collection « Couleurs (Sombre) » et les composants restent en clair. Le nombre de pages est limité à 3 : le plugin crée alors « Couverture & fondations » (avec le sommaire et les écarts), « Composants » et « Écrans » (une section par flux, mêmes noms et même ordre). L'offre Professional est nécessaire pour une page par flux. S'il n'y a aucune page disponible, il s'arrête avec un message avant d'écrire quoi que ce soit.
 - **Polices** : une police absente est remplacée et signalée dans le journal. Bricolage Grotesque n'a pas d'italique : les titres en italique de la boutique apparaissent droits dans Figma (le navigateur les incline lui-même). Les chiffres tabulaires et la version semi-condensée de Bricolage Grotesque peuvent manquer selon la version installée : certaines largeurs de texte diffèrent alors de Storybook.
 - **Photos** : remplacées par un cadre gris nommé « photo : … ».
 - **Traits** : les bordures de 1,5 px sont reprises à 1,5 px. Les traits n'ont pas de jeton d'épaisseur.
@@ -86,3 +97,7 @@ Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaqu
 - **Dimensions** : chaque variante a la taille de son contenu. Les pages et bandeaux plein écran gardent la largeur de la fenêtre (viewport) de leur story, 1024 px par défaut, les variantes `block` ou `fullWidth` une colonne de 360 px.
 - **Instances** : une reconstruction remplace les ensembles de composants. Les instances placées ailleurs dans votre fichier ne sont pas rattachées aux nouveaux. Pour des maquettes durables, publiez la bibliothèque dans un fichier séparé et ne la reconstruisez pas sur un fichier de maquettes.
 - **Thème sombre** : il est porté par les variables. Les valeurs hors jeton gardent leur couleur claire.
+
+- **Écrans** : les transformations CSS (rotation) ne sont pas reprises. Un écran avec une boîte de dialogue est coupé à la taille de la fenêtre. Le défilement interne d'une zone n'est pas déroulé, une page qui défile est rendue en entier. L'ordre d'empilement suit le HTML, pas `z-index`.
+- **Taille** : au-delà d'environ 15 Mo, les écrans sont répartis dans des fichiers `screens-N.html` à côté de `code.js`, que le plugin charge l'un après l'autre (le `manifest.json` généré les liste). Gardez tous les fichiers du dossier.
+- Le plugin n'a pas encore été exécuté dans un vrai Figma : il est testé contre une imitation de son API.

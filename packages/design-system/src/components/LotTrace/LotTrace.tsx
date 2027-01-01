@@ -39,7 +39,7 @@ export function LotTrace({
   'data-testid': testId,
 }: LotTraceProps) {
   return (
-    <section className={cx('kl-card', className)} id={id} data-testid={testId}>
+    <section data-kl="LotTrace" className={cx('kl-card', className)} id={id} data-testid={testId}>
       <header className="kl-trace__head">
         <div>
           <h3 className="heading">Lot {lot}</h3>
