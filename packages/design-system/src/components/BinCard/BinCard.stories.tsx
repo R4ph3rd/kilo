@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { BinCard } from './BinCard';
+import { desk } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Receiving/BinCard',
@@ -65,3 +66,40 @@ export const AlignedRow: Story = {
   ),
 };
 export const Empty: Story = { args: { code: 'BAC-020', empty: true } };
+
+/** Bins of the stock screen, in their 340 px column. */
+const bin = {
+  code: 'B-01',
+  product: 'Riz complet',
+  lot: 'RZ-2605',
+  dlc: '28/02/2027',
+  filledAt: '26/05/2026',
+  remaining: 14.05,
+  capacity: 18,
+};
+export const TillFilled: Story = { parameters: desk(340), args: bin };
+export const TillLow: Story = { parameters: desk(340), args: { ...bin, remaining: 0.25 } };
+export const TillEmpty: Story = { parameters: desk(340), args: { code: 'B-04', empty: true } };
+
+/** The other bins of the stock screen. */
+const amandes = {
+  ...bin,
+  code: 'B-02',
+  product: 'Amandes décortiquées',
+  lot: 'AM-2605',
+  dlc: '31/12/2026',
+  remaining: 0.25,
+  capacity: 0.9,
+};
+const flocons = {
+  ...bin,
+  code: 'B-03',
+  product: 'Flocons d’avoine',
+  lot: 'AV-2605',
+  dlc: '31/01/2027',
+  remaining: 11.1,
+  capacity: 12,
+};
+export const TillAlmonds: Story = { parameters: desk(340), args: amandes };
+export const TillOats: Story = { parameters: desk(340), args: flocons };
+export const TillEmptyCrate: Story = { parameters: desk(340), args: { code: 'J-01', empty: true } };

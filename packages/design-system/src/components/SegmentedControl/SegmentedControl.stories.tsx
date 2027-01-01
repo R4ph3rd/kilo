@@ -50,3 +50,43 @@ export const WeightsPhone: Story = { parameters: phone(), args: grams };
 export const WeightsDesktopColumn: Story = { parameters: desk(600), args: grams };
 export const AccountPhone: Story = { parameters: phone(324), args: access };
 export const AccountDesktop: Story = { parameters: desk(1166), args: access };
+
+/** The choices of the till, at the widths of its screens. */
+const saleMode = {
+  label: 'Mode de vente',
+  options: [
+    { value: 'catalogue', label: 'Catalogue', icon: 'grid' as const },
+    { value: 'free', label: 'Montant libre', icon: 'edit' as const },
+  ],
+};
+const pricing = {
+  label: 'Rubrique',
+  block: true,
+  options: [
+    { value: 'manual', label: 'Saisie manuelle et étiquettes' },
+    { value: 'calc', label: 'Calculateur' },
+    { value: 'queue', label: 'Prix à valider' },
+    { value: 'rules', label: 'Règles' },
+    { value: 'history', label: 'Historique' },
+  ],
+};
+const methods = {
+  label: 'Moyen de paiement',
+  options: [
+    { value: 'cash', label: 'Espèces', icon: 'cash' as const },
+    { value: 'card', label: 'Carte', icon: 'card' as const },
+    { value: 'cheque', label: 'Chèque', icon: 'file-text' as const },
+  ],
+};
+const discount = {
+  label: 'Type de remise',
+  block: true,
+  options: [
+    { value: 'percent', label: 'Pourcentage', icon: 'percent' as const },
+    { value: 'amount', label: 'Montant', icon: 'cash' as const },
+  ],
+};
+export const TillSaleMode: Story = { parameters: desk(310), args: saleMode };
+export const TillPricingTabs: Story = { parameters: desk(1128), args: pricing };
+export const TillPayment: Story = { parameters: desk(350), args: methods };
+export const TillDiscountKind: Story = { parameters: desk(416), args: discount };

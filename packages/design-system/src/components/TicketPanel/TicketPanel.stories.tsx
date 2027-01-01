@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState, type ComponentProps } from 'react';
 import { TicketPanel } from './TicketPanel';
+import { desk } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Checkout/TicketPanel',
@@ -104,4 +105,48 @@ export const LongTicket1024x768: Story = {
       <Swipe {...args} />
     </div>
   ),
+};
+
+/** The ticket column of the till. */
+const piece = {
+  id: 'p',
+  compact: true,
+  name: 'Lentilles vertes 500 g',
+  quantity: '×2',
+  total: 5_000_000,
+};
+const weighed = {
+  id: 'w',
+  compact: true,
+  name: 'Pommes Gala',
+  quantity: '1,240 kg',
+  total: 3_970_000,
+};
+const honey = {
+  id: 'h',
+  compact: true,
+  name: 'Miel de fleurs 500 g',
+  quantity: '×1',
+  total: 8_000_000,
+};
+const actions = {
+  number: '11',
+  onRemove: () => {},
+  onDiscountLine: () => {},
+  onHold: () => {},
+  onDiscount: () => {},
+  onPay: () => {},
+};
+export const TillOneLine: Story = { parameters: desk(400), args: { ...actions, lines: [piece] } };
+export const TillTwoLines: Story = {
+  parameters: desk(400),
+  args: { ...actions, lines: [piece, weighed] },
+};
+export const TillThreeLines: Story = {
+  parameters: desk(400),
+  args: { ...actions, lines: [piece, weighed, honey] },
+};
+export const TillCancelledLine: Story = {
+  parameters: desk(400),
+  args: { ...actions, lines: [{ ...piece, voided: true }] },
 };

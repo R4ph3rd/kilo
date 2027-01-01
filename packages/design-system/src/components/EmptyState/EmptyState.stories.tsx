@@ -36,3 +36,14 @@ export const CartPhone: Story = { parameters: phone(), args: drawer };
 export const CartDesktop: Story = { parameters: desk(), args: drawer };
 export const ShelfPhone: Story = { parameters: phone(), args: shelf };
 export const ShelfDesktop: Story = { parameters: desk(), args: shelf };
+
+/** Empty areas of the till, at their widths. */
+const none = {
+  icon: 'box' as const,
+  title: 'Aucun bac',
+  children: 'Créez un bac pour suivre le lot versé.',
+};
+export const TillNone1128: Story = { parameters: desk(1128), args: none };
+export const TillNone678: Story = { parameters: desk(678), args: none };
+export const TillNone341: Story = { parameters: desk(341), args: none };
+export const TillNone416: Story = { parameters: desk(416), args: none };
