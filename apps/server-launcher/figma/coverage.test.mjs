@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { transitionsOf } from '../../../packages/design-system/figma/lib/screens/plan.mjs';
 import { markers } from './markers.mjs';
 import { flows } from './scenarios.mjs';
 
@@ -48,5 +49,6 @@ test('every error of describeError has a scenario', () => {
 test('ids are unique and every next link points to a step', () => {
   const ids = steps.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const s of steps) if (s.next) assert.ok(ids.includes(s.next.stepId), s.next.stepId);
+  for (const s of steps)
+    for (const next of transitionsOf(s)) assert.ok(ids.includes(next.stepId), next.stepId);
 });

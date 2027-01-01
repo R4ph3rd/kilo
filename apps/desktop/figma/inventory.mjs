@@ -3,6 +3,7 @@
 // the Figma frames cannot drift apart. `node apps/desktop/figma/inventory.mjs`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { transitionsOf } from '../../../packages/design-system/figma/lib/screens/plan.mjs';
 import { flows } from './scenarios.mjs';
 
 const OUT = resolve(import.meta.dirname, '../../../docs/design-system/screens/desktop.md');
@@ -29,6 +30,21 @@ const sources = (s) =>
 const meta = (s) =>
   [s.viewports.map(size).join(' et '), ...(s.dark ? ['clair et sombre'] : []), sources(s)].join(
     ' · ',
+  );
+
+/** Main steps are numbered across flows, so a link can leave its flow. */
+const number = new Map(
+  flows.flatMap((flow, f) =>
+    grouped(flow.steps).map((g, i) => [g.main.id, `${two(f + 1)}.${two(i + 1)}`]),
+  ),
+);
+/** « Suite » goes on, « Retour » is a Back, Close or Cancel; without a click, the whole screen. */
+const links = (step) =>
+  transitionsOf(step).map(
+    (next) =>
+      `- ${next.back ? 'Retour' : 'Suite'} : ${next.click ? `\`${next.click}\`` : 'automatique'} vers ${
+        number.get(next.stepId) ?? `\`${next.stepId}\``
+      }`,
   );
 
 const states = flows.reduce((a, f) => a + f.steps.length, 0);
@@ -62,7 +78,6 @@ const lines = [
 flows.forEach((flow, f) => {
   lines.push('', `## ${two(f + 1)}. ${flow.title}`);
   const groups = grouped(flow.steps);
-  const number = new Map(groups.map((g, i) => [g.main.id, `${two(f + 1)}.${two(i + 1)}`]));
   let section = null;
   for (const { main, variants } of groups) {
     if (main.section !== section) {
@@ -71,12 +86,11 @@ flows.forEach((flow, f) => {
     }
     lines.push('', `**${number.get(main.id)} ${main.title} — ${main.state}** (\`${main.id}\`)`, '');
     lines.push(`- ${meta(main)}`);
-    if (main.next)
-      lines.push(
-        `- Suite : \`${main.next.click}\` vers ${number.get(main.next.stepId) ?? `\`${main.next.stepId}\``}`,
-      );
-    for (const v of variants)
+    lines.push(...links(main));
+    for (const v of variants) {
       lines.push(`- État « ${v.state} » — ${v.title} (\`${v.id}\`) · ${meta(v)}`);
+      lines.push(...links(v).map((line) => `  ${line}`));
+    }
   }
 });
 

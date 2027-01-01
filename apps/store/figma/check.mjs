@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
+import { transitionsOf } from '../../../packages/design-system/figma/lib/screens/plan.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -66,9 +67,9 @@ async function pass(reuse) {
           if (!markers[name]) failures.push(`${key}: no marker for « ${name} »`);
           else if (!(await markers[name](p))) failures.push(`${key}: « ${name} » not on screen`);
         }
-        const { next } = run.step;
-        if (next) {
+        for (const next of transitionsOf(run.step)) {
           if (!ids.has(next.stepId)) failures.push(`${key}: unknown next step ${next.stepId}`);
+          if (!next.click) continue;
           const found = await p.locator(next.click).count();
           if (found !== 1) failures.push(`${key}: ${found} matches for ${next.click}`);
         }
