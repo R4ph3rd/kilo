@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as ds from '../../src/index';
-import { bundle } from '../lib/bundle.mjs';
+import { bundle, pluginSource } from '../lib/bundle.mjs';
 import { generatedDate, INPUTS } from '../lib/date.mjs';
 import { totals } from '../lib/model.mjs';
 import { buildTokenModel } from '../lib/tokens.mjs';
@@ -21,7 +21,7 @@ const exported = Object.entries(ds)
 const screenCount = data.screens.index.reduce((a, p) => a + p.frames, 0);
 const componentsOnly = bundle(
   { ...data, screens: { index: [], chunks: [], ecarts: [] } },
-  read('plugin/code.src.js'),
+  pluginSource(resolve(import.meta.dirname, '../plugin')),
 );
 const build = (figma, options) => runPlugin(figma, { source: componentsOnly, ...options });
 const sets = (figma) =>
@@ -91,7 +91,9 @@ describe('generated data is current', () => {
     expect(hugging.length).toBeGreaterThan(100);
   });
   it('embeds the same data and the current plugin source in code.js', () => {
-    expect(read('plugin/code.js')).toBe(bundle(data, read('plugin/code.src.js')));
+    expect(read('plugin/code.js')).toBe(
+      bundle(data, pluginSource(resolve(import.meta.dirname, '../plugin'))),
+    );
   });
   it('is dated from the inputs, never from the clock (F6)', () => {
     expect(generatedDate('.', '2030-01-02')).toBe('2030-01-02');
@@ -102,7 +104,7 @@ describe('generated data is current', () => {
     expect(read('generate.mjs')).not.toContain('new Date(');
   });
   it('avoids syntax the plugin sandbox may not parse', () => {
-    const source = read('plugin/code.src.js');
+    const source = pluginSource(resolve(import.meta.dirname, '../plugin'));
     expect(source).not.toMatch(/\?\.|\?\?|\{\s*\.\.\./);
   });
 });

@@ -14,6 +14,7 @@ import {
   shapeOf,
   sharesRow,
 } from './diff.mjs';
+import { EXAMPLE } from '../variants-names.mjs';
 
 /** Layout primitives: pure containers, kept as frames and not reported. */
 export const LAYOUT = new Set(['Stack', 'Inline', 'Grid', 'Show', 'Container']);
@@ -130,9 +131,23 @@ function stretch(parent, kids) {
   if (!l || l.m !== 'V' || !l.hug || !l.hug[1] || !kids.length) return;
   const pad = l.pad || [0, 0, 0, 0];
   const inner = parent.w - pad[1] - pad[3] - (parent.bd ? 2 : 0);
-  const boxes = kids.filter((k) => k.t === 'F');
+  const boxes = kids.filter((k) => k.t === 'F' || k.t === 'C');
   if (!boxes.length || boxes.some((k) => Math.abs(k.w - inner) > 2)) return;
-  if (boxes.some((k) => k.l)) l.hug = [l.hug[0], 0];
+  if (boxes.some((k) => k.l || k.t === 'C')) l.hug = [l.hug[0], 0];
+}
+
+/**
+ * The text of a form control fills its field, so that it follows it when an instance is resized.
+ * The field's right padding, which a text box does not show, is set to what the capture leaves.
+ */
+function padControlText(parent, kids) {
+  const [text] = kids;
+  if (!parent.l || kids.length !== 1 || !text.fx) return;
+  const pad = parent.l.pad || [0, 0, 0, 0];
+  const right = Math.round((parent.w - pad[3] - text.w) * 10) / 10;
+  if (right < 0 || right > 8 || parent.bd) return;
+  parent.l.pad = [pad[0], right, pad[2], pad[3]];
+  if (parent.l.b && parent.l.b.pad) parent.l.b.pad[1] = null;
 }
 
 /** Marks the fill of every auto layout child, as the plugin sets it. */
@@ -141,6 +156,7 @@ export function markFill(nodes) {
     const kids = (parent.c || []).filter((ref) => !ref[3]).map((ref) => nodes[ref[0]]);
     const shared = sharesRow(parent, kids);
     stretch(parent, kids);
+    padControlText(parent, kids);
     for (const ref of parent.c || []) {
       const bits = fillBits(parent, nodes[ref[0]], ref[3], kids.length, shared);
       if (bits) ref[4] = bits;
@@ -185,6 +201,7 @@ function addIconSlots({ nodes, svgs }, lib) {
 }
 
 export const SLOT_STORY = 'Slot';
+const isSlot = (v) => v.props[EXAMPLE] === SLOT_STORY;
 const CHROME = ['f', 's', 'sw', 'dash', 'bd', 'r', 'sh', 'shx', 'o'];
 
 /**
@@ -199,9 +216,15 @@ function addSlotVariants(components, nodes) {
     const slot = nodes.push({ t: 'F', n: 'contenu', w: 320, h: 120, slot: 1 }) - 1;
     const root = { t: 'F', n: node.n, w: 320, h: 120, l: { m: 'V', hug: [1, 1] } };
     for (const key of CHROME) if (node[key] !== undefined) root[key] = node[key];
+    // The border takes room inside the 320 by 120 of the slot variant.
+    if (root.bd) {
+      const [top, right = top, bottom = top, left = right] = [].concat(root.sw);
+      Object.assign(nodes[slot], { w: 320 - left - right, h: 120 - top - bottom });
+    }
     root.c = [[slot, 0, 0]];
-    const props = { ...first.props, story: SLOT_STORY };
-    if (component.properties) component.properties.story.push(SLOT_STORY);
+    const props = { [EXAMPLE]: SLOT_STORY };
+    if (component.properties)
+      (component.properties[EXAMPLE] = component.properties[EXAMPLE] || []).push(SLOT_STORY);
     component.variants.push({ props, node: nodes.push(root) - 1, cls: first.cls });
   }
 }
@@ -241,6 +264,22 @@ function classMismatch(variant, raw) {
   const own = new Set(variant.cls || []);
   const cls = new Set(raw.cls || []);
   return [...own].filter((c) => !cls.has(c)).length + [...cls].filter((c) => !own.has(c)).length;
+}
+
+/**
+ * What an element showed in the browser, from its own corner: [x, y, w, h, text or null, font size].
+ * The instance that stands for it is checked against these boxes (plugin « Vérifier »).
+ */
+export function captured(node, table, x = 0, y = 0, out = []) {
+  const round = (v) => Math.round(v * 10) / 10;
+  if (node.t === 'T') out.push([round(x), round(y), node.w, node.h, node.s, node.fs]);
+  else if (node.t === 'S') {
+    if (!node.hidden) out.push([round(x), round(y), node.w, node.h, null]);
+  } else {
+    for (const [ref, cx, cy] of node.c || [])
+      captured(table.nodes[ref], table, x + cx, y + cy, out);
+  }
+  return out;
 }
 
 const countLayers = (node, table) =>
@@ -283,7 +322,7 @@ export function createMatcher(data, screen) {
     const slot = SLOTS.has(component.name);
     const layers = countLayers(plain, screen);
     const ranked = component.variants
-      .filter((v) => v.props.story !== SLOT_STORY)
+      .filter((v) => !isSlot(v))
       .map((v) => ({ v, classes: classMismatch(v, raw) }))
       .sort((a, b) => a.classes - b.classes);
     let best = null;
@@ -317,7 +356,7 @@ export function createMatcher(data, screen) {
       if (!best || cost < best.cost) best = { v, from, ops: result.ops, cost, classes };
       if (!cost) break;
     }
-    const container = !best && slot && component.variants.find((v) => v.props.story === SLOT_STORY);
+    const container = !best && slot && component.variants.find(isSlot);
     if (container && plain.t === 'F' && plain.c) {
       // The container's own look goes on the instance, its content into the slot.
       const bare = (node) => {
@@ -331,6 +370,7 @@ export function createMatcher(data, screen) {
       const out = { t: 'C', of: component.name, p: container.props, w: plain.w, h: plain.h };
       out.hg = [1, 1];
       out.slot = true;
+      out.cap = captured(plain, screen);
       if (ops.length) out.o = ops;
       return out;
     }
@@ -341,6 +381,7 @@ export function createMatcher(data, screen) {
     const out = { t: 'C', of: component.name, p: best.v.props, w: plain.w, h: plain.h };
     const hug = [hugs(plain, 'w') ? 1 : 0, hugs(plain, 'h') ? 1 : 0];
     if (hug[0] || hug[1]) out.hg = hug;
+    out.cap = captured(plain, screen);
     const ops = best.ops.map((o) => ({ ...o, p: best.from.path.concat(o.p) }));
     // A root cannot hug children that fill it.
     if (out.hg && best.ops.some((o) => o.p.length === 1 && o.x && o.x[0] === 'FILL')) out.hg[0] = 0;

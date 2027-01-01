@@ -317,10 +317,15 @@ async function applyFrame(node, data, table) {
     if (ref[4] & 1) attempt('remplissage', () => (child.layoutSizingHorizontal = 'FILL'));
     if (ref[4] & 2) attempt('remplissage', () => (child.layoutSizingVertical = 'FILL'));
   }
-  // Set once the children are in: a hugging axis takes its size from them.
+  // Set once the children are in: a hugging axis takes its size from them. A parent cannot hug
+  // along an axis where its children fill: hugging would undo the fill.
   if (layout && layout.hug) {
-    if (layout.hug[0]) node.primaryAxisSizingMode = 'AUTO';
-    if (layout.hug[1]) node.counterAxisSizingMode = 'AUTO';
+    const across = layout.m === 'H' ? 2 : 1;
+    const refs = (data.c || []).filter((ref) => !ref[3]);
+    if (layout.hug[0] && !refs.some((ref) => ref[4] & (3 - across)))
+      node.primaryAxisSizingMode = 'AUTO';
+    if (layout.hug[1] && !(refs.length && refs.every((ref) => ref[4] & across)))
+      node.counterAxisSizingMode = 'AUTO';
   }
   if (data.wv) node.setBoundVariable('width', numberVariable(data.wv));
   if (data.hv) node.setBoundVariable('height', numberVariable(data.hv));
@@ -351,10 +356,11 @@ async function buildText(data) {
   if (data.al) node.textAlignHorizontal = data.al;
   if (data.up) node.textCase = 'UPPER';
   if (data.deco) node.textDecoration = data.deco;
-  if (data.ml) {
+  if (data.ml || data.fx) {
     // A little slack: font metrics differ slightly between the browser and Figma.
-    node.resize(size(data.w + 2), size(data.h));
-    node.textAutoResize = 'HEIGHT';
+    node.resize(size(data.w + (data.ml ? 0.5 : 0)), size(data.h));
+    // A control's one line of text is cut, never wrapped.
+    node.textAutoResize = data.ml ? 'HEIGHT' : 'NONE';
   } else node.textAutoResize = 'WIDTH_AND_HEIGHT';
   return node;
 }
@@ -422,7 +428,11 @@ async function build(data, table) {
   if (data.t === 'S') return buildSvg(data, table);
   if (data.t === 'I') return buildImage(data);
   if (data.t === 'C') return instanceOf(data.of, data.p);
-  if (data.slot) return slotPlaceholder().createInstance();
+  if (data.slot) {
+    const instance = slotPlaceholder().createInstance();
+    instance.resize(size(data.w), size(data.h));
+    return instance;
+  }
   const node = figma.createFrame();
   node.name = data.n;
   await applyFrame(node, data, table);
@@ -544,7 +554,9 @@ async function applyOp(node, op) {
 const REFUSALS = ['swap', 'hide', 't', 'x', 'rs'];
 
 async function applyOps(instance, ops) {
-  for (const op of ops || []) {
+  // Fill and hug last: changing a text's resizing mode would undo them.
+  const list = ops || [];
+  for (const op of list.filter((o) => !o.x).concat(list.filter((o) => o.x))) {
     let node = instance;
     for (const i of op.p) node = node && node.children && node.children[i];
     const what = REFUSALS.find((key) => op[key] !== undefined) || 'apparence';
@@ -603,10 +615,7 @@ function localSection(components) {
 
 /** One occurrence of a component on a screen: its size and what differs from the variant. */
 async function override(instance, data, table) {
-  // Only an auto layout can hug: the others keep their measured size.
-  const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
-  const hug = (auto && data.hg) || [0, 0];
-  if (!hug[0] || !hug[1]) resizeInstance(instance, data.of, data.w, data.h);
+  resizeInstance(instance, data.of, data.w, data.h);
   await applyOps(instance, data.o);
   if (data.slot !== undefined) {
     const content = await localContent(data.slot, table);
@@ -616,8 +625,26 @@ async function override(instance, data, table) {
       state.refused.contenu = (state.refused.contenu || 0) + 1;
     }
   }
-  if (hug[0]) attempt('ajustement au contenu', () => (instance.layoutSizingHorizontal = 'HUG'));
-  if (hug[1]) attempt('ajustement au contenu', () => (instance.layoutSizingVertical = 'HUG'));
+  // Only an auto layout can hug: the others keep their measured size.
+  const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
+  if (auto && data.hg) {
+    hugIfSame(instance, data, 'layoutSizingHorizontal', data.hg[0]);
+    hugIfSame(instance, data, 'layoutSizingVertical', data.hg[1]);
+  }
+}
+
+// Hugging is kept only when it gives the captured size: a stretched grid cell would otherwise
+// fall back to the natural size of the component.
+function hugIfSame(instance, data, sizing, wanted) {
+  if (!wanted) return;
+  attempt('ajustement au contenu', () => {
+    instance[sizing] = 'HUG';
+    const width = sizing === 'layoutSizingHorizontal';
+    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 1)
+      return;
+    instance[sizing] = 'FIXED';
+    instance.resize(size(width ? data.w : instance.width), size(width ? instance.height : data.h));
+  });
 }
 
 // ---- Pages --------------------------------------------------------------------------------
@@ -1172,8 +1199,45 @@ async function foundationPage(target) {
 
 function variantName(component, variant) {
   return Object.keys(component.properties)
+    .filter((key) => variant.props[key] !== undefined)
     .map((key) => key + '=' + variant.props[key])
     .join(', ');
+}
+
+/** Stories that show other content than the props: a set of their own, so that nothing conflicts. */
+const isExample = (variant) => variant.props.Exemple !== undefined;
+
+/** The nested icons of a variant, outermost first. */
+function nestedIcons(node, icons) {
+  for (const child of node.children || []) {
+    if (child.type !== 'INSTANCE') nestedIcons(child, icons);
+    else if (child.name === 'Icon') icons.push(child);
+  }
+  return icons;
+}
+
+/**
+ * The icon of a component is chosen on the instance, not by a variant: an instance swap property,
+ * and a switch where every variant keeps it hidden.
+ */
+function iconProperties(set, component) {
+  if (!component.swaps) return;
+  const found = set.children.map((node) =>
+    (node.children || []).length ? nestedIcons(node, []) : [],
+  );
+  component.swaps.forEach((prop, i) => {
+    const icons = found.map((list) => list[i]).filter(Boolean);
+    if (!icons.length) return;
+    const label = i ? 'Icône ' + (i + 1) : 'Icône';
+    const main = icons[0].mainComponent;
+    const swap = set.addComponentProperty(label, 'INSTANCE_SWAP', main.id);
+    for (const icon of icons) icon.componentPropertyReferences = { mainComponent: swap };
+    if (icons.length === set.children.length && icons.every((icon) => !icon.visible)) {
+      const shown = set.addComponentProperty('Avec ' + label.toLowerCase(), 'BOOLEAN', false);
+      for (const icon of icons)
+        icon.componentPropertyReferences = { mainComponent: swap, visible: shown };
+    }
+  });
 }
 
 /** The sets nested in the others, in the order they depend on each other. */
@@ -1287,7 +1351,8 @@ async function componentCard(target, component) {
   const box = await card(target, component.name, component.name, component.description);
   box.appendChild(await storyLink(component.storyPath));
 
-  const nodes = [];
+  // The props in one set, the stories that show other content in another.
+  const groups = [[], []];
   const byKey = {};
   for (const variant of component.variants) {
     const node = figma.createComponent();
@@ -1303,16 +1368,25 @@ async function componentCard(target, component) {
       if (data.as && child.type === 'INSTANCE') await nest(child, data);
     }
     target.page.appendChild(node);
-    nodes.push(node);
+    groups[isExample(variant) ? 1 : 0].push({ node: node, variant: variant });
     byKey[variantKey(variant.props)] = node;
   }
   state.sets[component.name] = byKey;
-  const set = figma.combineAsVariants(nodes, target.page);
-  set.name = component.name;
-  set.setPluginData('component', component.name);
-  set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
-  if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
-  box.appendChild(await variantGrid(component, set, nodes));
+  for (let i = 0; i < groups.length; i++) {
+    if (!groups[i].length) continue;
+    const nodes = groups[i].map((entry) => entry.node);
+    const set = figma.combineAsVariants(nodes, target.page);
+    set.name = component.name + (i && groups[0].length ? ' · Exemples' : '');
+    set.setPluginData('component', component.name);
+    set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
+    if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
+    const group = {
+      properties: component.properties,
+      variants: groups[i].map((entry) => entry.variant),
+    };
+    box.appendChild(await variantGrid(group, set, nodes));
+    if (!i) attempt('propriété d’icône', () => iconProperties(set, component));
+  }
   if (component.notes) {
     box.appendChild(await docText('Notes d’usage', 24, 700));
     box.appendChild(await docText(component.notes, 18, 500, { width: DOC.text }));
@@ -1781,7 +1855,8 @@ function collectSets(pages) {
         }
         byKey[variantKey(props)] = variant;
       }
-      state.sets[set.getPluginData('component')] = byKey;
+      const name = set.getPluginData('component');
+      state.sets[name] = Object.assign(state.sets[name] || {}, byKey);
     }
   }
 }
@@ -1904,6 +1979,12 @@ async function run(confirm, storybook) {
   }
   build.complete = true;
   save(build);
+  progress(total, 'Vérification');
+  try {
+    await verify(false);
+  } catch (error) {
+    log('Vérification impossible : ' + (error && error.message ? error.message : error));
+  }
   progress(total, 'Terminé');
 
   const fallbacks = Object.keys(state.fallbacks);
@@ -1919,6 +2000,16 @@ async function run(confirm, storybook) {
   return { sets: sets, fallbacks: fallbacks };
 }
 
+/** « Vérifier » on a file built earlier. */
+async function verifyOnDemand() {
+  try {
+    await verify(true);
+  } catch (error) {
+    log('Erreur : ' + (error && error.message ? error.message : error));
+  }
+  figma.ui.postMessage({ type: 'done' });
+}
+
 let answer = null;
 const askReplace = () =>
   new Promise((resolve) => {
@@ -1932,6 +2023,7 @@ figma.ui.postMessage({ type: 'init', domain: figma.root.getPluginData('domain') 
 figma.ui.onmessage = async (message) => {
   if (message.type === 'confirm' && answer) answer(message.ok);
   if (message.type === 'chunk' && chunkArrived) chunkArrived(message.data);
+  if (message.type === 'verify') await verifyOnDemand();
   if (message.type !== 'build') return;
   const storybook = originOf(message.domain);
   if (storybook === null) {
@@ -1947,3 +2039,284 @@ figma.ui.onmessage = async (message) => {
   }
   figma.ui.postMessage({ type: 'done' });
 };
+
+// « Vérifier » : reads back what Figma really laid out (absoluteBoundingBox) and compares it with
+// the boxes Chromium drew, which the data carries. Same rules as code.src.js: ES2019 at most.
+
+/** A box further than this from the capture, in pixels, is reported. */
+const OFF = 1;
+const WORST = (DATA.meta && DATA.meta.worst) || 100;
+
+const round = (v) => Math.round(v * 100) / 100;
+
+function relative(node, origin) {
+  const box = node.absoluteBoundingBox;
+  if (!box) return null;
+  return { x: box.x - origin.x, y: box.y - origin.y, w: box.width, h: box.height };
+}
+
+function newGroup() {
+  return { nodes: 0, off: 0, overlaps: 0, overflow: 0, wrap: 0, missing: 0 };
+}
+
+function note(ctx, where, kind, offset, expected, got) {
+  ctx.worst.push({
+    where: where,
+    kind: kind,
+    offset: round(offset),
+    expected: expected,
+    got: got,
+  });
+  // Kept short while walking a file of tens of thousands of layers.
+  if (ctx.worst.length > 4 * WORST) {
+    ctx.worst.sort((a, b) => b.offset - a.offset);
+    ctx.worst.length = WORST;
+  }
+}
+
+const boxOf = (b) => [round(b.x), round(b.y), round(b.w), round(b.h)];
+
+/** Largest difference between two boxes. Text is compared where its glyphs are, by alignment. */
+function distance(node, got, want, slack) {
+  const dy = Math.max(Math.abs(got.y - want.y), Math.abs(got.h - want.h));
+  if (node.type === 'TEXT') {
+    const align = node.textAlignHorizontal;
+    if (align === 'CENTER') return Math.max(dy, Math.abs(got.x + got.w / 2 - want.x - want.w / 2));
+    if (align === 'RIGHT') return Math.max(dy, Math.abs(got.x + got.w - want.x - want.w));
+    const dw = Math.max(0, Math.abs(got.w - want.w) - slack);
+    return Math.max(dy, Math.abs(got.x - want.x), dw);
+  }
+  return Math.max(dy, Math.abs(got.x - want.x), Math.abs(got.w - want.w));
+}
+
+function compareBox(ctx, node, got, want, where, slack) {
+  ctx.group.nodes += 1;
+  const offset = distance(node, got, want, slack);
+  if (offset <= OFF) return;
+  ctx.group.off += 1;
+  note(ctx, where, 'box', offset, boxOf(want), boxOf(got));
+}
+
+const intersect = (a, b) => {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return Math.min(w, h);
+};
+
+const outside = (box, w, h) => Math.max(-box.x, -box.y, box.x + box.w - w, box.y + box.h - h, 0);
+
+const rows = (boxes) => {
+  const tops = [];
+  for (const b of boxes) if (!tops.some((t) => Math.abs(t - b.y) <= 2)) tops.push(b.y);
+  return tops.length;
+};
+
+/** The texts and glyphs under a node, with their boxes from `origin`. */
+function leaves(node, origin, out) {
+  for (const child of node.children || []) {
+    if (child.visible === false) continue;
+    if (child.type === 'TEXT')
+      out.push({ node: child, key: child.characters, box: relative(child, origin) });
+    else if (child.name === 'icon' && child.type === 'FRAME')
+      out.push({ node: child, key: null, box: relative(child, origin) });
+    else leaves(child, origin, out);
+  }
+  return out;
+}
+
+/** An instance is compared by what it shows: each captured text and glyph against the built one. */
+function compareLeaves(ctx, node, item, where) {
+  const origin = node.absoluteBoundingBox;
+  if (!origin || !item.cap) return;
+  const built = leaves(node, origin, []);
+  const used = [];
+  for (const leaf of item.cap) {
+    const want = { x: leaf[0], y: leaf[1], w: leaf[2], h: leaf[3] };
+    let best = null;
+    let gap = Infinity;
+    for (const found of built) {
+      if (found.key !== leaf[4] || used.indexOf(found) >= 0 || !found.box) continue;
+      const d = distance(found.node, found.box, want, 0);
+      if (d < gap) {
+        best = found;
+        gap = d;
+      }
+    }
+    const name = where + ' > ' + (leaf[4] === null ? 'icône' : '« ' + leaf[4].slice(0, 30) + ' »');
+    if (!best) {
+      ctx.group.nodes += 1;
+      ctx.group.missing += 1;
+      note(ctx, name, 'missing', Math.max(want.w, want.h), boxOf(want), null);
+      continue;
+    }
+    used.push(best);
+    compareBox(ctx, best.node, best.box, want, name, 0);
+  }
+  const box = relative(node, origin);
+  for (const found of built) {
+    const spill = found.box ? outside(found.box, box.w, box.h) : 0;
+    if (spill > OFF) {
+      ctx.group.overflow += 1;
+      note(ctx, where, 'overflow', spill, boxOf(box), boxOf(found.box));
+    }
+  }
+}
+
+function compareChildren(ctx, node, data, table, where) {
+  const origin = node.absoluteBoundingBox;
+  if (!origin || !data.c || !node.children) return;
+  const pairs = [];
+  data.c.forEach((ref, i) => {
+    const item = table.nodes[ref[0]];
+    const child = node.children[i];
+    if (!child || item.hidden || child.visible === false) return;
+    const got = relative(child, origin);
+    if (!got) return;
+    const want = { x: ref[1], y: ref[2], w: item.w, h: item.h };
+    const name = where + ' > ' + i + ' ' + child.name.slice(0, 40);
+    // A wrapped text is widened by half a pixel on purpose (font metrics).
+    compareBox(ctx, child, got, want, name, item.ml ? 0.5 : 0);
+    const spill = outside(got, origin.width, origin.height);
+    if (spill > OFF + (item.ml ? 1 : 0) && outside(want, data.w, data.h) <= OFF) {
+      ctx.group.overflow += 1;
+      note(ctx, name, 'overflow', spill, boxOf(want), boxOf(got));
+    }
+    pairs.push({ got: got, want: want, name: name });
+    if (item.t === 'C' || item.slot !== undefined) compareLeaves(ctx, child, item, name);
+    else if (item.t === 'F' && child.type !== 'INSTANCE')
+      compareChildren(ctx, child, item, table, name);
+  });
+  for (let i = 0; i < pairs.length; i++) {
+    for (let j = i + 1; j < pairs.length; j++) {
+      const over = intersect(pairs[i].got, pairs[j].got);
+      if (over > OFF && intersect(pairs[i].want, pairs[j].want) <= OFF) {
+        ctx.group.overlaps += 1;
+        note(ctx, pairs[j].name, 'overlap', over, boxOf(pairs[j].want), boxOf(pairs[j].got));
+      }
+    }
+  }
+  if (data.l && data.l.wrap) {
+    const got = rows(pairs.map((p) => p.got));
+    const want = rows(pairs.map((p) => p.want));
+    if (got !== want) {
+      ctx.group.wrap += 1;
+      note(ctx, where, 'wrap', Math.abs(got - want) * 100, { rows: want }, { rows: got });
+    }
+  }
+}
+
+/** A component variant or a screen frame: its own size, then everything in it. */
+function compareRoot(ctx, node, data, table, where) {
+  const box = node.absoluteBoundingBox;
+  if (!box) return;
+  ctx.group.nodes += 1;
+  const offset = Math.max(Math.abs(box.width - data.w), Math.abs(box.height - data.h));
+  if (offset > OFF) {
+    ctx.group.off += 1;
+    note(ctx, where, 'box', offset, [0, 0, data.w, data.h], [0, 0, box.width, box.height]);
+  }
+  if (data.t === 'F') compareChildren(ctx, node, data, table, where);
+}
+
+const sum = (groups) =>
+  Object.keys(groups).reduce((a, key) => {
+    for (const k of Object.keys(a)) a[k] += groups[key][k];
+    return a;
+  }, newGroup());
+
+/** Measures everything this plugin built in the file. */
+async function measureFile() {
+  const ctx = { worst: [], group: null };
+  const components = {};
+  const screens = {};
+  const frames = {};
+  for (const chunk of state.chunks) {
+    for (const page of chunk.pages) {
+      for (const section of page.sections) {
+        for (const spec of section.frames)
+          frames[spec.key] = { spec: spec, chunk: chunk, page: page };
+      }
+    }
+  }
+  const specs = {};
+  for (const component of DATA.components) specs[component.name] = component;
+  for (const page of ownPages()) {
+    await page.loadAsync();
+    for (const set of page.findAll((n) => n.type === 'COMPONENT_SET')) {
+      const component = specs[set.getPluginData('component')];
+      if (!component) continue;
+      const variants = {};
+      for (const v of component.variants) variants[variantName(component, v)] = v;
+      ctx.group = components[component.name] || (components[component.name] = newGroup());
+      for (const node of set.children) {
+        const variant = variants[node.name];
+        if (!variant) continue;
+        const where = component.name + ' [' + node.name + ']';
+        compareRoot(ctx, node, DATA.nodes[variant.node], DATA, where);
+      }
+      await tick();
+    }
+    for (const node of page.findAll((n) => n.type === 'FRAME' && !!n.getPluginData('frame'))) {
+      const found = frames[node.getPluginData('frame')];
+      if (!found) continue;
+      const key = found.page.key;
+      ctx.group = screens[key] || (screens[key] = newGroup());
+      compareRoot(ctx, node, found.chunk.nodes[found.spec.node], found.chunk, node.name);
+      await tick();
+    }
+  }
+  ctx.worst.sort((a, b) => b.offset - a.offset);
+  return {
+    format: 'kilo-figma-fidelity',
+    version: DATA.meta.version,
+    date: DATA.meta.date,
+    sources: DATA.meta.sources,
+    threshold: OFF,
+    totals: { components: sum(components), screens: sum(screens) },
+    components: components,
+    screens: screens,
+    worst: ctx.worst.slice(0, WORST),
+  };
+}
+
+const share = (t) => (t.nodes ? round((100 * t.off) / t.nodes) : 0);
+
+function summaryLine(title, t) {
+  return (
+    title +
+    ' : ' +
+    t.off +
+    ' boîtes sur ' +
+    t.nodes +
+    ' à plus de ' +
+    OFF +
+    ' px (' +
+    share(t) +
+    ' %), ' +
+    t.overlaps +
+    ' chevauchements, ' +
+    t.overflow +
+    ' débordements, ' +
+    t.wrap +
+    ' retours à la ligne faux, ' +
+    t.missing +
+    ' absents'
+  );
+}
+
+async function verify(load) {
+  if (load) state.chunks = await loadChunks();
+  const report = await measureFile();
+  log('Vérification de la mise en page :');
+  log(summaryLine('Composants', report.totals.components));
+  log(summaryLine('Écrans', report.totals.screens));
+  figma.ui.postMessage({
+    type: 'report',
+    name: 'kilo-figma-fidelity-' + DATA.meta.version + '.json',
+    json: JSON.stringify(report, null, 2),
+  });
+  return report;
+}
+
+// Called by code.src.js, which is shipped in the same file.
+void verify;

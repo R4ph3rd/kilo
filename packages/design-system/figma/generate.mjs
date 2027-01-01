@@ -2,16 +2,24 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
-//     [--apps <dir>] [--no-screens] [--allow-screen-failures]
+//     [--apps <dir>] [--no-screens] [--allow-screen-failures] [--out <dir>]
+//   --out writes kilo-ds.json, code.js and the chunks there instead of over the committed files.
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
-import { bundle } from './lib/bundle.mjs';
+import { bundle, pluginSource } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
 import { groupTitle, parseIndex, parseJournal } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
@@ -25,7 +33,13 @@ import { loadApps, planScreens } from './lib/screens/plan.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
-import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
+import {
+  extractComponents,
+  finalizeVariants,
+  matrixPlan,
+  planVariants,
+  propertiesOf,
+} from './lib/variants.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..');
@@ -281,9 +295,9 @@ async function main() {
     }
     const variants = [];
     let shot = false;
-    for (const v of planVariants(own, comp.axes)) {
+    const render = async (v) => {
       const info = await openStory(page, server.url, v.story);
-      if (!info) continue;
+      if (!info) return;
       if (v.args) {
         // Wait for the re-render itself: under load it can take longer than any fixed delay.
         await page.evaluate(
@@ -306,17 +320,20 @@ async function main() {
       }
       const snap = await snapshot(page);
       if (!snap) {
-        // A closed overlay draws nothing: that value has no variant, which is not a failure.
-        if (v.axis === 'open') continue;
-        skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
-        continue;
+        // A closed overlay or another empty value draws nothing: it has no variant.
+        if (v.axis) return;
+        skipped.push(`${comp.name} ${v.name}: rien de visible`);
+        return;
       }
-      variants.push({ ...v, snap, root: rootOfStory(snap.light, comp.name, sourceOf(comp)) });
+      const root = rootOfStory(snap.light, comp.name, sourceOf(comp));
+      variants.push({ ...v, snap, draws: JSON.stringify(snap), root });
       if (shots && !shot) {
         shot = true;
         await page.screenshot({ path: join(shots, `${comp.name}.png`) });
       }
-    }
+    };
+    for (const v of planVariants(own, comp.axes)) await render(v);
+    for (const v of matrixPlan(variants.slice(), comp.axes)) await render(v);
     if (!variants.length) {
       skipped.push(`${comp.name}: aucune variante`);
       return null;
@@ -342,18 +359,17 @@ async function main() {
   );
   for (const result of results.filter(Boolean)) {
     const { comp, own } = result;
-    const variants = result.variants.map((v) => ({
-      ...v,
+    const renders = result.variants.map((v) => ({
+      props: v.props,
+      name: v.name,
+      axis: v.axis,
+      cls: v.root ? v.root.cls : [],
       node: builder.add(v.snap.light, v.snap.dark, comp.name),
     }));
-    const kept = dropInertAxes(variants);
+    const kept = finalizeVariants(renders);
     if (kept.inert.length) inert.push(`${comp.name}: ${kept.inert.join(', ')}`);
-    const properties = {};
-    for (const v of kept.variants)
-      for (const [k, val] of Object.entries(v.props)) {
-        properties[k] = properties[k] || [];
-        if (!properties[k].includes(val)) properties[k].push(val);
-      }
+    const properties = propertiesOf(kept.variants);
+    const swaps = comp.axes.filter((a) => a.swap).map((a) => a.prop);
     components.push({
       name: comp.name,
       description: docs.summaries[comp.name] || '',
@@ -361,11 +377,8 @@ async function main() {
       storyPath: `/storybook/?path=/story/${own[0].id}`,
       properties,
       match: classes[comp.name] ? { classes: classes[comp.name] } : null,
-      variants: kept.variants.map((v) => ({
-        props: v.props,
-        node: v.node,
-        cls: v.root ? v.root.cls : [],
-      })),
+      ...(swaps.length ? { swaps } : {}),
+      variants: kept.variants,
     });
   }
   skipped.sort();
@@ -384,6 +397,8 @@ async function main() {
   const data = {
     meta: {
       name: tokens.name,
+      // 2: variants are real props and examples apart, layouts fit Figma's rules.
+      layout: 2,
       version,
       date: generatedDate(repo, process.env.KILO_FIGMA_DATE),
       storybook: '/storybook/',
@@ -406,12 +421,17 @@ async function main() {
     return;
   }
   const json = await prettier.format(JSON.stringify(data), { parser: 'json', printWidth: 100 });
-  writeFileSync(join(here, 'kilo-ds.json'), json);
+  const out = option('--out') && resolve(option('--out'));
+  if (out) {
+    mkdirSync(join(out, 'plugin'), { recursive: true });
+    copyFileSync(join(here, 'plugin/manifest.json'), join(out, 'plugin/manifest.json'));
+  }
+  writeFileSync(join(out || here, 'kilo-ds.json'), json);
   writeFileSync(
-    join(here, 'plugin/code.js'),
-    bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
+    join(out || here, 'plugin/code.js'),
+    bundle(data, pluginSource(join(here, 'plugin'))),
   );
-  await writeChunks(join(here, 'plugin'), files);
+  await writeChunks(join(out || here, 'plugin'), files);
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
