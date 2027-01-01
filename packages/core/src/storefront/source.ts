@@ -1,8 +1,9 @@
 import { decodeOrderSettings, ORDER_SETTINGS_KEY } from '../orders/settings.js';
 // Folds events into the minimal `StorefrontSource`. Pure and order tolerant: last-write-wins
-// records are ordered by (event time, event id), prices by validity start, stock by sum.
+// records are ordered by (event time, device, chain position), prices by validity start, stock by sum.
 import { LOW_STOCK_PREFIX } from '../pos/settings.js';
 import { STORE_SETTING_KEYS } from '../pos/store-setup.js';
+import { compareEventStamps, type EventStamp } from '../events/order.js';
 import type { KiloEvent } from '../events/types.js';
 import type { Stamped, StorefrontSource } from './types.js';
 
@@ -23,10 +24,16 @@ export function emptyStorefrontSource(): StorefrontSource {
   };
 }
 
-function newer(cur: { at: string; eventId: string } | null | undefined, e: KiloEvent): boolean {
-  return !cur || cur.at < e.at || (cur.at === e.at && cur.eventId < e.id);
+function newer(cur: EventStamp | null | undefined, e: KiloEvent): boolean {
+  return !cur || compareEventStamps(cur, e) < 0;
 }
-const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({ value, at: e.at, eventId: e.id });
+const stamp = <T>(value: T, e: KiloEvent): Stamped<T> => ({
+  value,
+  at: e.at,
+  deviceId: e.deviceId,
+  seq: e.seq,
+  eventId: e.id,
+});
 
 function resolve(src: StorefrontSource, proposalId: string): void {
   const p = src.proposals[proposalId];

@@ -35,7 +35,13 @@ export function storefrontSourceOf(state: KiloState): StorefrontSource {
   src.settings.storeAddress = typeof address === 'string' ? address : null;
   const rule = state.priceRules.get(priceRuleKey('store', null));
   if (rule?.stepMicros != null)
-    src.step = { value: rule.stepMicros, at: rule.at, eventId: rule.eventId };
+    src.step = {
+      value: rule.stepMicros,
+      at: rule.at,
+      deviceId: rule.deviceId,
+      seq: rule.seq,
+      eventId: rule.eventId,
+    };
   src.online = state.storefront.online;
   src.banners = state.storefront.banners;
   src.offers = state.storefront.offers;

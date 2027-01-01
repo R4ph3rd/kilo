@@ -169,10 +169,12 @@ export interface Storefront {
   generatedAt: IsoDate;
 }
 
-/** A stamped last-write-wins record. Ordered by (at, eventId). */
+/** A stamped last-write-wins record. Ordered by `compareEventStamps` (at, deviceId, seq). */
 export interface Stamped<T> {
   value: T;
   at: IsoDate;
+  deviceId: Id;
+  seq: number;
   eventId: Id;
 }
 
