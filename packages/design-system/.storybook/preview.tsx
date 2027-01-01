@@ -12,6 +12,7 @@ const preview: Preview = {
     viewport: {
       viewports: {
         kiloMobile: { name: 'Kilo mobile 375', styles: { width: '375px', height: '812px' } },
+        kiloPhone390: { name: 'Kilo phone 390', styles: { width: '390px', height: '844px' } },
         kiloDesktop: { name: 'Kilo desktop 1280', styles: { width: '1280px', height: '800px' } },
       },
     },

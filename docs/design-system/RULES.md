@@ -82,6 +82,7 @@ Numbered so reviews can cite them (for example "violates R-A3"). Source: `docs/d
 
 - **R-N1** A success (or error) confirmation of a user action uses `ActionFeedback` placed next to or under the control that triggered it, and disappears by itself (about 2,5 s). The global `Toast` is for system events only (sync, print queue, background results), never for « enregistré » after a click.
 - **R-N2** A line count is written with its French singular: « 0 ligne », « 1 ligne », « N lignes ». Apps that format counts themselves follow the same rule.
+- **R-N3** An overlay (`Dialog`, `CartDrawer`, `Toast`, overlay `ActionFeedback`) never overflows a screen 360 px wide: it wraps text and stacks actions instead of clipping or scrolling sideways, and keeps targets at least `size-touch`.
 
 ## S. Storefront (customer shop, `apps/store`, K-DSY-024)
 

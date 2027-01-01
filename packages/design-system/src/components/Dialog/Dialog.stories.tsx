@@ -62,3 +62,15 @@ export const LongContentScrolls: Story = {
     ),
   },
 };
+
+/** 390 px phone: the title wraps, the dialog keeps the page gutter and the actions stack. */
+export const Mobile: Story = {
+  args: {
+    danger: true,
+    title: 'Annuler la commande K-4821 ?',
+    confirmLabel: 'Annuler la commande',
+    cancelLabel: 'Garder la commande',
+    children: 'Le magasin ne la préparera pas. Cette action est définitive.',
+  },
+  parameters: { layout: 'fullscreen', viewport: { defaultViewport: 'kiloPhone390' } },
+};
