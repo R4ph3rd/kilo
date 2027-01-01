@@ -8,10 +8,10 @@ import {
   type User,
 } from '@kilo/core';
 import { KiloError, SimulatedScale, type Kilo } from '@kilo/db';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { eur } from '@kilo/design-system';
+import { eur, QrCode } from '@kilo/design-system';
 import { App } from '../../App';
 import { t } from '../../i18n';
 import { CLOCK, MANAGER, makeStore } from '../../test/helpers';
@@ -540,19 +540,40 @@ describe('Étiquettes: weighing at the shelf and repack', () => {
 });
 
 describe('LabelView: bin label', () => {
-  it('prints a QR that receiving decodes as the bin', () => {
+  const shelf = (binQr: string | null) =>
     render(
       <LabelView
         template={DEFAULT_TEMPLATES.shelf}
-        document={{ ...sampleDocument('shelf'), binQr: binQrContent('BAC-007') }}
+        document={{ ...sampleDocument('shelf'), binQr }}
       />,
     );
-    // The QR component names itself after the text it encodes.
-    const value = screen
-      .getByRole('img', { name: /^QR / })
-      .getAttribute('aria-label')!
-      .slice('QR '.length);
-    expect(decodeScan(value)).toMatchObject({ kind: 'internal', binId: 'BAC-007', errors: [] });
+
+  it('prints a QR that receiving decodes as the bin', () => {
+    const content = binQrContent('BAC-007');
+    const reference = render(<QrCode value={content} />).container.querySelector('path')!;
+    const expected = reference.getAttribute('d');
+    cleanup();
+
+    shelf(content);
+    const qr = screen.getByRole('img', { name: /^QR / });
+    expect(qr.querySelector('path')!.getAttribute('d')).toBe(expected);
+    expect(decodeScan(content)).toMatchObject({ kind: 'internal', binId: 'BAC-007', errors: [] });
+  });
+
+  it('prints the bare bin code as the readable text under the QR', () => {
+    shelf(binQrContent('BAC-007'));
+    expect(screen.getByText('BAC-007')).toBeInTheDocument();
+    expect(screen.queryByText(binQrContent('BAC-007'))).toBeNull();
+  });
+
+  it('keeps a code without prefix as it is', () => {
+    shelf('BAC-12');
+    expect(screen.getByText('BAC-12')).toBeInTheDocument();
+  });
+
+  it('prints no QR without a bin code', () => {
+    shelf(null);
+    expect(screen.queryByRole('img', { name: /^QR / })).toBeNull();
   });
 });
 

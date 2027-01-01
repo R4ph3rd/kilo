@@ -15,29 +15,6 @@ export async function start(ctx = {}) {
   return server;
 }
 
-/**
- * The generator stacks consecutive steps with the same title as state rows of one screen. Here only
- * `variantOf` does that: two neighbouring main steps of one screen get titles that differ by an
- * invisible character (U+200B), so that each keeps its own column and the title reads the same.
- */
-function columns(steps) {
-  const all = [];
-  const byId = new Map();
-  return steps.map((step) => {
-    let column = byId.get(step.variantOf);
-    let { title } = step;
-    if (!column) {
-      if (all.at(-1)?.at(-1).title === title) title += '\u200b';
-      column = [];
-      all.push(column);
-    }
-    const out = { ...step, title };
-    column.push(out);
-    byId.set(step.id, column);
-    return out;
-  });
-}
-
 /** A state declared before its main step (the spinner before the result) moves right after it. */
 function mainFirst(steps) {
   const out = [];
@@ -56,8 +33,11 @@ function mainFirst(steps) {
   return [...out, ...waiting];
 }
 
+/** Each main step gets its own Figma column, even when its neighbour has the same title. */
+const column = (step) => (step.variantOf ? step : { ...step, column: step.id });
+
 export const flows = FLOWS.map((f, i) => ({
   ...f,
   order: i + 1,
-  steps: columns(mainFirst(f.steps)),
+  steps: mainFirst(f.steps).map(column),
 }));
