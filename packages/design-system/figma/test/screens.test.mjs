@@ -315,7 +315,7 @@ describe('component matching', () => {
     });
     // A content container takes its slot variant: its content goes into a component of its own.
     const panel = matcher.match({ cls: ['kl-panel'] }, { ...plain, f: { v: 'surface' } }, '10.01');
-    expect(panel).toMatchObject({ t: 'C', of: 'Panel', p: { story: 'Slot' }, slot: true });
+    expect(panel).toMatchObject({ t: 'C', of: 'Panel', p: { Exemple: 'Slot' }, slot: true });
     expect(panel.o).toEqual([{ p: [], f: { v: 'surface' } }]);
     expect(matcher.unmatched()).toEqual([]);
     // Nothing inside: nothing to hold.

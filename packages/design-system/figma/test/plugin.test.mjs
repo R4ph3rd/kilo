@@ -91,7 +91,9 @@ describe('generated data is current', () => {
     expect(hugging.length).toBeGreaterThan(100);
   });
   it('embeds the same data and the current plugin source in code.js', () => {
-    expect(read('plugin/code.js')).toBe(bundle(data, pluginSource(resolve(import.meta.dirname, '../plugin'))));
+    expect(read('plugin/code.js')).toBe(
+      bundle(data, pluginSource(resolve(import.meta.dirname, '../plugin'))),
+    );
   });
   it('is dated from the inputs, never from the clock (F6)', () => {
     expect(generatedDate('.', '2030-01-02')).toBe('2030-01-02');

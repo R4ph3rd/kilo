@@ -36,7 +36,8 @@ export function fillBits(parent, child, absolute, siblings, shared) {
       : siblings === 1
         ? Math.abs(child[axis] - inner[axis]) <= 1
         : !!shared && axis === 'w');
-  const grows = child.grow && main === 'w';
+  // In a wrapping row a filling child has no width of its own: the rows would be lost.
+  const grows = child.grow && main === 'w' && !parent.l.wrap;
   return (grows || fills('w') ? 1 : 0) + (child.t !== 'T' && fills('h') ? 2 : 0);
 }
 

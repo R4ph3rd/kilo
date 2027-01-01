@@ -317,10 +317,15 @@ async function applyFrame(node, data, table) {
     if (ref[4] & 1) attempt('remplissage', () => (child.layoutSizingHorizontal = 'FILL'));
     if (ref[4] & 2) attempt('remplissage', () => (child.layoutSizingVertical = 'FILL'));
   }
-  // Set once the children are in: a hugging axis takes its size from them.
+  // Set once the children are in: a hugging axis takes its size from them. A parent cannot hug
+  // along an axis where its children fill: hugging would undo the fill.
   if (layout && layout.hug) {
-    if (layout.hug[0]) node.primaryAxisSizingMode = 'AUTO';
-    if (layout.hug[1]) node.counterAxisSizingMode = 'AUTO';
+    const across = layout.m === 'H' ? 2 : 1;
+    const refs = (data.c || []).filter((ref) => !ref[3]);
+    if (layout.hug[0] && !refs.some((ref) => ref[4] & (3 - across)))
+      node.primaryAxisSizingMode = 'AUTO';
+    if (layout.hug[1] && !(refs.length && refs.every((ref) => ref[4] & across)))
+      node.counterAxisSizingMode = 'AUTO';
   }
   if (data.wv) node.setBoundVariable('width', numberVariable(data.wv));
   if (data.hv) node.setBoundVariable('height', numberVariable(data.hv));
@@ -351,10 +356,11 @@ async function buildText(data) {
   if (data.al) node.textAlignHorizontal = data.al;
   if (data.up) node.textCase = 'UPPER';
   if (data.deco) node.textDecoration = data.deco;
-  if (data.ml) {
+  if (data.ml || data.fx) {
     // A little slack: font metrics differ slightly between the browser and Figma.
-    node.resize(size(data.w + 2), size(data.h));
-    node.textAutoResize = 'HEIGHT';
+    node.resize(size(data.w + (data.ml ? 0.5 : 0)), size(data.h));
+    // A control's one line of text is cut, never wrapped.
+    node.textAutoResize = data.ml ? 'HEIGHT' : 'NONE';
   } else node.textAutoResize = 'WIDTH_AND_HEIGHT';
   return node;
 }
@@ -422,7 +428,11 @@ async function build(data, table) {
   if (data.t === 'S') return buildSvg(data, table);
   if (data.t === 'I') return buildImage(data);
   if (data.t === 'C') return instanceOf(data.of, data.p);
-  if (data.slot) return slotPlaceholder().createInstance();
+  if (data.slot) {
+    const instance = slotPlaceholder().createInstance();
+    instance.resize(size(data.w), size(data.h));
+    return instance;
+  }
   const node = figma.createFrame();
   node.name = data.n;
   await applyFrame(node, data, table);
@@ -930,55 +940,16 @@ async function tokensPage(target) {
 
 function variantName(component, variant) {
   return Object.keys(component.properties)
+    .filter((key) => variant.props[key] !== undefined)
     .map((key) => key + '=' + variant.props[key])
     .join(', ');
 }
 
-/** The sets nested in the others, in the order they depend on each other. */
-const NESTED = ['Icon', 'CategoryIllustration', 'ProductImage'];
+/** Stories that show other content than the props: a set of their own, so that nothing conflicts. */
+const isExample = (variant) => variant.props.Exemple !== undefined;
 
-/** Puts the title and the set of a component at the next free line of its page. */
-function placeSet(target, built) {
-  built.title.x = 0;
-  built.title.y = target.y;
-  target.y += built.title.height + 16;
-  built.set.x = 0;
-  built.set.y = target.y;
-  target.y += built.set.height + 80;
-}
-
-async function componentSet(target, component) {
-  const title = await label(component.name, 700, 30, 'Bricolage Grotesque');
-  title.setPluginData('unit', target.unit.id);
-  target.page.appendChild(title);
-
-  const nodes = [];
-  const byKey = {};
-  for (const variant of component.variants) {
-    const node = figma.createComponent();
-    node.name = variantName(component, variant);
-    const data = DATA.nodes[variant.node];
-    if (data.t === 'F') await applyFrame(node, data, DATA);
-    else {
-      // A lone icon or text: the component is its box.
-      node.resize(size(data.w), size(data.h));
-      node.fills = [];
-      const child = await build(data, DATA);
-      node.appendChild(child);
-      if (data.as && child.type === 'INSTANCE') await nest(child, data);
-    }
-    target.page.appendChild(node);
-    nodes.push(node);
-    byKey[variantKey(variant.props)] = node;
-  }
-  state.sets[component.name] = byKey;
-  const set = figma.combineAsVariants(nodes, target.page);
-  set.name = component.name;
-  set.setPluginData('unit', target.unit.id);
-  set.setPluginData('component', component.name);
-  set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
-  if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
-  // combineAsVariants leaves the variants on top of each other: lay them out in rows.
+/** Variants side by side in rows: combineAsVariants leaves them on top of each other. */
+function layOutSet(set) {
   const gap = 32;
   let x = gap;
   let y = gap;
@@ -997,7 +968,98 @@ async function componentSet(target, component) {
     width = Math.max(width, x);
   }
   set.resizeWithoutConstraints(size(width), size(y + row + gap));
-  return { title: title, set: set };
+}
+
+/** The nested icons of a variant, outermost first. */
+function nestedIcons(node, icons) {
+  for (const child of node.children || []) {
+    if (child.type !== 'INSTANCE') nestedIcons(child, icons);
+    else if (child.name === 'Icon') icons.push(child);
+  }
+  return icons;
+}
+
+/**
+ * The icon of a component is chosen on the instance, not by a variant: an instance swap property,
+ * and a switch where every variant keeps it hidden.
+ */
+function iconProperties(set, component) {
+  if (!component.swaps) return;
+  const found = set.children.map((node) =>
+    (node.children || []).length ? nestedIcons(node, []) : [],
+  );
+  component.swaps.forEach((prop, i) => {
+    const icons = found.map((list) => list[i]).filter(Boolean);
+    if (!icons.length) return;
+    const label = i ? 'Icône ' + (i + 1) : 'Icône';
+    const main = icons[0].mainComponent;
+    const swap = set.addComponentProperty(label, 'INSTANCE_SWAP', main.id);
+    for (const icon of icons) icon.componentPropertyReferences = { mainComponent: swap };
+    if (icons.length === set.children.length && icons.every((icon) => !icon.visible)) {
+      const shown = set.addComponentProperty('Avec ' + label.toLowerCase(), 'BOOLEAN', false);
+      for (const icon of icons)
+        icon.componentPropertyReferences = { mainComponent: swap, visible: shown };
+    }
+  });
+}
+
+/** The sets nested in the others, in the order they depend on each other. */
+const NESTED = ['Icon', 'CategoryIllustration', 'ProductImage'];
+
+/** Puts the title and the set of a component at the next free line of its page. */
+function placeSet(target, built) {
+  built.title.x = 0;
+  built.title.y = target.y;
+  target.y += built.title.height + 16;
+  built.set.x = 0;
+  built.set.y = target.y;
+  target.y += built.set.height + 80;
+  if (built.examples) {
+    built.examples.x = 0;
+    built.examples.y = target.y - 48;
+    target.y += built.examples.height + 32;
+  }
+}
+
+async function componentSet(target, component) {
+  const title = await label(component.name, 700, 30, 'Bricolage Grotesque');
+  title.setPluginData('unit', target.unit.id);
+  target.page.appendChild(title);
+
+  const groups = [[], []];
+  const byKey = {};
+  for (const variant of component.variants) {
+    const node = figma.createComponent();
+    node.name = variantName(component, variant);
+    const data = DATA.nodes[variant.node];
+    if (data.t === 'F') await applyFrame(node, data, DATA);
+    else {
+      // A lone icon or text: the component is its box.
+      node.resize(size(data.w), size(data.h));
+      node.fills = [];
+      const child = await build(data, DATA);
+      node.appendChild(child);
+      if (data.as && child.type === 'INSTANCE') await nest(child, data);
+    }
+    target.page.appendChild(node);
+    groups[isExample(variant) ? 1 : 0].push(node);
+    byKey[variantKey(variant.props)] = node;
+  }
+  state.sets[component.name] = byKey;
+  const sets = [];
+  groups.forEach((nodes, i) => {
+    if (!nodes.length) return;
+    const set = figma.combineAsVariants(nodes, target.page);
+    set.name = component.name + (i && groups[0].length ? ' · Exemples' : '');
+    set.setPluginData('unit', target.unit.id);
+    set.setPluginData('component', component.name);
+    set.description = component.description + '\nStorybook : ' + storybookUrl(component.storyPath);
+    if (state.storybook) set.documentationLinks = [{ uri: storybookUrl(component.storyPath) }];
+    layOutSet(set);
+    if (!i) attempt('propriété d’icône', () => iconProperties(set, component));
+    sets.push(set);
+  });
+  return { title: title, set: sets[0], examples: sets[1] };
 }
 
 // ---- Screens ------------------------------------------------------------------------------
@@ -1367,7 +1429,8 @@ function collectSets(pages) {
         }
         byKey[variantKey(props)] = variant;
       }
-      state.sets[set.getPluginData('component')] = byKey;
+      const name = set.getPluginData('component');
+      state.sets[name] = Object.assign(state.sets[name] || {}, byKey);
     }
   }
 }
@@ -1446,7 +1509,7 @@ async function run(confirm, storybook) {
     const waiting = Object.keys(built).map((name) => built[name]);
     target.y = bottom({
       children: target.page.children.filter(
-        (c) => !waiting.some((b) => b.title === c || b.set === c),
+        (c) => !waiting.some((b) => b.title === c || b.set === c || b.examples === c),
       ),
     });
     if (unit.id === 'foundations') await tokensPage(target);

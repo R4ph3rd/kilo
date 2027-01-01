@@ -110,6 +110,44 @@ export function serialize(root, env) {
     }
     return style;
   };
+  // Figma takes the declared width into its layout: the browser is made to leave the same room, by
+  // padding what it cut off, while it is measured. The reported padding stays the declared one.
+  const widened = new Map();
+  const widen = () => {
+    if (!fractional.length || !root.querySelectorAll) return;
+    const found = [];
+    for (const el of Array.from(root.querySelectorAll('*'))) {
+      if (!el.style || !el.matches) continue;
+      const cs = getStyle(el);
+      const style = declareBorders(el, pick(cs));
+      for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+        const declared = parseFloat(style[`declared${side}Width`]);
+        const extra = declared - parseFloat(style[`border${side}Width`]);
+        if (extra > 0) found.push({ el, side, padding: style[`padding${side}`], extra });
+      }
+    }
+    for (const f of found) {
+      const own = widened.get(f.el) || { before: f.el.getAttribute('style'), padding: {} };
+      own.padding[`padding${f.side}`] = f.padding;
+      widened.set(f.el, own);
+      f.el.style[`padding${f.side}`] = `${(parseFloat(f.padding) || 0) + f.extra}px`;
+    }
+  };
+  const restore = () => {
+    for (const [el, { before }] of widened) {
+      if (before === null) el.removeAttribute('style');
+      else el.setAttribute('style', before);
+    }
+  };
+  const measured = (el, style) => {
+    const own = widened.get(el);
+    if (!own) return style;
+    Object.assign(style, own.padding);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'])
+      if (style[`declared${side}Width`])
+        style[`border${side}Width`] = style[`declared${side}Width`];
+    return style;
+  };
 
   const box = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
   const invisible = (cs) =>
@@ -265,7 +303,7 @@ export function serialize(root, env) {
       };
       return identify(image, el);
     }
-    const style = declareBorders(el, pick(cs));
+    const style = measured(el, declareBorders(el, pick(cs)));
     const node = { type: 'box', name: nameOf(el), rect: box(r), style, children: [] };
     identify(node, el);
     if (screen) node.sem = semanticName(el, tag);
@@ -297,6 +335,8 @@ export function serialize(root, env) {
         if (!el.value && tag !== 'select') {
           t.style.color = String(getStyle(el, '::placeholder').color || t.style.color);
         }
+        // As wide as the control, not as the glyphs.
+        t.fx = 1;
         node.children.push(t);
       }
     } else {
@@ -331,56 +371,65 @@ export function serialize(root, env) {
     return node;
   }
 
-  if (screen) {
-    // A whole screen: the frame is the viewport (or the full page), painted like the document.
-    const painted = (style) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor);
-    const body = walk(root);
-    const html = root.ownerDocument.documentElement;
-    const own = pick(getStyle(root));
-    const style = painted(own) ? own : pick(getStyle(html));
-    const inside = (c) =>
-      c.rect.x < screen.w &&
-      c.rect.y < screen.h &&
-      c.rect.x + c.rect.w > 0 &&
-      c.rect.y + c.rect.h > 0;
-    const prune = (node) => {
-      if (!node.children) return node;
-      node.children = node.children.filter(inside);
-      node.children.forEach(prune);
-      return node;
-    };
-    const children = body ? (painted(own) ? body.children : [body]) : [];
-    return prune({
-      type: 'box',
-      name: 'screen',
-      rect: { x: 0, y: 0, w: screen.w, h: screen.h },
-      style: { backgroundColor: style.backgroundColor },
-      children,
-    });
+  widen();
+  try {
+    return tree();
+  } finally {
+    restore();
   }
 
-  // The preview decorator (`<div data-theme style="background: var(--bg)">`) is a host, not a part
-  // of the component: what it holds is walked, its own box and fill are not.
-  const host = root.querySelector(':scope > [data-theme]') || root;
-  const tree = walk(host);
-  if (!tree) return null;
-  // The story root is only a host: its box becomes the bounds of what is visible inside it.
-  let x1 = Infinity;
-  let y1 = Infinity;
-  let x2 = -Infinity;
-  let y2 = -Infinity;
-  for (const c of tree.children) {
-    x1 = Math.min(x1, c.rect.x);
-    y1 = Math.min(y1, c.rect.y);
-    x2 = Math.max(x2, c.rect.x + c.rect.w);
-    y2 = Math.max(y2, c.rect.y + c.rect.h);
+  function tree() {
+    if (screen) {
+      // A whole screen: the frame is the viewport (or the full page), painted like the document.
+      const painted = (style) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor);
+      const body = walk(root);
+      const html = root.ownerDocument.documentElement;
+      const own = pick(getStyle(root));
+      const style = painted(own) ? own : pick(getStyle(html));
+      const inside = (c) =>
+        c.rect.x < screen.w &&
+        c.rect.y < screen.h &&
+        c.rect.x + c.rect.w > 0 &&
+        c.rect.y + c.rect.h > 0;
+      const prune = (node) => {
+        if (!node.children) return node;
+        node.children = node.children.filter(inside);
+        node.children.forEach(prune);
+        return node;
+      };
+      const children = body ? (painted(own) ? body.children : [body]) : [];
+      return prune({
+        type: 'box',
+        name: 'screen',
+        rect: { x: 0, y: 0, w: screen.w, h: screen.h },
+        style: { backgroundColor: style.backgroundColor },
+        children,
+      });
+    }
+
+    // The preview decorator (`<div data-theme style="background: var(--bg)">`) is a host, not a part
+    // of the component: what it holds is walked, its own box and fill are not.
+    const host = root.querySelector(':scope > [data-theme]') || root;
+    const tree = walk(host);
+    if (!tree) return null;
+    // The story root is only a host: its box becomes the bounds of what is visible inside it.
+    let x1 = Infinity;
+    let y1 = Infinity;
+    let x2 = -Infinity;
+    let y2 = -Infinity;
+    for (const c of tree.children) {
+      x1 = Math.min(x1, c.rect.x);
+      y1 = Math.min(y1, c.rect.y);
+      x2 = Math.max(x2, c.rect.x + c.rect.w);
+      y2 = Math.max(y2, c.rect.y + c.rect.h);
+    }
+    if (x2 === -Infinity) return null;
+    return {
+      type: 'box',
+      name: 'story',
+      rect: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 },
+      style: {},
+      children: tree.children,
+    };
   }
-  if (x2 === -Infinity) return null;
-  return {
-    type: 'box',
-    name: 'story',
-    rect: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 },
-    style: {},
-    children: tree.children,
-  };
 }

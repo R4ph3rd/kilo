@@ -1,5 +1,4 @@
 /* global structuredClone */
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { bundle, pluginSource } from '../lib/bundle.mjs';
@@ -234,7 +233,7 @@ describe('containers', () => {
   // A panel of the committed data holding one line of text, as the matcher emits it.
   const slot = data.components
     .find((c) => c.name === 'Panel')
-    .variants.find((v) => v.props.story === 'Slot');
+    .variants.find((v) => v.props.Exemple === 'Slot' || v.props.story === 'Slot');
   const out = structuredClone(screens);
   const [chunk] = out.chunks;
   const [first, second] = chunk.pages[0].sections[0].frames;

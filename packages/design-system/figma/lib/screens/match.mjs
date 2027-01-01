@@ -14,6 +14,7 @@ import {
   shapeOf,
   sharesRow,
 } from './diff.mjs';
+import { EXAMPLE } from '../variants-names.mjs';
 
 /** Layout primitives: pure containers, kept as frames and not reported. */
 export const LAYOUT = new Set(['Stack', 'Inline', 'Grid', 'Show', 'Container']);
@@ -185,6 +186,7 @@ function addIconSlots({ nodes, svgs }, lib) {
 }
 
 export const SLOT_STORY = 'Slot';
+const isSlot = (v) => v.props[EXAMPLE] === SLOT_STORY;
 const CHROME = ['f', 's', 'sw', 'dash', 'bd', 'r', 'sh', 'shx', 'o'];
 
 /**
@@ -199,9 +201,15 @@ function addSlotVariants(components, nodes) {
     const slot = nodes.push({ t: 'F', n: 'contenu', w: 320, h: 120, slot: 1 }) - 1;
     const root = { t: 'F', n: node.n, w: 320, h: 120, l: { m: 'V', hug: [1, 1] } };
     for (const key of CHROME) if (node[key] !== undefined) root[key] = node[key];
+    // The border takes room inside the 320 by 120 of the slot variant.
+    if (root.bd) {
+      const [top, right = top, bottom = top, left = right] = [].concat(root.sw);
+      Object.assign(nodes[slot], { w: 320 - left - right, h: 120 - top - bottom });
+    }
     root.c = [[slot, 0, 0]];
-    const props = { ...first.props, story: SLOT_STORY };
-    if (component.properties) component.properties.story.push(SLOT_STORY);
+    const props = { [EXAMPLE]: SLOT_STORY };
+    if (component.properties)
+      (component.properties[EXAMPLE] = component.properties[EXAMPLE] || []).push(SLOT_STORY);
     component.variants.push({ props, node: nodes.push(root) - 1, cls: first.cls });
   }
 }
@@ -299,7 +307,7 @@ export function createMatcher(data, screen) {
     const slot = SLOTS.has(component.name);
     const layers = countLayers(plain, screen);
     const ranked = component.variants
-      .filter((v) => v.props.story !== SLOT_STORY)
+      .filter((v) => !isSlot(v))
       .map((v) => ({ v, classes: classMismatch(v, raw) }))
       .sort((a, b) => a.classes - b.classes);
     let best = null;
@@ -333,7 +341,7 @@ export function createMatcher(data, screen) {
       if (!best || cost < best.cost) best = { v, from, ops: result.ops, cost, classes };
       if (!cost) break;
     }
-    const container = !best && slot && component.variants.find((v) => v.props.story === SLOT_STORY);
+    const container = !best && slot && component.variants.find(isSlot);
     if (container && plain.t === 'F' && plain.c) {
       // The container's own look goes on the instance, its content into the slot.
       const bare = (node) => {

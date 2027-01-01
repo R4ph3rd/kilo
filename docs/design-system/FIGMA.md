@@ -60,14 +60,18 @@ La date inscrite dans les fichiers générés vient des sources et non de l'horl
 
 Un test (`figma/test/plugin.test.mjs`) échoue si les fichiers générés ne correspondent plus à `tokens.json`, à la liste des composants ou à `code.src.js`. Il ne détecte pas un changement de CSS ou de story (la CI le détecte grâce à l'empreinte des sources) : relancez la commande après tout changement visuel.
 
-Options : `--apps <dossier>` lit les scénarios ailleurs que dans `apps/`, `--no-screens` omet les écrans, `--allow-screen-failures` génère malgré des scénarios en échec (sinon la commande s'arrête avec leur liste), `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
+Options : `--out <dossier>` écrit les fichiers ailleurs que sur ceux du dépôt, `--apps <dossier>` lit les scénarios ailleurs que dans `apps/`, `--no-screens` omet les écrans, `--allow-screen-failures` génère malgré des scénarios en échec (sinon la commande s'arrête avec leur liste), `--static <dossier>` réutilise un Storybook déjà construit, `--shots <dossier>` enregistre une capture par composant, `--only Button,Dialog` rend quelques composants sans écrire de fichier.
 
 ## Ce qui est généré
 
 - **Variables** : collections « Couleurs » (modes Clair et Sombre), « Espacements », « Rayons », « Tailles », « Cibles tactiles », « Typographie », « Points de rupture ». Les descriptions reprennent l'usage de chaque jeton.
 - **Styles** : un style de texte par style typographique, un style de couleur par jeton (lié à la variable), les ombres en styles d'effet, une grille par point de rupture.
 - **Pages**, dans l'ordre : « 00 Couverture » (version, date, lien Storybook, mode de lecture, écarts par sorte), « 01 Sommaire » (pages, flux, nombre d'écrans, liens), « 02 Fondations », « 03 Composants — … » (une par section de `INDEX.md`), « 10 Caisse — … », « 30 Boutique — … », « 40 Lanceur serveur » (une par flux), « 90 Écarts ».
-- **Composants** : un ensemble de variantes par composant exporté. La propriété `story` reprend les stories (40 au plus), et `Slot` désigne le contenant vide des conteneurs (voir plus bas). Les autres propriétés portent le nom et les valeurs des props (`variant`, `size`, `stock`, `disabled`…). Seule la première story est croisée avec chaque valeur, une prop à la fois : toutes les combinaisons n'existent pas. La description donne le résumé de l'index et le lien Storybook.
+- **Composants** : jusqu'à deux ensembles de variantes par composant exporté.
+  - L'ensemble du composant (`Button`) porte les vraies props (`variant`, `size`, `disabled`…), avec leurs noms et leurs valeurs, en matrice complète : toutes les combinaisons existent (jusqu'à 320 ; au-delà, une valeur à la fois). Une prop ou une valeur qui ne dessine rien n'y figure pas, et `defaultChecked` ne double pas `checked`.
+  - L'ensemble `… · Exemples` (ou le seul ensemble, quand aucune prop ne dessine) porte les stories qui montrent un autre contenu, sous la propriété `Exemple`, chacune une fois. `Slot` y désigne le contenant vide des conteneurs (voir plus bas).
+  - Le choix d'une icône n'est pas une variante : c'est la propriété d'échange d'instance « Icône », complétée par l'interrupteur « Avec icône » quand le composant la masque par défaut (`Button`, `Badge`).
+  - La description donne le résumé de l'index et le lien Storybook.
 
 Les couleurs, rayons, espacements et textes sont liés aux variables et aux styles quand la valeur rendue est celle d'un jeton (les deux thèmes doivent concorder pour une couleur). Quand un texte ne suit pas un style entier, sa taille, son interligne et sa graisse sont liés un par un aux variables « Typographie » qui ont la même valeur.
 
@@ -88,6 +92,17 @@ Le numéro d'étape suit l'ordre des étapes dans le scénario.
 
 Quand « 90 Écarts » liste un `screen-unmatched`, ajoutez au composant une story qui dessine cet état : un vrai état, aux props existantes. Pour la boutique, qui change de mise en page avec la fenêtre, utilisez `phone(largeur)` ou `desk(largeur)` (`src/storefront/screenStates.ts`) : ils fixent la largeur du composant et la fenêtre de la story.
 
+## Vérifier la fidélité
+
+Le plugin compare ce que Figma a réellement disposé avec ce que Chromium a dessiné.
+
+- **Après une construction**, la vérification se lance seule. Sur un fichier déjà construit, ouvrez le plugin et cliquez sur **Vérifier** : rien n'est modifié.
+- Le journal donne, pour les composants puis les écrans : les boîtes à plus de 1 px, les chevauchements et les débordements absents de la capture, les grilles au mauvais nombre de rangées et les textes ou pictogrammes absents.
+- **Copier le rapport** ou **Télécharger le rapport** donne `kilo-figma-fidelity-<version>.json` : les totaux par composant et par flux, et les 100 pires écarts (emplacement dans le fichier, boîte attendue et boîte obtenue `[x, y, largeur, hauteur]`, relatives au parent). C'est ce fichier qu'il faut envoyer quand quelque chose est mal disposé.
+- Dans un vrai Figma, les textes sont mesurés avec les polices installées : quelques écarts d'un texte de largeur différente sont attendus.
+
+Sans Figma, `node packages/design-system/figma/lib/fidelity.mjs [--components] [--data <kilo-ds.json>] [--json <sortie>]` fait le même rapport avec l'émulateur (`figma/lib/autolayout.mjs`), sur lequel le vrai code du plugin s'exécute. Les tests le lancent sur un extrait des composants (`figma/test/fixtures/fidelity.json`) et, une fois les données régénérées, sur tous les composants. `figma/lib/audit.mjs` contrôle les variantes : combinaisons uniques, noms et ordre des propriétés, aucune propriété sans effet.
+
 ## Écarts
 
 Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaque occurrence dans les rendus (« occurrences ») et chaque valeur différente (« distincts »). La page de couverture les donne par sorte (typographie, épaisseur de trait, espacement, rayon, couleur, ombre), avec une explication, puis la liste. Le détail complet est dans `ecarts` et `totals` (`kilo-ds.json`). Pour la typographie, chaque ligne nomme le style le plus proche.
@@ -99,7 +114,9 @@ Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaqu
 - **Photos** : remplacées par un cadre gris nommé « photo : … ».
 - **Traits** : les bordures de 1,5 px sont reprises à 1,5 px. Les traits n'ont pas de jeton d'épaisseur.
 - **États non rendus** : survol, pression, focus et animations ne sont pas capturés. Les cases à cocher sont dessinées à partir du rendu HTML.
-- **Mise en page** : l'auto layout n'est posé que lorsqu'il reproduit exactement les positions. Sinon les calques sont placés en absolu.
+- **Mise en page** : l'auto layout n'est posé que lorsqu'il reproduit les positions à 1 px près. Sinon les calques sont placés en absolu. Une grille devient un auto layout à retour à la ligne dont la largeur utile donne les colonnes du navigateur (le padding de droite peut alors différer de celui du CSS) ; quand aucune largeur n'y suffit, chaque rangée est un cadre « Rangée n ».
+- **Bordures de 1,5 px** : Chromium les dessine à 1 px. La capture lui fait garder la place d'1,5 px, comme Figma : les positions sont celles de Figma, à un demi-pixel par bord de celles de Storybook.
+- **Texte d'un champ** : il a la largeur du champ et n'est pas renvoyé à la ligne.
 - **Dimensions** : chaque variante a la taille de son contenu. Les pages et bandeaux plein écran gardent la largeur de la fenêtre (viewport) de leur story, 1024 px par défaut, les variantes `block` ou `fullWidth` une colonne de 360 px.
 - **Instances** : une reconstruction remplace les ensembles de composants. Les instances placées ailleurs dans votre fichier ne sont pas rattachées aux nouveaux. Pour des maquettes durables, publiez la bibliothèque dans un fichier séparé et ne la reconstruisez pas sur un fichier de maquettes.
 - **Thème sombre** : il est porté par les variables. Les valeurs hors jeton gardent leur couleur claire.
@@ -107,4 +124,4 @@ Un écart est une valeur sans jeton, gardée telle quelle. Le total compte chaqu
 - **Champs de date natifs** : Chromium les écrit dans la langue du navigateur, que le générateur fixe en `fr_FR` par les variables d'environnement. Sous Linux (dont la CI) ils sont en français ; sous Windows et macOS, ils suivent la langue du système.
 - **Écrans** : les transformations CSS (rotation) ne sont pas reprises. Un écran avec une boîte de dialogue est coupé à la taille de la fenêtre. Le défilement interne d'une zone n'est pas déroulé, une page qui défile est rendue en entier. L'ordre d'empilement suit le HTML, pas `z-index`.
 - **Taille** : au-delà d'environ 15 Mo, les écrans sont répartis dans des fichiers `screens-N.html` à côté de `code.js`, que le plugin charge l'un après l'autre (le `manifest.json` généré les liste). Gardez tous les fichiers du dossier.
-- Le plugin n'a pas encore été exécuté dans un vrai Figma : il est testé contre une imitation de son API. Un réglage d'instance que Figma refuserait (notamment la taille d'une icône ou d'une photo imbriquée) est compté et signalé à la fin du journal, et la construction continue.
+- Le plugin est testé contre une imitation de l'API de Figma qui émule son auto layout ; seul « Vérifier », dans Figma, mesure le produit réel. Un réglage d'instance que Figma refuserait (notamment la taille d'une icône ou d'une photo imbriquée) est compté et signalé à la fin du journal, et la construction continue.
