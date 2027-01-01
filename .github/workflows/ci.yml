@@ -76,6 +76,10 @@ jobs:
       - run: pnpm test
       - name: Scripts tests
         run: node --test scripts/*.test.mjs
+      # K-PLT-167: every screen of an app is reached by a Figma scenario. Static, no browser. The
+      # glob picks up each app that has such a test.
+      - name: Figma screen coverage
+        run: node --test apps/*/figma/*.test.mjs
       - uses: astral-sh/setup-uv@v6
       - name: Analytics tests
         working-directory: analytics
@@ -159,7 +163,9 @@ jobs:
           if-no-files-found: ignore
       # K-PLT-154: regenerates kilo-ds.json and figma/plugin/code.js and fails when the committed
       # files are stale. Measured geometry is not compared, it differs between machines
-      # (K-PLT-156). In this job because the generator needs the Chromium installed above; last and
+      # (K-PLT-156). It also captures the app screens (K-PLT-167): about 6 minutes more. The scenarios
+      # build the apps themselves; the store server takes port 47610 (KILO_FIGMA_STORE_PORT), which
+      # no earlier step keeps. In this job because the generator needs the Chromium installed above; last and
       # run even after a failed e2e, so that neither result hides the other.
       - name: Figma files are up to date
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
