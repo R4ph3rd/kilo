@@ -2,14 +2,27 @@
 // component sets built from the same data. The mapping is derived from the captured variants: the
 // root element of each one (its `data-kl` attribute, else the `kl-*` classes of its own source).
 
-const TOLERANCE = 2;
+import {
+  costOf,
+  createDiff,
+  fillBits,
+  hugs,
+  isPhoto,
+  near,
+  painted,
+  recolouring,
+  shapeOf,
+} from './diff.mjs';
+
 /** Layout primitives: pure containers, kept as frames and not reported. */
 export const LAYOUT = new Set(['Stack', 'Inline', 'Grid', 'Show', 'Container']);
 /** Content slots: an instance only when a story draws exactly the same thing. */
 const SLOTS = new Set(['Panel', 'PageLayout', 'SidebarLayout', 'Dialog']);
-/** A bigger subtree is a composition of components rather than one variant of a component. */
-export const MAX_LAYERS = 40;
-export const MAX_SCREEN_VARIANTS = 60;
+/** The components nested as swappable instances inside the others. */
+export const GLYPHS = ['Icon', 'CategoryIllustration'];
+export const PHOTO = 'ProductImage';
+/** Components whose `icon` prop no story axis covers: variants without one get a hidden slot. */
+export const OPTIONAL_ICON = { Badge: 14, Button: 20 };
 
 /** The shallowest element of a raw story tree that the component itself rendered. */
 export function rootOfStory(raw, name, source) {
@@ -57,78 +70,10 @@ export function deriveClasses(roots) {
   return out;
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const near = (a, b) => Math.abs((a || 0) - (b || 0)) <= TOLERANCE;
-
-const PAINT = ['f', 's', 'sw', 'r', 'sh', 'shx', 'o', 'dash', 'clip'];
-const TEXT = ['ff', 'fs', 'fw', 'lh', 'ls', 'f', 'al', 'up', 'deco', 'it', 'ml'];
-const LAYOUT_KEYS = ['m', 'gap', 'pad', 'pa', 'ca', 'wrap', 'cg'];
-
-/** Whether an auto layout takes that size from its content. */
-function hugs(node, axis) {
-  if (!node.l || !node.l.hug) return false;
-  const primary = node.l.m === 'H' ? 'w' : 'h';
-  return !!node.l.hug[axis === primary ? 0 : 1];
-}
-
-/**
- * The axes on which the size of an inner frame shows nothing: it paints nothing and no sibling is
- * placed after it. Its text then simply overflows or leaves room.
- */
-function loose(parent, child, last) {
-  const painted = PAINT.some((k) => k !== 'sw' && child[k] !== undefined) || child.t === 'I';
-  if (painted || !parent.l) return { w: false, h: false };
-  const main = parent.l.m === 'H' ? 'w' : 'h';
-  const trailing = last && !parent.l.pa && !parent.l.wrap;
-  const cross = !parent.l.ca;
-  return { w: main === 'w' ? trailing : cross, h: main === 'h' ? trailing : cross };
-}
-
-/**
- * Whether `b` (screen) can be drawn by an instance of `a` (variant): same layers, paints and icons,
- * texts free. Fills `texts` with [path, characters] for the texts that differ.
- */
-export function compatible(a, A, b, B, path = [], texts = []) {
-  if (a.t !== b.t) return null;
-  if (a.t === 'T') {
-    if (TEXT.some((k) => !same(a[k], b[k]))) return null;
-    if (a.s !== b.s) texts.push([path, b.s]);
-    return texts;
-  }
-  if (a.t === 'S') return A.svgs[a.i] === B.svgs[b.i] && same(a.k, b.k) ? texts : null;
-  if (PAINT.some((k) => !same(a[k], b[k]))) return null;
-  if (a.t === 'I') return near(a.w, b.w) && near(a.h, b.h) ? texts : null;
-  if (!a.l !== !b.l) return null;
-  if (a.l && LAYOUT_KEYS.some((k) => !same(a.l[k], b.l[k]))) return null;
-  const ak = a.c || [];
-  const bk = b.c || [];
-  if (ak.length !== bk.length) return null;
-  for (let i = 0; i < ak.length; i++) {
-    const [ra, xa, ya, abs] = ak[i];
-    const [rb, xb, yb, abs2] = bk[i];
-    const ca = A.nodes[ra];
-    const cb = B.nodes[rb];
-    if (!abs !== !abs2) return null;
-    // Positions an instance cannot change: everything outside auto layout.
-    if (!a.l || abs) {
-      const centred = ca.t === 'T' && ca.al;
-      if (!near(ya, yb) || (!centred && !near(xa, xb))) return null;
-    }
-    if (ca.t === 'F' || ca.t === 'I') {
-      const free = abs || loose(a, ca, i === ak.length - 1);
-      if (!hugs(ca, 'w') && !free.w && !near(ca.w, cb.w)) return null;
-      if (!hugs(ca, 'h') && !free.h && !near(ca.h, cb.h)) return null;
-    } else if (ca.t === 'T' && ca.ml && !near(ca.w, cb.w)) return null;
-    if (!compatible(ca, A, cb, B, path.concat(i), texts)) return null;
-  }
-  return texts;
-}
-
-const countLayers = (node, table) =>
-  1 + (node.c || []).reduce((a, [ref]) => a + countLayers(table.nodes[ref], table), 0);
-
 /** A variant drawn in a `story` wrapper around a single box or icon: compare with what it holds. */
 function effective(node, table) {
+  // The plugin boxes a variant that is a lone text or icon.
+  if (node.t !== 'F') return { node, path: [0] };
   if (node.n === 'story' && node.c && node.c.length === 1) {
     const [ref, x, y] = node.c[0];
     if (near(x, 0) && near(y, 0)) return { node: table.nodes[ref], path: [0] };
@@ -136,31 +81,150 @@ function effective(node, table) {
   return { node, path: [] };
 }
 
-/**
- * @param components {name, match: {classes}, variants: {props, node, cls}[]}[] and their node table
- * @param screen the screen builder ({nodes, svgs, intern}) that the screen variants are added to
- * @returns {{match, variants, unmatched}} `match` is the hook of `addScreen`
- */
-export function createMatcher({ components, nodes, svgs }, screen) {
+/** Lookups of the nested components: a glyph by its shape, a photo by what it draws. */
+function library({ components, nodes, svgs }) {
   const table = { nodes, svgs };
   const byName = new Map(components.map((c) => [c.name, c]));
+  const shapes = new Map();
+  for (const name of GLYPHS) {
+    for (const v of (byName.get(name) || { variants: [] }).variants) {
+      const { node } = effective(nodes[v.node], table);
+      if (node.t !== 'S') continue;
+      const { shape } = shapeOf(svgs[node.i]);
+      if (!shapes.has(shape)) shapes.set(shape, []);
+      shapes.get(shape).push({ of: name, p: v.props, node, table });
+    }
+  }
+  const glyph = (shape, width) =>
+    (shapes.get(shape) || [])
+      .slice()
+      .sort((a, b) => Math.abs(a.node.w - width) - Math.abs(b.node.w - width))[0] || null;
+
+  function photo(target, B) {
+    const component = byName.get(PHOTO);
+    if (!component) return null;
+    const diff = createDiff(table, B, { glyph, photo: () => null });
+    let best = null;
+    for (const v of component.variants) {
+      const from = effective(nodes[v.node], table);
+      // The wrapper around the photo is not swapped: a story wrapper cannot be nested.
+      if (from.path.length || !isPhoto(from.node)) continue;
+      const result = diff(from.node, target);
+      if (result.fail) continue;
+      const cost = costOf(result.ops);
+      if (!best || cost < best.cost) best = { of: PHOTO, p: v.props, ops: result.ops, cost };
+    }
+    return best;
+  }
+
+  return { table, byName, shapes, glyph, photo };
+}
+
+/** Marks the fill of every auto layout child, as the plugin sets it. */
+export function markFill(nodes) {
+  for (const parent of nodes) {
+    const siblings = (parent.c || []).filter((ref) => !ref[3]).length;
+    for (const ref of parent.c || []) {
+      const bits = fillBits(parent, nodes[ref[0]], ref[3], siblings);
+      if (bits) ref[4] = bits;
+      if (bits) ref[3] = ref[3] || 0;
+    }
+  }
+}
+
+/** Adds the hidden icon of `OPTIONAL_ICON`, coloured like the label next to it. */
+function addIconSlots({ nodes, svgs }, lib) {
+  const slots = new Map();
+  for (const [name, size] of Object.entries(OPTIONAL_ICON)) {
+    for (const v of (lib.byName.get(name) || { variants: [] }).variants) {
+      const { node } = effective(nodes[v.node], lib.table);
+      const kids = (node.c || []).map(([ref]) => nodes[ref]);
+      const label = kids.find((k) => k.t === 'T');
+      if (!node.l || node.l.m !== 'H' || !label || !label.f || kids.some((k) => k.t === 'S'))
+        continue;
+      const glyph = [...lib.shapes.values()]
+        .flat()
+        .find((g) => g.of === 'Icon' && g.p.name === 'check');
+      if (!glyph) return;
+      const key = `${size}|${JSON.stringify(label.f)}`;
+      if (!slots.has(key)) {
+        const { colours } = shapeOf(svgs[glyph.node.i]);
+        const slot = {
+          t: 'S',
+          i: glyph.node.i,
+          w: size,
+          h: size,
+          k: colours.map((hex) => [hex, label.f]),
+          as: { of: 'Icon', p: glyph.p },
+          hidden: 1,
+        };
+        const recolour = recolouring(glyph.node, lib.table, slot, lib.table);
+        if (recolour.length) slot.as.o = [{ p: [], c: recolour }];
+        slots.set(key, nodes.push(slot) - 1);
+      }
+      node.c.unshift([slots.get(key), 0, 0]);
+    }
+  }
+}
+
+/**
+ * Prepares the component data: fill sizing, and the icons and photos drawn inside a component
+ * noted as nested instances (`as`), so that a screen can swap them.
+ */
+export function nestComponents(data) {
+  const { nodes, svgs } = data;
+  markFill(nodes);
+  const lib = library(data);
+  const diff = createDiff(lib.table, lib.table, lib);
+  addIconSlots(data, lib);
+  for (const node of nodes) {
+    if (node.hidden) continue;
+    if (node.t === 'S') {
+      const target = lib.glyph(shapeOf(svgs[node.i]).shape, node.w);
+      if (!target) continue;
+      const result = createDiff(target.table, lib.table, lib)(target.node, node);
+      if (result.fail) continue;
+      node.as = { of: target.of, p: target.p };
+      if (result.ops.length) node.as.o = result.ops;
+    } else if (isPhoto(node)) {
+      const found = lib.photo(node, { nodes, svgs });
+      if (!found) continue;
+      node.as = { of: found.of, p: found.p };
+      if (found.ops.length) node.as.o = found.ops;
+    }
+  }
+  return diff;
+}
+
+/** Classes that tell one variant from another (modifiers), not shared by both. */
+function classMismatch(variant, raw) {
+  const own = new Set(variant.cls || []);
+  const cls = new Set(raw.cls || []);
+  return [...own].filter((c) => !cls.has(c)).length + [...cls].filter((c) => !own.has(c)).length;
+}
+
+const countLayers = (node, table) =>
+  1 + (node.c || []).reduce((a, [ref]) => a + countLayers(table.nodes[ref], table), 0);
+
+/**
+ * @param data {components: {name, match, variants: {props, node, cls}[]}[], nodes, svgs}, prepared
+ *   by `nestComponents`
+ * @param screen the screen builder ({nodes, svgs})
+ * @returns {{match, unmatched}} `match` is the hook of `addScreen`
+ */
+export function createMatcher(data, screen) {
+  const lib = library(data);
+  const { nodes } = data;
   const byClass = new Map();
-  for (const c of components)
+  for (const c of data.components)
     for (const cls of (c.match && c.match.classes) || []) byClass.set(cls, c);
-  const variants = {};
   const unmatched = new Map();
 
   function componentOf(raw) {
-    if (raw.kl && byName.has(raw.kl)) return byName.get(raw.kl);
+    if (raw.kl && lib.byName.has(raw.kl)) return lib.byName.get(raw.kl);
     for (const cls of raw.cls || []) if (byClass.has(cls)) return byClass.get(cls);
     return null;
   }
-
-  const instance = (component, props, node, path, texts) => {
-    const out = { t: 'C', of: component.name, p: props, w: node.w, h: node.h };
-    if (texts.length) out.o = texts.map(([p, s]) => [path.concat(p), s]);
-    return out;
-  };
 
   function report(component, reason, label) {
     const value = `${component.name} : ${reason}`;
@@ -170,46 +234,62 @@ export function createMatcher({ components, nodes, svgs }, screen) {
     unmatched.set(value, entry);
   }
 
-  /** The real variant that looks the most like the element, to name a screen variant after it. */
-  function nearest(component, raw) {
-    const cls = new Set(raw.cls || []);
-    const score = (v) => {
-      const own = v.cls || [];
-      const common = own.filter((c) => cls.has(c)).length;
-      return common * 2 - (own.length - common) - (cls.size - common);
-    };
-    return component.variants.reduce((best, v) => (score(v) > score(best) ? v : best));
-  }
-
   function match(raw, plain, label) {
     const component = componentOf(raw);
     if (!component || !component.variants.length) return null;
-    for (const v of component.variants) {
-      const target = effective(nodes[v.node], table);
-      const texts = compatible(target.node, table, plain, screen);
-      if (texts) return instance(component, v.props, plain, target.path, texts);
+    // A live region with nothing in it draws nothing.
+    if (plain.t === 'F' && !painted(plain) && !(plain.c || []).length) return null;
+    const diff = createDiff(lib.table, screen, lib);
+    const slot = SLOTS.has(component.name);
+    const layers = countLayers(plain, screen);
+    const ranked = component.variants
+      .map((v) => ({ v, classes: classMismatch(v, raw) }))
+      .sort((a, b) => a.classes - b.classes);
+    let best = null;
+    let reason = '';
+    let closest = Infinity;
+    // The refusal reported is that of the variant nearest in size to the element.
+    const refuse = (value, from) => {
+      const gap = Math.abs(countLayers(from.node, lib.table) - layers);
+      if (gap < closest) [closest, reason] = [gap, value];
+    };
+    for (const { v, classes } of ranked) {
+      if (best && classes > best.classes) break;
+      const from = effective(nodes[v.node], lib.table);
+      // The wrapper of a story hugs what it holds: only the held layer is compared.
+      const result = diff(from.node, plain);
+      if (result.fail) {
+        refuse(result.fail, from);
+        continue;
+      }
+      const hidden = result.ops.filter((o) => o.hide).length;
+      if (slot && (hidden || result.ops.some((o) => o.swap))) {
+        refuse('contenu libre', from);
+        continue;
+      }
+      // More hidden than shown: the element is not that variant.
+      if (hidden >= layers) {
+        refuse('trop de calques à masquer', from);
+        continue;
+      }
+      const cost = costOf(result.ops);
+      if (!best || cost < best.cost) best = { v, from, ops: result.ops, cost, classes };
+      if (!cost) break;
     }
-    const added = variants[component.name] || [];
-    for (const v of added) {
-      const texts = compatible(screen.nodes[v.node], screen, plain, screen);
-      if (texts) return instance(component, v.props, plain, [], texts);
+    if (!best) {
+      if (!LAYOUT.has(component.name)) report(component, slot ? 'contenu libre' : reason, label);
+      return null;
     }
-    if (LAYOUT.has(component.name)) return null;
-    if (SLOTS.has(component.name)) return (report(component, 'contenu libre', label), null);
-    if (countLayers(plain, screen) > MAX_LAYERS)
-      return (report(component, 'composition trop grande', label), null);
-    if (added.length >= MAX_SCREEN_VARIANTS)
-      return (report(component, 'trop de variantes d’écran', label), null);
-    const props = { ...nearest(component, raw).props, story: `Écran ${added.length + 1}` };
-    if (raw.disabled && 'disabled' in props) props.disabled = 'true';
-    added.push({ props, node: screen.intern(plain) });
-    variants[component.name] = added;
-    return instance(component, props, plain, [], []);
+    const out = { t: 'C', of: component.name, p: best.v.props, w: plain.w, h: plain.h };
+    const hug = [hugs(plain, 'w') ? 1 : 0, hugs(plain, 'h') ? 1 : 0];
+    if (hug[0] || hug[1]) out.hg = hug;
+    const ops = best.ops.map((o) => ({ ...o, p: best.from.path.concat(o.p) }));
+    if (ops.length) out.o = ops;
+    return out;
   }
 
   return {
     match,
-    variants,
     unmatched: () =>
       [...unmatched]
         .map(([value, e]) => ({

@@ -26,8 +26,10 @@ describe.skipIf(!browser)('scenario runner', () => {
     expect(screens.index).toMatchObject([{ title: '10 Caisse — Vente', frames: 5 }]);
     const { nodes } = screens.chunks[0];
     const instances = nodes.filter((n) => n.t === 'C');
-    expect(new Set(instances.map((n) => n.of))).toEqual(new Set(['Banner', 'Button']));
-    expect(instances.some((n) => (n.o || []).some(([, s]) => s === 'Encaisser'))).toBe(true);
+    expect(new Set(instances.map((n) => n.of))).toEqual(new Set(['Button']));
+    // The fixture's banner draws an icon no component has: it stays a frame, with its reason.
+    expect(screens.ecarts.map((e) => e.value)).toContainEqual(expect.stringMatching(/^Banner : /));
+    expect(instances.some((n) => (n.o || []).some((o) => o.t === 'Encaisser'))).toBe(true);
     expect(nodes.some((n) => n.n === 'div')).toBe(false);
     const [first] = screens.chunks[0].pages[0].sections[0].frames;
     expect(first.link.path.length).toBeGreaterThan(0);

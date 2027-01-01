@@ -58,6 +58,46 @@ export function createFakeFigma({
       this._layoutPositioning = 'AUTO';
       this.layoutMode = 'NONE';
       this.strokes = [];
+      this.visible = true;
+      this._sizing = ['FIXED', 'FIXED'];
+    }
+    set layoutSizingHorizontal(v) {
+      this.sizing(0, v);
+    }
+    get layoutSizingHorizontal() {
+      return this._sizing[0];
+    }
+    set layoutSizingVertical(v) {
+      this.sizing(1, v);
+    }
+    get layoutSizingVertical() {
+      return this._sizing[1];
+    }
+    sizing(axis, value) {
+      const auto = (n) => !!n && !!n.layoutMode && n.layoutMode !== 'NONE';
+      if (value === 'FILL' && !auto(this.parent)) fail('FILL needs an auto layout parent');
+      if (value === 'HUG' && !auto(this) && this.type !== 'TEXT') fail('HUG needs auto layout');
+      this._sizing = this._sizing.slice();
+      this._sizing[axis] = value;
+    }
+    swapComponent(component) {
+      if (this.type !== 'INSTANCE') fail('swapComponent is for instances');
+      if (!component || component.type !== 'COMPONENT') fail('swap to a component');
+      count('swapComponent');
+      const fresh = component.createInstance();
+      this.mainComponent = component;
+      this.children = fresh.children.map((c) => Object.assign(c, { parent: this }));
+      this.width = fresh.width;
+      this.height = fresh.height;
+    }
+    rescale(factor) {
+      if (!(factor > 0)) fail(`bad scale ${factor}`);
+      const scale = (n) => {
+        n.width *= factor;
+        n.height *= factor;
+        (n.children || []).forEach(scale);
+      };
+      scale(this);
     }
     set strokesIncludedInLayout(v) {
       if (this.layoutMode === 'NONE') fail('strokesIncludedInLayout needs auto layout');
@@ -120,7 +160,8 @@ export function createFakeFigma({
       this.reactions = reactions;
     }
     resize(w, h) {
-      if (this.inInstance()) fail('cannot resize a layer of an instance');
+      if (this.inInstance() && this.type !== 'INSTANCE')
+        fail('cannot resize a layer of an instance');
       if (!(w >= 0.01 && h >= 0.01)) fail(`bad size ${w}x${h}`);
       this.width = w;
       this.height = h;
