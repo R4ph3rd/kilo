@@ -9,7 +9,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { planScreens } from '../../../packages/design-system/figma/lib/screens/plan.mjs';
+import {
+  planScreens,
+  transitionsOf,
+} from '../../../packages/design-system/figma/lib/screens/plan.mjs';
 import { componentsInSources, REACHED } from './lib/reached.mjs';
 import { app, flows, start } from './scenarios.mjs';
 
@@ -36,7 +39,8 @@ test('every feature component is reached by a scenario', () => {
 test('ids are unique, next links and variants point to a step', () => {
   assert.equal(new Set(ids).size, ids.length);
   steps.forEach((s, i) => {
-    if (s.next) assert.ok(ids.includes(s.next.stepId), `${s.id}: ${s.next.stepId}`);
+    for (const next of transitionsOf(s))
+      assert.ok(ids.includes(next.stepId), `${s.id}: ${next.stepId}`);
     if (s.variantOf) assert.ok(ids.slice(0, i).includes(s.variantOf), `${s.id}: ${s.variantOf}`);
   });
 });

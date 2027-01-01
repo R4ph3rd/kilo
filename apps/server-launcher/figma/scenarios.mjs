@@ -3,6 +3,7 @@
 // `view` the state badge, `error` the title key of model.ts (coverage.test.mjs reads them).
 import { exit, freeze, live, open, settle, startThen, toTop } from './drive.mjs';
 import { mockPayloads, serveLauncher } from './serve.mjs';
+import { link } from './links.mjs';
 
 export const app = { id: 'server-launcher', title: 'Lanceur serveur', order: 40 };
 
@@ -77,7 +78,7 @@ const copied = (button, message, opts) => async (page) => {
   await settle(page);
 };
 
-export const flows = [
+const FLOWS = [
   {
     id: 'launcher.server',
     title: 'Lanceur serveur',
@@ -252,3 +253,5 @@ export const flows = [
     ],
   },
 ];
+
+export const flows = link(FLOWS);

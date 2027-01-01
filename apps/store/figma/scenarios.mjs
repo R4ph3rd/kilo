@@ -20,6 +20,7 @@ import {
   toTop,
   unavailableLines,
 } from './drive.mjs';
+import { link } from './links.mjs';
 import { serveStore } from './serve.mjs';
 
 export const app = { id: 'store', title: 'Boutique', order: 30 };
@@ -184,7 +185,7 @@ const password = (mocks, current, next, ready) => async (page) => {
 
 // --- flows --------------------------------------------------------------------------------------
 
-export const flows = [
+const FLOWS = [
   {
     id: 'store.arrival',
     title: 'Arrivée',
@@ -1133,3 +1134,5 @@ export const flows = [
     ],
   },
 ];
+
+export const flows = link(FLOWS);

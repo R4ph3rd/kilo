@@ -6,6 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { CHROMIUM_ARGS } from '../../../../packages/design-system/figma/lib/screens/capture.mjs';
+import { transitionsOf } from '../../../../packages/design-system/figma/lib/screens/plan.mjs';
 import { flows, start } from '../scenarios.mjs';
 import { NOW } from './env.mjs';
 import { escapeTrap } from './escapes.mjs';
@@ -66,8 +67,9 @@ export async function run({ name = 'run', reuse = false, only = null, workers = 
         writeFileSync(join(dir, `${key}.png`), png);
         record.hash = createHash('sha256').update(png).digest('hex');
         record.components = await page.evaluate(() => window.__figmaComponents?.() ?? []);
-        if (step.next && !(await page.locator(step.next.click).count()))
-          record.errors.push(`next.click finds nothing: ${step.next.click}`);
+        for (const { click } of transitionsOf(step))
+          if (click && !(await page.locator(click).count()))
+            record.errors.push(`next.click finds nothing: ${click}`);
       } catch (e) {
         record.failed = String(e.message).split('\n').slice(0, 4).join(' | ');
         await page
