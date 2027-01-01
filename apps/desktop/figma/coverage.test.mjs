@@ -16,12 +16,15 @@ import { app, flows, start } from './scenarios.mjs';
 const steps = flows.flatMap((f) => f.steps);
 const ids = steps.map((s) => s.id);
 
+/** Development tools, absent from a production build: never part of a frame. */
+const DEV_ONLY = new Set(['ScaleSimulator']);
+
 test('every feature component is reached by a scenario', () => {
   const reached = JSON.parse(readFileSync(REACHED, 'utf8'));
   const declared = componentsInSources();
   assert.ok(declared.size > 50, 'the source scan found too few components');
   const missing = [...declared]
-    .filter(([name]) => !ids.includes(reached[name]))
+    .filter(([name]) => !DEV_ONLY.has(name) && !ids.includes(reached[name]))
     .map(([name, file]) => `${name} (src/features/${file})`);
   assert.deepEqual(
     missing,

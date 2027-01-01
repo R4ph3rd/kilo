@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POS_PINNED_KEY, POS_WEIGHED_LAYOUT_KEY, decodePinned, encodePinned } from '@kilo/core';
@@ -419,6 +419,24 @@ describe('Vente', () => {
     await user.click(screen.getByRole('button', { name: 'Chèque reçu' }));
     await screen.findByText(/validé/);
     expect(rig.printer.printed).toHaveLength(0);
+  });
+
+  it('keeps both pins when a second tile is tapped before the first pin is read back', async () => {
+    const user = userEvent.setup();
+    renderPos(rig, 'sale');
+    await screen.findByTestId('catalogue-grid');
+    await user.click(screen.getByRole('button', { name: t('pos.pin.edit') }));
+    const first = await tile(rig.seed.lentilles);
+    const second = await tile(rig.seed.riz);
+    // No await between the two taps: the screen has not re-read the first write yet.
+    fireEvent.click(first);
+    fireEvent.click(second);
+    await waitFor(async () =>
+      expect(decodePinned((await rig.kilo.queries.settings())['pos.pinned'])).toEqual([
+        rig.seed.lentilles,
+        rig.seed.riz,
+      ]),
+    );
   });
 
   it('manager pins a tile; the cashier sees it', async () => {

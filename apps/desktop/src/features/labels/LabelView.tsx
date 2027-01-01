@@ -42,7 +42,7 @@ export function LabelView({
           }),
         }}
         allergens={document.allergens.join(', ')}
-        binCode={document.binQr?.replace(/^kilo:bin:/, '')}
+        binCode={document.binQr ?? undefined}
         fields={{ origin: has('origin'), allergens: has('allergens'), qr: has('binQr') }}
       />
     );

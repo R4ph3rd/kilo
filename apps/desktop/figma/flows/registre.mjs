@@ -1,5 +1,6 @@
 // Traceability register: forward and upward searches, lot trace, export, print.
 import { click, till } from '../lib/app.mjs';
+import { keepPaper } from '../lib/env.mjs';
 import { flow, then } from './common.mjs';
 
 const register =
@@ -23,8 +24,6 @@ const pick = (name, day) => async (p) => {
   await click(p, 'Rechercher les lots');
 };
 
-// The print view is not a step: RegisterScreen remounts when printing starts and the dialog opens
-// before its data is read (see the inventory, « Anomalies relevées »).
 const S = 'features/register/RegisterScreen.tsx';
 
 export default flow('registre', 'Registre', S, (add) => {
@@ -48,6 +47,15 @@ export default flow('registre', 'Registre', S, (add) => {
     { variantOf: 'lots' },
   );
   add('lot', 'Registre', 'traçabilité d’un lot (dialogue)', trace);
+  add(
+    'impression',
+    'Registre imprimé',
+    'registre envoyé à l’impression',
+    then(full, keepPaper, async (p) => {
+      await click(p, 'Imprimer');
+      await p.locator('#root[data-figma-printed]').waitFor();
+    }),
+  );
   add('montante', 'Recherche montante', 'produit et jour à choisir', upward, {
     section: 'Recherche montante',
   });

@@ -137,6 +137,15 @@ export default flow('etiquettes', 'Étiquettes', 'features/labels/LabelsScreen.t
     { source: `${W}, features/labels/LabelSheet.tsx` },
   );
   add(
+    'pesee-faite',
+    'Pesée en rayon',
+    'étiquette imprimée, confirmation à l’écran',
+    then(weighTab, pickLot('Pommes'), grams(486), weighPrint, async (p) =>
+      p.getByText('Le poids est celui de la balance, sans arrondi.').waitFor(),
+    ),
+    { source: W, variantOf: 'pesee-stable' },
+  );
+  add(
     'pesee-refusee',
     'Pesée en rayon',
     'impression refusée : produit sans code article',
