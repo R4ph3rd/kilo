@@ -24,6 +24,25 @@ describe('Dialog', () => {
     expect(container.querySelector('.kl-scrim')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false');
   });
+  it('keeps title, cancel then confirm in order with long labels (stacked on phones)', () => {
+    const { container } = render(
+      <Dialog
+        title="Annuler la commande K-4821 ?"
+        confirmLabel="Annuler la commande"
+        cancelLabel="Garder la commande"
+        danger
+      >
+        x
+      </Dialog>,
+    );
+    expect(screen.getByRole('heading', { name: 'Annuler la commande K-4821 ?' })).toBeVisible();
+    const actions = container.querySelectorAll('.kl-dialog__actions > button');
+    expect([...actions].map((b) => b.textContent)).toEqual([
+      'Garder la commande',
+      'Annuler la commande',
+    ]);
+    for (const b of actions) expect(b).toHaveClass('kl-btn--lg');
+  });
   it('confirm and cancel fire their callbacks', async () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
