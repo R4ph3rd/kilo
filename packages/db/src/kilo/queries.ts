@@ -25,6 +25,7 @@ import {
   storeSetup as coreStoreSetup,
   defaultLegalMentions,
   type ZTotals,
+  compareEventStamps,
 } from '@kilo/core';
 import { daysBetween, isoWeek, parisDay } from './dates.js';
 import {
@@ -785,7 +786,7 @@ export function createQueries(
       const p = state.proposals.get(id)!;
       if (p.costMicros <= 0) continue;
       out.push({
-        at: state.proposalAt.get(id) ?? '',
+        at: state.proposalStamps.get(id)!.at,
         proposalId: id,
         costMicros: p.costMicros,
         status: proposalStatus(state, id)!,
@@ -793,7 +794,12 @@ export function createQueries(
         deliveryId: p.deliveryId ?? null,
       });
     }
-    return out.sort((a, b) => cmp(a.at, b.at) || cmp(a.proposalId, b.proposalId));
+    return out.sort((a, b) =>
+      compareEventStamps(
+        state.proposalStamps.get(a.proposalId)!,
+        state.proposalStamps.get(b.proposalId)!,
+      ),
+    );
   }
 
   /** Validated prices (snapshots) of a product with their real margin, oldest first. */

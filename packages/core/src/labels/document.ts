@@ -1,6 +1,7 @@
 import type { Micros } from '../money.js';
 import { priceLine } from '../pos/line.js';
 import { err, ok, type Result } from '../pos/result.js';
+import { binQrContent, isBinCode } from '../receiving/bin-code.js';
 import { DEFAULT_PRICE_LAYOUT, type WeighedLayout } from '../receiving/decode.js';
 import type { DlcKind, Id, Lot, PriceSnapshot, Product } from '../types/entities.js';
 import { encodeEmbeddedEan13 } from './ean13.js';
@@ -46,12 +47,6 @@ export type LabelBuildError =
   | 'invalid_bin_code'
   | 'ean_encoding_failed';
 
-const BIN_CODE = /^[A-Za-z0-9_-]{1,64}$/;
-
-export function binQrContent(code: string): string {
-  return `kilo:bin:${code}`;
-}
-
 function checkSnapshot(s: PriceSnapshot, p: Product): LabelBuildError | null {
   if (s.productId !== p.id) return 'snapshot_product_mismatch';
   if (!Number.isSafeInteger(s.unitPriceMicros) || s.unitPriceMicros < 0) return 'invalid_price';
@@ -96,7 +91,7 @@ export function buildShelfLabel(i: ShelfLabelInput): Result<LabelDocument, Label
   const e = checkSnapshot(i.snapshot, i.product);
   if (e) return err(e);
   if (i.lot && i.lot.productId !== i.product.id) return err('lot_product_mismatch');
-  if (i.binCode != null && !BIN_CODE.test(i.binCode)) return err('invalid_bin_code');
+  if (i.binCode != null && !isBinCode(i.binCode)) return err('invalid_bin_code');
   const lot = i.lot ?? null;
   return ok({
     ...base('shelf', i.snapshot, i.product, lot),

@@ -2,6 +2,7 @@
 // floor, and the proposals queue. Rules and prices come from events only.
 import {
   bps,
+  compareEventStamps,
   micros,
   floorPriceTtc,
   realMarginPpm,
@@ -63,13 +64,10 @@ export function effectiveRule(s: KiloState, productId: Id): EffectiveRule | null
   );
 }
 
-const before = (s: KiloState, a: Id, b: Id): boolean => {
-  const x = s.proposalAt.get(a) ?? '';
-  const y = s.proposalAt.get(b) ?? '';
-  return x < y || (x === y && a < b);
-};
+const before = (s: KiloState, a: Id, b: Id): boolean =>
+  compareEventStamps(s.proposalStamps.get(a)!, s.proposalStamps.get(b)!) < 0;
 
-/** Latest proposal of a product by (event time, id). */
+/** Latest proposal of a product in event order (a tie on time keeps the order of writing). */
 export function latestProposalId(s: KiloState, productId: Id): Id | null {
   let best: Id | null = null;
   for (const id of s.proposalsByProduct.get(productId) ?? [])
@@ -190,7 +188,7 @@ export function proposalView(
     status,
     origin: p.origin,
     deliveryId: p.deliveryId ?? null,
-    proposedAt: s.proposalAt.get(proposalId) ?? '',
+    proposedAt: s.proposalStamps.get(proposalId)?.at ?? '',
     costMicros: p.costMicros,
     previousCostMicros: prior && prior.costMicros > 0 ? prior.costMicros : null,
     proposedPriceTtcMicros: p.priceTtcMicros,

@@ -90,7 +90,13 @@ describe('helpers', () => {
   });
   it('uses the store step and the product threshold', () => {
     const src = storefrontSourceFrom(events);
-    src.step = { value: 100_000, at: '2026-03-01T00:00:00.000Z', eventId: 'x' };
+    src.step = {
+      value: 100_000,
+      at: '2026-03-01T00:00:00.000Z',
+      deviceId: 'D',
+      seq: 1,
+      eventId: 'x',
+    };
     src.products['qui']!.lowStockThreshold = 1000;
     const sf = buildStorefront(src, vector.now);
     const q = sf.products.find((p) => p.id === 'qui')!;
