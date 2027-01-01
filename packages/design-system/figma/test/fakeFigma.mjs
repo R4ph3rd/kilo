@@ -353,6 +353,8 @@ export function createFakeFigma({
       for (const { trigger, actions } of reactions) {
         if (trigger.type !== 'ON_CLICK') fail('unknown trigger');
         for (const action of actions) {
+          if (action.type === 'BACK') continue;
+          if (!['NAVIGATE', 'OVERLAY'].includes(action.navigation)) fail('unknown navigation');
           const to = byId(action.destinationId);
           if (!to || to.type !== 'FRAME') fail('destination must be a frame');
           if (!['PAGE', 'SECTION'].includes(to.parent.type)) fail('destination not top level');

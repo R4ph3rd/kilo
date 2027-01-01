@@ -1,4 +1,5 @@
-/* global document */
+/* global document, process */
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   mkdtempSync,
@@ -9,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import prettier from 'prettier';
 import { afterAll, describe, expect, it } from 'vitest';
 import { inputsOf } from '../lib/date.mjs';
@@ -24,6 +25,8 @@ import {
   rootOfStory,
 } from '../lib/screens/match.mjs';
 import { writeChunks } from '../lib/screens/write.mjs';
+import { groupTitle, parseIndex } from '../lib/docs.mjs';
+import { checkInventory } from '../lib/screens/inventory.mjs';
 import { loadApps, planScreens } from '../lib/screens/plan.mjs';
 import { serialize } from '../lib/serialize.mjs';
 import { sourcesFingerprint } from '../lib/sources.mjs';
@@ -73,6 +76,89 @@ describe('planScreens', () => {
       ['till/vente/vide/Till/dark', 'till/vente/paiement/Till/light'],
       ['till/vente/paiement/Till/light', 'till/retour/a/Till/light'],
     ]);
+  });
+
+  it('groups the flows of a journey on one page and merges the journeys a link joins', () => {
+    const go = async () => {};
+    const step = (id, more) => ({ id, title: id, state: id, viewports: ['Till'], go, ...more });
+    const flow = (id, order, steps) => ({ id, title: id, order, steps });
+    const desktop = (flows) => ({
+      dir: 'desktop',
+      app: { id: 'till', title: 'Caisse', order: 10 },
+      start: go,
+      flows,
+    });
+    const apart = planScreens([
+      desktop([
+        flow('vente', 1, [step('a')]),
+        flow('stock', 2, [step('b')]),
+        flow('paiement', 3, [step('c')]),
+        flow('inconnu', 4, [step('d')]),
+      ]),
+    ]);
+    // Flows keep their numbering order; `journeyAt` places them in the file.
+    expect(apart.pages.map((p) => [p.flow, p.journey, p.journeyAt])).toEqual([
+      ['vente', 'Caisse — Vente et retours', 0],
+      ['stock', 'Caisse — Réception et stocks', 1],
+      ['paiement', 'Caisse — Vente et retours', 0],
+      ['inconnu', 'Caisse — inconnu', 2],
+    ]);
+    const joined = planScreens([
+      desktop([
+        flow('vente', 1, [step('a', { next: [{ stepId: 'b' }, { stepId: 'c' }] })]),
+        flow('stock', 2, [step('b')]),
+        flow('paiement', 3, [step('c', { next: { stepId: 'a', click: 'text=Retour' } })]),
+      ]),
+    ]);
+    expect(new Set(joined.pages.map((p) => p.journey))).toEqual(
+      new Set(['Caisse — Vente et retours et réception et stocks']),
+    );
+    expect(joined.links.map((l) => [l.run.split('/')[2], l.index, l.back])).toEqual([
+      ['a', 0, false],
+      ['a', 1, false],
+      ['c', 0, true],
+    ]);
+    expect(joined.pages[0].coverage).toEqual({ steps: 1, states: 1, links: 2 });
+  });
+
+  it('checks an inventory: every screen and transition it lists is drawn', () => {
+    const table = [
+      '| N° | Écran — état | Id | Source | Suite |',
+      '| 10.01 | Vente — ticket vide | `vide` | a.tsx | `paiement` |',
+      '| 10.02 | Vente — ticket ouvert | `ouvert` | a.tsx |  |',
+    ].join('\n');
+    const list = [
+      '**01.01 Vente — ticket vide** (`vide`)',
+      '- Suite : `text=OK` vers 01.02',
+      '- État « ouvert » — Vente (`ouvert`) · Caisse',
+      '**01.02 Paiement — espèces** (`paiement`)',
+    ].join('\n');
+    expect(checkInventory(plan, 'desktop', table)).toEqual([]);
+    expect(checkInventory(plan, 'desktop', list)).toEqual([]);
+    const gap = table.replace('| `paiement` |', '| `ouvert`, `perdu` |');
+    expect(checkInventory(plan, 'desktop', gap)).toEqual([
+      'desktop.md : transition « vide » vers « ouvert » sans écran',
+      'desktop.md : transition « vide » vers « perdu » sans écran',
+    ]);
+    expect(checkInventory(plan, 'desktop', list.replace('`ouvert`', '`absent`'))).toEqual([
+      'desktop.md : écran « absent » sans scénario',
+    ]);
+    expect(checkInventory(plan, 'desktop', '')).toEqual(['desktop.md : aucun écran lu']);
+  });
+
+  // In its own Node process: the scenarios import Node-only helpers of the apps.
+  it('gives every flow of the apps a journey, and covers their inventories', () => {
+    const script = resolve(import.meta.dirname, '../flows.mjs');
+    const out = execFileSync(process.execPath, [script], { encoding: 'utf8' });
+    expect(out).toMatch(/ 0 entre deux pages/);
+  }, 60000);
+
+  it('names every INDEX.md group in French', () => {
+    const index = resolve(import.meta.dirname, '../../../../docs/design-system/INDEX.md');
+    const { sections } = parseIndex(readFileSync(index, 'utf8'));
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections) expect(groupTitle(section.name)).toMatch(/^Composants — /);
+    expect(() => groupTitle('Nouveau groupe')).toThrow(/GROUP_TITLES/);
   });
 
   it('reads the store contract: same titles stack, flow order numbers pages, global ids', () => {

@@ -84,3 +84,13 @@ Starter (3 pages) cannot have separators: keep the 3-page fallback, and on each 
 
   The exact grouping is chosen to minimise the links that cross pages. Each flow gets a Figma **flow starting point**, named after it, so presentation mode lists every flow. A link that still crosses pages keeps the « → Suite » label, and the report counts them, with a target of 0.
 - Each interactive element that triggers a transition in the scenario is the hotspot: ON_CLICK → NAVIGATE, with Smart animate off. Overlays (dialogs, drawers) use OPEN_OVERLAY when the scenario opens one over the same screen. Back actions use BACK.
+
+## K-POS-055 result and follow-ups (2027-01-01)
+
+Merged as 6215258: 464 frame-to-frame links, 0 crossing pages, 0 steps without a transition (flows.mjs). Till double run 454/455 identical (`conformite.z-detail` signature text differed once under load, not reproduced in two further runs). Store 188/188, launcher 22/22.
+
+Added to K-DSY-061 (design-system-agent), before the final regeneration:
+- `parseInventory` (lib/screens/inventory.mjs) must read the desktop "Retour" lines and transitions listed under a state, so the inventory check covers them.
+- The build keeps only one click per layer: report or handle layers carrying several transitions.
+- A BACK action returns to the previously visited frame, not the listed target: document it in FIGMA.md, or use NAVIGATE to the target where the target is fixed.
+- Re-check `conformite.z-detail` determinism in the final `--twice` run.

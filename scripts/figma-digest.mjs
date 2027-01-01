@@ -6,9 +6,11 @@
 // from the sources: tokens, styles, pages, components, variant properties and, per variant, the
 // texts, icons and painted layers with their token bindings, in document order.
 //
-// Of the screens (data.screens): the pages, sections and frames in order, with their titles, keys,
-// names and link targets. Not what is drawn in a frame nor the screen écarts:
-// they follow the measured sizes. The fingerprint of the sources covers them.
+// Of the screens (data.screens): the pages with their journey, sections and frames in order, with
+// their titles, keys, names and place (column, row, viewport, theme: what picks the flow starting
+// points), every transition (`link` and `more`: target and action) and the flow index. Not what is
+// drawn in a frame, the layer a link sits on, nor the screen écarts: they follow the measured sizes.
+// The fingerprint of the sources covers them.
 
 const TEXT = ['t', 's', 'ff', 'fs', 'fw', 'lh', 'ls', 'ts', 'tb', 'it', 'f', 'al', 'up', 'deco'];
 const BOX = ['t', 'n', 'f', 's', 'sw', 'dash', 'r', 'sh', 'shx', 'o'];
@@ -41,18 +43,34 @@ function layers(data, index, out = []) {
   return out;
 }
 
+/** The transitions of a frame in order, without `path`, the measured layer they sit on. */
+const transitions = ({ link, more = [] }) =>
+  (link ? [link, ...more] : more).map((l) => pick(l, ['to', 'back', 'overlay']));
+
+const FRAME = ['key', 'name', 'col', 'row', 'viewport', 'theme'];
+
+/** The flows in the order the plugin gives them their starting points. */
+const screenIndex = (index = []) =>
+  index.map((flow) =>
+    pick(flow, ['key', 'title', 'app', 'flow', 'journey', 'steps', 'states', 'links']),
+  );
+
 /** The Figma structure of the screens, in the order of the chunks. */
 const screenPages = (chunks) =>
   chunks
     .flatMap((chunk) => chunk.pages)
-    .map(({ key, title, app, flow, sections }) => ({
+    .map(({ key, title, app, flow, journey, sections }) => ({
       key,
       title,
       app,
       flow,
+      journey,
       sections: sections.map((section) => ({
         title: section.title,
-        frames: section.frames.map(({ key, name, link }) => ({ key, name, link: link?.to })),
+        frames: section.frames.map((frame) => ({
+          ...pick(frame, FRAME),
+          links: transitions(frame),
+        })),
       })),
     }));
 
@@ -69,10 +87,11 @@ export function figmaDigest(data, chunks = data.screens?.chunks ?? []) {
       variants: variants.map((v) => ({ props: v.props, layers: layers(data, v.node) })),
     })),
     screens: screenPages(chunks),
+    screenIndex: screenIndex(data.screens?.index),
   };
 }
 
-/** Names of what differs between two digests: sections, components, then screen pages. */
+/** Names of what differs between two digests: sections, components, screen pages, flow index. */
 export function digestDifferences(a, b) {
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   const out = ['meta', 'tokens', 'pages', 'skipped'].filter((k) => !same(a[k], b[k]));
@@ -88,5 +107,6 @@ export function digestDifferences(a, b) {
     if (!same(u.get(key), v.get(key))) out.push(`screen page ${(u.get(key) || v.get(key)).title}`);
   }
   if (out.length === before && !same([...u.keys()], [...v.keys()])) out.push('screen page order');
+  if (!same(a.screenIndex, b.screenIndex)) out.push('screen flow index');
   return out;
 }

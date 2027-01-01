@@ -4,6 +4,7 @@
 import { setBaseURL } from './lib/env.mjs';
 import { build, serve } from './lib/server.mjs';
 import { FLOWS } from './flows/index.mjs';
+import { link } from './flows/links.mjs';
 
 export const app = { id: 'desktop', title: 'Caisse', order: 10 };
 
@@ -36,8 +37,10 @@ function mainFirst(steps) {
 /** Each main step gets its own Figma column, even when its neighbour has the same title. */
 const column = (step) => (step.variantOf ? step : { ...step, column: step.id });
 
+const linked = new Map(link(FLOWS.flatMap((f) => f.steps)).map((s) => [s.id, s]));
+
 export const flows = FLOWS.map((f, i) => ({
   ...f,
   order: i + 1,
-  steps: mainFirst(f.steps).map(column),
+  steps: mainFirst(f.steps.map((s) => linked.get(s.id))).map(column),
 }));

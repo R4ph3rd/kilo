@@ -1,6 +1,7 @@
 // Screens data: converted frames with instances, prototype links, and the split into chunks.
 import { createBuilder, prune } from '../model.mjs';
 import { createMatcher, markFill } from './match.mjs';
+import { transitionsOf } from './plan.mjs';
 
 /** Above this size the screens go to separate chunk files. */
 export const SPLIT_AT = 15_000_000;
@@ -93,18 +94,29 @@ export function buildScreens(plan, shots, library, matcher, split) {
   for (const link of plan.links) {
     if (!keys.has(link.from) || !keys.has(link.to)) continue;
     const run = plan.runs.find((r) => r.id === link.run);
-    const { click } = shots.get(link.run);
-    if (run.step.next.click && !click)
+    const shot = shots.get(link.run);
+    const next = transitionsOf(run.step)[link.index];
+    const click = (shot.clicks || [])[link.index];
+    if (next.click && !click)
       linkEcarts.push({
         kind: 'screen-link',
-        value: `élément cliqué introuvable : ${run.step.next.click}`,
+        value: `élément cliqué introuvable : ${next.click}`,
         count: 1,
         components: [run.frames[0].name],
       });
     const path = click ? layerAt(builder.nodes, roots.get(link.run), click) : [];
-    links.set(link.from, { to: link.to, path });
+    const made = { to: link.to, path };
+    // A dialog or drawer that opens over the screen is an overlay; closing it goes back.
+    const opens = !!(shots.get(link.dest) || {}).overlay;
+    if (link.back || (shot.overlay && !opens && link.reverse)) made.back = true;
+    else if (opens && !shot.overlay) made.overlay = true;
+    if (!links.has(link.from)) links.set(link.from, []);
+    links.get(link.from).push(made);
   }
+  // The flows keep their numbers; the file lists them journey by journey.
   const pages = plan.pages
+    .slice()
+    .sort((a, b) => a.journeyAt - b.journeyAt)
     .map((page) => ({
       ...page,
       sections: page.sections
@@ -115,7 +127,12 @@ export function buildScreens(plan, shots, library, matcher, split) {
             .map((f) => {
               const node = roots.get(keys.get(f.key));
               const frame = { ...f, node };
-              if (links.has(f.key)) frame.link = links.get(f.key);
+              if (links.has(f.key)) {
+                // `link` is the scenario's first transition, `more` the others.
+                const [first, ...more] = links.get(f.key);
+                frame.link = first;
+                if (more.length) frame.more = more;
+              }
               return frame;
             }),
         }))
@@ -140,6 +157,8 @@ export function buildScreens(plan, shots, library, matcher, split) {
       title: p.title,
       app: p.app,
       flow: p.flow,
+      journey: p.journey,
+      ...p.coverage,
       frames: p.sections.reduce((a, s) => a + s.frames.length, 0),
     })),
     chunks: splitPages(pages, builder.nodes, builder.svgs, split),
