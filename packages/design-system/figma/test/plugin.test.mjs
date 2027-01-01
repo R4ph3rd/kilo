@@ -238,8 +238,8 @@ describe('plugin run against the fake Figma API', () => {
     expect(built.map((s) => s.name).sort()).toEqual([...exported].sort());
     for (const set of built) {
       const spec = data.components.find((c) => c.name === set.name);
-      const fromScreens = data.screens.variants.sets[set.name] || [];
-      expect(set.children).toHaveLength(spec.variants.length + fromScreens.length);
+      // Screens never add variants: they override instances of the story variants.
+      expect(set.children).toHaveLength(spec.variants.length);
       expect(set.description).toContain('/storybook/?path=/story/');
       for (const variant of set.children) {
         expect(variant.name.split(', ').map((p) => p.split('=')[0])).toEqual(

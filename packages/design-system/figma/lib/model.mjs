@@ -136,6 +136,36 @@ export function createBuilder(matcher) {
 
   const painted = (n) => n.f || (n.s && !n.s.x) || n.sh || n.shx || n.r || n.o !== undefined;
 
+  /**
+   * The sliding pill of a segmented control or of tabs becomes the fill of the option it covers:
+   * an instance can repaint an option, not move a layer.
+   */
+  function mergePill(kids) {
+    const pill = kids.find((k) => (k.c.cls || []).includes('kl-slide__pill'));
+    if (!pill) return kids;
+    const covers = (k) =>
+      k !== pill &&
+      Math.abs(k.c.rect.x - pill.c.rect.x) <= 2 &&
+      Math.abs(k.c.rect.w - pill.c.rect.w) <= 2;
+    const option = kids.find(covers);
+    if (!option) return kids;
+    const painting = [
+      'backgroundColor',
+      'boxShadow',
+      'borderTopLeftRadius',
+      'borderTopRightRadius',
+      'borderBottomRightRadius',
+      'borderBottomLeftRadius',
+    ];
+    const take = (node, from) => ({
+      ...node,
+      style: { ...node.style, ...Object.fromEntries(painting.map((k) => [k, from.style[k]])) },
+    });
+    return kids
+      .filter((k) => k !== pill)
+      .map((k) => (k === option ? { c: take(k.c, pill.c), d: take(k.d, pill.d) } : k));
+  }
+
   function convert(L, D, component) {
     // Screens only: a subtree drawn by a design-system component may become an instance of it.
     if (hook && (L.cls || L.kl)) {
@@ -229,7 +259,7 @@ export function createBuilder(matcher) {
     const out = { t: 'F', n: L.sem || L.name, w, h };
     if (L.name !== 'story') decorate(out, L, dark, component);
     const darkKids = dark.children || [];
-    let kids = L.children.map((c, i) => ({ c, d: darkKids[i] || c }));
+    let kids = mergePill(L.children.map((c, i) => ({ c, d: darkKids[i] || c })));
 
     // Collapse wrappers that paint nothing and add nothing.
     if (!painted(out) && kids.length === 1 && !host) {
@@ -239,7 +269,9 @@ export function createBuilder(matcher) {
       }
     }
 
-    const isAbsolute = (k) => /absolute|fixed/.test((k.c.style && k.c.style.position) || '');
+    // A text has its parent's computed style: its position is not its own.
+    const isAbsolute = (k) =>
+      k.c.type !== 'text' && /absolute|fixed/.test((k.c.style && k.c.style.position) || '');
     const flow = kids.filter((k) => !isAbsolute(k));
     const layout = inferLayout(
       L.rect,

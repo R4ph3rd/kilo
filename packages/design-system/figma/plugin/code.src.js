@@ -31,6 +31,7 @@ const state = {
   logs: [], // replayed when the window is shown again after a screen chunk
   chunks: [],
   sets: {}, // component name -> variant name -> component
+  refused: {}, // override -> how many times Figma refused it
 };
 
 const log = (text) => {
@@ -298,14 +299,18 @@ async function applyFrame(node, data, table) {
     const item = table.nodes[ref[0]];
     const child = await build(item, table);
     node.appendChild(child);
-    // An instance is sized and rewritten once it is in place.
+    // An instance is sized and overridden once it is in place.
     if (item.t === 'C') await override(child, item);
+    else if (child.type === 'INSTANCE') await nest(child, item);
     const absolute = !!ref[3];
     if (layout && absolute) child.layoutPositioning = 'ABSOLUTE';
     if (!layout || absolute) {
       child.x = ref[1];
       child.y = ref[2];
     }
+    // Bit 1: fills the width, bit 2: the height.
+    if (ref[4] & 1) attempt('remplissage', () => (child.layoutSizingHorizontal = 'FILL'));
+    if (ref[4] & 2) attempt('remplissage', () => (child.layoutSizingVertical = 'FILL'));
   }
   // Set once the children are in: a hugging axis takes its size from them.
   if (layout && layout.hug) {
@@ -395,34 +400,166 @@ const variantKey = (props) =>
     .map((key) => key + '=' + props[key])
     .join(', ');
 
+const variantOf = (of, props) => (state.sets[of] || {})[variantKey(props)];
+
+function instanceOf(of, props) {
+  const variant = variantOf(of, props);
+  if (!variant) throw new Error('variante introuvable : ' + of + ' ' + variantKey(props));
+  const instance = variant.createInstance();
+  instance.name = of;
+  return instance;
+}
+
 async function build(data, table) {
+  // An icon or a photo inside a component is an instance, so that screens can swap it.
+  if (data.as && variantOf(data.as.of, data.as.p)) return instanceOf(data.as.of, data.as.p);
   if (data.t === 'T') return buildText(data);
   if (data.t === 'S') return buildSvg(data, table);
   if (data.t === 'I') return buildImage(data);
-  if (data.t === 'C') {
-    const variant = (state.sets[data.of] || {})[variantKey(data.p)];
-    if (!variant) throw new Error('variante introuvable : ' + data.of + ' ' + variantKey(data.p));
-    const instance = variant.createInstance();
-    instance.name = data.of;
-    return instance;
-  }
+  if (data.t === 'C') return instanceOf(data.of, data.p);
   const node = figma.createFrame();
   node.name = data.n;
   await applyFrame(node, data, table);
   return node;
 }
 
-/** The size and the texts of one occurrence of a component. */
-async function override(instance, data) {
-  if (Math.abs(instance.width - data.w) > 0.5 || Math.abs(instance.height - data.h) > 0.5)
-    instance.resize(size(data.w), size(data.h));
-  for (const change of data.o || []) {
-    let node = instance;
-    for (const i of change[0]) node = node && node.children && node.children[i];
-    if (!node || node.type !== 'TEXT') continue;
-    await figma.loadFontAsync(node.fontName);
-    node.characters = change[1];
+// ---- Instance overrides -------------------------------------------------------------------
+
+// An override Figma refuses is reported at the end rather than stopping the build.
+function attempt(what, change) {
+  try {
+    change();
+  } catch {
+    state.refused[what] = (state.refused[what] || 0) + 1;
   }
+}
+
+const differs = (node, w, h) => Math.abs(node.width - w) > 0.5 || Math.abs(node.height - h) > 0.5;
+
+/** A lone icon scales with its box, which a plain resize does not do. */
+const isGlyph = (of) => of === 'Icon' || of === 'CategoryIllustration';
+
+function resizeInstance(node, of, w, h) {
+  if (!differs(node, w, h)) return;
+  if (isGlyph(of)) attempt('taille', () => node.rescale(size(w) / node.width));
+  if (differs(node, w, h)) attempt('taille', () => node.resize(size(w), size(h)));
+}
+
+/** The size, colour and visibility of an icon or photo nested in a component. */
+async function nest(instance, data) {
+  resizeInstance(instance, data.as.of, data.w, data.h);
+  await applyOps(instance, data.as.o);
+  if (data.hidden) instance.visible = false;
+}
+
+function setStroke(node, change) {
+  node.strokes = change.s ? [solid(change.s)] : [];
+  if (!change.s) return;
+  node.strokeAlign = 'INSIDE';
+  if (Array.isArray(change.sw)) {
+    node.strokeTopWeight = change.sw[0];
+    node.strokeRightWeight = change.sw[1];
+    node.strokeBottomWeight = change.sw[2];
+    node.strokeLeftWeight = change.sw[3];
+  } else node.strokeWeight = change.sw;
+  node.dashPattern = change.dash ? [4, 4] : [];
+}
+
+function setLayout(node, layout) {
+  const bound = layout.b || {};
+  const bind = (field, token) => {
+    if (token) node.setBoundVariable(field, numberVariable(token));
+  };
+  node.primaryAxisAlignItems = layout.pa || 'MIN';
+  node.counterAxisAlignItems = layout.ca || 'MIN';
+  node.itemSpacing = layout.gap || 0;
+  bind('itemSpacing', bound.gap);
+  if (layout.cg !== undefined) {
+    node.counterAxisSpacing = layout.cg;
+    bind('counterAxisSpacing', bound.cg);
+  }
+  PADS.forEach((key, i) => {
+    node[key] = layout.pad ? layout.pad[i] : 0;
+    bind(key, bound.pad && bound.pad[i]);
+  });
+}
+
+async function setText(node, op) {
+  await figma.loadFontAsync(node.fontName);
+  if (op.ty) {
+    const type = op.ty;
+    node.fontName = await font(type.ff, type.fw, !!type.it);
+    node.fontSize = type.fs;
+    node.lineHeight = type.lh ? { unit: 'PIXELS', value: type.lh } : { unit: 'AUTO' };
+    node.letterSpacing = { unit: 'PIXELS', value: type.ls || 0 };
+    if (type.ts) await node.setTextStyleIdAsync(state.textStyles[type.ts].id);
+    else if (type.tb) bindTypography(node, type);
+  }
+  if (op.t !== undefined) node.characters = op.t;
+  if (op.al !== undefined) node.textAlignHorizontal = op.al || 'LEFT';
+  if (op.up !== undefined) node.textCase = op.up ? 'UPPER' : 'ORIGINAL';
+  if (op.deco !== undefined) node.textDecoration = op.deco || 'NONE';
+  if (op.ml !== undefined) node.textAutoResize = op.ml ? 'HEIGHT' : 'WIDTH_AND_HEIGHT';
+}
+
+async function applyOp(node, op) {
+  if (op.swap) node.swapComponent(variantOf(op.swap.of, op.swap.p));
+  if (op.rs) resizeInstance(node, op.swap ? op.swap.of : node.name, op.rs[0], op.rs[1]);
+  if (op.show) node.visible = true;
+  if (op.hide) node.visible = false;
+  if (op.c) {
+    const map = {};
+    for (const entry of op.c) map[entry[0]] = entry[1];
+    recolor(node, map);
+  }
+  if (node.type === 'TEXT') await setText(node, op);
+  if (op.f !== undefined) node.fills = op.f ? [solid(op.f)] : [];
+  if (op.s) setStroke(node, op.s);
+  if (op.r) {
+    op.r.forEach((r, i) => {
+      const token = typeof r === 'string';
+      node[RADII[i]] = token ? tokenValue(r) : r;
+      if (token) node.setBoundVariable(RADII[i], numberVariable(r));
+    });
+  }
+  if (op.sh) {
+    if (op.sh.sh) await node.setEffectStyleIdAsync(state.effectStyles[op.sh.sh].id);
+    else node.effects = op.sh.shx ? effectsOf(op.sh.shx) : [];
+  }
+  if (op.o !== undefined) node.opacity = op.o;
+  if (op.clip !== undefined) node.clipsContent = !!op.clip;
+  if (op.l) setLayout(node, op.l);
+  if (op.x) {
+    if (op.x[0]) node.layoutSizingHorizontal = op.x[0];
+    if (op.x[1]) node.layoutSizingVertical = op.x[1];
+  }
+}
+
+const REFUSALS = ['swap', 'hide', 't', 'x', 'rs'];
+
+async function applyOps(instance, ops) {
+  for (const op of ops || []) {
+    let node = instance;
+    for (const i of op.p) node = node && node.children && node.children[i];
+    const what = REFUSALS.find((key) => op[key] !== undefined) || 'apparence';
+    try {
+      if (!node) throw new Error('layer');
+      await applyOp(node, op);
+    } catch {
+      state.refused[what] = (state.refused[what] || 0) + 1;
+    }
+  }
+}
+
+/** One occurrence of a component on a screen: its size and what differs from the variant. */
+async function override(instance, data) {
+  // Only an auto layout can hug: the others keep their measured size.
+  const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
+  const hug = (auto && data.hg) || [0, 0];
+  if (!hug[0] || !hug[1]) resizeInstance(instance, data.of, data.w, data.h);
+  await applyOps(instance, data.o);
+  if (hug[0]) attempt('ajustement au contenu', () => (instance.layoutSizingHorizontal = 'HUG'));
+  if (hug[1]) attempt('ajustement au contenu', () => (instance.layoutSizingVertical = 'HUG'));
 }
 
 // ---- Pages --------------------------------------------------------------------------------
@@ -739,32 +876,38 @@ function variantName(component, variant) {
     .join(', ');
 }
 
+/** The sets nested in the others, in the order they depend on each other. */
+const NESTED = ['Icon', 'CategoryIllustration', 'ProductImage'];
+
+/** Puts the title and the set of a component at the next free line of its page. */
+function placeSet(target, built) {
+  built.title.x = 0;
+  built.title.y = target.y;
+  target.y += built.title.height + 16;
+  built.set.x = 0;
+  built.set.y = target.y;
+  target.y += built.set.height + 80;
+}
+
 async function componentSet(target, component) {
   const title = await label(component.name, 700, 30, 'Bricolage Grotesque');
   title.setPluginData('unit', target.unit.id);
   target.page.appendChild(title);
-  title.x = 0;
-  title.y = target.y;
-  target.y += title.height + 16;
 
   const nodes = [];
-  const own = component.variants.map((v) => ({ props: v.props, table: DATA }));
-  component.variants.forEach((v, i) => (own[i].data = DATA.nodes[v.node]));
-  // The renderings found in the screens that no story draws.
-  for (const v of SC.variants.sets[component.name] || []) {
-    own.push({ props: v.props, table: SC.variants, data: SC.variants.nodes[v.node] });
-  }
   const byKey = {};
-  for (const variant of own) {
+  for (const variant of component.variants) {
     const node = figma.createComponent();
     node.name = variantName(component, variant);
-    const data = variant.data;
-    if (data.t === 'F') await applyFrame(node, data, variant.table);
+    const data = DATA.nodes[variant.node];
+    if (data.t === 'F') await applyFrame(node, data, DATA);
     else {
       // A lone icon or text: the component is its box.
       node.resize(size(data.w), size(data.h));
       node.fills = [];
-      node.appendChild(await build(data, variant.table));
+      const child = await build(data, DATA);
+      node.appendChild(child);
+      if (child.type === 'INSTANCE') await nest(child, data);
     }
     target.page.appendChild(node);
     nodes.push(node);
@@ -796,9 +939,7 @@ async function componentSet(target, component) {
     width = Math.max(width, x);
   }
   set.resizeWithoutConstraints(size(width), size(y + row + gap));
-  set.x = 0;
-  set.y = target.y;
-  target.y += set.height + 80;
+  return { title: title, set: set };
 }
 
 // ---- Screens ------------------------------------------------------------------------------
@@ -939,7 +1080,21 @@ function screenFrames(pages) {
   return out;
 }
 
-/** « On click, navigate to » on the layer the scenario clicks. Figma links within one page only. */
+/** Where a flow goes on, next to the frame: Figma has no prototype link to another page. */
+async function suite(from, to, key) {
+  const node = await label('→ Suite : ' + to.page.name + ' / ' + to.node.name, 600, 16);
+  node.name = 'suite';
+  node.setPluginData('suite', key);
+  from.node.parent.appendChild(node);
+  node.x = from.node.x;
+  node.y = from.node.y + from.node.height + 16;
+  node.hyperlink = { type: 'NODE', value: to.node.id };
+}
+
+/**
+ * « On click, navigate to » on the layer the scenario clicks. Figma links within one page only: a
+ * step on another page gets a visible « Suite » label with a link to it instead.
+ */
 async function prototype(pages) {
   const frames = screenFrames(pages);
   const starts = new Map(pages.map((p) => [p, []]));
@@ -954,11 +1109,16 @@ async function prototype(pages) {
   }
   let links = 0;
   let apart = 0;
+  for (const page of pages) {
+    for (const old of page.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite')))
+      old.remove();
+  }
   for (const spec of specs) {
     const from = frames[spec.key];
     const to = frames[spec.link.to];
     if (!from || !to) continue;
     if (from.page !== to.page) {
+      await suite(from, to, spec.key);
       apart += 1;
       continue;
     }
@@ -990,7 +1150,7 @@ async function prototype(pages) {
     if (starts.get(page).length) page.flowStartingPoints = starts.get(page);
   }
   if (links) log('Prototype : ' + links + ' liens.');
-  if (apart) log(apart + ' liens vers un autre flux (autre page) ne sont pas créés.');
+  if (apart) log(apart + ' renvois « → Suite » vers un écran d’une autre page.');
 }
 
 // ---- Contents and écarts ------------------------------------------------------------------
@@ -1160,9 +1320,13 @@ async function run(confirm, storybook) {
   // Fails here, before any variable or style is touched, when there is no page to write to.
   const plan = await preparePages();
   const resume = resumable && before.starter === plan.starter && !plan.unused.length;
-  const done = resume ? before.done : [];
+  let done = resume ? before.done : [];
+  // Instances follow their component: a component left to build rebuilds them all, and the screens.
+  if (plan.targets.some((t) => t.unit.group && done.indexOf(t.unit.id) < 0))
+    done = done.filter((id) => id === 'foundations');
   state.chunks = await loadChunks();
   state.sets = {};
+  state.refused = {};
   state.fonts = await figma.listAvailableFontsAsync();
   await figma.loadFontAsync(FALLBACK_FONT);
   state.loaded[FALLBACK_FONT.family + '/' + FALLBACK_FONT.style] = true;
@@ -1192,6 +1356,19 @@ async function run(confirm, storybook) {
   await coverPage(byId('cover'));
   let sets = 0;
   let step = 0;
+  const built = {};
+  for (const name of NESTED) {
+    const target = work.find(
+      (t) =>
+        t.unit.group && t.unit.group.components.indexOf(name) >= 0 && done.indexOf(t.unit.id) < 0,
+    );
+    if (!target) continue;
+    target.y = bottom(target.page);
+    built[name] = await componentSet(
+      target,
+      DATA.components.find((c) => c.name === name),
+    );
+  }
   for (const target of work) {
     const unit = target.unit;
     progress(step++, unit.title);
@@ -1199,12 +1376,19 @@ async function run(confirm, storybook) {
       if (unit.group) sets += unit.group.components.length;
       continue;
     }
-    target.y = bottom(target.page);
+    // The nested sets wait out of the way until their turn.
+    const waiting = Object.keys(built).map((name) => built[name]);
+    target.y = bottom({
+      children: target.page.children.filter(
+        (c) => !waiting.some((b) => b.title === c || b.set === c),
+      ),
+    });
     if (unit.id === 'foundations') await tokensPage(target);
     else if (unit.group) {
       for (const name of unit.group.components) {
         const component = DATA.components.find((c) => c.name === name);
-        await componentSet(target, component);
+        placeSet(target, built[name] || (await componentSet(target, component)));
+        delete built[name];
         sets += 1;
         log(sets + '/' + DATA.components.length + ' ' + name);
         await tick();
@@ -1234,6 +1418,11 @@ async function run(confirm, storybook) {
 
   const fallbacks = Object.keys(state.fallbacks);
   if (fallbacks.length) log('Polices de remplacement pour : ' + fallbacks.join(', '));
+  const refused = Object.keys(state.refused);
+  if (refused.length) {
+    const list = refused.map((key) => key + ' ' + state.refused[key]).join(', ');
+    log('Réglages d’instance refusés par Figma : ' + list + '.');
+  }
   const screens = SC.index.reduce((a, p) => a + p.frames, 0);
   const counted = screens ? ' composants, ' + screens + ' écrans, ' : ' composants, ';
   log('Terminé : ' + sets + counted + totalsLine() + '.');
