@@ -18,4 +18,8 @@ describe('till layout rules (K-DSY-055)', () => {
     expect(phone).toContain('.kl-topbar__mid{order:1;flex:1 1 100%');
     expect(phone).toContain('.kl-topbar__mid:empty{display:none}');
   });
+
+  it('right-aligns the initial of a tile in a box of the tile width, whatever the letter', () => {
+    expect(css).toContain('.kl-tile__art i{position:absolute;left:0;right:8px;text-align:right;');
+  });
 });

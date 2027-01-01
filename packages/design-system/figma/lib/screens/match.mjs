@@ -19,7 +19,7 @@ import { EXAMPLE } from '../variants-names.mjs';
 /** Layout primitives: pure containers, kept as frames and not reported. */
 export const LAYOUT = new Set(['Stack', 'Inline', 'Grid', 'Show', 'Container']);
 /** Content slots: an instance only when a story draws exactly the same thing. */
-const SLOTS = new Set(['Panel', 'PageLayout', 'SidebarLayout', 'Dialog']);
+const SLOTS = new Set(['Panel', 'PageLayout', 'SidebarLayout', 'Dialog', 'DataTable']);
 /** The components nested as swappable instances inside the others. */
 export const GLYPHS = ['Icon', 'CategoryIllustration'];
 export const PHOTO = 'ProductImage';

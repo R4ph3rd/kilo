@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Grid } from '../Grid/Grid';
 import { ProductTile } from './ProductTile';
+import { desk } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Checkout/ProductTile',
@@ -74,4 +75,35 @@ export const FluidGrid1280: Story = {
 export const FluidGrid1024: Story = {
   args: { name: 'Grille', price: 0 },
   render: () => <FluidGrid width={1024} />,
+};
+
+/** Tiles of the till grid: fluid in their column, 218 px at 1280 and 205 px at 1024. */
+const tile = { name: 'Barquette de fraises 250 g', price: 3_500_000, unit: 'pièce', fluid: true };
+export const TillTop: Story = { parameters: desk(218), args: { ...tile, reason: 'top' } };
+export const TillLowStock: Story = {
+  parameters: desk(218),
+  args: { ...tile, reason: 'expiring', stock: 'low', category: 'fruit', unit: 'kg' },
+};
+export const TillPlain: Story = { parameters: desk(218), args: { ...tile, category: 'dry' } };
+export const TillPinned: Story = {
+  parameters: desk(218),
+  args: { ...tile, reason: 'top', pinned: true, category: 'dry' },
+};
+export const TillOutOfStock: Story = {
+  parameters: desk(218),
+  args: { ...tile, stock: 'out', category: 'produce' },
+};
+export const TabletTop: Story = { parameters: desk(205), args: { ...tile, reason: 'top' } };
+export const TabletLowStock: Story = {
+  parameters: desk(205),
+  args: { ...tile, reason: 'expiring', stock: 'low', category: 'fruit', unit: 'kg' },
+};
+export const TabletPlain: Story = { parameters: desk(205), args: { ...tile, category: 'dry' } };
+export const TabletPinned: Story = {
+  parameters: desk(205),
+  args: { ...tile, reason: 'top', pinned: true, category: 'dry' },
+};
+export const TabletOutOfStock: Story = {
+  parameters: desk(205),
+  args: { ...tile, stock: 'out', category: 'produce' },
 };
