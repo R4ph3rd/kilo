@@ -16,6 +16,46 @@ export const VIEWPORTS = {
 /** The apps with screens, and the number their first page gets. */
 export const APPS = { desktop: 10, store: 30, 'server-launcher': 40 };
 
+/**
+ * Figma cannot link two pages: the flows of a journey share one page. Flow ids by journey, per app
+ * directory, in page order. A flow in no journey gets a page of its own.
+ */
+export const JOURNEYS = {
+  desktop: [
+    [
+      'Vente et retours',
+      ['connexion', 'ouverture', 'vente', 'paiement', 'retours', 'commandes', 'cloture'],
+    ],
+    ['Réception et stocks', ['reception', 'stock', 'mobile']],
+    ['Étiquettes et prix', ['prix', 'etiquettes', 'tarification']],
+    [
+      'Administration et conformité',
+      [
+        'installation',
+        'gestion',
+        'conformite',
+        'restauration',
+        'synchronisation',
+        'reglages',
+        'boutique',
+      ],
+    ],
+  ],
+  store: [
+    [
+      'Parcours client',
+      ['arrival', 'home', 'catalogue', 'product', 'cart', 'checkout', 'order'].map(
+        (id) => `store.${id}`,
+      ),
+    ],
+    ['Compte', ['store.account', 'store.privacy']],
+  ],
+  'server-launcher': [['', ['launcher.server']]],
+};
+
+/** The transitions of a step: `next` is one of them or a list. */
+export const transitionsOf = (step) => (step.next ? [].concat(step.next) : []);
+
 const two = (n) => String(n).padStart(2, '0');
 
 export const scenarioFile = (appsDir, dir) => join(appsDir, dir, 'figma/scenarios.mjs');
@@ -70,6 +110,8 @@ function check(entry) {
       if (ids.has(step.id)) fail(`étape en double : ${where}`);
       ids.add(step.id);
       if (typeof step.go !== 'function') fail(`${where} : go attendu`);
+      for (const next of transitionsOf(step))
+        if (!next.stepId) fail(`${where} : next.stepId attendu`);
       if (!Array.isArray(step.viewports) || !step.viewports.length)
         fail(`${where} : viewports attendu`);
     }
@@ -99,6 +141,46 @@ function arrange(flow) {
     byId.set(step.id, column);
   });
   return columns;
+}
+
+/** The journey of a flow: its index in the app's list, and its name. */
+function journeyOf(dir, flow) {
+  const list = JOURNEYS[dir] || [];
+  const at = list.findIndex(([, ids]) => ids.includes(flow.id));
+  return at < 0 ? { at: list.length, name: flow.title } : { at, name: list[at][0] };
+}
+
+const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/**
+ * Gives every flow its journey title and place. Journeys linked to one another become one, so that
+ * no link crosses two Figma pages.
+ */
+function group(pages, links) {
+  const flowOf = (key) => key.split('/').slice(0, 2).join('/');
+  const byKey = new Map(pages.map((p) => [p.key, p]));
+  const parent = new Map(pages.map((p) => [p.journey.id, p.journey.id]));
+  const root = (id) => (parent.get(id) === id ? id : root(parent.get(id)));
+  for (const link of links) {
+    const a = root(byKey.get(flowOf(link.from)).journey.id);
+    const b = root(byKey.get(flowOf(link.to)).journey.id);
+    if (a !== b) parent.set(b, a);
+  }
+  const merged = new Map();
+  const ordered = pages
+    .slice()
+    .sort((a, b) => a.journey.rank - b.journey.rank || a.journey.at - b.journey.at);
+  for (const page of ordered) {
+    const id = root(page.journey.id);
+    if (!merged.has(id)) merged.set(id, { at: merged.size, names: [] });
+    const names = merged.get(id).names;
+    if (page.journey.name && !names.includes(page.journey.name)) names.push(page.journey.name);
+  }
+  return pages.map((page) => {
+    const { at, names } = merged.get(root(page.journey.id));
+    const name = names.map((n, i) => (i ? lower(n) : n)).join(' et ');
+    return { ...page, journey: name ? `${page.app} — ${name}` : page.app, journeyAt: at };
+  });
 }
 
 /**
@@ -143,8 +225,10 @@ export function planScreens(apps) {
       // A flow order from the app's first page number on is the page number itself.
       if (flow.order >= (APPS[entry.dir] || Infinity) && flow.order > end) number = flow.order;
       const alone = entry.dir === 'server-launcher' && flows.length === 1;
+      const journey = journeyOf(entry.dir, flow);
       const page = {
         key: `${entry.app.id}/${flow.id}`,
+        journey: { ...journey, rank, id: `${rank}/${journey.at}/${journey.name}` },
         title: alone
           ? `${two(number)} ${entry.app.title}`
           : `${two(number)} ${entry.app.title} — ${flow.title}`,
@@ -201,23 +285,50 @@ export function planScreens(apps) {
         });
         page.sections.push({ title, frames });
       }
+      const transitions = flow.steps.reduce((a, step) => a + transitionsOf(step).length, 0);
+      page.coverage = {
+        steps: arrange(flow).length,
+        states: flow.steps.length,
+        links: transitions,
+      };
       pages.push(page);
       end = number;
       number += 1;
     }
   }
   // Prototype links: same viewport and theme when the target has them, else its first ones.
+  // `from>to` by step, to know which transitions go back where they came from.
+  const stepOf = (run) => run.id.slice(0, run.id.lastIndexOf('/'));
+  const edges = new Set();
   for (const run of runs) {
-    if (!run.step.next) continue;
-    const to = targetOf(run.entry.app.id, run.flow.id, run.step.next.stepId);
-    const dest = byStep.get(`${to}/${run.viewport}`) || runs.find((r) => r.id.startsWith(`${to}/`));
-    if (!dest) {
-      throw new Error(`${run.id} : next.stepId inconnu « ${run.step.next.stepId} »`);
-    }
-    for (const from of run.frames) {
-      const target = dest.frames.find((f) => f.theme === from.theme) || dest.frames[0];
-      links.push({ run: run.id, from: from.key, to: target.key });
+    for (const next of transitionsOf(run.step)) {
+      const to = targetOf(run.entry.app.id, run.flow.id, next.stepId);
+      edges.add(`${stepOf(run)}>${to}`);
     }
   }
-  return { pages, runs, links };
+  for (const run of runs) {
+    transitionsOf(run.step).forEach((next, index) => {
+      const to = targetOf(run.entry.app.id, run.flow.id, next.stepId);
+      const dest =
+        byStep.get(`${to}/${run.viewport}`) || runs.find((r) => r.id.startsWith(`${to}/`));
+      if (!dest) {
+        throw new Error(`${run.id} : next.stepId inconnu « ${next.stepId} »`);
+      }
+      const reverse = edges.has(`${to}>${stepOf(run)}`);
+      const back = next.back === true || (reverse && /Retour|Fermer/.test(next.click || ''));
+      for (const from of run.frames) {
+        const target = dest.frames.find((f) => f.theme === from.theme) || dest.frames[0];
+        links.push({
+          run: run.id,
+          dest: dest.id,
+          index,
+          reverse,
+          back,
+          from: from.key,
+          to: target.key,
+        });
+      }
+    });
+  }
+  return { pages: group(pages, links), runs, links };
 }

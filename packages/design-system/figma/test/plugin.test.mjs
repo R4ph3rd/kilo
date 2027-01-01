@@ -271,7 +271,7 @@ describe('plugin run against the fake Figma API', () => {
       'Espacements, rayons, tailles',
       'Icônes et illustrations',
       '———  COMPOSANTS  ———',
-      ...data.pages.map((p) => p.name),
+      ...data.pages.map((p) => p.title || p.name),
       '———  ANNEXES  ———',
       'Écarts',
       'Rapport de fidélité',

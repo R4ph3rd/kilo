@@ -127,7 +127,7 @@ export function fixtureScreens(split) {
     plan.runs.map((run) => {
       const size = { Mobile: [390, 844], Desktop: [1440, 900] }[run.viewport] || [1280, 800];
       const raw = rawScreen(size[0], size[1], run.step.state);
-      return [run.id, { light: raw, dark: raw, click: { x: 16, y: 64, w: 100, h: 48 } }];
+      return [run.id, { light: raw, dark: raw, clicks: [{ x: 16, y: 64, w: 100, h: 48 }] }];
     }),
   );
   return buildScreens(plan, shots, data, tokens, split);
