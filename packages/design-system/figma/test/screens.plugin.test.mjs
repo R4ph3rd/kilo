@@ -247,6 +247,28 @@ describe('screens in the plugin', () => {
     expect(logs(other).join('\n')).toContain('1 renvois « → Suite »');
   }, 120000);
 
+  it('draws a hotspot over the clicked box when the layer does not stand for it', async () => {
+    const zoned = structuredClone(screens);
+    const [vente] = zoned.chunks[0].pages;
+    const spec = vente.sections[0].frames.find((f) => f.key === 'till/vente/vide/Till/light');
+    const to = 'till/vente/ouvert/Till/light';
+    spec.link = { to, path: [1], box: [16, 64, 100, 48] };
+    spec.more = [
+      { to, path: [1], box: [200, 10, 40, 40] },
+      { to, path: [], box: [4, 4, 300, 200], zone: true },
+    ];
+    const other = await run(createFakeFigma(), { screens: zoned });
+    const from = frame(other, spec.key);
+    const zones = from.children.filter((n) => n.name === 'Zone cliquable');
+    // The larger one first, so that the smaller stays on top.
+    expect(zones.map((z) => [z.x, z.y, z.width, z.height])).toEqual([
+      [4, 4, 300, 200],
+      [200, 10, 40, 40],
+    ]);
+    expect(zones.every((z) => z.reactions.length === 1 && z.fills.length === 0)).toBe(true);
+    expect(from.children[1].reactions).toHaveLength(1);
+  }, 120000);
+
   it('opens a dialog as an overlay, goes back with BACK, and keeps one click per layer', async () => {
     const dialog = structuredClone(screens);
     const [vente] = dialog.chunks[0].pages;
@@ -261,7 +283,7 @@ describe('screens in the plugin', () => {
     const from = frame(other, spec.key);
     expect(from.children[1].reactions[0].actions[0]).toMatchObject({ navigation: 'OVERLAY' });
     expect(from.children[0].reactions[0].actions).toEqual([{ type: 'BACK' }]);
-    expect(logs(other).join('\n')).toContain('1 transitions sur un calque déjà relié');
+    expect(logs(other).join('\n')).toContain('1 transitions au même endroit');
   }, 120000);
 
   it('lists every page with a link in the contents', () => {
@@ -322,7 +344,10 @@ describe('instance overrides', () => {
   const variant = button.variants.find(
     (v) => data.nodes[v.node].c.length === 2 && data.nodes[data.nodes[v.node].c[0][0]].as,
   );
-  const icon = data.components.find((c) => c.name === 'Icon').variants.at(-1);
+  const icon = data.components
+    .find((c) => c.name === 'Icon')
+    .variants.filter((v) => v.props.name)
+    .at(-1);
   const out = structuredClone(screens);
   const [chunk] = out.chunks;
   const spec = chunk.pages[0].sections[0].frames[0];
@@ -431,7 +456,7 @@ describe('containers', () => {
     expect(section.children.map((c) => c.name)).toEqual([`${first.name} / contenu`]);
     for (const spec of [first, second]) {
       const [instance] = frame(figma, spec.key).children;
-      expect(instance.mainComponent.parent.name).toBe('Panel');
+      expect(instance.mainComponent.parent.name).toBe('Panel · Exemples');
       expect(instance.children[0].mainComponent).toBe(section.children[0]);
     }
     const [text] = section.children[0].findAll((n) => n.type === 'TEXT');

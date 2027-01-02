@@ -13,18 +13,21 @@ const codes = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
 /**
  * Reads both shapes: a table (`| 30.01 | name | \`id\` | sources | \`next\` |`) and a list
- * (`**01.01 name** (\`id\`)`, `- Suite : \`click\` vers 01.02`, `- État « x » — name (\`id\`)`).
+ * (`**01.01 name** (\`id\`)`, `- Suite : \`click\` vers 01.02`, `- Retour : …`, then
+ * `- État « x » — name (\`id\`)` with its own indented « Suite » and « Retour » lines).
  * @returns {{steps: string[], transitions: {from: string, to: string}[]}}
  */
 export function parseInventory(md) {
   const steps = [];
   const numbers = new Map();
   const found = [];
-  let current = null;
+  let main = null;
+  let variant = null;
   for (const line of md.split('\n')) {
     const row = line.match(/^\|\s*(\d+\.\d+)\s*\|/);
     const head = line.match(/^\*\*(\d+\.\d+) .*\(`([^`]+)`\)\s*$/);
     const state = line.match(/^- État «.*?»[^(]*\(`([^`]+)`\)/);
+    const link = line.match(/^(\s*)- (?:Suite|Retour) : .* vers (\S+)\s*$/);
     if (row) {
       const cells = line.split('|').map((c) => c.trim());
       const [id] = codes(cells[3] || '');
@@ -33,14 +36,16 @@ export function parseInventory(md) {
       numbers.set(row[1], id);
       for (const to of codes(cells[5] || '')) found.push({ from: id, to });
     } else if (head) {
-      current = head[2];
-      steps.push(current);
-      numbers.set(head[1], current);
+      main = head[2];
+      variant = null;
+      steps.push(main);
+      numbers.set(head[1], main);
     } else if (state) {
-      steps.push(state[1]);
-    } else if (current && line.startsWith('- Suite :')) {
-      const target = line.slice(line.lastIndexOf(' vers ') + 6).trim();
-      found.push({ from: current, to: codes(target)[0] || target });
+      variant = state[1];
+      steps.push(variant);
+    } else if (link) {
+      const from = link[1] ? variant : main;
+      if (from) found.push({ from, to: codes(link[2])[0] || link[2] });
     }
   }
   const transitions = found.map(({ from, to }) => ({ from, to: numbers.get(to) || to }));

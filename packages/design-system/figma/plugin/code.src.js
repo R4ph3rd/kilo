@@ -1636,6 +1636,27 @@ function startingPoints(frames, pages) {
   }
 }
 
+/** A see-through layer over the clicked box, above the content of the frame. */
+function hotspot(frame, box, key) {
+  const zone = figma.createRectangle();
+  zone.name = 'Zone cliquable';
+  zone.fills = [];
+  zone.setPluginData('hotspot', key);
+  frame.appendChild(zone);
+  if (frame.layoutMode && frame.layoutMode !== 'NONE') zone.layoutPositioning = 'ABSOLUTE';
+  zone.x = box[0];
+  zone.y = box[1];
+  zone.resize(size(box[2]), size(box[3]));
+  return zone;
+}
+
+/** The layer at a path of child positions, or null when Figma's layers do not follow it. */
+function layerOf(frame, path) {
+  let node = frame;
+  for (const i of path) node = node && node.children && node.children[i];
+  return node || null;
+}
+
 /**
  * A reaction on each layer the scenario clicks. Figma links within one page only, which the
  * journeys are made for: a step left on another page gets a visible « Suite » label instead.
@@ -1654,13 +1675,16 @@ async function prototype(pages) {
   let apart = 0;
   let shared = 0;
   for (const page of pages) {
-    for (const old of page.findAll((n) => n.type === 'TEXT' && !!n.getPluginData('suite')))
+    for (const old of page.findAll(
+      (n) => !!(n.getPluginData('suite') || n.getPluginData('hotspot')),
+    ))
       old.remove();
   }
   for (const spec of specs) {
     const from = frames[spec.key];
     if (!from) continue;
     const taken = new Map();
+    const zones = [];
     for (const link of [spec.link].concat(spec.more || [])) {
       const to = frames[link.to];
       if (!to) continue;
@@ -1669,11 +1693,18 @@ async function prototype(pages) {
         apart += 1;
         continue;
       }
-      let node = from.node;
-      for (const i of link.path) node = (node.children && node.children[i]) || node;
-      // A layer has one click: the first transition keeps it.
-      if (taken.has(node)) shared += 1;
-      else taken.set(node, actionOf(link, to));
+      const node = link.zone ? null : layerOf(from.node, link.path);
+      if (node && !taken.has(node)) taken.set(node, actionOf(link, to));
+      else if (link.box) zones.push({ box: link.box, action: actionOf(link, to) });
+      else shared += 1;
+    }
+    // The smallest zone goes on top; two transitions on one box keep the first.
+    zones.sort((a, b) => b.box[2] * b.box[3] - a.box[2] * a.box[3]);
+    const boxes = {};
+    for (const zone of zones) {
+      if (boxes[zone.box]) shared += 1;
+      else taken.set(hotspot(from.node, zone.box, spec.key), zone.action);
+      boxes[zone.box] = true;
     }
     for (const entry of Array.from(taken)) {
       await entry[0].setReactionsAsync([{ trigger: { type: 'ON_CLICK' }, actions: [entry[1]] }]);
@@ -1682,7 +1713,7 @@ async function prototype(pages) {
   }
   startingPoints(frames, pages);
   if (links) log('Prototype : ' + links + ' liens.');
-  if (shared) log(shared + ' transitions sur un calque déjà relié, non posées.');
+  if (shared) log(shared + ' transitions au même endroit qu’une autre, non posées (voir Écarts).');
   if (apart) log(apart + ' renvois « → Suite » vers un écran d’une autre page.');
 }
 

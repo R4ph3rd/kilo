@@ -13,20 +13,41 @@ export const emptyScreens = () => ({
   ecarts: [],
 });
 
+const overlapOf = (node, x, y, box) => {
+  const w = Math.max(0, Math.min(x + node.w, box.x + box.w) - Math.max(x, box.x));
+  const h = Math.max(0, Math.min(y + node.h, box.y + box.h) - Math.max(y, box.y));
+  return (w * h) / (node.w * node.h + box.w * box.h - w * h);
+};
+
+/** The slot of a container holds the content, one level down. */
+const childrenOf = (node) => (node.slot === undefined ? node.c || [] : [[node.slot, 0, 0]]);
+
+/** Below this share of common area, the layer is not what was clicked: it gets its own zone. */
+const FITS = 0.6;
+
+export function fits(nodes, root, path, box) {
+  let node = nodes[root];
+  let x = 0;
+  let y = 0;
+  for (const i of path) {
+    const [ref, cx, cy] = childrenOf(node)[i];
+    node = nodes[ref];
+    x += cx;
+    y += cy;
+  }
+  return path.length > 0 && overlapOf(node, x, y, box) >= FITS;
+}
+
 /** Path (child positions) of the layer that best covers the clicked box; [] is the frame itself. */
 export function layerAt(nodes, root, box) {
   let best = { score: 0.1, path: [] };
   const visit = (index, x, y, path) => {
     const node = nodes[index];
     if (path.length) {
-      const w = Math.max(0, Math.min(x + node.w, box.x + box.w) - Math.max(x, box.x));
-      const h = Math.max(0, Math.min(y + node.h, box.y + box.h) - Math.max(y, box.y));
-      const score = (w * h) / (node.w * node.h + box.w * box.h - w * h);
+      const score = overlapOf(node, x, y, box);
       if (score > best.score + 0.001) best = { score, path };
     }
-    // The slot of a container holds the content, one level down.
-    const kids = node.slot === undefined ? node.c || [] : [[node.slot, 0, 0]];
-    kids.forEach(([ref, cx, cy], i) => visit(ref, x + cx, y + cy, path.concat(i)));
+    childrenOf(node).forEach(([ref, cx, cy], i) => visit(ref, x + cx, y + cy, path.concat(i)));
   };
   visit(root, 0, 0, []);
   return best.path;
@@ -90,7 +111,13 @@ export function buildScreens(plan, shots, library, matcher, split) {
   const keys = new Map();
   for (const run of plan.runs)
     if (roots.has(run.id)) for (const f of run.frames) keys.set(f.key, run.id);
+  // A dialog opened from another state of the same dialog would take BACK into it.
+  const overlaid = (step) =>
+    plan.runs.some((r) => r.id.startsWith(`${step}/`) && (shots.get(r.id) || {}).overlay);
+  const byHistory = (link, shot) =>
+    link.openers.length > 0 && !(shot.overlay && link.openers.some(overlaid));
   const links = new Map();
+  const places = new Set();
   for (const link of plan.links) {
     if (!keys.has(link.from) || !keys.has(link.to)) continue;
     const run = plan.runs.find((r) => r.id === link.run);
@@ -106,9 +133,26 @@ export function buildScreens(plan, shots, library, matcher, split) {
       });
     const path = click ? layerAt(builder.nodes, roots.get(link.run), click) : [];
     const made = { to: link.to, path };
-    // A dialog or drawer that opens over the screen is an overlay; closing it goes back.
+    if (click) {
+      // `box` is where the plugin draws a hotspot when `zone` is set or the layer is taken.
+      made.box = [click.x, click.y, click.w, click.h].map((v) => Math.round(v * 100) / 100);
+      if (!fits(builder.nodes, roots.get(link.run), path, click)) made.zone = true;
+    }
+    // Two transitions on one element, or two without a click: Figma keeps one per place.
+    const place = `${link.from} ${made.box ? made.box.join(',') : 'écran'}`;
+    if (places.has(place))
+      linkEcarts.push({
+        kind: 'screen-link',
+        value: `plusieurs transitions au même endroit : ${next.click || 'sans clic'}`,
+        count: 1,
+        components: [run.frames[0].name],
+      });
+    places.add(place);
+    // A dialog or drawer that opens over the screen is an overlay. Closing goes to the listed
+    // screen, or BACK when it depends on where the user came from.
     const opens = !!(shots.get(link.dest) || {}).overlay;
-    if (link.back || (shot.overlay && !opens && link.reverse)) made.back = true;
+    const closing = link.back || (shot.overlay && !opens && link.reverse);
+    if (closing && byHistory(link, shot)) made.back = true;
     else if (opens && !shot.overlay) made.overlay = true;
     if (!links.has(link.from)) links.set(link.from, []);
     links.get(link.from).push(made);

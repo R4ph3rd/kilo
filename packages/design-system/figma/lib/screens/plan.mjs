@@ -306,6 +306,20 @@ export function planScreens(apps) {
       edges.add(`${stepOf(run)}>${to}`);
     }
   }
+  // A « Retour », « Fermer » or `back: true` transition closes the screen.
+  const closes = (next, from, to) =>
+    next.back === true || (edges.has(`${to}>${from}`) && /Retour|Fermer/.test(next.click || ''));
+  // The steps that lead into each step, closing transitions left aside.
+  const openers = new Map();
+  for (const run of runs) {
+    for (const next of transitionsOf(run.step)) {
+      const to = targetOf(run.entry.app.id, run.flow.id, next.stepId);
+      const from = stepOf(run);
+      if (from === to || closes(next, from, to)) continue;
+      if (!openers.has(to)) openers.set(to, new Set());
+      openers.get(to).add(from);
+    }
+  }
   for (const run of runs) {
     transitionsOf(run.step).forEach((next, index) => {
       const to = targetOf(run.entry.app.id, run.flow.id, next.stepId);
@@ -315,7 +329,8 @@ export function planScreens(apps) {
         throw new Error(`${run.id} : next.stepId inconnu « ${next.stepId} »`);
       }
       const reverse = edges.has(`${to}>${stepOf(run)}`);
-      const back = next.back === true || (reverse && /Retour|Fermer/.test(next.click || ''));
+      const back = closes(next, stepOf(run), to);
+      const sources = [...(openers.get(stepOf(run)) || [])];
       for (const from of run.frames) {
         const target = dest.frames.find((f) => f.theme === from.theme) || dest.frames[0];
         links.push({
@@ -324,6 +339,8 @@ export function planScreens(apps) {
           index,
           reverse,
           back,
+          // The target depends on history when several screens, this one among them, lead here.
+          openers: sources.includes(to) && sources.length > 1 ? sources : [],
           from: from.key,
           to: target.key,
         });
