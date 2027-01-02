@@ -212,3 +212,73 @@ F3 to F8 do not block on their own. If the orchestrator prefers to ship K-DSY-06
 - Q2. Please confirm FS-8 (ties ordered by device and chain position in the settings history used for duplicate-ticket mentions) and FS-11 (tickets and duplicates printed through `PrintView`). Both are FISCAL-adjacent and OPEN.
 - Q3. Should the state frames (error, empty, offline…) be reachable in presentation mode from the step that produces them? Today 318 are not (F7).
 - Q4. Accept the store desktop order-tracking timeline (about 900 px off, 8 screens) as a deferred écart for this round?
+
+---
+
+## Round 2b
+
+- Commit reviewed: a6712fa (kilo/figma-screens, fetched by name). Changes since d146999: K-POS-056 (41340ce), K-PLT-170 (81f2f67), K-DSY-062 (a6712fa). They touch only `apps/desktop/figma/`, `packages/design-system/figma/`, the Figma data, FIGMA.md, the new `docs/design-system/CHANGELOG.md`, CI.md and `scripts/package-figma-plugin.test.mjs`. No product code changed, so the round-2 results for core, db, server, desktop, store, e2e and pytest still stand.
+- Date: 2027-01-02
+
+### Verdict
+
+APPROVE
+
+F1 and F2 are closed: `--check` passes at a6712fa, and the compliance and settings flows give 46/46 identical captures in a double run. F3, F4, F5, F6, F8, N1, N2 and N4 are fixed, and I verified each one. F7 waits on the human (Q3). The remaining items are NITs and the human questions below.
+
+### Verification run by the reviewer (at a6712fa)
+
+| Command | Result | Notes |
+| --- | --- | --- |
+| `node scripts/package-figma-plugin.mjs --check` | pass | "generated Figma files are up to date", 27 min; worktree clean afterwards |
+| `cd apps/desktop && node figma/run.mjs --only 'conformite\|reglages' --twice` | pass | `identical 46/46`, 0 failed (at d146999 the result was 45/46) |
+| `pnpm lint`, `pnpm exec prettier --check .`, `pnpm typecheck` | pass | |
+| vitest `packages/design-system` | pass | 122 files, 891 tests |
+| `node --test scripts/package-figma-plugin.test.mjs` | pass | 17/17, including the new "an edit to verify.src.js makes the check stale" |
+| `node --test apps/*/figma/*.test.mjs` | pass | 10/10 |
+| `node packages/design-system/figma/flows.mjs` | pass | 464 links, 0 across pages |
+| `node packages/design-system/figma/lib/fidelity.mjs` | reproduced | components 5/23646, 1 overflow; screens 521/75854 (0.69 %), 0 overlaps, 5 overflows; "écrans : 305/665 avec une boîte à plus de 1 px, 7 à plus de 64 px" |
+
+### Round-2 findings
+
+| Finding | Status | Evidence |
+| --- | --- | --- |
+| F1 z-detail determinism | closed | 46/46 at 41340ce and at a6712fa. The cause: the opening grid was written in the middle of the seed and shifted every later id and signature. `openingGrid` waits for it and throws after 10 s. |
+| F2 stale data | closed | `--check` passes |
+| F3 per-box figure understates screens | closed | A per-screen count is now in `verify.src.js` (`perScreen`, `FAR = 64`), the plugin log, the CLI, FIGMA.md and the fidelity page. The timeline is fixed: 36.01–36.11 Desktop went from 903 px to 4.7 px, because a growing text-only wrapper is kept (`model.mjs:273-277`) and a spanning layer fills (`diff.mjs`). The extra-line wraps I cited are fixed: 11.15 from 48 to 2.3 px, 37.11 Desktop clean, the 35.09 and 36.14 Banners no longer 96 high. Screens whose worst box differs in height: 34 before, 7 now. 21.14 is still off by 149 px (dialog contact block too wide). |
+| F4 emulator limit | closed | FIGMA.md « Limite de ces chiffres » states that the figures do not predict real Figma |
+| F5 Page 1 above Couverture | closed | Emulated build: pages start with `Couverture, Sommaire, Journal des versions` and end with `Écarts, Rapport de fidélité, Page 1`. Tested in `screens.plugin.test.mjs`. |
+| F6 fidelity page | closed | Emulated build: the page shows « Fidélité mesurée » (the three summary lines, including the per-screen line) and « Plus grands écarts » (the top 20), before the old cards. Vérifier now runs before that page is built. It compares boxes relative to their parent, so the later `restack()` does not change its figures. |
+| F7 unlinked state frames | open, waiting on the human (Q3) | not in scope |
+| F8 `story=Slot`, breaking change | closed | FIGMA.md:86 reads `Exemple=Slot`; `docs/design-system/CHANGELOG.md` records the breaking change |
+| N1 masked props | closed | A « Propriétés sans effet » card on Écarts lists 15 cases, for example "Button : « variant » ne change rien quand loading = true, disabled = true" and "ProductTile : « reason » ne change rien quand stock = out" |
+| N2 verify.src.js fingerprint | closed | `date.mjs` builds its inputs from `SOURCES` in `bundle.mjs`; new script test |
+| N3 radius 10 px | open (orchestrator, contract text) | unchanged; cosmetic |
+| N4 CI.md inputs | closed | lists server, core, db and both plugin sources |
+| N5 boundary | accepted | comment only |
+| N6 PrintView nesting | open (frontend-builder, comment) | unchanged; no route shows two PrintViews |
+
+Narrow-text lower bound (suggested in F4): implemented as `got.w >= want.w / 2` (`verify.src.js:51-52`). See N8.
+
+### The rise from 295 to 305 screens
+
+I recorded the worst box per screen at d146999 and at a6712fa, each with its own plugin and emulator (instrumented copies outside the repo):
+- 2 screens became clean and 12 became off.
+- 10 of the 12 are the store's mobile checkout and tracking screens (35.01–35.14). Their OrderSummary line « Miel de printemps 500 g » now fills its block: 174.5 px instead of the captured 145.4 px longest line, with the same x, y and height (2 lines). The new rule in `diff.mjs` gives a wrapped screen text longer than the sample the width its block leaves. This is a wider text box with the glyphs in the same place, invisible on the canvas. It is counted only because the narrow-text exemption covers `WIDTH_AND_HEIGHT` texts and these are `HEIGHT`. The same change is the worst box of 8 more screens that were already off (35.07, 35.08, 35.10, 36.04, 36.07, 36.09, 36.10, 36.13).
+- The other 2 are 21.04 Commandes (Tablet, light and dark), with a real height difference: « Aujourd'hui 17:00 » captured at 145.1 × 48 (2 lines) is now laid out at 145.6 × 24 (1 line). The new `textMeasure` rule (a width never takes more lines than a narrower box did) found the same text, same font, size and weight, captured on one line at 134.1 px. So one line at 145.6 px is what Figma should draw. The browser's 2 lines came from a narrower line box than the captured box says. The emulator now exposes a real difference; it does not hide one.
+- Among the screens off in both runs, 42 got better and 8 got worse (the 8 listed above).
+
+The agent's explanation ("left-aligned texts now as wide as their block") holds for 10 of the 12. The 305 figure is honest, and the visible picture improved: no more timeline error, and 34 to 7 screens with a height error.
+
+Of the 7 screens over 64 px, 4 are wrapped texts whose box is wider with the same position and height (11.13, 13.20, 32.01, 36.08 Desktop). 3 are frames too wide (21.14 at 149 px; 36.08 and 36.12 Mobile `oline / main`, 174.5 to 240 px wide, same height).
+
+### New NITs
+
+- **N7** The `…|wrapped` entries of `textMeasure` are keyed by text and font size only, not weight or family (`autolayout.mjs:338`). A bold capture could then lend its line count to a regular text with the same characters. No case was seen in the data. Owner: design-system-agent.
+- **N8** No test pins the narrow-text lower bound. With `got.w >= want.w / 2` removed, `fidelity.test.mjs` still passes (3/3); only `plugin.test.mjs` fails, because `code.js` no longer matches its source. Owner: design-system-agent.
+- **N9** On the « Propriétés sans effet » card, "quand loading = true, disabled = true" reads as "both at once", but the code lists values that each mask the prop on their own (`code.src.js`, `maskedProps`). "ou" would be exact. Owner: design-system-agent.
+
+### Still open for the human
+
+- Q1 (run « Vérifier » in real Figma and send the JSON), Q2 (FS-8, FS-11, FISCAL-adjacent) and Q3 (F7) from round 2. Q4 (timeline) is moot: it is fixed.
+- The desktop e2e tests against a real server (`orders.spec.ts:148`, `storefront.spec.ts:157`, `trial-photos.spec.ts:37`) fail in this environment, and `storefront.spec.ts:157` fails the same way on origin/main. Product code has not changed since round 2. CI must show them green before the working branch goes to main.
