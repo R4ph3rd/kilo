@@ -4,6 +4,8 @@
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
 //     [--apps <dir>] [--no-screens] [--allow-screen-failures] [--out <dir>]
 //   --out writes kilo-ds.json, code.js and the chunks there instead of over the committed files.
+//   KILO_FIGMA_CACHE=<dir> keeps what Chromium rendered there and reuses it, to work on the
+//   conversion and the matching alone. Empty it after a change of stories, apps or serialize.mjs.
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
 import {
@@ -17,6 +19,7 @@ import {
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import v8 from 'node:v8';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
 import { bundle, pluginSource } from './lib/bundle.mjs';
@@ -46,6 +49,18 @@ const pkg = resolve(here, '..');
 const repo = resolve(pkg, '../..');
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+
+/** What `make` returns, kept in KILO_FIGMA_CACHE when it is set. */
+async function cached(name, make) {
+  const dir = process.env.KILO_FIGMA_CACHE;
+  if (!dir) return make();
+  const file = join(dir, name);
+  if (existsSync(file)) return v8.deserialize(readFileSync(file));
+  const value = await make();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, v8.serialize(value));
+  return value;
+}
 
 /** Components whose stories live in another component's file. */
 const STORY_OVERRIDES = {
@@ -221,6 +236,11 @@ async function screensOf(library, matcher) {
       `${f.journey} | ${f.title} : ${f.steps} étapes, ${f.states} états, ${f.links} liens` +
         (f.alone.length ? `, sans transition : ${f.alone.join(' ')}` : ''),
     );
+  const { shots } = await cached('screens.bin', () => capturedScreens(plan));
+  return buildScreens(plan, shots, library, matcher);
+}
+
+async function capturedScreens(plan) {
   const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
   const env = { ...process.env, ...CHROMIUM_ENV };
   const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath, env });
@@ -234,7 +254,7 @@ async function screensOf(library, matcher) {
       throw new Error(`Écrans en échec (${failures.length}) :\n  ${failures.join('\n  ')}`);
     for (const f of failures) console.warn('écran en échec :', f);
     console.log(`écrans capturés en ${Math.round((Date.now() - started) / 1000)} s`);
-    return buildScreens(plan, shots, library, matcher);
+    return { shots };
   } finally {
     await browser.close();
   }
@@ -342,11 +362,19 @@ async function main() {
     return { comp, own, variants };
   }
 
+  let rendered;
   try {
-    await Promise.all(Array.from({ length: 4 }, worker));
+    rendered = await cached('components.bin', async () => {
+      await Promise.all(Array.from({ length: 4 }, worker));
+      return { results, skipped };
+    });
   } finally {
     await browser.close();
     server.close();
+  }
+  if (rendered.results !== results) {
+    results.splice(0, results.length, ...rendered.results);
+    skipped.push(...rendered.skipped);
   }
 
   // Converted afterwards, in export order, so that the output does not depend on the workers.
