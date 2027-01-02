@@ -554,9 +554,15 @@ async function applyOp(node, op) {
 const REFUSALS = ['swap', 'hide', 't', 'x', 'rs'];
 
 async function applyOps(instance, ops) {
-  // Fill and hug last: changing a text's resizing mode would undo them.
+  // A size is fixed before the content changes it. Fill and hug come last: changing a text's
+  // resizing mode would undo them.
   const list = ops || [];
-  for (const op of list.filter((o) => !o.x).concat(list.filter((o) => o.x))) {
+  const fixes = (o) => !!o.x && o.x.indexOf('FILL') < 0 && o.x.indexOf('HUG') < 0;
+  const ordered = list
+    .filter(fixes)
+    .concat(list.filter((o) => !o.x))
+    .concat(list.filter((o) => o.x && !fixes(o)));
+  for (const op of ordered) {
     let node = instance;
     for (const i of op.p) node = node && node.children && node.children[i];
     const what = REFUSALS.find((key) => op[key] !== undefined) || 'apparence';
@@ -627,6 +633,8 @@ async function override(instance, data, table) {
   }
   // Only an auto layout can hug: the others keep their measured size.
   const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
+  // Resized again, both axes: a hidden or changed layer must not shrink what hugged in the library.
+  if (auto) attempt('taille', () => instance.resize(size(data.w), size(data.h)));
   if (auto && data.hg) {
     hugIfSame(instance, data, 'layoutSizingHorizontal', data.hg[0]);
     hugIfSame(instance, data, 'layoutSizingVertical', data.hg[1]);
@@ -640,7 +648,8 @@ function hugIfSame(instance, data, sizing, wanted) {
   attempt('ajustement au contenu', () => {
     instance[sizing] = 'HUG';
     const width = sizing === 'layoutSizingHorizontal';
-    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 1)
+    // Half a pixel: a pixel kept on every field of a form adds up.
+    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 0.5)
       return;
     instance[sizing] = 'FIXED';
     instance.resize(size(width ? data.w : instance.width), size(width ? instance.height : data.h));
@@ -2083,7 +2092,10 @@ function distance(node, got, want, slack) {
     const align = node.textAlignHorizontal;
     if (align === 'CENTER') return Math.max(dy, Math.abs(got.x + got.w / 2 - want.x - want.w / 2));
     if (align === 'RIGHT') return Math.max(dy, Math.abs(got.x + got.w - want.x - want.w));
-    const dw = Math.max(0, Math.abs(got.w - want.w) - slack);
+    // A left-aligned line sized to its glyphs may be narrower than the block that held it in the
+    // browser: the glyphs are in the same place.
+    const hugging = node.textAutoResize === 'WIDTH_AND_HEIGHT' && got.w < want.w;
+    const dw = hugging ? 0 : Math.max(0, Math.abs(got.w - want.w) - slack);
     return Math.max(dy, Math.abs(got.x - want.x), dw);
   }
   return Math.max(dy, Math.abs(got.x - want.x), Math.abs(got.w - want.w));
@@ -2150,11 +2162,13 @@ function compareLeaves(ctx, node, item, where) {
       continue;
     }
     used.push(best);
+    // What already sticks out in the capture (a clipped watermark) may do so on the instance.
+    if (outside(want, item.w, item.h) > OFF) best.sticks = true;
     compareBox(ctx, best.node, best.box, want, name, 0);
   }
   const box = relative(node, origin);
   for (const found of built) {
-    const spill = found.box ? outside(found.box, box.w, box.h) : 0;
+    const spill = found.box && !found.sticks ? outside(found.box, box.w, box.h) : 0;
     if (spill > OFF) {
       ctx.group.overflow += 1;
       note(ctx, where, 'overflow', spill, boxOf(box), boxOf(found.box));
@@ -2162,8 +2176,9 @@ function compareLeaves(ctx, node, item, where) {
   }
 }
 
-function compareChildren(ctx, node, data, table, where) {
-  const origin = node.absoluteBoundingBox;
+// Positions count from `from`: the container instance, for the content it holds inside its border.
+function compareChildren(ctx, node, data, table, where, from) {
+  const origin = (from || node).absoluteBoundingBox;
   if (!origin || !data.c || !node.children) return;
   const pairs = [];
   data.c.forEach((ref, i) => {
@@ -2182,7 +2197,11 @@ function compareChildren(ctx, node, data, table, where) {
       note(ctx, name, 'overflow', spill, boxOf(want), boxOf(got));
     }
     pairs.push({ got: got, want: want, name: name });
-    if (item.t === 'C' || item.slot !== undefined) compareLeaves(ctx, child, item, name);
+    // What a screen puts in a container is built from its layers: they are compared one by one.
+    // The variant of an instance is not: its texts and glyphs are.
+    const held = item.t === 'C' && item.slot !== undefined && child.children[0];
+    if (held) compareChildren(ctx, held, table.nodes[item.slot], table, name, child);
+    else if (item.t === 'C' || item.slot !== undefined) compareLeaves(ctx, child, item, name);
     else if (item.t === 'F' && child.type !== 'INSTANCE')
       compareChildren(ctx, child, item, table, name);
   });

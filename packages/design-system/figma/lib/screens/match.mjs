@@ -150,9 +150,18 @@ function padControlText(parent, kids) {
   if (parent.l.b && parent.l.b.pad) parent.l.b.pad[1] = null;
 }
 
+/** A box that fills its parent's width does not take it from its content: its children can fill. */
+function dropHugWidth({ t, l }) {
+  if (t !== 'F' || !l || !l.hug || l.wrap) return;
+  const axis = l.m === 'H' ? 0 : 1;
+  if (l.hug[axis]) l.hug = l.hug.map((hug, i) => (i === axis ? 0 : hug));
+}
+
 /** Marks the fill of every auto layout child, as the plugin sets it. */
 export function markFill(nodes) {
-  for (const parent of nodes) {
+  // Children come before their parents in the table: backwards, a box knows whether it fills
+  // before its own children are looked at.
+  for (const parent of nodes.slice().reverse()) {
     const kids = (parent.c || []).filter((ref) => !ref[3]).map((ref) => nodes[ref[0]]);
     const shared = sharesRow(parent, kids);
     stretch(parent, kids);
@@ -161,6 +170,7 @@ export function markFill(nodes) {
       const bits = fillBits(parent, nodes[ref[0]], ref[3], kids.length, shared);
       if (bits) ref[4] = bits;
       if (bits) ref[3] = ref[3] || 0;
+      if (bits & 1) dropHugWidth(nodes[ref[0]]);
     }
   }
 }
@@ -383,6 +393,14 @@ export function createMatcher(data, screen) {
     if (hug[0] || hug[1]) out.hg = hug;
     out.cap = captured(plain, screen);
     const ops = best.ops.map((o) => ({ ...o, p: best.from.path.concat(o.p) }));
+    // A story's wrapper hugs what it holds. On a screen of another width, the held layer has to
+    // follow the instance.
+    const wrapper = nodes[best.v.node];
+    const held = best.from.node;
+    const wraps = best.ops.some((o) => !o.p.length && o.ml);
+    const follows = held.t === 'T' ? wraps : held.t === 'F' && held.l;
+    if (best.from.path.length && wrapper.l && follows && !hug[0] && Math.abs(held.w - plain.w) > 2)
+      ops.push({ p: best.from.path, x: ['FILL', null] });
     // A root cannot hug children that fill it.
     if (out.hg && best.ops.some((o) => o.p.length === 1 && o.x && o.x[0] === 'FILL')) out.hg[0] = 0;
     if (ops.length) out.o = ops;

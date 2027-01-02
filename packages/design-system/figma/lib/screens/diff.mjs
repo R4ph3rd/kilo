@@ -155,7 +155,8 @@ export function createDiff(A, B, ctx) {
     );
 
   function sizing(parent, a, b, refA, refB, last) {
-    const fa = bits(A, parent.a, a, refA);
+    // The library is already marked: its bits are what the instance will do.
+    const fa = refA[4] || 0;
     const fb = bits(B, parent.b, b, refB);
     if (a.t === 'T') {
       // A wrapped text measures its longest line: in the same container, the box is the same.
@@ -168,12 +169,49 @@ export function createDiff(A, B, ctx) {
       [0, 'w', 1],
       [1, 'h', 2],
     ]) {
+      // What fills in the variant still fills on the instance, and no override can stop it.
+      if (fa & bit && !(fb & bit) && stretches(parent.b, b, axis))
+        return no('dimension interne fixe');
+      // A box the variant sizes to its content would shrink or grow with the screen's text.
+      if (a.t === 'F' && hugs(a, axis) && !hugs(b, axis) && near(a[axis], b[axis])) {
+        x[i] = 'FIXED';
+        continue;
+      }
       if (near(a[axis], b[axis]) || (hugs(a, axis) && hugs(b, axis)) || fa & fb & bit) continue;
+      // The next sibling stands where the variant's size would put it: hugging would pull it up.
+      const next = axis === main(parent.b) && following(parent.b, refB);
+      if (next) {
+        const room = next[i + 1] - refB[i + 1] - ((parent.b.l && parent.b.l.gap) || 0);
+        if (near(room, a[axis]) && !near(room, b[axis])) continue;
+      }
       if (fb & bit) x[i] = 'FILL';
       else if (hugs(b, axis) && a.l) x[i] = 'HUG';
       else if (!loose(parent.a, a, axis, last, refA[3])) return no('dimension interne fixe');
     }
     return x[0] || x[1] ? { x } : {};
+  }
+
+  const main = (parent) => parent.l && !parent.l.wrap && (parent.l.m === 'H' ? 'w' : 'h');
+  const following = (parent, ref) => {
+    const flow = (parent.c || []).filter((r) => !r[3]);
+    const at = flow.indexOf(ref);
+    return at < 0 ? null : flow[at + 1];
+  };
+
+  /** Whether filling its parent would give a layer another size than the screen's. */
+  function stretches(parent, child, axis) {
+    if (!parent.l) return false;
+    const main = parent.l.m === 'H' ? 'w' : 'h';
+    const pad = parent.l.pad || [0, 0, 0, 0];
+    let used = axis === 'w' ? pad[1] + pad[3] : pad[0] + pad[2];
+    // Along the layout, the siblings and the gaps take their part of the room.
+    const kids = (parent.c || []).filter((ref) => !ref[3]).map((ref) => layer(B, ref[0]));
+    if (axis === main && kids.length > 1) {
+      if (parent.l.wrap) return false;
+      used += (parent.l.gap || 0) * (kids.length - 1);
+      used += kids.reduce((sum, kid) => sum + kid[axis], 0) - child[axis];
+    }
+    return parent[axis] - used - child[axis] > 4;
   }
 
   /** A frame that paints nothing and moves no sibling: its size shows nothing. */
@@ -200,8 +238,13 @@ export function createDiff(A, B, ctx) {
     const bk = (b.c || []).filter((ref) => !empty(layer(B, ref[0])));
     const auto = a.l && b.l && a.l.m === b.l.m && !a.l.wrap === !b.l.wrap;
     if (auto) {
-      if (['gap', 'pad', 'pa', 'ca', 'cg'].some((k) => !same(a.l[k], b.l[k])))
-        op.l = { gap: b.l.gap, pad: b.l.pad, pa: b.l.pa, ca: b.l.ca, cg: b.l.cg, b: b.l.b };
+      // The right padding of a control text is the library's (`padControlText`): it stays.
+      let pad = b.l.pad;
+      if (ak.length === 1 && layer(A, ak[0][0]).fx && a.l.pad)
+        pad = [0, 1, 2, 3].map((i) => (i === 1 ? a.l.pad[1] : (pad && pad[i]) || 0));
+      const look = { ...b.l, pad };
+      if (['gap', 'pad', 'pa', 'ca', 'cg'].some((k) => !same(a.l[k], look[k])))
+        op.l = { gap: b.l.gap, pad, pa: b.l.pa, ca: b.l.ca, cg: b.l.cg, b: b.l.b };
     }
     const m = ak.length;
     const n = bk.length;
@@ -261,7 +304,17 @@ export function createDiff(A, B, ctx) {
     let result = node(ca, cb, path);
     if (!result.fail && ca.hidden) result = ok([{ p: path, show: 1 }].concat(result.ops));
     if (result.fail || ca.t === 'S') return result;
-    const size = sizing({ a, b }, ca, cb, refA, refB, last);
+    // A text the screen holds in a box of its own: its width is that of the text in the box.
+    const boxed = ca.t === 'T' && cb.t === 'F' && (cb.c || []).length === 1;
+    const size = boxed
+      ? sizing({ a, b: cb }, ca, layer(B, cb.c[0][0]), refA, cb.c[0], last)
+      : sizing({ a, b }, ca, cb, refA, refB, last);
+    // Filling must give about the screen's width. The longest line of a wrapped text is at least
+    // three quarters of its container; a box the instance has no layer for is its container.
+    const pad = (b.l && b.l.pad) || [0, 0, 0, 0];
+    const room = b.w - pad[1] - pad[3];
+    const narrow = boxed ? cb.w < room * 0.9 : cb.t === 'T' && b.l && cb.w < room * 0.75;
+    if (ca.t === 'T' && size.x && narrow) return no('largeur de texte multiligne');
     if (size.fail) return size;
     return size.x ? ok([{ p: path, x: size.x }].concat(result.ops)) : result;
   }
