@@ -30,6 +30,7 @@ import {
 
 const skip = process.platform === 'win32' && 'needs the zip and unzip tools';
 const CODE = `${PLUGIN_DIR}/code.js`;
+const VERIFY = `${PLUGIN_DIR}/verify.src.js`;
 const CSS = 'packages/design-system/src/styles/kilo.css';
 const MANIFEST = `${PLUGIN_DIR}/manifest.json`;
 const chunkFile = (name) => `${PLUGIN_DIR}/${name}.html`;
@@ -77,6 +78,7 @@ const SOURCES = {
   'packages/design-system/figma/generate.mjs': '// generator',
   'packages/design-system/figma/lib/model.mjs': '// model',
   [`${PLUGIN_DIR}/code.src.js`]: 'run(DATA);',
+  [VERIFY]: 'verify(DATA);',
 };
 
 /** A miniature kilo-ds.json: one component holding a text and a painted box. */
@@ -255,6 +257,15 @@ test('a CSS-only edit fails before the generator runs', async () => {
   });
 });
 
+test('an edit to verify.src.js makes the check stale before the generator runs', async () => {
+  await withRepo(async ({ root, write }) => {
+    // The « Vérifier » part of the plugin is bundled into code.js like code.src.js is.
+    write(VERIFY, 'verify(DATA, 2);');
+    const generate = () => assert.fail('the generator ran');
+    await assert.rejects(checkGenerated(root, generate), /sources changed, regenerate/);
+  });
+});
+
 test('a kilo-ds.json without meta.sources fails', async () => {
   await withRepo(async ({ root, write }) => {
     write(DATA_FILE, json(data()));
@@ -381,6 +392,7 @@ const SCRIPT_FILES = [
   'scripts/figma-digest.mjs',
   'packages/design-system/figma/lib/sources.mjs',
   'packages/design-system/figma/lib/date.mjs',
+  'packages/design-system/figma/lib/bundle.mjs',
   'packages/design-system/figma/lib/screens/files.mjs',
 ];
 

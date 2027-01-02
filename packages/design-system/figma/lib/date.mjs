@@ -3,7 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Everything the generated files are built from, relative to the repository root. */
+import { SOURCES } from './bundle.mjs';
+
+/**
+ * Everything the generated files are built from, relative to the repository root. The plugin
+ * sources come from the list bundle.mjs concatenates, so that a file added there is an input too.
+ */
 export const INPUTS = [
   'package.json',
   'docs/design-system/INDEX.md',
@@ -11,7 +16,7 @@ export const INPUTS = [
   'packages/design-system/.storybook',
   'packages/design-system/figma/generate.mjs',
   'packages/design-system/figma/lib',
-  'packages/design-system/figma/plugin/code.src.js',
+  ...SOURCES.map((name) => `packages/design-system/figma/plugin/${name}`),
 ];
 
 /**
