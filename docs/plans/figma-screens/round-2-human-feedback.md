@@ -94,3 +94,12 @@ Added to K-DSY-061 (design-system-agent), before the final regeneration:
 - The build keeps only one click per layer: report or handle layers carrying several transitions.
 - A BACK action returns to the previously visited frame, not the listed target: document it in FIGMA.md, or use NAVIGATE to the target where the target is fixed.
 - Re-check `conformite.z-detail` determinism in the final `--twice` run.
+
+## K-DSY-058b result and orchestrator decisions (2027-01-02)
+
+Screens on the emulator: 526/76225 boxes off by more than 1 px (0.69 %), 0 overlaps, 33 overflows. Components: 5/23638 (documented écarts).
+
+Decisions (orchestrator, provisional; the reviewer checks them):
+- Accepted: a left-aligned text narrower than its captured block line, with its letters in the same place, is not counted as a difference (161 boxes). Without it the figure is 0.90 %, still under target.
+- Accepted: 422 unmatched elements (K-DSY-056 tip, same captures: 291). The excess is wrapped paragraphs now drawn as plain layers that match the capture, instead of instances drawn at the wrong width. Fidelity comes before instance count.
+- Left for later, not blocking: ProductTile price foot, StoreFooter paragraph, multiline input on 29.13, BrandHero and OrderStatusTimeline text column, Toggle visible disabled state.
