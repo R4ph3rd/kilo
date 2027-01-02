@@ -282,3 +282,48 @@ Of the 7 screens over 64 px, 4 are wrapped texts whose box is wider with the sam
 
 - Q1 (run « Vérifier » in real Figma and send the JSON), Q2 (FS-8, FS-11, FISCAL-adjacent) and Q3 (F7) from round 2. Q4 (timeline) is moot: it is fixed.
 - The desktop e2e tests against a real server (`orders.spec.ts:148`, `storefront.spec.ts:157`, `trial-photos.spec.ts:37`) fail in this environment, and `storefront.spec.ts:157` fails the same way on origin/main. Product code has not changed since round 2. CI must show them green before the working branch goes to main.
+
+---
+
+## Round 2c
+
+- Commit reviewed: 67f2dcc (K-DSY-063). Its changes: `lib/layout.mjs` (+5), `test/layout.test.mjs` (+15), regenerated data, FIGMA.md.
+- Date: 2027-01-02. I did not rerun `--check`; CI runs it.
+
+### Verdict
+
+APPROVE
+
+### The fix
+
+- `JUSTIFY` and `ALIGN` (`lib/layout.mjs:8-28`) now map `flow-start` to MIN and `flow-end` to MAX. The new test passes `flex-end` and `flow-end` and expects the same result.
+- The regenerated data has Inline `justify` = start, center, end, between again, so `end` is back.
+- At 67f2dcc: figma vitest 12 files, 179 tests pass; lint and prettier are clean.
+
+### Other keywords that could differ between Chrome versions
+
+- `alignItems`: robust. An unknown value is dropped, and MIN, CENTER and MAX are each tried against the measured boxes (`layout.mjs:149`).
+- `textAlign` (`model.mjs:222-223`, `/center/`, `/right|end/`), `display` (`/flex/`, `/grid/`, which also accept the two-value `block flex`), `flexDirection` (`/column/`), `fontStyle` and `textDecorationLine`: matched by regex, so they already tolerate spellings like `flow-end`.
+- `flexWrap` is matched exactly against `/^wrap$/`. Every value used in the code is `wrap`, `nowrap` or unset.
+- `justify-content` values used anywhere in `packages/design-system/src` and `apps/*/src`: `center`, `flex-start`, `flex-end`, `space-between`. All are mapped now. No `space-around`, `space-evenly`, `left`, `right`, `safe …` or `*-reverse`.
+- Residual risk: `JUSTIFY[style.justifyContent] || 'MIN'` (`layout.mjs:150`) still falls back silently. That is how `flow-end` became "start" without any warning.
+
+### My round-2b `--check`
+
+It passed because it ran on the same local Chrome 158 as the generator (`/opt/pw-browsers/chromium` is Chrome for Testing 158.0.8127.88). Only CI's Chrome 153 exposed the difference. FIGMA.md now says the data must be generated with the Playwright-installed Chromium. Future local checks should use `/opt/pw-browsers/headless_shell_as_downloaded`.
+
+### Figures
+
+Reproduced with `lib/fidelity.mjs` at 67f2dcc:
+- components 5/23668, 1 overflow;
+- screens 436/75717 (0.58 %), 0 overlaps, 6 overflows;
+- 287 of 665 screens with a box more than 1 px off, 6 over 64 px;
+- unmatched 380.
+
+The drop from 521 to 436 boxes is consistent with right and bottom alignment being restored: an end-aligned row drawn as start misplaces every child.
+
+### New NIT
+
+- **N10** Warn (generator log, or an écart) on a `justifyContent` or `alignItems` keyword that the maps do not know, instead of falling back to MIN silently. Owner: design-system-agent.
+
+Open items unchanged: Q1–Q3, CI green on figma and e2e before main.
