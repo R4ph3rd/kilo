@@ -121,6 +121,40 @@ describe('planScreens', () => {
     expect(joined.pages[0].coverage).toEqual({ steps: 1, states: 1, links: 2 });
   });
 
+  it('keeps BACK for the screens several others lead to, else names the target', () => {
+    const go = async () => {};
+    const step = (id, next) => ({ id, title: id, state: id, viewports: ['Till'], go, next });
+    const close = (stepId) => ({ stepId, click: 'role=button[name="Fermer"]' });
+    const built = planScreens([
+      {
+        dir: 'desktop',
+        app: { id: 'till', title: 'Caisse', order: 10 },
+        start: go,
+        flows: [
+          {
+            id: 'vente',
+            title: 'Vente',
+            order: 1,
+            steps: [
+              step('a', [{ stepId: 'seul' }, { stepId: 'partage' }]),
+              step('b', { stepId: 'partage' }),
+              step('seul', close('a')),
+              step('partage', [close('a'), { stepId: 'b', back: true }]),
+            ],
+          },
+        ],
+      },
+    ]);
+    const closing = built.links
+      .filter((l) => l.back)
+      .map((l) => [l.run.split('/')[2], l.openers.length]);
+    expect(closing).toEqual([
+      ['seul', 0],
+      ['partage', 2],
+      ['partage', 2],
+    ]);
+  });
+
   it('checks an inventory: every screen and transition it lists is drawn', () => {
     const table = [
       '| N° | Écran — état | Id | Source | Suite |',
@@ -142,6 +176,15 @@ describe('planScreens', () => {
     ]);
     expect(checkInventory(plan, 'desktop', list.replace('`ouvert`', '`absent`'))).toEqual([
       'desktop.md : écran « absent » sans scénario',
+    ]);
+    // « Retour » lines and the transitions listed under a state are read too.
+    const more = `${list}\n- Retour : \`text=Fermer\` vers 01.01`;
+    expect(checkInventory(plan, 'desktop', more)).toEqual([
+      'desktop.md : transition « paiement » vers « vide » sans écran',
+    ]);
+    const state = list.replace('· Caisse', '· Caisse\n  - Suite : automatique vers `perdu`');
+    expect(checkInventory(plan, 'desktop', state)).toEqual([
+      'desktop.md : transition « ouvert » vers « perdu » sans écran',
     ]);
     expect(checkInventory(plan, 'desktop', '')).toEqual(['desktop.md : aucun écran lu']);
   });
@@ -343,7 +386,8 @@ describe('component matching', () => {
       new Set(['Icon', 'CategoryIllustration', 'ProductImage']),
     );
     const badge = data.components.find((c) => c.name === 'Badge');
-    const bare = badge.variants.find((v) => v.props.icon === 'none');
+    // A badge without an icon keeps its slot, hidden, so that a screen can put one in.
+    const bare = badge.variants.find((v) => v.props.tone === 'neutral');
     expect(data.nodes[data.nodes[bare.node].c[0][0]]).toMatchObject({
       hidden: 1,
       as: { of: 'Icon' },
@@ -422,7 +466,11 @@ describe('screens data', () => {
 
   it('attaches each link to the layer the step clicks', () => {
     const frame = screens.chunks[0].pages[0].sections[0].frames[0];
-    expect(frame.link).toEqual({ to: 'till/vente/paiement/Till/light', path: [1] });
+    expect(frame.link).toEqual({
+      to: 'till/vente/paiement/Till/light',
+      path: [1],
+      box: [16, 64, 100, 48],
+    });
     expect(layerAt([{ w: 10, h: 10 }], 0, { x: 1, y: 1, w: 2, h: 2 })).toEqual([]);
   });
 
