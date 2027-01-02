@@ -1,11 +1,16 @@
 /* global navigator */
 // Settings: theme, users, store mentions, mobile pairing, about, trial dataset, crash screen.
-import { addStaff, click, dialog, pressPin, route, till } from '../lib/app.mjs';
+import { addStaff, click, dialog, pressPin, route, synced, till } from '../lib/app.mjs';
 import { envOf } from '../lib/env.mjs';
 import { hang, json } from '../lib/mocks.mjs';
 import { btn, flow, then } from './common.mjs';
 
 const settings = (page, ctx) => till(page, ctx, { to: 'settings' });
+/** Every local event is on the server and the panel says so: the pending count it shows is fixed. */
+const uploaded = async (p) => {
+  await synced(p);
+  await p.getByText('synchronisé, 0 en attente.').waitFor();
+};
 const userForm = (p) => p.getByTestId('user-form');
 const newUser = then(settings, (p) => click(p, 'Nouvel utilisateur'));
 const named = async (p) => {
@@ -49,6 +54,8 @@ const loaded = then(
     await p.getByTestId('trial-blocker').waitFor();
     await p.getByTestId('trial-blocker').waitFor({ state: 'hidden', timeout: 240_000 });
   },
+  // Thousands of events were just written: the capture must not race their upload.
+  uploaded,
 );
 
 const S = 'features/settings/SettingsScreen.tsx';
@@ -69,6 +76,7 @@ export default flow('reglages', 'Réglages', S, (add) => {
       settings,
       (p) => addStaff(p),
       (p) => addStaff(p, { name: 'Dominique Martin de la Réserve', pin: '864200' }, 'receiver'),
+      uploaded,
     ),
     { variantOf: 'ecran' },
   );
@@ -86,7 +94,7 @@ export default flow('reglages', 'Réglages', S, (add) => {
     variantOf: 'saisi',
     reveal: '[data-testid="user-form"]',
   });
-  add('cree', 'Réglages', 'utilisateur créé', then(filled, submitUser));
+  add('cree', 'Réglages', 'utilisateur créé', then(filled, submitUser, uploaded));
   add(
     'code',
     'Réglages',
@@ -264,6 +272,8 @@ export default flow('reglages', 'Réglages', S, (add) => {
       });
       await route(p, 'stock');
       await p.getByRole('alert').first().waitFor();
+      // The failure is written to the technical journal: let it reach the server.
+      await synced(p);
     }),
     { section: 'Erreur d’affichage', source: 'features/compliance/ErrorBoundary.tsx' },
   );

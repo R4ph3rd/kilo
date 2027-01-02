@@ -111,6 +111,19 @@ export async function addStaff(page, user = CASHIER, role = 'cashier') {
 }
 
 /**
+ * The Vente screen writes the opening grid on its own, as soon as the store is named. Wait for it:
+ * written in the middle of the seed, it moves every later event id, hash and signature.
+ */
+async function openingGrid(page) {
+  for (let i = 0; i < 200; i++) {
+    const due = await page.evaluate(() => window.__kiloTest.kilo.queries.needsNightlyRecompute());
+    if (!due) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('the opening grid was never computed');
+}
+
+/**
  * A signed-in till. `data`: 'none' (no catalogue), 'catalogue' or 'full' (history, closures,
  * today's sales). `named` false keeps the till closed (no store name).
  */
@@ -122,7 +135,7 @@ export async function till(page, ctx, opts = {}) {
   await createManager(page);
   await signIn(page);
   await hook(page);
-  if (named)
+  if (named) {
     await kilo(page, async (k) => {
       for (const [key, value] of [
         ['store.name', 'Épicerie du Marché'],
@@ -136,6 +149,8 @@ export async function till(page, ctx, opts = {}) {
       ])
         await k.setSetting(key, value);
     });
+    await openingGrid(page);
+  }
   let ids = null;
   if (data !== 'none') ids = await seedStore(page, data, opts);
   await at(page, NOW);
