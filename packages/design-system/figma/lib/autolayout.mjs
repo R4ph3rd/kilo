@@ -307,9 +307,12 @@ const weightName = (fw) => WEIGHTS.concat(['ExtraBold', 'Black'])[Math.round(fw 
 /**
  * Measured text boxes of the captured data, looked up by characters, size and weight. A text drawn
  * at several widths is looked up by the width it gets. Texts of form controls (`fx`) are left out:
- * their box is the field's, not the glyphs'.
+ * their box is the field's, not the glyphs'. As in Figma, a line is as high as the layer's own line
+ * height, and a text sized to its glyphs is never as wide as a field or a block that held it.
  */
 export function textMeasure(tables) {
+  // No string of the product is wider than this: a wider box was stretched by its parent.
+  const glyphs = (text, fs, e) => !e.ml && e.w <= text.length * fs * 0.95 + 4;
   const known = new Map();
   const add = (key, entry) => {
     if (!known.has(key)) known.set(key, []);
@@ -330,7 +333,8 @@ export function textMeasure(tables) {
       for (const [, , w, h, text, fs] of n.cap || []) {
         // Only single lines, and only where no table has the text on one line.
         if (text === null || h >= fs * 2) continue;
-        if (!(known.get(`${text}|${fs}`) || []).some((e) => !e.ml)) add(`${text}|${fs}`, { w, h });
+        const seen = known.get(`${text}|${fs}`) || [];
+        if (!seen.some((e) => Math.abs(e.w - w) <= 1)) add(`${text}|${fs}`, { w, h });
       }
     }
   }
@@ -345,11 +349,10 @@ export function textMeasure(tables) {
     );
     // A text the width of its glyphs needs a single-line box, whatever its style.
     const wraps = node.textAutoResize !== 'WIDTH_AND_HEIGHT';
-    const hits =
-      styled && (wraps || styled.some((e) => !e.ml))
-        ? styled
-        : known.get(`${node.characters}|${size}`);
-    if (!hits) return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
+    const usable = (list) => (list || []).filter((e) => wraps || glyphs(node.characters, size, e));
+    const own = usable(styled);
+    const hits = own.length ? own : usable(known.get(`${node.characters}|${size}`));
+    if (!hits.length) return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
     const wanted = node.textAutoResize === 'HEIGHT' ? node.width : Infinity;
     // Same line height first; then the box captured at that width. A text that takes the width of
     // its glyphs leaves out the boxes far wider than the narrowest one: their parent stretched them.
@@ -358,10 +361,9 @@ export function textMeasure(tables) {
     const stretched = (e) => (e.w > narrowest * 1.15 ? e.w : 0);
     const rank = (e) =>
       (e.lh && Math.abs(e.lh - line) > 0.5 ? 1e6 : 0) +
-      (wanted === Infinity
-        ? (e.ml ? 1e5 : 0) + stretched(e)
-        : Math.abs(e.w + (e.ml ? 0.5 : 0) - wanted));
+      (wanted === Infinity ? stretched(e) : Math.abs(e.w + (e.ml ? 0.5 : 0) - wanted));
     const best = hits.reduce((a, e) => (rank(e) < rank(a) ? e : a));
-    return { w: best.w, h: best.h };
+    const lines = Math.max(1, Math.round(best.h / (best.lh || line)));
+    return { w: best.w, h: lines * line };
   };
 }

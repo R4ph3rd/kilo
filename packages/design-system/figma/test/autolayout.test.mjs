@@ -7,6 +7,7 @@
 //        …/nodes-layoutsizinghorizontal/ …/nodes-minwidth/ …/nodes-primaryaxisalignitems/
 //        …/nodes-strokesincludedinlayout/ …/nodes-constraints/ …/TextNode-textautoresize/
 import { describe, expect, it } from 'vitest';
+import { textMeasure } from '../lib/autolayout.mjs';
 import { createFakeFigma } from './fakeFigma.mjs';
 
 const figma = createFakeFigma();
@@ -182,5 +183,27 @@ describe('constraints and text', () => {
     const holder = frame(500, 500);
     holder.appendChild(text);
     expect(text.height).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('textMeasure', () => {
+  const text = (over) => ({
+    characters: '12',
+    fontSize: 16,
+    lineHeight: { unit: 'PIXELS', value: 24 },
+    fontName: { family: 'Figtree', style: 'Regular' },
+    textAutoResize: 'WIDTH_AND_HEIGHT',
+    ...over,
+  });
+  const box = (w, h, lh) => ({ t: 'T', s: '12', fs: 16, fw: 400, ff: 'Figtree', w, h, lh });
+
+  it('leaves out the box of a field or a block that stretched the text', () => {
+    const measure = textMeasure([{ nodes: [box(500, 24, 24)] }]);
+    expect(measure(text()).w).toBeCloseTo(2 * 16 * 0.52);
+  });
+
+  it('takes the line height of the layer, not that of the box it learnt the width from', () => {
+    const measure = textMeasure([{ nodes: [box(17, 20, 20)] }]);
+    expect(measure(text())).toEqual({ w: 17, h: 24 });
   });
 });
