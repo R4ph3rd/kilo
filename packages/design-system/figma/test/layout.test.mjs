@@ -113,3 +113,18 @@ describe('matching a screen element on a variant', () => {
     expect(result.ops).toContainEqual({ p: [0], x: [null, 'FIXED'] });
   });
 });
+
+describe('inferLayout across browser builds', () => {
+  const row = { x: 0, y: 0, w: 100, h: 20 };
+  const kid = [{ x: 60, y: 0, w: 40, h: 20 }];
+  const full = [{ x: 0, y: 0, w: 100, h: 20 }];
+  const css = (justifyContent, alignItems) => ({ display: 'flex', justifyContent, alignItems });
+
+  it('reads flow-end, as Chrome 158 reports flex-end, like flex-end', () => {
+    for (const end of ['flex-end', 'flow-end']) {
+      expect(inferLayout(row, css(end), kid).primary).toBe('MAX');
+      // A child that fills the row: only the CSS tells where it is aligned.
+      expect(inferLayout(row, css(end, end), full)).toMatchObject({ primary: 'MAX', cross: 'MAX' });
+    }
+  });
+});

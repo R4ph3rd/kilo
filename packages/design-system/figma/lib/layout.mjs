@@ -7,18 +7,23 @@ const num = (v) => parseFloat(v) || 0;
 
 const JUSTIFY = {
   'flex-start': 'MIN',
+  'flow-start': 'MIN',
   start: 'MIN',
   normal: 'MIN',
   center: 'CENTER',
   'flex-end': 'MAX',
+  // How Chrome 158 reports `flex-end`.
+  'flow-end': 'MAX',
   end: 'MAX',
   'space-between': 'SPACE_BETWEEN',
 };
 const ALIGN = {
   'flex-start': 'MIN',
+  'flow-start': 'MIN',
   start: 'MIN',
   center: 'CENTER',
   'flex-end': 'MAX',
+  'flow-end': 'MAX',
   end: 'MAX',
 };
 
