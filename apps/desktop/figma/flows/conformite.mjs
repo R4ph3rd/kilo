@@ -43,6 +43,8 @@ const compliance =
     await till(page, ctx, { to: null, ...opts });
     archives(mode)(page);
     await route(page, 'compliance');
+    // Without a signing key or data, the till still has events to send.
+    await synced(page);
   };
 const full = compliance();
 const audit = (p) => p.getByTestId('audit-panel');
@@ -63,10 +65,14 @@ const clockSetBack = then(
 const auditWarning = then(clockSetBack, async (p) => {
   await audit(p).getByRole('button', { name: 'Lancer l’audit' }).click();
   await p.getByTestId('audit-list').waitFor();
+  // The audit is written to the journal.
+  await synced(p);
 });
 const runAudit = then(full, async (p) => {
   await audit(p).getByRole('button', { name: 'Lancer l’audit' }).click();
   await p.getByTestId('audit-list').waitFor();
+  // The audit is written to the journal.
+  await synced(p);
 });
 const closures = (p) => p.getByTestId('closures-panel');
 const closeMonth = async (p) =>
@@ -118,7 +124,7 @@ export default flow('conformite', 'Conformité', C, (add) => {
     'cle-echec',
     'Conformité',
     'création de clé en échec',
-    then(askKey, async (p) => dialog(p).getByRole('button').last().click()),
+    then(askKey, async (p) => dialog(p).getByRole('button').last().click(), synced),
     { variantOf: 'ecran' },
   );
 
@@ -139,10 +145,15 @@ export default flow('conformite', 'Conformité', C, (add) => {
     'cloture-faite',
     'Conformité',
     'mois clôturé',
-    then(full, closeMonth, async (p) =>
-      dialog(p)
-        .getByRole('button', { name: /^Clôturer le mois/ })
-        .click(),
+    then(
+      full,
+      closeMonth,
+      async (p) =>
+        dialog(p)
+          .getByRole('button', { name: /^Clôturer le mois/ })
+          .click(),
+      async (p) => p.getByRole('dialog').waitFor({ state: 'hidden' }),
+      synced,
     ),
     { source: P, reveal: '[data-testid="closures-panel"]' },
   );
@@ -210,6 +221,7 @@ export default flow('conformite', 'Conformité', C, (add) => {
           .first()
           .click(),
       async (p) => p.getByText(/téléchargée\./).waitFor(),
+      synced,
     ),
     { source: R, reveal: '[data-testid="archives-panel"]' },
   );
