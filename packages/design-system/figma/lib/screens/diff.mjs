@@ -160,6 +160,10 @@ export function createDiff(A, B, ctx) {
     const fb = bits(B, parent.b, b, refB);
     if (a.t === 'T') {
       // A wrapped text measures its longest line: in the same container, the box is the same.
+      // A screen text longer than the sample's longest line would wrap earlier in the sample's
+      // box: it takes the width its block leaves.
+      if (a.ml && b.ml && !(fa & 1) && b.w - a.w > TOLERANCE && parent.b.l && parent.b.w >= b.w)
+        return { x: ['FILL', null] };
       const same = a.ml && (near(parent.a.w, parent.b.w) || b.w < a.w);
       if (!b.ml || near(a.w, b.w) || fa & fb & 1 || same) return {};
       return fb & 1 ? { x: ['FILL', null] } : no('largeur de texte multiligne');
@@ -178,6 +182,16 @@ export function createDiff(A, B, ctx) {
         continue;
       }
       if (near(a[axis], b[axis]) || (hugs(a, axis) && hugs(b, axis)) || fa & fb & bit) continue;
+      // A screen layer measured as hugging may in fact take all the width its parent leaves. As
+      // a hug it would shrink what stretches inside it (the time column of a timeline).
+      if (i === 0 && hugs(b, axis) && !hugs(a, axis) && spans(parent.b, b, axis)) {
+        // The variant's fill already gives that width.
+        if (fa & bit) continue;
+        if (parent.b.l && parent.b.l.m === 'V') {
+          x[i] = 'FILL';
+          continue;
+        }
+      }
       // The next sibling stands where the variant's size would put it: hugging would pull it up.
       const next = axis === main(parent.b) && following(parent.b, refB);
       if (next) {
@@ -212,6 +226,15 @@ export function createDiff(A, B, ctx) {
       used += kids.reduce((sum, kid) => sum + kid[axis], 0) - child[axis];
     }
     return parent[axis] - used - child[axis] > 4;
+  }
+
+  /** Whether the child takes all the room its parent leaves inside its padding and border. */
+  function spans(parent, child, axis) {
+    const pad = (parent.l && parent.l.pad) || [0, 0, 0, 0];
+    const border = !parent.bd ? [0, 0, 0, 0] : [].concat(parent.sw);
+    const [top, right = top, bottom = top, left = right] = border;
+    const used = axis === 'w' ? pad[1] + pad[3] + right + left : pad[0] + pad[2] + top + bottom;
+    return near(child[axis], parent[axis] - used);
   }
 
   /** A frame that paints nothing and moves no sibling: its size shows nothing. */

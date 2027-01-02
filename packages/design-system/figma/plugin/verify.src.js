@@ -4,6 +4,8 @@
 
 /** A box further than this from the capture, in pixels, is reported. */
 const OFF = 1;
+/** A screen with a box further than this is visibly wrong. */
+const FAR = 64;
 const WORST = (DATA.meta && DATA.meta.worst) || 100;
 
 const round = (v) => Math.round(v * 100) / 100;
@@ -19,6 +21,7 @@ function newGroup() {
 }
 
 function note(ctx, where, kind, offset, expected, got) {
+  if (kind === 'box' && offset > ctx.peak) ctx.peak = offset;
   ctx.worst.push({
     where: where,
     kind: kind,
@@ -44,7 +47,9 @@ function distance(node, got, want, slack) {
     if (align === 'RIGHT') return Math.max(dy, Math.abs(got.x + got.w - want.x - want.w));
     // A left-aligned line sized to its glyphs may be narrower than the block that held it in the
     // browser: the glyphs are in the same place.
-    const hugging = node.textAutoResize === 'WIDTH_AND_HEIGHT' && got.w < want.w;
+    // Below half the block, it is more likely a cut string or another font.
+    const hugging =
+      node.textAutoResize === 'WIDTH_AND_HEIGHT' && got.w < want.w && got.w >= want.w / 2;
     const dw = hugging ? 0 : Math.max(0, Math.abs(got.w - want.w) - slack);
     return Math.max(dy, Math.abs(got.x - want.x), dw);
   }
@@ -195,7 +200,8 @@ const sum = (groups) =>
 
 /** Measures everything this plugin built in the file. */
 async function measureFile() {
-  const ctx = { worst: [], group: null };
+  const ctx = { worst: [], group: null, peak: 0 };
+  const perScreen = { total: 0, off: 0, far: 0 };
   const components = {};
   const screens = {};
   const frames = {};
@@ -230,7 +236,11 @@ async function measureFile() {
       if (!found) continue;
       const key = found.page.key;
       ctx.group = screens[key] || (screens[key] = newGroup());
+      ctx.peak = 0;
       compareRoot(ctx, node, found.chunk.nodes[found.spec.node], found.chunk, node.name);
+      perScreen.total += 1;
+      if (ctx.peak > OFF) perScreen.off += 1;
+      if (ctx.peak > FAR) perScreen.far += 1;
       await tick();
     }
   }
@@ -242,6 +252,7 @@ async function measureFile() {
     sources: DATA.meta.sources,
     threshold: OFF,
     totals: { components: sum(components), screens: sum(screens) },
+    perScreen: perScreen,
     components: components,
     screens: screens,
     worst: ctx.worst.slice(0, WORST),
@@ -273,12 +284,26 @@ function summaryLine(title, t) {
   );
 }
 
+const screenLine = (p) =>
+  'Écrans avec une boîte à plus de ' +
+  OFF +
+  ' px : ' +
+  p.off +
+  ' sur ' +
+  p.total +
+  ', dont ' +
+  p.far +
+  ' à plus de ' +
+  FAR +
+  ' px';
+
 async function verify(load) {
   if (load) state.chunks = await loadChunks();
   const report = await measureFile();
   log('Vérification de la mise en page :');
   log(summaryLine('Composants', report.totals.components));
   log(summaryLine('Écrans', report.totals.screens));
+  log(screenLine(report.perScreen));
   figma.ui.postMessage({
     type: 'report',
     name: 'kilo-figma-fidelity-' + DATA.meta.version + '.json',

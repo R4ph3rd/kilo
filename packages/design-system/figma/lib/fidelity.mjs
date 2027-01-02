@@ -61,6 +61,11 @@ export function summary(report, { worst = 20 } = {}) {
         .map(row),
     );
   }
+  const p = report.perScreen;
+  if (p.total)
+    lines.push(
+      `== écrans : ${p.off}/${p.total} avec une boîte à plus de 1 px, ${p.far} à plus de 64 px`,
+    );
   lines.push(`== ${worst} pires`);
   for (const w of report.worst.slice(0, worst))
     lines.push(
