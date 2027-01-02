@@ -106,15 +106,15 @@ Le plugin compare ce que Figma a réellement disposé avec ce que Chromium a des
 
 Sans Figma, `node packages/design-system/figma/lib/fidelity.mjs [--components] [--data <kilo-ds.json>] [--json <sortie>]` fait le même rapport avec l'émulateur (`figma/lib/autolayout.mjs`), sur lequel le vrai code du plugin s'exécute. Les tests le lancent sur un extrait des composants (`figma/test/fixtures/fidelity.json`) et, une fois les données régénérées, sur tous les composants. `figma/lib/audit.mjs` contrôle les variantes : combinaisons uniques, noms et ordre des propriétés, aucune propriété sans effet.
 
-Mesures sur les données livrées, avec l'émulateur (K-DSY-062) :
+Mesures sur les données livrées, avec l'émulateur (K-DSY-063) :
 
 | Mesure | Résultat |
 | --- | --- |
-| Composants | 98, dont 5 boîtes sur 23 646 à plus de 1 px, 0 chevauchement, 1 débordement |
-| Écrans | 665, dont 521 boîtes sur 75 854 (0,69 %) à plus de 1 px, 0 chevauchement, 5 débordements |
-| Écrans avec au moins une boîte à plus de 1 px | 305 sur 665, dont 7 à plus de 64 px |
-| Éléments non reconnus | 397 |
-| Liens de prototype | 464 (400 *Navigate to*, 57 superpositions, 7 *Back*), dont 247 sur une zone cliquable, 0 entre deux pages |
+| Composants | 98, dont 5 boîtes sur 23 668 à plus de 1 px, 0 chevauchement, 1 débordement |
+| Écrans | 665, dont 436 boîtes sur 75 717 (0,58 %) à plus de 1 px, 0 chevauchement, 6 débordements |
+| Écrans avec au moins une boîte à plus de 1 px | 287 sur 665, dont 6 à plus de 64 px |
+| Éléments non reconnus | 380 |
+| Liens de prototype | 464 (400 *Navigate to*, 57 superpositions, 7 *Back*), dont 246 sur une zone cliquable, 0 entre deux pages |
 | Pages | 33 |
 
 - **Composants** : trois prix de `ProductCard` (chiffres tabulaires de Chromium, que l'API de Figma ne sait pas activer) et un débordement d'un pixel dans `RepackLabel`.
@@ -122,6 +122,8 @@ Mesures sur les données livrées, avec l'émulateur (K-DSY-062) :
 - **Éléments non reconnus** : dessinés en calques ordinaires, fidèles à la capture, au lieu d'une instance. Surtout des paragraphes passés à la ligne qu'une instance ne sait pas reproduire.
 
 **Limite de ces chiffres** : l'émulateur reprend les dimensions des textes mesurées par Chromium. Il ne peut donc pas voir les retours à la ligne que les polices de Figma changeraient : ces chiffres ne prédisent pas le résultat dans un vrai Figma. La mesure réelle est « Vérifier », lancé dans Figma.
+
+**Navigateur des données livrées** : générez-les avec le Chromium que Playwright installe (`pnpm exec playwright install chromium`, celui de la CI), sans `PW_CHROMIUM_PATH`. Un autre Chromium mesure les textes autrement : les dimensions changent, ce que la vérification de la CI tolère, mais pas le contenu (variantes, calques peints).
 
 Pour travailler sur la conversion sans relancer Chromium : `KILO_FIGMA_CACHE=<dossier>` garde ce que le navigateur a rendu (`figma/generate.mjs`). Videz le dossier après un changement de stories, d'applications ou de `serialize.mjs`.
 
