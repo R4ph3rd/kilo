@@ -3,9 +3,9 @@
     "name": "Kilo",
     "layout": 2,
     "version": "0.1.2",
-    "date": "2027-01-01",
+    "date": "2027-01-02",
     "storybook": "/storybook/",
-    "sources": "b9b3a0e7861192fb798d5f9e0949eceb64bee095364dd28f6c4f46faae17d989"
+    "sources": "01e4faa1c783f812292d0874fc6069401f64f8079035a208a304564b63178400"
   },
   "tokens": {
     "collections": [
@@ -1197,20 +1197,45 @@
     ]
   },
   "pages": [
-    { "name": "Foundations", "components": ["Icon"] },
-    { "name": "Actions", "components": ["Button", "SegmentedControl"] },
-    { "name": "Forms", "components": ["Numpad"] },
-    { "name": "Feedback", "components": ["Badge"] },
-    { "name": "Checkout", "components": ["ProductTile", "PaymentPanel"] },
-    { "name": "Pricing and labels", "components": ["ShelfLabel"] },
-    { "name": "Storefront", "components": ["CategoryNav"] },
-    { "name": "Checkout, account and orders", "components": ["SlotPicker", "OrderCard"] },
-    { "name": "App layout primitives", "components": ["Panel"] }
+    { "title": "Composants — Fondamentaux", "name": "Foundations", "components": ["Icon"] },
+    {
+      "title": "Composants — Actions",
+      "name": "Actions",
+      "components": ["Button", "SegmentedControl"]
+    },
+    { "title": "Composants — Formulaires", "name": "Forms", "components": ["Numpad"] },
+    { "title": "Composants — Messages et états", "name": "Feedback", "components": ["Badge"] },
+    {
+      "title": "Composants — Encaissement",
+      "name": "Checkout",
+      "components": ["ProductTile", "PaymentPanel"]
+    },
+    {
+      "title": "Composants — Prix et étiquettes",
+      "name": "Pricing and labels",
+      "components": ["ShelfLabel"]
+    },
+    {
+      "title": "Composants — Boutique en ligne",
+      "name": "Storefront",
+      "components": ["CategoryNav"]
+    },
+    {
+      "title": "Composants — Commande en ligne et compte",
+      "name": "Checkout, account and orders",
+      "components": ["SlotPicker", "OrderCard"]
+    },
+    {
+      "title": "Composants — Mise en page",
+      "name": "App layout primitives",
+      "components": ["Panel"]
+    }
   ],
   "components": [
     {
       "name": "Icon",
       "description": "55 line icons (54 Lucide, ISC, plus the original pin-edit), stroke currentColor. 20px in buttons, 24px in navigation. Pass label only when the icon stands alone.",
+      "notes": "Props : name: IconName, size?: number (20), label?: string\nÉtats : decorative (aria-hidden) or labelled (role img)\n55 line icons (54 Lucide, ISC, plus the original pin-edit), stroke currentColor. 20px in buttons, 24px in navigation. Pass label only when the icon stands alone. Includes chevron-up (mirror of chevron-down, for sort and collapse), external, log-in, log-out, edit (pencil), eye, file-text (cheque), copy (two sheets, for copy buttons), trend-down (downward trend: stock loss, never a bin), settings (gear: parameters), cart, menu, chevron-left, map-pin (storefront), upload, pin-edit (pencil with a pin: pin-editing mode of the catalogue, replaces the settings gear there). phone (call a customer). IconName and iconNames are exported.",
       "storyPath": "/storybook/?path=/story/foundations-icon--default",
       "properties": {
         "name": [
@@ -1335,6 +1360,7 @@
     {
       "name": "Button",
       "description": "primary (ink) is the one main action of a view; pay (leaf) only for actions that record money or stock (Encaisser, Valider, Confirmer la ligne). md 48px, lg 56px, xl 72px. Label with a verb, include the amount when money moves.",
+      "notes": "Props : variant?: primary|pay|secondary|ghost|danger, size?: md|lg|xl, icon?: IconName, iconEnd?: IconName (after the label, e.g. external for links leaving the app), block?, loading?, children, any button attribute\nÉtats : default, hover, pressed (scale .97), focus ring, disabled, loading (disabled, aria-busy, spinning icon, static under reduced motion)\nprimary (ink) is the one main action of a view; pay (leaf) only for actions that record money or stock (Encaisser, Valider, Confirmer la ligne). md 48px, lg 56px, xl 72px. Label with a verb, include the amount when money moves.",
       "storyPath": "/storybook/?path=/story/actions-button--primary",
       "properties": {
         "variant": ["primary", "pay", "secondary", "ghost", "danger"],
@@ -1469,6 +1495,7 @@
     {
       "name": "SegmentedControl",
       "description": "Two to four exclusive choices (sale mode, payment method). More than four: CategoryTabs.",
+      "notes": "Props : options: {value,label,icon?}[], value?, defaultValue?, onChange?(v), label: string, block?\nÉtats : selected (aria-pressed), controlled or uncontrolled\nTwo to four exclusive choices (sale mode, payment method). More than four: CategoryTabs. The active pill slides to the new option with a slight spring bounce (position measured, re-measured on resize; the first paint and reduced motion do not animate). Same for CategoryTabs; shared hook internal/useSlidingPill, CSS kl-slide, --kl-spring, --kl-slide-ms.",
       "storyPath": "/storybook/?path=/story/actions-segmentedcontrol--sale-mode",
       "properties": {
         "block": ["false", "true"],
@@ -1536,6 +1563,7 @@
     {
       "name": "Numpad",
       "description": "Touch keypad with 56px keys and the French decimal comma. Free amount, cash received, manual tare.",
+      "notes": "Props : value?, defaultValue?, onChange?(v: string), unit? (€), label?, decimals? (2), maxIntegerDigits? (9), mask? (false), allowDecimal? (true), maxLength?, onSubmit?(v), maskedCountLabel?(n: number): string (French default N caractère(s) saisi(s)), deleteLabel? (Effacer)\nÉtats : empty (shows 0), decimal comma, decimals limit, integer digits limit, delete, masked, integer only, maxLength reached\nTouch keypad with 56px keys and the French decimal comma. Free amount, cash received, manual tare. Never edits a weight read from the scale. Value is a string such as 4,50. PIN entry: mask allowDecimal={false} maxLength={n}, the display shows bullets only with an accessible label giving the count, never the digits (onChange still gets the real value). allowDecimal={false} swaps the comma key for an empty cell. Physical keyboard while the display or pad has focus: digits, Backspace, Enter (calls onSubmit), comma or period when decimals are allowed.",
       "storyPath": "/storybook/?path=/story/forms-numpad--free-amount",
       "properties": {
         "mask": ["false", "true"],
@@ -1574,6 +1602,7 @@
     {
       "name": "Badge",
       "description": "Short uppercase status with squared corners. Always carries a word.",
+      "notes": "Props : tone?: neutral|leaf|blush|lilac|citrus|amber|info|danger, icon?, children\nÉtats : one per tone\nShort uppercase status with squared corners. Always carries a word.",
       "storyPath": "/storybook/?path=/story/feedback-badge--neutral",
       "properties": {
         "tone": ["neutral", "info", "leaf", "danger", "blush", "lilac", "citrus", "amber"],
@@ -1596,6 +1625,7 @@
     {
       "name": "ProductTile",
       "description": "176px (size-tile-w) wide one-tap tile; with fluid it takes 100 % of its grid cell (min width size-tile-w, same height): put fluid tiles in <Grid min=\"size-tile-w\"> for the dynamic and pinned zones so they fill 1024 to 1280 px without overlap (no separate zone component exists). data-stock carries the level.",
+      "notes": "Props : name, price: number (micro-euros), unit? (kg), category?: bulk|produce|fruit|dry, image?, reason?: top|new|expiring, reasonLabel?, stock?: ok|low|out, pinned?, selected? (persistent stroke, for a lasting mode such as pin editing, never tap feedback), fluid?: boolean, onAdd?, plus className, id, data-testid\nÉtats : normal, low stock (amber Stock bas badge with icon), out of stock (Rupture, greyed, still tappable), pinned, selected, tap flash (transient is-flash, 250 ms press scale and stroke flash, none under reduced motion), dynamic with reason chip\n176px (size-tile-w) wide one-tap tile; with fluid it takes 100 % of its grid cell (min width size-tile-w, same height): put fluid tiles in <Grid min=\"size-tile-w\"> for the dynamic and pinned zones so they fill 1024 to 1280 px without overlap (no separate zone component exists). data-stock carries the level. An out tile is never disabled: onAdd fires and the app opens a Dialog to confirm the sale (R-G5); it hides the reason chip. Pinned zone: pinned, never reordered by the system. Dynamic zone: always pass reason (and reasonLabel for a specific reason chip), show 12 to 18 tiles, never an out-of-stock tile. Reorder only when no ticket is open; no animation during a sale. A tap always plays the flash by itself and leaves no stroke behind: do not pass selected for the product just tapped or being weighed.",
       "storyPath": "/storybook/?path=/story/checkout-producttile--bulk-top",
       "properties": {
         "category": ["bulk", "produce", "fruit", "dry"],
@@ -1758,6 +1788,7 @@
     {
       "name": "PaymentPanel",
       "description": "Cash: quick amounts, keypad, change due. Card: amount to type on the stand-alone terminal (no terminal integration), validate with Paiement accepté.",
+      "notes": "Props : total (micro-euros, cent-aligned), methods?: (cash|card|cheque)[] (all three), defaultMethod? (first of methods), defaultReceived?, onValidate?(method, receivedMicros)\nÉtats : cash short (validate disabled), cash change, card, cheque\nCash: quick amounts, keypad, change due. Card: amount to type on the stand-alone terminal (no terminal integration), validate with Paiement accepté. Cheque: amount check banner, validate with Chèque reçu. methods restricts and orders the offered methods (one method hides the selector). defaultReceived is bounded like the keypad (9 integer digits, 2 decimals; invalid gives empty) so the display and the parsed amount agree. The received string is parsed to integer cents (French comma, no float). onValidate gets the amount received in micro-euros: for cash what was keyed (may exceed the total, change = received minus due), for card and cheque the total. One-argument handlers still work.",
       "storyPath": "/storybook/?path=/story/checkout-paymentpanel--cash-change",
       "properties": {
         "Exemple": [
@@ -1782,6 +1813,7 @@
     {
       "name": "ShelfLabel",
       "description": "Shelf or bin label, always black on white. With binCode, pass binText when the QR content is not what a person reads (kilo:bin:<code>: binText is <code>).",
+      "notes": "Props : name, origin, price (micro-euros), unit?: kg|pièce, allergens, binCode? (QR content), binText? (readable code under the QR, default binCode), template options widthMm? (default 95), heightMm?, fontScale? (default 1), logoSrc?, logoAlt?, fields?: {origin, allergens, qr} (all shown by default), labels?: {origin, allergens, vatSuffix}\nÉtats : with or without QR, readable bin code, longest bin code, small paper with font scale, with logo and fewer fields\nShelf or bin label, always black on white. With binCode, pass binText when the QR content is not what a person reads (kilo:bin:<code>: binText is <code>). The 72 px QR keeps modules of 0.46 mm or more up to 64-character codes (minimum 0.33 mm at 203 dpi). Props are the already computed fields of a label document; paper size and font scale reach CSS through --kl-label-w, --kl-label-h, --kl-label-scale. Name and price always print. Print CSS (@media print) drops the frame. Price per unit of measure and allergens are mandatory by law: hide them only when the template says so. Print from a frozen price snapshot. LabelPreview of the MVP list.",
       "storyPath": "/storybook/?path=/story/pricing-and-labels-shelflabel--with-qr",
       "properties": {
         "unit": ["kg", "pièce"],
@@ -1827,6 +1859,7 @@
     {
       "name": "Panel",
       "description": "Surface container for screen regions such as the pinned zone.",
+      "notes": "Props : title?, tone?: default|sunken, raised?, padding?: SpaceStep (4), children\nÉtats : default, sunken (recessed zones), raised (card shadow)\nSurface container for screen regions such as the pinned zone.",
       "storyPath": "/storybook/?path=/story/layout-panel--default",
       "properties": {
         "tone": ["default", "sunken"],
@@ -1857,6 +1890,7 @@
     {
       "name": "CategoryNav",
       "description": "Scrollable chips below md, vertical list from md. Include a « Tout » item yourself.",
+      "notes": "Props : items: {id,label,count?}[], value?, onChange?(id), label, layout?: auto|chips|list (auto)\nÉtats : current item (aria-current, check icon)\nScrollable chips below md, vertical list from md. Include a « Tout » item yourself.",
       "storyPath": "/storybook/?path=/story/storefront-categorynav--responsive",
       "properties": {
         "layout": ["auto", "chips"],
@@ -1896,6 +1930,7 @@
     {
       "name": "SlotPicker",
       "description": "Days scroll horizontally, slots in a fluid grid. Two radiogroups with one tab stop each: arrows, Home and End move and select, disabled skipped. 48px targets.",
+      "notes": "Props : days: {id, label, disabled?, slots: {id, label, disabled?}[]}[], value: string|null (slot id), onChange(slotId), day?, onDayChange?(id), error?, labels?: {legend, days, slots, noDays, noSlots}\nÉtats : day chips (selected, disabled), slots (selected, disabled struck), full day, no days, error\nDays scroll horizontally, slots in a fluid grid. Two radiogroups with one tab stop each: arrows, Home and End move and select, disabled skipped. 48px targets. Slot ids unique across days.",
       "storyPath": "/storybook/?path=/story/orders-slotpicker--desktop",
       "properties": {
         "Exemple": [
@@ -1944,6 +1979,7 @@
     {
       "name": "OrderCard",
       "description": "One primary action per card (R-O1). A primary button appears only when its handler is given.",
+      "notes": "Props : number, customer? (ReactNode slot), slot, lineCount, total, estimated?, status, isNew?, busy?, onAccept?, onReady?, onCollect?, onCancel?, onOpen?, labels?\nÉtats : placed (Accepter, primary), accepted (Marquer prête, primary), ready (Encaisser, pay), collected and cancelled (detail only), new (« Nouveau », blush ground, ink border), busy, without customer (offline)\nOne primary action per card (R-O1). A primary button appears only when its handler is given. Secondary « Détail » and « Annuler ». Encaisser carries no amount: the final price is set after weighing at the till.",
       "storyPath": "/storybook/?path=/story/orders-ordercard--desktop",
       "properties": {
         "estimated": ["true", "false"],
@@ -4346,7 +4382,7 @@
         "m": "H",
         "gap": 8,
         "pad": [0, 20, 0, 20],
-        "hug": [1, 0],
+        "hug": [0, 0],
         "pa": "CENTER",
         "ca": "CENTER",
         "b": { "gap": "space-2", "pad": [null, "space-5", null, "space-5"] }
@@ -6340,7 +6376,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -6545,7 +6581,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -6859,7 +6895,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -6931,7 +6967,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -7874,7 +7910,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -8948,7 +8984,7 @@
       "n": "kl-pay__quick",
       "w": 350,
       "h": 56,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [519, 0, 0],
         [521, 132.3, 0],
@@ -9399,10 +9435,10 @@
       "n": "div",
       "w": 284,
       "h": 72,
-      "l": { "m": "V", "gap": 3, "pad": [2, 0, 0, 0], "hug": [1, 1] },
+      "l": { "m": "V", "gap": 3, "pad": [2, 0, 0, 0], "hug": [1, 0] },
       "c": [
         [552, 0, 2],
-        [554, 0, 24]
+        [554, 0, 24, 0, 1]
       ],
       "grow": 1
     },
@@ -9417,7 +9453,7 @@
         "m": "H",
         "gap": 12,
         "pad": [12, 16, 12, 16],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-3", "pad": ["space-3", "space-4", "space-3", "space-4"] }
       },
@@ -9591,10 +9627,10 @@
       "n": "div",
       "w": 284,
       "h": 72,
-      "l": { "m": "V", "gap": 3, "pad": [2, 0, 0, 0], "hug": [1, 1] },
+      "l": { "m": "V", "gap": 3, "pad": [2, 0, 0, 0], "hug": [1, 0] },
       "c": [
         [565, 0, 2],
-        [567, 0, 24]
+        [567, 0, 24, 0, 1]
       ],
       "grow": 1
     },
@@ -9609,7 +9645,7 @@
         "m": "H",
         "gap": 12,
         "pad": [12, 16, 12, 16],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-3", "pad": ["space-3", "space-4", "space-3", "space-4"] }
       },
@@ -9731,7 +9767,7 @@
         "m": "H",
         "gap": 4,
         "pad": [4, 4, 4, 4],
-        "hug": [1, 0],
+        "hug": [0, 0],
         "b": { "gap": "space-1", "pad": ["space-1", "space-1", "space-1", "space-1"] }
       },
       "hv": "size-touch-lg",
@@ -9972,7 +10008,7 @@
       "n": "small",
       "w": 50.4,
       "h": 19,
-      "l": { "m": "V", "hug": [1, 1] },
+      "l": { "m": "V", "hug": [1, 0] },
       "c": [[593, 0, 0.5]]
     },
     {
@@ -10038,7 +10074,7 @@
       "n": "small",
       "w": 68.2,
       "h": 19,
-      "l": { "m": "V", "hug": [1, 1] },
+      "l": { "m": "V", "hug": [1, 0] },
       "c": [[598, 0, 0.5]]
     },
     {
@@ -10836,7 +10872,7 @@
         "m": "H",
         "gap": 8,
         "pad": [0, 16, 0, 16],
-        "hug": [1, 0],
+        "hug": [0, 0],
         "ca": "CENTER",
         "b": { "gap": "space-2", "pad": [null, "space-4", null, "space-4"] }
       },
@@ -14972,7 +15008,7 @@
       "n": "small",
       "w": 38.4,
       "h": 17,
-      "l": { "m": "V", "hug": [1, 1] },
+      "l": { "m": "V", "hug": [1, 0] },
       "c": [[916, 0, -0.5]]
     },
     {
@@ -15150,7 +15186,7 @@
       "n": "kl-ocard__aux",
       "w": 242.8,
       "h": 48,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [926, 0, 0],
         [929, 118.7, 0]
@@ -15532,7 +15568,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -15565,7 +15601,7 @@
       "n": "kl-ocard__slot",
       "w": 219.7,
       "h": 24,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "ca": "CENTER", "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "ca": "CENTER", "b": { "gap": "space-2" } },
       "c": [
         [908, 0, 2],
         [912, 28, 0]
@@ -15669,7 +15705,7 @@
         "m": "H",
         "gap": 4,
         "pad": [3, 8, 3, 8],
-        "hug": [1, 1],
+        "hug": [0, 1],
         "ca": "CENTER",
         "b": { "gap": "space-1", "pad": [null, "space-2", null, "space-2"] }
       },
@@ -15866,7 +15902,7 @@
       "n": "kl-ocard__aux",
       "w": 245.5,
       "h": 48,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [974, 0, 0],
         [929, 121.3, 0]
@@ -15991,7 +16027,7 @@
       "n": "kl-ocard__aux",
       "w": 242.8,
       "h": 48,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [926, 0, 0],
         [981, 118.7, 0]
@@ -16053,7 +16089,7 @@
       "n": "kl-ocard__aux",
       "w": 245.5,
       "h": 48,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [974, 0, 0],
         [981, 121.3, 0]
@@ -16340,7 +16376,7 @@
       "n": "kl-ocard__aux",
       "w": 305,
       "h": 48,
-      "l": { "m": "H", "gap": 8, "hug": [1, 1], "b": { "gap": "space-2" } },
+      "l": { "m": "H", "gap": 8, "hug": [0, 1], "b": { "gap": "space-2" } },
       "c": [
         [1002, 0, 0, 0, 1],
         [1003, 156.5, 0, 0, 1]

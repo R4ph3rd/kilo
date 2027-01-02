@@ -554,9 +554,15 @@ async function applyOp(node, op) {
 const REFUSALS = ['swap', 'hide', 't', 'x', 'rs'];
 
 async function applyOps(instance, ops) {
-  // Fill and hug last: changing a text's resizing mode would undo them.
+  // A size is fixed before the content changes it. Fill and hug come last: changing a text's
+  // resizing mode would undo them.
   const list = ops || [];
-  for (const op of list.filter((o) => !o.x).concat(list.filter((o) => o.x))) {
+  const fixes = (o) => !!o.x && o.x.indexOf('FILL') < 0 && o.x.indexOf('HUG') < 0;
+  const ordered = list
+    .filter(fixes)
+    .concat(list.filter((o) => !o.x))
+    .concat(list.filter((o) => o.x && !fixes(o)));
+  for (const op of ordered) {
     let node = instance;
     for (const i of op.p) node = node && node.children && node.children[i];
     const what = REFUSALS.find((key) => op[key] !== undefined) || 'apparence';
@@ -627,6 +633,8 @@ async function override(instance, data, table) {
   }
   // Only an auto layout can hug: the others keep their measured size.
   const auto = instance.layoutMode && instance.layoutMode !== 'NONE';
+  // Resized again, both axes: a hidden or changed layer must not shrink what hugged in the library.
+  if (auto) attempt('taille', () => instance.resize(size(data.w), size(data.h)));
   if (auto && data.hg) {
     hugIfSame(instance, data, 'layoutSizingHorizontal', data.hg[0]);
     hugIfSame(instance, data, 'layoutSizingVertical', data.hg[1]);
@@ -640,7 +648,8 @@ function hugIfSame(instance, data, sizing, wanted) {
   attempt('ajustement au contenu', () => {
     instance[sizing] = 'HUG';
     const width = sizing === 'layoutSizingHorizontal';
-    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 1)
+    // Half a pixel: a pixel kept on every field of a form adds up.
+    if (Math.abs((width ? instance.width : instance.height) - (width ? data.w : data.h)) <= 0.5)
       return;
     instance[sizing] = 'FIXED';
     instance.resize(size(width ? data.w : instance.width), size(width ? instance.height : data.h));

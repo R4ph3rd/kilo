@@ -108,7 +108,10 @@ Sans Figma, `node packages/design-system/figma/lib/fidelity.mjs [--components] [
 Écarts restants sur l'émulateur (K-DSY-058) :
 
 - **Composants** : 5 boîtes sur 23 638. Trois prix de `ProductCard` (chiffres tabulaires de Chromium, que l'API de Figma ne sait pas activer) et un débordement d'un pixel dans `RepackLabel`.
-- **Écrans** : 4103 boîtes sur 52 387 (7,8 %), au-dessus de l'objectif de 1 %. Surtout le contenu des instances `PageLayout` (textes d'un paragraphe qui gardent la largeur de la bibliothèque, comme dans `ProvisionalNotice`, puis tout ce qui se décale dessous ; petites différences de largeur) et le badge du panier de `StoreHeader`.
+- **Écrans** : 526 boîtes sur 76 225 (0,69 %), sans chevauchement, 33 débordements. Dans les conteneurs, les calques sont comparés un à un ; un texte aligné à gauche, dimensionné à ses lettres, peut être plus étroit que le bloc qui le portait dans le navigateur.
+- **Éléments non reconnus** sur les écrans : 422 (dessinés en calques ordinaires, fidèles à la capture, au lieu d'une instance). Surtout des paragraphes passés à la ligne qu'une instance ne sait pas reproduire.
+
+Pour travailler sur la conversion sans relancer Chromium : `KILO_FIGMA_CACHE=<dossier>` garde ce que le navigateur a rendu (`figma/generate.mjs`). Videz le dossier après un changement de stories, d'applications ou de `serialize.mjs`.
 
 ## Écarts
 
