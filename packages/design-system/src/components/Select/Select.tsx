@@ -22,7 +22,7 @@ export function Select({ label, options, hint, id, ...p }: SelectProps) {
     typeof o === 'string' ? { value: o, label: o } : o,
   );
   return (
-    <div className="kl-field">
+    <div data-kl="Select" className="kl-field">
       <label htmlFor={i}>{label}</label>
       <div className="kl-input">
         <select id={i} {...p}>

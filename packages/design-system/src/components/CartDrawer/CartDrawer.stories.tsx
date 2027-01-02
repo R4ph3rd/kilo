@@ -3,6 +3,8 @@ import { CartLine } from '../CartLine/CartLine';
 import { CartSummary } from '../CartSummary/CartSummary';
 import { EmptyState } from '../EmptyState/EmptyState';
 import { CartDrawer } from './CartDrawer';
+import { desk, phone } from '../../storefront/screenStates';
+import { Button } from '../Button/Button';
 
 const meta = {
   title: 'Storefront/CartDrawer',
@@ -67,3 +69,17 @@ export const Empty: Story = {
   },
 };
 export const FullScreenOnMobile: Story = { args: { ...WithLines.args, fullScreenOnMobile: true } };
+
+const nothing = {
+  children: (
+    <EmptyState
+      title="Votre panier est vide"
+      icon="cart"
+      action={<Button>Voir les produits</Button>}
+    >
+      Ajoutez des produits pour composer votre liste.
+    </EmptyState>
+  ),
+};
+export const EmptyPhone: Story = { parameters: phone(390), args: nothing };
+export const EmptyDesktop: Story = { parameters: desk(1440), args: nothing };

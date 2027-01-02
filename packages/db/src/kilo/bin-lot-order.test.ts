@@ -79,7 +79,7 @@ describe('R2-1: bin lot by fill time', () => {
     expect(canon(live)).toBe(canon(rebuilt));
   });
 
-  it('two fills imported in either order give the same state, with ties broken by event id', async () => {
+  it('two fills imported in either order give the same state, with ties broken by chain position', async () => {
     const { store, bin } = await setup();
     const base = await store.all();
     const a = await fillEvent('A', 'a1', bin.id, 'riz1', '2026-03-10T10:00:00.000Z');
@@ -94,7 +94,7 @@ describe('R2-1: bin lot by fill time', () => {
     const jsons = orders.map((o) => canon(KiloState.rebuild([...base, ...o])));
     expect(new Set(jsons).size).toBe(1);
     const s = KiloState.rebuild([...base, ...orders[0]!]);
-    expect(s.containers.get(bin.id)!.currentLotId).toBe('riz2'); // b1 > a1
+    expect(s.containers.get(bin.id)!.currentLotId).toBe('riz2'); // device B > device A
     expect(s.containers.get(bin.id)!.fillCount).toBe(3);
   });
 

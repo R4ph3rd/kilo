@@ -1,6 +1,7 @@
 // Variant axes from the component props (TypeScript types) and the variant plan of a component.
 import { resolve } from 'node:path';
 import ts from 'typescript';
+import { EXAMPLE } from './variants-names.mjs';
 
 /** Props that never change what is drawn. */
 const IGNORED = new Set([
@@ -102,7 +103,15 @@ export function extractComponents(entryFile) {
         axes.push({ prop: prop.name, ...found, fallback });
       }
     }
-    return { name, file, axes };
+    // `defaultChecked` is the uncontrolled form of `checked`: one property, not two that disagree.
+    const names = new Set(axes.map((a) => a.prop));
+    const single = axes.filter((a) => {
+      const base = /^default([A-Z].*)$/.exec(a.prop);
+      return !base || !names.has(base[1][0].toLowerCase() + base[1].slice(1));
+    });
+    // The choice of an icon is not a variant: it is an instance swap on the nested icon.
+    for (const a of single) if (name !== 'Icon' && /^icon/.test(a.prop)) a.swap = true;
+    return { name, file, axes: single };
   });
 }
 
@@ -119,32 +128,35 @@ const valueOf = (axis, args) => {
 /** A longer union (icon names) is only expanded when it is the component's single axis. */
 const BIG_UNION = 8;
 
+/** Above this many combinations a matrix is not drawn whole (see `matrixPlan`). */
+export const MATRIX_CAP = 320;
+
+const argsOf = (axis, value) => (axis.kind === 'boolean' ? value === 'true' : value);
+
 /**
- * One variant per story (up to maxStories), then each remaining axis value applied to the first story.
- * Small axes come first so the cap never starves a boolean.
+ * The first renders of a component: one per story (up to maxStories), then each value of each axis
+ * applied alone to the first story, which tells whether that value draws anything.
  * @param stories {{id, name, args}[]}
  */
-export function planVariants(stories, axes, { maxStories = 12, max = 40 } = {}) {
+export function planVariants(stories, axes, { maxStories = 60 } = {}) {
   const picked = stories.slice(0, maxStories);
+  const variantAxes = axes.filter((a) => !a.swap);
+  const single = variantAxes.length === 1;
   const plan = picked.map((st) => {
-    const props = { story: clean(st.name) };
-    for (const a of axes) props[a.prop] = valueOf(a, st.args);
-    return { story: st.id, args: null, axis: null, props };
+    const props = {};
+    for (const a of variantAxes) props[a.prop] = valueOf(a, st.args);
+    return { story: st.id, name: clean(st.name), args: null, axis: null, props };
   });
   const base = plan[0];
   if (!base) return plan;
-  const single = axes.length === 1;
-  const expanded = axes
-    .filter((a) => single || a.values.length <= BIG_UNION)
-    .sort((a, b) => a.values.length - b.values.length);
-  const limit = single ? picked.length + axes[0].values.length : max;
-  for (const axis of expanded) {
+  for (const axis of variantAxes) {
+    if (!single && axis.values.length > BIG_UNION) continue;
     for (const value of axis.values) {
-      if (plan.length >= limit) return plan;
       if (value === base.props[axis.prop]) continue;
       plan.push({
         story: base.story,
-        args: { [axis.prop]: axis.kind === 'boolean' ? value === 'true' : value },
+        name: base.name,
+        args: { [axis.prop]: argsOf(axis, value) },
         axis: axis.prop,
         props: { ...base.props, [axis.prop]: clean(value) },
       });
@@ -153,23 +165,128 @@ export function planVariants(stories, axes, { maxStories = 12, max = 40 } = {}) 
   return plan;
 }
 
-/** Drops the axes whose overrides all drew exactly the base story (and their variants). */
-export function dropInertAxes(variants) {
-  const base = variants[0];
-  const inert = new Set();
-  const axes = new Set(variants.map((v) => v.axis).filter(Boolean));
-  for (const axis of axes) {
-    if (variants.filter((v) => v.axis === axis).every((v) => v.node === base.node)) inert.add(axis);
+/**
+ * The combinations left to render for a whole matrix of the values that draw something, given the
+ * probes. Too large a product keeps the probes only.
+ * @param probes renders of `planVariants`, each with `draws` (what it looks like, comparable)
+ */
+export function matrixPlan(probes, axes, { cap = MATRIX_CAP } = {}) {
+  const base = probes[0];
+  if (!base) return [];
+  const useful = [];
+  for (const axis of axes.filter((a) => !a.swap)) {
+    const values = probes
+      .filter((p) => p.axis === axis.prop && p.draws !== base.draws)
+      .map((p) => p.props[axis.prop]);
+    // A story may show that a value draws something the first story cannot (no icon to colour).
+    for (const p of probes)
+      if (!p.axis && p.draws !== base.draws && p.props[axis.prop] !== base.props[axis.prop])
+        values.push(p.props[axis.prop]);
+    const own = [base.props[axis.prop], ...values.filter((v) => axis.values.includes(v))];
+    if (new Set(own).size > 1) useful.push({ axis, values: [...new Set(own)] });
   }
-  const moved = new Set(
-    variants
-      .filter((v) => !v.axis)
-      .flatMap((v) => Object.keys(v.props).filter((k) => v.props[k] !== base.props[k])),
+  if (useful.reduce((a, u) => a * u.values.length, 1) > cap) return [];
+  let combos = [{}];
+  for (const { axis, values } of useful)
+    combos = combos.flatMap((c) => values.map((v) => ({ ...c, [axis.prop]: v })));
+  const done = new Set(
+    probes
+      .filter((p) => p === base || p.axis)
+      .map((p) => useful.map((u) => p.props[u.axis.prop]).join('|')),
   );
-  const kept = variants.filter((v) => !inert.has(v.axis));
-  // A property whose value never varies and never draws anything is noise.
-  for (const axis of inert) {
-    if (!moved.has(axis)) for (const v of kept) delete v.props[axis];
+  return combos
+    .filter((c) => !done.has(useful.map((u) => c[u.axis.prop]).join('|')))
+    .map((c) => {
+      const args = {};
+      for (const { axis } of useful)
+        if (c[axis.prop] !== base.props[axis.prop]) args[axis.prop] = argsOf(axis, c[axis.prop]);
+      return {
+        story: base.story,
+        name: base.name,
+        args,
+        axis: '*',
+        props: { ...base.props, ...c },
+      };
+    });
+}
+
+export { EXAMPLE };
+
+/**
+ * From renders to the variants of a component: the real props, every value of which draws something,
+ * and apart from them the stories that show other content, each once.
+ * @param renders {props, name, axis, node}[], the first story first; `node` is what is drawn
+ * @returns {{variants: {props, node, cls}[], inert: string[]}} main variants have the props as
+ *   properties, examples have `Exemple` only
+ */
+export function finalizeVariants(renders) {
+  const base = renders[0];
+  if (!base) return { variants: [], inert: [] };
+  const axes = Object.keys(base.props);
+  const key = (props, names = axes) => names.map((n) => `${n}=${props[n]}`).join(', ');
+  const matrix = new Map();
+  for (const r of [base, ...renders.filter((x) => x.axis)])
+    if (!matrix.has(key(r.props))) matrix.set(key(r.props), r);
+  let main = [...matrix.values()];
+  let live = axes.slice();
+  const inert = [];
+  // A value that never draws anything else than the base value does is not a value.
+  for (let again = true; again;) {
+    again = false;
+    for (const axis of live) {
+      const values = [...new Set(main.map((r) => r.props[axis]))];
+      const byKey = new Map(main.map((r) => [key(r.props, live), r]));
+      const dead = values.filter(
+        (v) =>
+          v !== base.props[axis] &&
+          main
+            .filter((r) => r.props[axis] === v)
+            .every((r) => {
+              const twin = byKey.get(key({ ...r.props, [axis]: base.props[axis] }, live));
+              return twin && twin.node === r.node;
+            }),
+      );
+      if (dead.length) {
+        main = main.filter((r) => !dead.includes(r.props[axis]));
+        again = true;
+      }
+      if (values.length - dead.length < 2) {
+        live = live.filter((a) => a !== axis);
+        inert.push(axis);
+        again = true;
+        break;
+      }
+    }
   }
-  return { variants: kept, inert: [...inert].filter((a) => !moved.has(a)) };
+  if (!live.length) main = [];
+  const seen = new Set(main.map((r) => r.node));
+  const names = new Set();
+  const examples = [];
+  for (const r of renders.filter((x) => !x.axis)) {
+    if (seen.has(r.node)) continue;
+    seen.add(r.node);
+    let name = r.name;
+    for (let n = 2; names.has(name); n++) name = `${r.name} ${n}`;
+    names.add(name);
+    examples.push({ ...r, props: { [EXAMPLE]: name } });
+  }
+  const pick = (r, props) => ({ props, node: r.node, cls: r.cls || [] });
+  return {
+    variants: [
+      ...main.map((r) => pick(r, Object.fromEntries(live.map((a) => [a, r.props[a]])))),
+      ...examples.map((r) => pick(r, r.props)),
+    ],
+    inert,
+  };
+}
+
+/** Property name -> its values, in the order they appear. */
+export function propertiesOf(variants) {
+  const out = {};
+  for (const v of variants)
+    for (const [k, value] of Object.entries(v.props)) {
+      out[k] = out[k] || [];
+      if (!out[k].includes(value)) out[k].push(value);
+    }
+  return out;
 }

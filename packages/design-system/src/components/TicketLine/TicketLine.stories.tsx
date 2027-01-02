@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { TicketLine } from './TicketLine';
+import { desk } from '../../storefront/screenStates';
 
 const meta = {
   title: 'Checkout/TicketLine',
@@ -55,4 +56,22 @@ export const SwipeActions: Story = {
 export const SwipeOpen: Story = { args: { ...SwipeActions.args, open: true } };
 export const WithStockCheckMarker: Story = {
   args: { ...Active.args, marker: 'Contrôle de stock' },
+};
+
+/** Lines of the till ticket (400 px): name only, quantity first, swipeable. */
+const row = {
+  compact: true,
+  name: 'Lentilles vertes 500 g',
+  quantity: '×1',
+  total: 2_500_000,
+  actions: { onDiscount: () => {}, onRemove: () => {} },
+};
+export const TillPiece: Story = { parameters: desk(398), args: row };
+export const TillWeighed: Story = {
+  parameters: desk(398),
+  args: { ...row, name: 'Pommes Gala', quantity: '1,240 kg', total: 3_970_000 },
+};
+export const TillVoided: Story = {
+  parameters: desk(398),
+  args: { ...row, actions: undefined, voided: true },
 };

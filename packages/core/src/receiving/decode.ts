@@ -1,6 +1,8 @@
 // Pure scan decoding: GTIN, GS1 element strings, internal bin QR, weighed labels.
 // No I/O, no floats: weights and prices are integers.
 
+import { isBinCode, stripBinQrPrefix } from './bin-code.js';
+
 export type ScanKind = 'ean8' | 'ean13' | 'upca' | 'gtin14' | 'gs1' | 'qr' | 'internal' | 'unknown';
 
 export type ExpiryKind = 'DLC' | 'DDM';
@@ -267,10 +269,9 @@ export function decodeScan(raw: string, options: DecodeOptions = {}): DecodedSca
     return res;
   }
 
-  const internal = /^KILO-BIN:(.*)$/.exec(body);
-  if (internal) {
-    const id = internal[1] as string;
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+  const id = stripBinQrPrefix(body);
+  if (id !== null) {
+    if (!isBinCode(id)) {
       res.errors.push('bad_bin_id');
       return res;
     }

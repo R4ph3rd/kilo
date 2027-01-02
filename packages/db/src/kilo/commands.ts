@@ -12,6 +12,7 @@ import {
   matchScan,
   micros,
   newId,
+  isBinCode,
   signatureFingerprint,
   validateLine,
   type CodeAlias,
@@ -1150,7 +1151,7 @@ export function createKilo(config: KiloConfig) {
     createContainer(input: CreateContainerInput): Promise<Container> {
       return command(async (s) => {
         const code = nonEmpty(input.code, 'code');
-        if (!/^[A-Za-z0-9_-]{1,64}$/.test(code)) bad('code must match [A-Za-z0-9_-]{1,64}');
+        if (!isBinCode(code)) bad('code must match [A-Za-z0-9_-]{1,64}');
         for (const c of s.containers.values()) {
           if (c.container.qrCode === code) {
             throw new KiloError('bin_code_taken', `bin code ${code} already exists`);

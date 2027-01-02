@@ -2,28 +2,65 @@
 /* global process, console, document, window */
 // Regenerates kilo-ds.json and plugin/code.js from tokens.json and the Storybook stories.
 //   node figma/generate.mjs [--static <built storybook dir>] [--shots <dir>] [--only A,B]
+//     [--apps <dir>] [--no-screens] [--allow-screen-failures] [--out <dir>]
+//   --out writes kilo-ds.json, code.js and the chunks there instead of over the committed files.
+//   KILO_FIGMA_CACHE=<dir> keeps what Chromium rendered there and reuses it, to work on the
+//   conversion and the matching alone. Empty it after a change of stories, apps or serialize.mjs.
 //   KILO_FIGMA_DATE=AAAA-MM-JJ replaces the date of the inputs (lib/date.mjs).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import v8 from 'node:v8';
 import { chromium } from '@playwright/test';
 import prettier from 'prettier';
-import { bundle } from './lib/bundle.mjs';
+import { bundle, pluginSource } from './lib/bundle.mjs';
 import { generatedDate } from './lib/date.mjs';
-import { parseIndex } from './lib/docs.mjs';
+import { groupTitle, parseIndex, parseJournal } from './lib/docs.mjs';
 import { createBuilder, prune, totals } from './lib/model.mjs';
+import { buildScreens, emptyScreens } from './lib/screens/build.mjs';
+import { captureScreens, CHROMIUM_ARGS, CHROMIUM_ENV } from './lib/screens/capture.mjs';
+import { externalize } from './lib/screens/files.mjs';
+import { writeChunks } from './lib/screens/write.mjs';
+import { deriveClasses, nestComponents, rootOfStory } from './lib/screens/match.mjs';
+import { checkInventory, flowCoverage, INVENTORIES } from './lib/screens/inventory.mjs';
+import { loadApps, planScreens } from './lib/screens/plan.mjs';
 import { serialize } from './lib/serialize.mjs';
 import { sourcesFingerprint, untrackedInputs } from './lib/sources.mjs';
 import { buildTokenModel, createMatcher } from './lib/tokens.mjs';
-import { dropInertAxes, extractComponents, planVariants } from './lib/variants.mjs';
+import {
+  extractComponents,
+  finalizeVariants,
+  matrixPlan,
+  planVariants,
+  propertiesOf,
+} from './lib/variants.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..');
 const repo = resolve(pkg, '../..');
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+
+/** What `make` returns, kept in KILO_FIGMA_CACHE when it is set. */
+async function cached(name, make) {
+  const dir = process.env.KILO_FIGMA_CACHE;
+  if (!dir) return make();
+  const file = join(dir, name);
+  if (existsSync(file)) return v8.deserialize(readFileSync(file));
+  const value = await make();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, v8.serialize(value));
+  return value;
+}
 
 /** Components whose stories live in another component's file. */
 const STORY_OVERRIDES = {
@@ -114,6 +151,8 @@ async function openStory(page, base, id) {
               p.viewport.viewports[p.viewport.defaultViewport].styles) ||
             null,
           layout: p.layout || '',
+          // The width of the screen area a story stands for, when it is not the viewport.
+          width: p.kiloWidth || 0,
         };
       },
       null,
@@ -177,6 +216,50 @@ async function snapshot(page) {
   return light ? { light, dark } : null;
 }
 
+/** Runs the app scenarios; without any, the screens are empty. */
+async function screensOf(library, matcher) {
+  if (args.includes('--no-screens')) return emptyScreens();
+  const apps = await loadApps(resolve(option('--apps') || join(repo, 'apps')));
+  if (!apps.length) return emptyScreens();
+  const plan = planScreens(apps);
+  // Before the browser: a screen or a transition of an inventory without a scenario stops here.
+  const missing = apps.flatMap(({ dir }) => {
+    const file = join(repo, 'docs/design-system/screens', INVENTORIES[dir] || '');
+    // Another `--apps` directory is not what the inventories describe.
+    if (option('--apps') || !INVENTORIES[dir] || !existsSync(file)) return [];
+    return checkInventory(plan, dir, readFileSync(file, 'utf8'));
+  });
+  if (missing.length)
+    throw new Error(`Inventaire non couvert (${missing.length}) :\n  ${missing.join('\n  ')}`);
+  for (const f of flowCoverage(plan))
+    console.log(
+      `${f.journey} | ${f.title} : ${f.steps} étapes, ${f.states} états, ${f.links} liens` +
+        (f.alone.length ? `, sans transition : ${f.alone.join(' ')}` : ''),
+    );
+  const { shots } = await cached('screens.bin', () => capturedScreens(plan));
+  return buildScreens(plan, shots, library, matcher);
+}
+
+async function capturedScreens(plan) {
+  const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
+  const env = { ...process.env, ...CHROMIUM_ENV };
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS, executablePath, env });
+  try {
+    const started = Date.now();
+    const { shots, failures } = await captureScreens(browser, plan.runs, {
+      executablePath,
+      jobs: Number(process.env.KILO_FIGMA_JOBS) || undefined,
+    });
+    if (failures.length && !args.includes('--allow-screen-failures'))
+      throw new Error(`Écrans en échec (${failures.length}) :\n  ${failures.join('\n  ')}`);
+    for (const f of failures) console.warn('écran en échec :', f);
+    console.log(`écrans capturés en ${Math.round((Date.now() - started) / 1000)} s`);
+    return { shots };
+  } finally {
+    await browser.close();
+  }
+}
+
 async function main() {
   const untracked = untrackedInputs(repo);
   if (untracked.length)
@@ -196,9 +279,10 @@ async function main() {
 
   const builder = createBuilder(createMatcher(tokens));
   const server = await serve(dir);
-  const browser = await chromium.launch(
-    process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
-  );
+  const browser = await chromium.launch({
+    executablePath: process.env.PW_CHROMIUM_PATH || undefined,
+    env: { ...process.env, ...CHROMIUM_ENV },
+  });
   const skipped = [];
   const all = extractComponents(join(pkg, 'src/index.ts')).filter(
     (c) => !only || only.includes(c.name),
@@ -214,6 +298,10 @@ async function main() {
     await page.close();
   };
 
+  function sourceOf(comp) {
+    return readFileSync(comp.file, 'utf8');
+  }
+
   async function capture(page, comp) {
     const folder = comp.file.split('/').slice(-2)[0];
     const match =
@@ -227,9 +315,9 @@ async function main() {
     }
     const variants = [];
     let shot = false;
-    for (const v of planVariants(own, comp.axes)) {
+    const render = async (v) => {
       const info = await openStory(page, server.url, v.story);
-      if (!info) continue;
+      if (!info) return;
       if (v.args) {
         // Wait for the re-render itself: under load it can take longer than any fixed delay.
         await page.evaluate(
@@ -244,24 +332,28 @@ async function main() {
         );
         await settle(page);
       }
-      if (info.layout !== 'fullscreen') {
+      if (info.width || info.layout !== 'fullscreen') {
         const fills = v.props.block === 'true' || v.props.fullWidth === 'true';
-        await sizeHost(page, STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined));
+        const width = info.width || STORY_WIDTHS[comp.name] || (fills ? FILL_WIDTH : undefined);
+        await sizeHost(page, width);
         await settle(page);
       }
       const snap = await snapshot(page);
       if (!snap) {
-        // A closed overlay draws nothing: that value has no variant, which is not a failure.
-        if (v.axis === 'open') continue;
-        skipped.push(`${comp.name} ${JSON.stringify(v.props)}: rien de visible`);
-        continue;
+        // A closed overlay or another empty value draws nothing: it has no variant.
+        if (v.axis) return;
+        skipped.push(`${comp.name} ${v.name}: rien de visible`);
+        return;
       }
-      variants.push({ ...v, snap });
+      const root = rootOfStory(snap.light, comp.name, sourceOf(comp));
+      variants.push({ ...v, snap, draws: JSON.stringify(snap), root });
       if (shots && !shot) {
         shot = true;
         await page.screenshot({ path: join(shots, `${comp.name}.png`) });
       }
-    }
+    };
+    for (const v of planVariants(own, comp.axes)) await render(v);
+    for (const v of matrixPlan(variants.slice(), comp.axes)) await render(v);
     if (!variants.length) {
       skipped.push(`${comp.name}: aucune variante`);
       return null;
@@ -270,36 +362,51 @@ async function main() {
     return { comp, own, variants };
   }
 
+  let rendered;
   try {
-    await Promise.all(Array.from({ length: 4 }, worker));
+    rendered = await cached('components.bin', async () => {
+      await Promise.all(Array.from({ length: 4 }, worker));
+      return { results, skipped };
+    });
   } finally {
     await browser.close();
     server.close();
+  }
+  if (rendered.results !== results) {
+    results.splice(0, results.length, ...rendered.results);
+    skipped.push(...rendered.skipped);
   }
 
   // Converted afterwards, in export order, so that the output does not depend on the workers.
   const components = [];
   const inert = [];
+  const classes = deriveClasses(
+    results
+      .filter(Boolean)
+      .map((r) => ({ name: r.comp.name, variants: r.variants.map((v) => v.root) })),
+  );
   for (const result of results.filter(Boolean)) {
     const { comp, own } = result;
-    const variants = result.variants.map((v) => ({
-      ...v,
+    const renders = result.variants.map((v) => ({
+      props: v.props,
+      name: v.name,
+      axis: v.axis,
+      cls: v.root ? v.root.cls : [],
       node: builder.add(v.snap.light, v.snap.dark, comp.name),
     }));
-    const kept = dropInertAxes(variants);
+    const kept = finalizeVariants(renders);
     if (kept.inert.length) inert.push(`${comp.name}: ${kept.inert.join(', ')}`);
-    const properties = {};
-    for (const v of kept.variants)
-      for (const [k, val] of Object.entries(v.props)) {
-        properties[k] = properties[k] || [];
-        if (!properties[k].includes(val)) properties[k].push(val);
-      }
+    const properties = propertiesOf(kept.variants);
+    const swaps = comp.axes.filter((a) => a.swap).map((a) => a.prop);
     components.push({
       name: comp.name,
       description: docs.summaries[comp.name] || '',
+      notes: docs.notes[comp.name] || '',
       storyPath: `/storybook/?path=/story/${own[0].id}`,
       properties,
-      variants: kept.variants.map((v) => ({ props: v.props, node: v.node })),
+      match: classes[comp.name] ? { classes: classes[comp.name] } : null,
+      ...(swaps.length ? { swaps } : {}),
+      variants: kept.variants,
     });
   }
   skipped.sort();
@@ -307,18 +414,27 @@ async function main() {
   const names = new Set(components.map((c) => c.name));
   const pages = docs.sections
     .map((s) => ({ name: s.name, components: s.components.filter((n) => names.has(n)) }))
-    .filter((p) => p.components.length);
+    .filter((p) => p.components.length)
+    .map((p) => ({ title: groupTitle(p.name), ...p }));
   const { nodes, svgs } = prune(components, builder.nodes, builder.svgs);
   const ecarts = builder.ecarts();
+  nestComponents({ components, nodes, svgs });
+  const matcher = createMatcher(tokens);
+  const captured = only ? emptyScreens() : await screensOf({ components, nodes, svgs }, matcher);
+  const { screens, files } = externalize(captured);
   const data = {
     meta: {
       name: tokens.name,
+      // 2: variants are real props and examples apart, layouts fit Figma's rules.
+      layout: 2,
       version,
       date: generatedDate(repo, process.env.KILO_FIGMA_DATE),
       storybook: '/storybook/',
       sources: sourcesFingerprint(repo),
     },
     tokens: buildTokenModel(tokens),
+    // Read with the version: a release changes both package.json (a fingerprinted input) and it.
+    journal: parseJournal(readFileSync(join(repo, 'CHANGELOG.md'), 'utf8')),
     pages,
     components,
     nodes,
@@ -326,17 +442,24 @@ async function main() {
     totals: totals(ecarts),
     ecarts,
     skipped,
+    screens,
   };
   if (only) {
     console.log('--only: files not written');
     return;
   }
   const json = await prettier.format(JSON.stringify(data), { parser: 'json', printWidth: 100 });
-  writeFileSync(join(here, 'kilo-ds.json'), json);
+  const out = option('--out') && resolve(option('--out'));
+  if (out) {
+    mkdirSync(join(out, 'plugin'), { recursive: true });
+    copyFileSync(join(here, 'plugin/manifest.json'), join(out, 'plugin/manifest.json'));
+  }
+  writeFileSync(join(out || here, 'kilo-ds.json'), json);
   writeFileSync(
-    join(here, 'plugin/code.js'),
-    bundle(data, readFileSync(join(here, 'plugin/code.src.js'), 'utf8')),
+    join(out || here, 'plugin/code.js'),
+    bundle(data, pluginSource(join(here, 'plugin'))),
   );
+  await writeChunks(join(out || here, 'plugin'), files);
   const variantCount = components.reduce((a, c) => a + c.variants.length, 0);
   console.log(
     `${components.length} composants, ${variantCount} variantes, ${nodes.length} calques uniques, ` +
@@ -345,6 +468,13 @@ async function main() {
   );
   for (const [kind, t] of Object.entries(data.totals.byKind))
     console.log(`  ${kind}: ${t.distinct} distincts, ${t.occurrences} occurrences`);
+  const size = JSON.stringify(captured).length;
+  console.log(
+    `écrans : ${captured.index.reduce((a, p) => a + p.frames, 0)} cadres, ` +
+      `${captured.index.length} flux, ${(size / 1e6).toFixed(2)} Mo, ${files.length} fichiers séparés`,
+  );
+  const unmatched = components.filter((c) => !c.match).map((c) => c.name);
+  console.log('composants sans identification propre :', unmatched.join(', ') || 'aucun');
   for (const s of skipped) console.log('ignoré:', s);
   for (const s of inert) console.log('sans effet sur le rendu:', s);
 }

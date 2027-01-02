@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as ds from '../../src/index';
-import { bundle } from '../lib/bundle.mjs';
+import { bundle, pluginSource } from '../lib/bundle.mjs';
 import { generatedDate, INPUTS } from '../lib/date.mjs';
 import { totals } from '../lib/model.mjs';
 import { buildTokenModel } from '../lib/tokens.mjs';
@@ -16,8 +16,22 @@ const exported = Object.entries(ds)
   .filter(([k, v]) => typeof v === 'function' && /^[A-Z][a-z]/.test(k))
   .map(([k]) => k);
 
+// The committed data also holds the app screens. Building them all takes minutes: one test does it,
+// the others run the committed plugin on the components alone.
+const screenCount = data.screens.index.reduce((a, p) => a + p.frames, 0);
+const componentsOnly = bundle(
+  { ...data, screens: { index: [], chunks: [], ecarts: [] } },
+  pluginSource(resolve(import.meta.dirname, '../plugin')),
+);
+const build = (figma, options) => runPlugin(figma, { source: componentsOnly, ...options });
 const sets = (figma) =>
   figma.root.children.flatMap((p) => p.findAll((n) => n.type === 'COMPONENT_SET'));
+/** A component has a set for its props and, when stories show other content, one for those. */
+const setNames = exported.flatMap((name) => {
+  const { variants } = data.components.find((c) => c.name === name);
+  const examples = variants.filter((v) => v.props.Exemple !== undefined).length;
+  return examples && examples < variants.length ? [name, `${name} · Exemples`] : [name];
+});
 const logs = (figma) => figma.messages.filter((m) => m.type === 'log').map((m) => m.text);
 
 describe('generated data is current', () => {
@@ -34,14 +48,15 @@ describe('generated data is current', () => {
       data.components
         .find((c) => c.name === name)
         .variants.map((v) => ({ props: v.props, node: data.nodes[v.node] }));
-    for (const { props, node } of variantsOf('Button')) {
+    // Examples show other content than the props: their size is their own.
+    for (const { props, node } of variantsOf('Button').filter((v) => !v.props.Exemple)) {
       expect(node.n).toBe('kl-btn');
       // A `block` button fills a 360 px column; the others are as wide as their content.
       if (props.block === 'true') expect(node.w).toBeLessThan(400);
       else expect(node.w).toBeLessThan(300);
     }
     // The « Set » story is a row of every icon.
-    for (const { node } of variantsOf('Icon').filter((v) => v.props.story !== 'Set')) {
+    for (const { node } of variantsOf('Icon').filter((v) => v.props.Exemple !== 'Set')) {
       expect(node.w).toBeLessThanOrEqual(48);
       expect(node.h).toBeLessThanOrEqual(48);
     }
@@ -83,7 +98,9 @@ describe('generated data is current', () => {
     expect(hugging.length).toBeGreaterThan(100);
   });
   it('embeds the same data and the current plugin source in code.js', () => {
-    expect(read('plugin/code.js')).toBe(bundle(data, read('plugin/code.src.js')));
+    expect(read('plugin/code.js')).toBe(
+      bundle(data, pluginSource(resolve(import.meta.dirname, '../plugin'))),
+    );
   });
   it('is dated from the inputs, never from the clock (F6)', () => {
     expect(generatedDate('.', '2030-01-02')).toBe('2030-01-02');
@@ -94,7 +111,7 @@ describe('generated data is current', () => {
     expect(read('generate.mjs')).not.toContain('new Date(');
   });
   it('avoids syntax the plugin sandbox may not parse', () => {
-    const source = read('plugin/code.src.js');
+    const source = pluginSource(resolve(import.meta.dirname, '../plugin'));
     expect(source).not.toMatch(/\?\.|\?\?|\{\s*\.\.\./);
   });
 });
@@ -102,14 +119,15 @@ describe('generated data is current', () => {
 describe('plugin run against the fake Figma API', () => {
   let figma;
   beforeAll(async () => {
-    figma = await runPlugin(createFakeFigma());
+    figma = await build(createFakeFigma());
   }, 120000);
 
   it('finishes without error', () => {
     expect(logs(figma).filter((l) => l.startsWith('Erreur'))).toEqual([]);
     const { distinct, occurrences } = data.totals;
     expect(logs(figma).at(-1)).toBe(
-      `Terminé : ${exported.length} composants, ${distinct} écarts distincts (${occurrences} occurrences).`,
+      `Terminé : ${exported.length} composants, ` +
+        `${distinct} écarts distincts (${occurrences} occurrences).`,
     );
   });
 
@@ -149,7 +167,7 @@ describe('plugin run against the fake Figma API', () => {
       family: 'Bricolage Grotesque',
       style: `SemiCondensed ${w}`,
     }));
-    const other = await runPlugin(createFakeFigma({ fonts: [...defaultFonts(), ...italics] }));
+    const other = await build(createFakeFigma({ fonts: [...defaultFonts(), ...italics] }));
     const slanted = other.root.children.flatMap((p) =>
       p.findAll((n) => n.type === 'TEXT' && /Italic/.test(n.fontName.style)),
     );
@@ -160,7 +178,7 @@ describe('plugin run against the fake Figma API', () => {
   it('writes relative Storybook links, or absolute ones once a domain is given (F10)', async () => {
     const description = () => sets(figma).find((s) => s.name === 'Button').description;
     expect(description()).toContain('Storybook : /storybook/?path=/story/');
-    const other = await runPlugin(createFakeFigma(), { domain: 'kilo.example.fr/storybook/' });
+    const other = await build(createFakeFigma(), { domain: 'kilo.example.fr/storybook/' });
     const button = sets(other).find((s) => s.name === 'Button');
     expect(button.description).toContain(
       'Storybook : https://kilo.example.fr/storybook/?path=/story/',
@@ -182,7 +200,7 @@ describe('plugin run against the fake Figma API', () => {
     'https://-kilo.fr',
     'kilo-.example.fr',
   ])('refuses the address « %s » before writing anything (F6)', async (domain) => {
-    const other = await runPlugin(createFakeFigma(), { domain });
+    const other = await build(createFakeFigma(), { domain });
     const sent = other.messages.map((m) => m.type);
     expect(sent).toEqual(['init', 'invalid', 'done']);
     expect(other.messages[1].text).toContain('Adresse non valide');
@@ -207,7 +225,7 @@ describe('plugin run against the fake Figma API', () => {
   ])(
     'normalises the address « %s » (F6)',
     async (domain, origin) => {
-      const other = await runPlugin(createFakeFigma(), { domain });
+      const other = await build(createFakeFigma(), { domain });
       expect(other.root.getPluginData('domain')).toBe(origin);
       expect(logs(other).at(-1)).toMatch(/^Terminé/);
     },
@@ -221,7 +239,7 @@ describe('plugin run against the fake Figma API', () => {
   it('renders the 1280 px till at 1280 px (F9)', () => {
     const till = data.components
       .find((c) => c.name === 'PageLayout')
-      .variants.find((v) => v.props.story === 'Till 1280 X 800');
+      .variants.find((v) => v.props.Exemple === 'Till 1280 X 800');
     expect(data.nodes[till.node].w).toBe(1280);
   });
 
@@ -232,14 +250,20 @@ describe('plugin run against the fake Figma API', () => {
 
   it('creates one component set per exported component with its variant properties', () => {
     const built = sets(figma);
-    expect(built.map((s) => s.name).sort()).toEqual([...exported].sort());
+    expect(built.map((s) => s.name).sort()).toEqual([...setNames].sort());
     for (const set of built) {
-      const spec = data.components.find((c) => c.name === set.name);
-      expect(set.children).toHaveLength(spec.variants.length);
+      const [name, suffix] = set.name.split(' · ');
+      const spec = data.components.find((c) => c.name === name);
+      const alone = !setNames.includes(`${name} · Exemples`);
+      const own = spec.variants.filter(
+        (v) => alone || (v.props.Exemple !== undefined) === !!suffix,
+      );
+      // Screens never add variants: they override instances of the story variants.
+      expect(set.children).toHaveLength(own.length);
       expect(set.description).toContain('/storybook/?path=/story/');
       for (const variant of set.children) {
         expect(variant.name.split(', ').map((p) => p.split('=')[0])).toEqual(
-          Object.keys(spec.properties),
+          Object.keys(spec.properties).filter((key) => own[0].props[key] !== undefined),
         );
       }
     }
@@ -250,26 +274,54 @@ describe('plugin run against the fake Figma API', () => {
 
   it('lays out the cover, tokens and section pages and leaves the other pages alone', () => {
     const names = figma.root.children.map((p) => p.name);
-    expect(names).toEqual(['Page 1', 'Couverture', 'Tokens', ...data.pages.map((p) => p.name)]);
+    // The empty « Page 1 » of a new file goes after the pages of the plugin.
+    expect(names).toEqual([
+      'Couverture',
+      'Sommaire',
+      'Journal des versions',
+      '———  FONDATIONS  ———',
+      'Couleurs',
+      'Typographie',
+      'Espacements, rayons, tailles',
+      'Icônes et illustrations',
+      '———  COMPOSANTS  ———',
+      ...data.pages.map((p) => p.title || p.name),
+      '———  ANNEXES  ———',
+      'Écarts',
+      'Rapport de fidélité',
+      'Page 1',
+    ]);
     expect(figma.currentPage.name).toBe('Couverture');
+  });
+
+  it('shows the measured fidelity and the properties without effect on their pages', () => {
+    const texts = (name) =>
+      figma.root.children
+        .find((p) => p.name === name)
+        .findAll((n) => n.type === 'TEXT')
+        .map((n) => n.characters)
+        .join('\n');
+    expect(texts('Rapport de fidélité')).toMatch(/Composants : \d+ boîtes sur \d+/);
+    expect(texts('Rapport de fidélité')).toMatch(/Écrans avec une boîte à plus de 1 px/);
+    expect(texts('Écarts')).toContain('Propriétés sans effet');
   });
 
   it('can run again without duplicating anything', async () => {
     const foreign = figma.root.children[0];
     const variables = figma.variableList.length;
     const pages = figma.root.children.length;
-    await runPlugin(figma);
+    await build(figma);
     expect(figma.variableList).toHaveLength(variables);
     expect(figma.styles.TEXT).toHaveLength(data.tokens.textStyles.length);
     expect(figma.root.children).toHaveLength(pages);
     expect(figma.root.children).toContain(foreign);
-    expect(sets(figma)).toHaveLength(exported.length);
+    expect(sets(figma)).toHaveLength(setNames.length);
   }, 120000);
 
   it('changes nothing when the replacement is refused', async () => {
     const before = figma.root.children.slice();
     const created = figma.calls.createPage;
-    await runPlugin(figma, { answer: false });
+    await build(figma, { answer: false });
     expect(figma.root.children).toEqual(before);
     expect(figma.calls.createPage).toBe(created);
   });
@@ -279,23 +331,27 @@ describe('Figma Starter limits and missing fonts', () => {
   const errors = (figma) => logs(figma).filter((l) => l.startsWith('Erreur'));
 
   it('runs a second time in a file limited to 3 pages, reusing its pages', async () => {
-    const figma = await runPlugin(createFakeFigma({ maxModes: 1, maxPages: 3 }));
+    const figma = await build(createFakeFigma({ maxModes: 1, maxPages: 3 }));
     const pages = figma.root.children.slice();
     const variables = figma.variableList.length;
     const created = figma.calls.createPage;
-    await runPlugin(figma);
+    await build(figma);
     expect(errors(figma)).toEqual([]);
     expect(logs(figma).filter((l) => l.startsWith('Terminé'))).toHaveLength(2);
     expect(figma.root.children).toEqual(pages);
-    expect(pages.map((p) => p.name)).toEqual(['Page 1', 'Couverture', 'Tokens']);
-    expect(sets(figma)).toHaveLength(exported.length);
+    expect(pages.map((p) => p.name).sort()).toEqual([
+      'Composants',
+      'Couverture & fondations',
+      'Écrans',
+    ]);
+    expect(sets(figma)).toHaveLength(setNames.length);
     expect(figma.variableList).toHaveLength(variables);
     // The only new attempts are the probes the limit refuses.
     expect(figma.calls.createPage).toBe(created + 1);
   }, 120000);
 
   it('stops with a French message before writing when no page is available', async () => {
-    const figma = await runPlugin(createFakeFigma({ maxPages: 1 }));
+    const figma = await build(createFakeFigma({ maxPages: 1 }));
     expect(errors(figma)).toEqual([expect.stringContaining('limite de pages')]);
     expect(figma.variableList).toHaveLength(0);
     expect(figma.collections).toHaveLength(0);
@@ -304,7 +360,7 @@ describe('Figma Starter limits and missing fonts', () => {
   });
 
   it('keeps both themes, shares pages and reports replacement fonts', async () => {
-    const figma = await runPlugin(
+    const figma = await build(
       createFakeFigma({
         maxModes: 1,
         maxPages: 3,
@@ -314,7 +370,18 @@ describe('Figma Starter limits and missing fonts', () => {
     expect(logs(figma).filter((l) => l.startsWith('Erreur'))).toEqual([]);
     expect(figma.collections.map((c) => c.name)).toContain('Couleurs (Sombre)');
     expect(figma.root.children).toHaveLength(3);
-    expect(sets(figma)).toHaveLength(exported.length);
+    expect(sets(figma)).toHaveLength(setNames.length);
     expect(logs(figma).join('\n')).toContain('Polices de remplacement');
   }, 120000);
+});
+
+describe('committed screens in the plugin', () => {
+  it('builds every committed screen on a page per journey', async () => {
+    const figma = await runPlugin(createFakeFigma());
+    expect(logs(figma).filter((l) => /^Erreur|refus/.test(l))).toEqual([]);
+    const pages = figma.root.children.map((p) => p.name);
+    expect(pages).toEqual(expect.arrayContaining(data.screens.index.map((p) => p.journey)));
+    const frames = figma.root.children.flatMap((p) => p.findAll((n) => !!n.getPluginData('frame')));
+    expect(frames).toHaveLength(screenCount);
+  }, 900000);
 });

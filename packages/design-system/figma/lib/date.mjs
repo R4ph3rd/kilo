@@ -1,9 +1,14 @@
 // The date written into the generated files must not depend on the day they are generated.
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Everything the generated files are built from, relative to the repository root. */
+import { SOURCES } from './bundle.mjs';
+
+/**
+ * Everything the generated files are built from, relative to the repository root. The plugin
+ * sources come from the list bundle.mjs concatenates, so that a file added there is an input too.
+ */
 export const INPUTS = [
   'package.json',
   'docs/design-system/INDEX.md',
@@ -11,13 +16,31 @@ export const INPUTS = [
   'packages/design-system/.storybook',
   'packages/design-system/figma/generate.mjs',
   'packages/design-system/figma/lib',
-  'packages/design-system/figma/plugin/code.src.js',
+  ...SOURCES.map((name) => `packages/design-system/figma/plugin/${name}`),
 ];
+
+/**
+ * What the screens are drawn from: the scenarios and sources of the apps, and the server and
+ * packages behind the seeded data they show.
+ */
+export const APP_INPUTS = [
+  ...['desktop', 'store', 'server-launcher'].flatMap((app) => [
+    `apps/${app}/figma`,
+    `apps/${app}/src`,
+  ]),
+  'apps/server/src',
+  'packages/core/src',
+  'packages/db/src',
+];
+
+/** The inputs of a checkout: an app directory may not exist yet. */
+export const inputsOf = (root) =>
+  INPUTS.concat(APP_INPUTS.filter((path) => existsSync(join(root, path))));
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const git = (repo, args) =>
-  execFileSync('git', [...args, '--', ...INPUTS], { cwd: repo, encoding: 'utf8' });
+  execFileSync('git', [...args, '--', ...inputsOf(repo)], { cwd: repo, encoding: 'utf8' });
 
 /** The local calendar day, which is what git records as the author date of a commit made then. */
 const day = (time) => {

@@ -1,9 +1,17 @@
-import { DEFAULT_TEMPLATES, grams, micros, SimulatedLabelPrinter, type User } from '@kilo/core';
+import {
+  binQrContent,
+  decodeScan,
+  DEFAULT_TEMPLATES,
+  grams,
+  micros,
+  SimulatedLabelPrinter,
+  type User,
+} from '@kilo/core';
 import { KiloError, SimulatedScale, type Kilo } from '@kilo/db';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { eur } from '@kilo/design-system';
+import { eur, QrCode } from '@kilo/design-system';
 import { App } from '../../App';
 import { t } from '../../i18n';
 import { CLOCK, MANAGER, makeStore } from '../../test/helpers';
@@ -425,6 +433,50 @@ describe('Étiquettes: weighing at the shelf and repack', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the weighing confirmation and the screen across a browser print', async () => {
+    const user = userEvent.setup();
+    let alone = false;
+    const print = vi.fn(() => {
+      const paper = screen.getByTestId('label-sheet');
+      alone = Array.from(document.body.children).every(
+        (el) => el.contains(paper) || el.hasAttribute('hidden'),
+      );
+    });
+    vi.stubGlobal('print', print);
+    try {
+      window.location.hash = '#/labels';
+      render(
+        <App
+          store={rig.store}
+          clock={CLOCK}
+          initialUser={MANAGER}
+          device={rig.store.deviceId}
+          devices={{ scale: rig.scale }}
+          lookup={{ lookup: async () => ({ status: 'unavailable', reason: 'offline' }) }}
+        />,
+      );
+      await openTab(user, 'weigh');
+      const lot = await screen.findByLabelText(t('labels.weigh.lot'));
+      await user.selectOptions(
+        lot,
+        t('labels.lot.option', { product: 'Tomates grappe', lot: 'T1', qty: '10 kg' }),
+      );
+      act(() => {
+        rig.scale.setWeight(grams(742));
+        rig.scale.settle();
+      });
+      await user.click(screen.getByRole('button', { name: t('labels.weigh.print') }));
+      expect(await screen.findByText(t('labels.weigh.doneBody'))).toBeVisible();
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(alone).toBe(true);
+      // The same node as before the print: nothing was mounted again.
+      expect(screen.getByLabelText(t('labels.weigh.lot'))).toBe(lot);
+      expect(screen.queryByTestId('label-sheet')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows the price to pay on the scale and enables the action only on a stable weight', async () => {
     const user = userEvent.setup();
     renderLabels(rig);
@@ -484,6 +536,44 @@ describe('Étiquettes: weighing at the shelf and repack', () => {
     await waitFor(() =>
       expect(rig.printer.printed.filter((p) => p.document.kind === 'repack')).toHaveLength(5),
     );
+  });
+});
+
+describe('LabelView: bin label', () => {
+  const shelf = (binQr: string | null) =>
+    render(
+      <LabelView
+        template={DEFAULT_TEMPLATES.shelf}
+        document={{ ...sampleDocument('shelf'), binQr }}
+      />,
+    );
+
+  it('prints a QR that receiving decodes as the bin', () => {
+    const content = binQrContent('BAC-007');
+    const reference = render(<QrCode value={content} />).container.querySelector('path')!;
+    const expected = reference.getAttribute('d');
+    cleanup();
+
+    shelf(content);
+    const qr = screen.getByRole('img', { name: /^QR / });
+    expect(qr.querySelector('path')!.getAttribute('d')).toBe(expected);
+    expect(decodeScan(content)).toMatchObject({ kind: 'internal', binId: 'BAC-007', errors: [] });
+  });
+
+  it('prints the bare bin code as the readable text under the QR', () => {
+    shelf(binQrContent('BAC-007'));
+    expect(screen.getByText('BAC-007')).toBeInTheDocument();
+    expect(screen.queryByText(binQrContent('BAC-007'))).toBeNull();
+  });
+
+  it('keeps a code without prefix as it is', () => {
+    shelf('BAC-12');
+    expect(screen.getByText('BAC-12')).toBeInTheDocument();
+  });
+
+  it('prints no QR without a bin code', () => {
+    shelf(null);
+    expect(screen.queryByRole('img', { name: /^QR / })).toBeNull();
   });
 });
 

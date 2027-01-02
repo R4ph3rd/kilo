@@ -23,11 +23,12 @@ import type {
   RegisterRow,
   SaleTrace,
 } from '@kilo/db';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { useKiloQuery, useServices } from '../../app/services';
-import { usePrint } from '../../app/print';
+import { PrintView } from '../../app/print';
 import { downloadText } from '../../lib/download';
+import { errorMessage } from '../../lib/errors';
 import { fmtQty, frDate, todayParis } from '../../lib/format';
 
 type Unit = 'kg' | 'piece';
@@ -89,9 +90,35 @@ const columns = () => [
   { key: 'qty', label: t('register.col.qty'), num: true },
 ];
 
+type RegisterRows = Awaited<ReturnType<Kilo['queries']['register']>>;
+
+/** The paper: the rows as read when printing was asked for, then the browser print dialog. */
+function RegisterSheet({ rows, onPrinted }: { rows: RegisterRows; onPrinted: () => void }) {
+  // The dialog is asked for once per sheet, whatever the screen behind re-renders.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    window.print();
+    onPrinted();
+  }, [onPrinted]);
+  return (
+    <PrintView>
+      <Stack gap={4}>
+        <h1 className="display-lg">{t('register.print.title')}</h1>
+        <small className="caption">
+          {t('register.print.date', { date: frDate(todayParis()), count: rows.length })}
+        </small>
+        <DataTable columns={columns()} rows={tableRows(rows)} />
+      </Stack>
+    </PrintView>
+  );
+}
+
 export function RegisterScreen() {
-  const { kilo } = useServices();
-  const { printing, setPrinting } = usePrint();
+  const { kilo, reportError } = useServices();
+  // The rows on paper, read again when printing is asked for.
+  const [paper, setPaper] = useState<RegisterRows | null>(null);
   const [tab, setTab] = useState<'register' | 'upward'>('register');
   const [product, setProduct] = useState('');
   const [supplier, setSupplier] = useState('');
@@ -118,26 +145,16 @@ export function RegisterScreen() {
     [lotId],
   );
 
-  useEffect(() => {
-    if (!printing) return;
-    window.print();
-    setPrinting(false);
-  }, [printing, setPrinting]);
-
   if (!kilo || !data) return null;
   const rows = filtered ?? [];
 
-  if (printing) {
-    return (
-      <Stack gap={4}>
-        <h1 className="display-lg">{t('register.print.title')}</h1>
-        <small className="caption">
-          {t('register.print.date', { date: frDate(todayParis()), count: rows.length })}
-        </small>
-        <DataTable columns={columns()} rows={tableRows(rows)} />
-      </Stack>
-    );
-  }
+  const print = async () => {
+    try {
+      setPaper(await kilo.queries.register(filter));
+    } catch (e) {
+      void reportError('print', errorMessage(e));
+    }
+  };
 
   const exportCsv = async () => {
     const csv = await kilo.exportRegisterCsv(filter);
@@ -148,6 +165,7 @@ export function RegisterScreen() {
 
   return (
     <Stack gap={4}>
+      {paper && <RegisterSheet rows={paper} onPrinted={() => setPaper(null)} />}
       <SegmentedControl
         label={t('register.tabs')}
         options={[
@@ -201,7 +219,7 @@ export function RegisterScreen() {
             <Button variant="secondary" icon="download" onClick={() => void exportCsv()}>
               {t('register.export')}
             </Button>
-            <Button variant="secondary" icon="printer" onClick={() => setPrinting(true)}>
+            <Button variant="secondary" icon="printer" onClick={() => void print()}>
               {t('register.print')}
             </Button>
           </Inline>

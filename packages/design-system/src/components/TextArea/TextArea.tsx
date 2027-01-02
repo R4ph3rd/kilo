@@ -38,7 +38,7 @@ export function TextArea({
     .filter(Boolean)
     .join(' ');
   return (
-    <div className={cx('kl-field', error && 'is-error')}>
+    <div data-kl="TextArea" className={cx('kl-field', error && 'is-error')}>
       <label htmlFor={i}>
         {label}
         {required && <span className="kl-req"> obligatoire</span>}

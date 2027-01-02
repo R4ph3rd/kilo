@@ -29,6 +29,15 @@
   #invalid {
     font-weight: 700;
   }
+  progress {
+    width: 100%;
+  }
+  #json {
+    width: 100%;
+    height: 48px;
+    box-sizing: border-box;
+    margin-top: 8px;
+  }
   [hidden] {
     display: none;
   }
@@ -39,6 +48,12 @@
 </p>
 <p id="invalid" role="alert" hidden></p>
 <button id="build">Construire le fichier</button>
+<button id="verify">Vérifier</button>
+<div id="report" hidden>
+  <button id="copy">Copier le rapport</button>
+  <button id="download">Télécharger le rapport</button>
+  <textarea id="json" readonly aria-label="Rapport de fidélité"></textarea>
+</div>
 <div id="confirm" hidden>
   <p>
     Des pages créées par ce plugin existent déjà. Les remplacer ? Vos autres pages ne sont pas
@@ -46,6 +61,10 @@
   </p>
   <button id="yes">Remplacer</button>
   <button id="no">Annuler</button>
+</div>
+<div id="progress" hidden>
+  <label for="bar" id="step"></label>
+  <progress id="bar" value="0" max="1"></progress>
 </div>
 <div id="log"></div>
 <script>
@@ -55,6 +74,23 @@
     $('build').disabled = true;
     $('invalid').hidden = true;
     send({ type: 'build', domain: $('domain').value });
+  };
+  $('verify').onclick = () => {
+    $('verify').disabled = true;
+    send({ type: 'verify' });
+  };
+  let reportName = '';
+  // The clipboard API is closed to plugin windows: a selection and the copy command.
+  $('copy').onclick = () => {
+    $('json').select();
+    document.execCommand('copy');
+  };
+  $('download').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([$('json').value], { type: 'application/json' }));
+    link.download = reportName;
+    link.click();
+    URL.revokeObjectURL(link.href);
   };
   const answer = (ok) => {
     $('confirm').hidden = true;
@@ -71,10 +107,24 @@
       $('invalid').textContent = m.text;
       $('invalid').hidden = false;
     }
+    if (m.type === 'progress') {
+      $('progress').hidden = false;
+      $('bar').max = m.total;
+      $('bar').value = m.done;
+      $('step').textContent = m.done + '/' + m.total + ' ' + m.label;
+    }
     if (m.type === 'log') {
       $('log').textContent += m.text + '\n';
       $('log').scrollTop = $('log').scrollHeight;
     }
-    if (m.type === 'done') $('build').disabled = false;
+    if (m.type === 'report') {
+      reportName = m.name;
+      $('json').value = m.json;
+      $('report').hidden = false;
+    }
+    if (m.type === 'done') {
+      $('build').disabled = false;
+      $('verify').disabled = false;
+    }
   };
 </script>

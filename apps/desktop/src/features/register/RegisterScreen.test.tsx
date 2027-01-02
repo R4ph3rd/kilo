@@ -120,6 +120,38 @@ describe('Register screen', () => {
     print.mockRestore();
   });
 
+  it('opens the print dialog with the filtered rows read, and keeps the screen', async () => {
+    const store = makeStore();
+    await seedDelivered(seedKilo(store));
+    const user = userEvent.setup();
+    let paper = '';
+    let hidden = false;
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const sheet = screen.getByRole('heading', { name: t('register.print.title') });
+      hidden = Array.from(document.body.children).every(
+        (el) => el.contains(sheet) || el.hasAttribute('hidden'),
+      );
+      paper = Array.from(document.body.children)
+        .filter((el) => !el.hasAttribute('hidden'))
+        .map((el) => el.textContent)
+        .join('');
+    });
+    renderApp(store, 'register');
+    await screen.findByRole('cell', { name: 'LOT1' });
+    const search = screen.getByRole('searchbox');
+    await user.type(search, 'lot2');
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'LOT1' })).toBeNull());
+    await user.click(screen.getByRole('button', { name: t('register.print') }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(hidden).toBe(true);
+    expect(paper).toContain('LOT2');
+    expect(paper).not.toContain('LOT1');
+    // The same search field with its text: the screen was not mounted again.
+    expect(screen.getByRole('searchbox')).toBe(search);
+    expect(search).toHaveValue('lot2');
+    print.mockRestore();
+  });
+
   it('opens the downward trace of a lot with remaining stock and bins', async () => {
     const store = makeStore();
     const kilo = seedKilo(store);

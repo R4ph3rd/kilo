@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { dropInertAxes, extractComponents, planVariants } from '../lib/variants.mjs';
+import {
+  extractComponents,
+  finalizeVariants,
+  matrixPlan,
+  planVariants,
+  propertiesOf,
+} from '../lib/variants.mjs';
 
 let components;
 const axes = (name) =>
@@ -49,14 +55,14 @@ describe('variant plan', () => {
   it('keeps one variant per story then applies each other value to the first story', () => {
     const plan = planVariants(stories, list);
     expect(plan.map((p) => p.props)).toEqual([
-      { story: 'On', variant: 'a', checked: 'true' },
-      { story: 'On', variant: 'b', checked: 'true' },
-      { story: 'On', variant: 'a', checked: 'false' },
+      { variant: 'a', checked: 'true' },
+      { variant: 'b', checked: 'true' },
+      { variant: 'a', checked: 'false' },
     ]);
     expect(plan[2].args).toEqual({ checked: false });
   });
 
-  it('expands a long union only when it is the single axis', () => {
+  it('expands a long union only when it is the single axis, and never an icon choice', () => {
     const long = {
       prop: 'name',
       kind: 'union',
@@ -65,19 +71,74 @@ describe('variant plan', () => {
     };
     expect(planVariants(stories, [long])).toHaveLength(51);
     expect(planVariants(stories, [long, list[0]]).every((p) => p.axis !== 'name')).toBe(true);
+    expect(planVariants(stories, [{ ...long, prop: 'icon', swap: true }])).toHaveLength(1);
   });
 
-  it('drops the axes that change nothing', () => {
-    const variant = (axis, node, props) => ({ axis, node, props });
-    const { variants, inert } = dropInertAxes([
-      variant(null, 1, { story: 'On', variant: 'a', eager: 'false' }),
-      variant('eager', 1, { story: 'On', variant: 'a', eager: 'true' }),
-      variant('variant', 2, { story: 'On', variant: 'b', eager: 'false' }),
+  const probes = (draws) =>
+    planVariants(stories, list).map((p) => ({ ...p, draws: draws(p.props) }));
+
+  it('renders the rest of the matrix of the values that draw something', () => {
+    const all = matrixPlan(
+      probes((p) => p.variant + p.checked),
+      list,
+    );
+    expect(all.map((p) => [p.props, p.args])).toEqual([
+      [
+        { variant: 'b', checked: 'false' },
+        { variant: 'b', checked: false },
+      ],
+    ]);
+    expect(
+      matrixPlan(
+        probes((p) => p.variant),
+        list,
+      ),
+    ).toEqual([]);
+    expect(
+      matrixPlan(
+        probes((p) => p.variant + p.checked),
+        list,
+        { cap: 3 },
+      ),
+    ).toEqual([]);
+  });
+
+  const render = (props, node, axis = null, name = 'On') => ({ props, node, axis, name });
+
+  it('drops the values and properties that draw nothing', () => {
+    const { variants, inert } = finalizeVariants([
+      render({ eager: 'false', tone: 'none' }, 1),
+      render({ eager: 'true', tone: 'none' }, 1, 'eager'),
+      render({ eager: 'false', tone: 'info' }, 1, 'tone'),
+      render({ eager: 'false', tone: 'danger' }, 2, 'tone'),
     ]);
     expect(inert).toEqual(['eager']);
-    expect(variants.map((v) => v.props)).toEqual([
-      { story: 'On', variant: 'a' },
-      { story: 'On', variant: 'b' },
+    expect(variants.map((v) => v.props)).toEqual([{ tone: 'none' }, { tone: 'danger' }]);
+  });
+
+  it('keeps the other stories apart, once each, so that nothing conflicts', () => {
+    const { variants } = finalizeVariants([
+      render({ size: 'md' }, 1, null, 'Default'),
+      render({ size: 'lg' }, 2, null, 'Large'),
+      render({ size: 'md' }, 3, null, 'Long'),
+      render({ size: 'md' }, 3, null, 'Long again'),
+      render({ size: 'lg' }, 2, 'size'),
     ]);
+    expect(variants.map((v) => v.props)).toEqual([
+      { size: 'md' },
+      { size: 'lg' },
+      { Exemple: 'Long' },
+    ]);
+    expect(propertiesOf(variants)).toEqual({ size: ['md', 'lg'], Exemple: ['Long'] });
+  });
+
+  it('has examples only when no property draws anything', () => {
+    const { variants, inert } = finalizeVariants([
+      render({ eager: 'false' }, 1, null, 'A'),
+      render({ eager: 'false' }, 2, null, 'B'),
+      render({ eager: 'true' }, 1, 'eager', 'A'),
+    ]);
+    expect(inert).toEqual(['eager']);
+    expect(variants.map((v) => v.props)).toEqual([{ Exemple: 'A' }, { Exemple: 'B' }]);
   });
 });
