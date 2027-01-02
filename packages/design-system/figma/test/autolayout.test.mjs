@@ -207,3 +207,24 @@ describe('textMeasure', () => {
     expect(measure(text())).toEqual({ w: 17, h: 24 });
   });
 });
+
+describe('textMeasure of a wrapped text', () => {
+  const text = 'Impossible de joindre le magasin.';
+  const node = (width) => ({
+    characters: text,
+    fontSize: 16,
+    lineHeight: { unit: 'PIXELS', value: 24 },
+    fontName: { family: 'Figtree', style: 'Regular' },
+    textAutoResize: 'HEIGHT',
+    width,
+  });
+
+  it('never takes more lines than a narrower box did in the browser', () => {
+    const narrow = { t: 'T', s: text, fs: 16, fw: 400, ff: 'Figtree', w: 150, h: 96, lh: 24 };
+    // Only an instance captured the two lines of the wider box.
+    const instance = { t: 'C', cap: [[0, 0, 289, 48, text, 16]] };
+    const measure = textMeasure([{ nodes: [narrow, instance] }]);
+    expect(measure(node(292)).h).toBe(48);
+    expect(measure(node(200)).h).toBe(96);
+  });
+});

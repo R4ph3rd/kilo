@@ -608,3 +608,24 @@ describe('sources fingerprint', () => {
     expect(sourcesFingerprint(root, inputs)).not.toBe(before);
   });
 });
+
+describe('overrides of a screen wider than its stories', () => {
+  const box = (more) => ({ t: 'F', n: 'b', w: 200, h: 24, l: { m: 'V', hug: [1, 0] }, ...more });
+  const text = (w) => ({ t: 'T', s: 'x', w, h: 48, ml: 1, fs: 16, fw: 400 });
+  const check = (a, x, b, y) =>
+    createDiff({ nodes: x, svgs: [] }, { nodes: y, svgs: [] }, {})(a, b);
+
+  it('gives a text longer than the sample the width of its block', () => {
+    const root = box({ c: [[0, 0, 0]] });
+    expect(check(root, [text(150)], root, [text(180)]).ops).toEqual([
+      { p: [0], x: ['FILL', null] },
+    ]);
+  });
+
+  it('fills the column with a layer that takes all of it, rather than hugging', () => {
+    const stack = { t: 'F', n: 's', w: 200, h: 100, l: { m: 'V', hug: [1, 0] }, c: [[0, 0, 0]] };
+    const list = (w) => ({ t: 'F', n: 'l', w, h: 24, l: { m: 'V', hug: [1, 0] } });
+    const variant = [{ ...list(100), l: { m: 'V' } }];
+    expect(check(stack, variant, stack, [list(200)]).ops).toEqual([{ p: [0], x: ['FILL', null] }]);
+  });
+});

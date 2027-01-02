@@ -43,7 +43,7 @@ describe('screens in the plugin', () => {
       'Espacements, rayons, tailles',
       'Icônes et illustrations',
     ];
-    expect(pageNames(figma).slice(1)).toEqual([
+    expect(pageNames(figma).slice(0, -1)).toEqual([
       'Couverture',
       'Sommaire',
       'Journal des versions',
@@ -65,7 +65,7 @@ describe('screens in the plugin', () => {
   });
 
   it('opens every page with a header: a large title, a line, the version and Storybook', () => {
-    for (const p of figma.root.children.slice(1).filter((x) => !x.name.startsWith('———'))) {
+    for (const p of figma.root.children.slice(0, -1).filter((x) => !x.name.startsWith('———'))) {
       const head = panel(p)[0];
       expect([p.name, head.name]).toEqual([p.name, `En-tête — ${p.name}`]);
       expect([head.x, head.y]).toEqual([0, 0]);

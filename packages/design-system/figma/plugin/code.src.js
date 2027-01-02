@@ -1,4 +1,4 @@
-/* global figma, __html__, __uiFiles__, DATA, setTimeout, verify */
+/* global figma, __html__, __uiFiles__, DATA, setTimeout, verify, summaryLine, screenLine */
 // Kilo design system builder. `DATA` is prepended by figma/generate.mjs.
 // ES2019 at most (optional catch binding): the plugin sandbox is not guaranteed to parse optional
 // chaining, nullish coalescing or object spread.
@@ -1764,6 +1764,52 @@ const screenEcarts = () =>
     return e.kind + ' ' + e.value + ' : ' + e.count + ' (' + where + ')';
   });
 
+/**
+ * The variant properties that change nothing on some rows: the neighbours across that property are
+ * the same drawing.
+ */
+function maskedProps(component) {
+  const main = component.variants.filter((v) => v.props.Exemple === undefined);
+  if (!main.length) return [];
+  const names = Object.keys(main[0].props);
+  const lines = [];
+  for (const prop of names) {
+    const rows = {};
+    for (const variant of main) {
+      const key = names
+        .filter((n) => n !== prop)
+        .map((n) => variant.props[n])
+        .join('|');
+      (rows[key] = rows[key] || []).push(variant);
+    }
+    const all = Object.keys(rows)
+      .map((key) => rows[key])
+      .filter((row) => row.length > 1);
+    const same = (row) => row.every((v) => v.node === row[0].node);
+    const masked = all.filter(same);
+    if (!masked.length) continue;
+    if (masked.length === all.length) {
+      lines.push(component.name + ' : « ' + prop + ' » ne change rien');
+      continue;
+    }
+    const when = [];
+    for (const other of names.filter((n) => n !== prop)) {
+      const values = [];
+      for (const row of all) {
+        if (values.indexOf(row[0].props[other]) < 0) values.push(row[0].props[other]);
+      }
+      for (const value of values) {
+        if (all.filter((row) => row[0].props[other] === value).every(same)) {
+          when.push(other + ' = ' + value);
+        }
+      }
+    }
+    const where = when.length ? 'quand ' + when.join(', ') : 'dans ' + masked.length + ' cas';
+    lines.push(component.name + ' : « ' + prop + ' » ne change rien ' + where);
+  }
+  return lines;
+}
+
 async function ecartsPage(target) {
   await openUnit(target);
   const own = DATA.ecarts.map((e) => e.kind + ' ' + e.value + ' : ' + e.count);
@@ -1771,28 +1817,63 @@ async function ecartsPage(target) {
   grid(target, [
     await textCard(target, 'Écarts des composants', 'Composants', own, totalsLine() + '.'),
     await textCard(target, 'Écarts des écrans', 'Écrans', screenEcarts(), screens),
+    await textCard(
+      target,
+      'Propriétés sans effet',
+      'Propriétés sans effet',
+      [].concat.apply([], DATA.components.map(maskedProps)),
+      'Des variantes voisines sont identiques : le composant ne distingue pas ces valeurs.',
+    ),
   ]);
 }
 
-async function fidelityPage(target) {
+/** What « Vérifier » measured on this file, as cards. */
+async function measuredCards(target, report) {
+  if (!report) {
+    const none = ['La vérification n’a pas abouti : relancez « Vérifier ».'];
+    return [await textCard(target, 'Fidélité mesurée', 'Fidélité mesurée', none)];
+  }
+  const totals = [
+    summaryLine('Composants', report.totals.components),
+    summaryLine('Écrans', report.totals.screens),
+    screenLine(report.perScreen),
+  ];
+  const worst = report.worst.slice(0, 20).map((w) => w.offset + ' px — ' + w.where);
+  return [
+    await textCard(
+      target,
+      'Fidélité mesurée',
+      'Fidélité mesurée',
+      totals,
+      'Boîtes comparées à la capture du navigateur, avec les polices de ce fichier.',
+    ),
+    await textCard(target, 'Plus grands écarts', 'Plus grands écarts', worst),
+  ];
+}
+
+async function fidelityPage(target, report) {
   await openUnit(target);
+  const measured = await measuredCards(target, report);
   const refused = Object.keys(state.refused).map((key) => key + ' : ' + state.refused[key]);
-  grid(target, [
-    await textCard(
-      target,
-      'Réglages refusés',
-      'Réglages d’instance refusés',
-      refused,
-      'Refusés par Figma pendant cette exécution.',
-    ),
-    await textCard(
-      target,
-      'Polices de remplacement',
-      'Polices de remplacement',
-      Object.keys(state.fallbacks),
-    ),
-    await textCard(target, 'Éléments ignorés', 'Éléments ignorés', DATA.skipped || []),
-  ]);
+  grid(
+    target,
+    measured.concat([
+      await textCard(
+        target,
+        'Réglages refusés',
+        'Réglages d’instance refusés',
+        refused,
+        'Refusés par Figma pendant cette exécution.',
+      ),
+      await textCard(
+        target,
+        'Polices de remplacement',
+        'Polices de remplacement',
+        Object.keys(state.fallbacks),
+      ),
+      await textCard(target, 'Éléments ignorés', 'Éléments ignorés', DATA.skipped || []),
+    ]),
+  );
 }
 
 // ---- Screen chunks ------------------------------------------------------------------------
@@ -1932,6 +2013,12 @@ async function run(confirm, storybook) {
   await emptyPages(plan.pages, done);
   // Own pages in order, after the pages that are not the plugin's.
   for (const page of plan.pages) figma.root.appendChild(page);
+  // The empty « Page 1 » of a new file would stand above the cover: it goes last.
+  for (const page of figma.root.children.slice()) {
+    if (page.name !== 'Page 1' || page.getPluginData(MARK)) continue;
+    await page.loadAsync();
+    if (!page.children.length) figma.root.appendChild(page);
+  }
   await figma.setCurrentPageAsync(plan.pages[0]);
   for (const page of plan.unused) page.remove();
   if (done.length) {
@@ -2008,7 +2095,15 @@ async function run(confirm, storybook) {
   }
   await prototype(plan.pages);
   await start('ecarts', ecartsPage);
-  await start('fidelity', fidelityPage);
+  // Measured before the report page, which shows the figures.
+  progress(total, 'Vérification');
+  let report = null;
+  try {
+    report = await verify(false);
+  } catch (error) {
+    log('Vérification impossible : ' + (error && error.message ? error.message : error));
+  }
+  await start('fidelity', (target) => fidelityPage(target, report));
   await start('sommaire', (target) => summaryPage(target, plan.targets));
   for (const page of plan.pages) {
     restack(page, plan.targets);
@@ -2016,12 +2111,6 @@ async function run(confirm, storybook) {
   }
   build.complete = true;
   save(build);
-  progress(total, 'Vérification');
-  try {
-    await verify(false);
-  } catch (error) {
-    log('Vérification impossible : ' + (error && error.message ? error.message : error));
-  }
   progress(total, 'Terminé');
 
   const fallbacks = Object.keys(state.fallbacks);

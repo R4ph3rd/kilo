@@ -274,8 +274,8 @@ describe('plugin run against the fake Figma API', () => {
 
   it('lays out the cover, tokens and section pages and leaves the other pages alone', () => {
     const names = figma.root.children.map((p) => p.name);
+    // The empty « Page 1 » of a new file goes after the pages of the plugin.
     expect(names).toEqual([
-      'Page 1',
       'Couverture',
       'Sommaire',
       'Journal des versions',
@@ -289,8 +289,21 @@ describe('plugin run against the fake Figma API', () => {
       '———  ANNEXES  ———',
       'Écarts',
       'Rapport de fidélité',
+      'Page 1',
     ]);
     expect(figma.currentPage.name).toBe('Couverture');
+  });
+
+  it('shows the measured fidelity and the properties without effect on their pages', () => {
+    const texts = (name) =>
+      figma.root.children
+        .find((p) => p.name === name)
+        .findAll((n) => n.type === 'TEXT')
+        .map((n) => n.characters)
+        .join('\n');
+    expect(texts('Rapport de fidélité')).toMatch(/Composants : \d+ boîtes sur \d+/);
+    expect(texts('Rapport de fidélité')).toMatch(/Écrans avec une boîte à plus de 1 px/);
+    expect(texts('Écarts')).toContain('Propriétés sans effet');
   });
 
   it('can run again without duplicating anything', async () => {

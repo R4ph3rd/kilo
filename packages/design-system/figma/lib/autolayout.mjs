@@ -331,10 +331,12 @@ export function textMeasure(tables) {
   for (const table of tables) {
     for (const n of table.nodes || []) {
       for (const [, , w, h, text, fs] of n.cap || []) {
-        // Only single lines, and only where no table has the text on one line.
-        if (text === null || h >= fs * 2) continue;
+        // Only where no table has the text at that width. A box two font sizes high is a wrapped
+        // text: it only tells how many lines the text takes at that width.
+        if (text === null) continue;
         const seen = known.get(`${text}|${fs}`) || [];
-        if (!seen.some((e) => Math.abs(e.w - w) <= 1)) add(`${text}|${fs}`, { w, h });
+        if (h >= fs * 2) add(`${text}|${fs}|wrapped`, { w, h });
+        else if (!seen.some((e) => Math.abs(e.w - w) <= 1)) add(`${text}|${fs}`, { w, h });
       }
     }
   }
@@ -352,7 +354,9 @@ export function textMeasure(tables) {
     const usable = (list) => (list || []).filter((e) => wraps || glyphs(node.characters, size, e));
     const own = usable(styled);
     const hits = own.length ? own : usable(known.get(`${node.characters}|${size}`));
-    if (!hits.length) return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
+    const wrapped = wraps ? known.get(`${node.characters}|${size}|wrapped`) || [] : [];
+    if (!hits.length && !wrapped.length)
+      return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
     const wanted = node.textAutoResize === 'HEIGHT' ? node.width : Infinity;
     // Same line height first; then the box captured at that width. A text that takes the width of
     // its glyphs leaves out the boxes far wider than the narrowest one: their parent stretched them.
@@ -362,8 +366,17 @@ export function textMeasure(tables) {
     const rank = (e) =>
       (e.lh && Math.abs(e.lh - line) > 0.5 ? 1e6 : 0) +
       (wanted === Infinity ? stretched(e) : Math.abs(e.w + (e.ml ? 0.5 : 0) - wanted));
-    const best = hits.reduce((a, e) => (rank(e) < rank(a) ? e : a));
-    const lines = Math.max(1, Math.round(best.h / (best.lh || line)));
+    const count = (e) => Math.max(1, Math.round(e.h / (e.lh || line)));
+    // A width never takes more lines than a narrower one did in the browser: of the boxes that
+    // fit, the one with the fewest lines stands.
+    const fitting = (wanted === Infinity ? [] : hits.concat(wrapped))
+      .filter((e) => e.w <= wanted + 0.5 && !(e.lh && Math.abs(e.lh - line) > 0.5))
+      .sort((a, b) => count(a) - count(b) || rank(a) - rank(b));
+    // With none, a wrapped box is no use: the lines it took are not those of a narrower width.
+    if (!fitting.length && !hits.length)
+      return { w: Math.max(1, node.characters.length * size * 0.52), h: line };
+    const best = fitting[0] || hits.reduce((a, e) => (rank(e) < rank(a) ? e : a));
+    const lines = count(best);
     return { w: best.w, h: lines * line };
   };
 }

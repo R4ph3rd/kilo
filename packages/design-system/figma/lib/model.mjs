@@ -270,8 +270,11 @@ export function createBuilder(matcher) {
     const darkKids = dark.children || [];
     let kids = mergePill(L.children.map((c, i) => ({ c, d: darkKids[i] || c })));
 
-    // Collapse wrappers that paint nothing and add nothing.
-    if (!painted(out) && kids.length === 1 && !host) {
+    // Collapse wrappers that paint nothing and add nothing. A flex item that grows is kept: in a
+    // wider instance it is what pushes its siblings to the end (the time column of a timeline).
+    const grows = num(L.style && L.style.flexGrow) > 0;
+    const textOnly = kids.length === 1 && kids[0].c.type === 'text';
+    if (!painted(out) && kids.length === 1 && !host && !(grows && textOnly)) {
       const k = kids[0].c.rect;
       if (Math.abs(k.w - L.rect.w) < 1 && Math.abs(k.h - L.rect.h) < 1) {
         return convert(kids[0].c, kids[0].d, component);
